@@ -118,9 +118,17 @@ export class Course {
     const enc = this.encounter('runway', ['density', 'visual'], 2);
     b.plat(this.x, y, z0 + len / 2, 14, len, { mat: this.base });
     this.cp(z0 + 6);
-    for (let z = z0 + 8; z < z0 + len - 4; z += 12) {
+    let gate0 = 0;
+    for (let z = z0 + 8; z < z0 + len - 4; z += 12, gate0++) {
       b.column(this.x - 7.6, y, z, 10, 0.5);
       b.column(this.x + 7.6, y, z, 10, 0.5);
+      // the columns carry lintels: the runway is an avenue of gates, with banners on every other one
+      b.decor('box', [this.x, y + 10.3, z], [17.4, 0.7, 0.9], 'dark');
+      b.decor('box', [this.x, y + 11.3, z], [19.6, 0.45, 1.1], this.alt);
+      b.decor('box', [this.x, y + 9.9, z], [14, 0.08, 0.2], 'accent', { glow: 1 });
+      if (gate0 % 2 === 0)
+        for (const sx of [-1, 1])
+          b.decor('box', [this.x + sx * 5.6, y + 8.2, z], [1.1, 3.2, 0.06], 'accent', { glow: 0.35 });
     }
     const gate = this.gate++;
     [18, 26, 34].forEach((dz, i) =>
@@ -542,7 +550,50 @@ export class Course {
         glow: 0.7,
       });
       if (i % 3 === 1) b.column(this.x + out * (W / 2 + 4), y - 12, zc, 30, 0.9, 'dark');
+      // every other slab carries a gate: an avenue of arches fanning through the curve, so the
+      // turn is framed and reads from a distance (posts, a lintel, a wider beam above it)
+      if (i % 2 === 1) {
+        for (const sx of [-1, 1])
+          b.decor('box', [this.x + sx * (W / 2 + 0.95), top + 3.75, zc], [0.7, 7.5, 0.7], 'dark');
+        b.decor('box', [this.x, top + 7.6, zc], [W + 3.4, 0.7, 0.9], 'dark');
+        b.decor('box', [this.x, top + 8.65, zc], [W + 5.6, 0.45, 1.1], this.alt);
+        b.decor('box', [this.x, top + 7.2, zc], [W - 1, 0.08, 0.2], 'accent', { glow: 1 });
+        // banners hang from alternate gates, on the outside of the line
+        if (i % 4 === 1)
+          for (const sx of [-1, 1])
+            b.decor('box', [this.x + sx * 4.4, top + 5.85, zc], [1.0, 2.7, 0.06], 'accent', { glow: 0.35 });
+      }
+      // spokes: beams from the deck in to the hub, so the curve hangs off the spire like a wheel
+      if (i % 3 === 1) {
+        const len = R - W / 2 - 4.2;
+        const lx = this.x - out * (W / 2 + len / 2);
+        b.decor('box', [lx, top - 1.0, zc], [len, 0.7, 0.7], 'dark');
+        b.decor('box', [lx, top - 0.62, zc], [len - 0.6, 0.06, 0.16], 'accent', { glow: 0.7 });
+      }
     }
+    // a lit collar round the hub at deck height, turning slowly
+    b.ring(
+      this.x + dir * R,
+      y - 0.4,
+      z0 + L / 2,
+      5.2,
+      0.45,
+      [Math.PI / 2, 0, 0],
+      [0, 0, 0.12 * dir],
+      'accent',
+      0.7,
+    );
+    b.ring(
+      this.x + dir * R,
+      y + 9,
+      z0 + L / 2,
+      7.5,
+      0.3,
+      [Math.PI / 2, 0, 0],
+      [0, 0, -0.07 * dir],
+      'alt',
+      0.2,
+    );
     // the hub the track sweeps round, and a halo over the deck
     b.monolith(this.x + dir * R, y - 80, z0 + L / 2, 9, 130, 9, 'dark');
     b.ring(
@@ -654,6 +705,10 @@ export class Course {
       b.column(this.x - 7.6, y, z, 9, 0.6);
       b.column(this.x + 7.6, y, z, 9, 0.6);
       b.decor('box', [this.x, y + 9.3, z], [16.4, 0.6, 0.9], 'dark');
+      b.decor('box', [this.x, y + 8.95, z], [13, 0.08, 0.2], 'accent', { glow: 0.9 });
+      // long banners down the hall, alternating sides
+      const bs = Math.round((z - z0) / 8) % 2 ? 1 : -1;
+      b.decor('box', [this.x + bs * 6.2, y + 6.7, z], [1.2, 4.2, 0.06], 'accent', { glow: 0.3 });
     }
     this.scenery(z0, z0 + len, this.n + 1);
     this.pt(0, 0, z0 + len - 2);

@@ -11,6 +11,18 @@ A comic-book treatment of the original "Dreamlike Brutalism" spaces. Rules:
 5. **Effects are drawings.** Sprite-sheet shapes stepped at 12 fps; speed lines, not blur. Each
    effect is tied to one movement event; nothing is ambient noise.
 6. **Restraint.** Bloom at 60% of the old value, no chromatic aberration, no film grain.
+7. **Three tones, hard edges (art pass 6).** Effect sprites are painted in a shade band, a body and
+   a hot core, and the shader makes a dark and a white-hot version of the sprite's one colour:
+   explosions are dark smoke round fire round a white heart, flames have a bright core, dust has a
+   shaded underside. In Neon the core burns white and there is no ink; in Ink the shade band is
+   solid black.
+8. **Impact is sized to distance.** An explosion at its largest is under half as wide as it is far
+   from the eye, and nothing is drawn against the lens. Pickups ring the runner with flame instead
+   of crossing the view.
+9. **The track is framed.** Turns run through a fan of gate arches hung off a hub by spokes;
+   runways and halls carry lintels and banners. Structures read as silhouettes first.
+10. **Big moments get lettering.** Power-ups, rare finds and synergies are called out on a tilted
+    ink plate with outlined lettering and a halftone edge; the rarest sit on a jagged burst.
 
 The sections below describe the level palettes and spaces, which are unchanged.
 

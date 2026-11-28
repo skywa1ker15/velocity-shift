@@ -441,3 +441,156 @@ test('comfort: a master Motion intensity slider sits beside the individual contr
   const bob = await page.evaluate(() => (window as any).__vs.settings.headBob);
   expect(bob).toBe(1);
 });
+
+// ----- art direction: cel effects, impact, call-outs ----------------------------------------------
+test('cel effects: the sprite sheet paints its sprites in three tones (paint, a shade band, a hot core)', async ({
+  page,
+}) => {
+  await boot(page);
+  const s = await page.evaluate(async () => {
+    const g = (window as any).__vs;
+    const img = new Image();
+    img.src = g.debugSpriteSheet();
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const x = c.getContext('2d')!;
+    x.drawImage(img, 0, 0);
+    const cell = (i: number) => {
+      const d = x.getImageData((i % 8) * 128, Math.floor(i / 8) * 128, 128, 128).data;
+      let paint = 0,
+        shade = 0,
+        core = 0,
+        ink = 0;
+      for (let k = 0; k < d.length; k += 4) {
+        if (d[k + 3] < 200) continue;
+        const r = d[k],
+          gr = d[k + 1],
+          b = d[k + 2];
+        if (r < 60) ink++;
+        else if (gr > 230 && b > 230) paint++;
+        else if (gr > 100 && gr < 160 && b > 230) shade++;
+        else if (gr > 230 && b < 40) core++;
+      }
+      return { paint, shade, core, ink };
+    };
+    return {
+      w: img.width,
+      h: img.height,
+      puff: cell(0),
+      star: cell(4),
+      flash: cell(16),
+      fireball: cell(17),
+      smoke: cell(18),
+      flame: cell(20),
+      crescent: cell(23),
+      shock: cell(25),
+      hex: cell(26),
+      spikes: cell(27),
+    };
+  });
+  expect([s.w, s.h]).toEqual([1024, 512]);
+  // every one is drawn and inked
+  for (const k of [
+    'puff',
+    'star',
+    'flash',
+    'fireball',
+    'smoke',
+    'flame',
+    'crescent',
+    'shock',
+    'hex',
+    'spikes',
+  ] as const)
+    expect(s[k].ink, k).toBeGreaterThan(50);
+  // the explosion: a white-hot flash, then fire with a core inside dark smoke
+  expect(s.flash.core).toBeGreaterThan(400);
+  expect(s.fireball.core).toBeGreaterThan(300);
+  expect(s.fireball.shade).toBeGreaterThan(300);
+  expect(s.smoke.shade).toBeGreaterThan(s.smoke.core);
+  expect(s.flame.core).toBeGreaterThan(100);
+  expect(s.flame.shade).toBeGreaterThan(100);
+  // dust has a shaded underside; an impact star has a hot heart
+  expect(s.puff.shade).toBeGreaterThan(300);
+  expect(s.puff.paint).toBeGreaterThan(300);
+  expect(s.star.core).toBeGreaterThan(100);
+});
+
+test('destruction has impact, and never fills the view: a breached wall throws a cel explosion, flame and a dust wave sized to the distance', async ({
+  page,
+}) => {
+  await boot(page);
+  await page.evaluate(() => (window as any).__vs.updateSettings({ unlockAll: true, tutorials: false }));
+  await startLevel(page, 'momentum');
+  const r = await page.evaluate(() => {
+    const g = (window as any).__vs;
+    const bs = g.sim.data.breakables;
+    const i = bs.findIndex((b: any) => b.kind === 'wall');
+    const w = bs[i];
+    const yaw = Math.PI + (w.yaw ?? 0);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    g.debugFxHold = true;
+    g.debugFxStep(5); // clear anything already playing
+    g.sim.player.reset(w.p[0] - fx * 2.6, w.p[1] + 0.05, w.p[2] - fz * 2.6, yaw);
+    g.input.setLook(yaw, 0);
+    g.debugAdvance(0.05, {});
+    g.debugAdvance(0.4, { attack: true });
+    const pl = g.sim.player;
+    const eye = [pl.pos.x, pl.pos.y + pl.height * 0.9, pl.pos.z];
+    const live = g.debugFx().map((s: any) => ({
+      sprite: s.sprite,
+      final: s.size * s.grow,
+      dist: Math.hypot(s.p[0] - eye[0], s.p[1] - eye[1], s.p[2] - eye[2]),
+    }));
+    return { broken: g.sim.broken[i], live };
+  });
+  expect(r.broken).toBe(true);
+  const of = (id: number) => r.live.filter((s: { sprite: number }) => s.sprite === id);
+  expect(of(16).length).toBeGreaterThanOrEqual(2); // explosions
+  expect(of(25).length).toBeGreaterThanOrEqual(1); // the dust wave
+  expect(of(20).length).toBeGreaterThanOrEqual(3); // flame
+  // an explosion at full size is under half as wide as it is far away (about a third of the view)
+  for (const b of of(16))
+    expect(b.final, 'explosion size against distance').toBeLessThanOrEqual(b.dist * 0.5);
+  for (const f of of(20)) expect(f.final).toBeLessThanOrEqual(Math.max(0.3, f.dist * 0.36));
+});
+
+test('HUD: a power-up call-out and a checkpoint split on screen together do not overlap', async ({
+  page,
+}) => {
+  await boot(page, { gameMode: 'evolve' });
+  await page.evaluate(() => (window as any).__vs.updateSettings({ unlockAll: true, tutorials: false }));
+  // hold the universe still: a shift announces itself in the same call-out line
+  await page.evaluate(() => {
+    const g = (window as any).__vs;
+    g.mvManual = true;
+    g.multiverse.enabled = false;
+  });
+  await startLevel(page, 'awakening');
+  await page.evaluate(() => {
+    const g = (window as any).__vs;
+    const c = g.sim.data.checkpoints[2];
+    g.sim.player.reset(c.p[0], c.p[1] + 0.05, c.p[2] - 2.5, c.yaw);
+    g.input.setLook(c.yaw, 0);
+    g.debugAdvance(0.5, { moveZ: 1 });
+    g.sim.evo.grantPower('blade');
+  });
+  await page.waitForSelector('.cp-text');
+  await page.waitForSelector('.callout.evolve');
+  await page.waitForTimeout(350);
+  const b = await boxes(page, ['.cp-text', '.callout.evolve b']);
+  expect(b['.cp-text']).not.toBeNull();
+  expect(b['.callout.evolve b']).not.toBeNull();
+  expect(overlap(b['.cp-text']!, b['.callout.evolve b']!)).toBe(false);
+  // the lettering is the comic plate: outlined, tilted
+  const style = await page.evaluate(() => {
+    const el = document.querySelector('.callout.evolve b')!;
+    const cs = getComputedStyle(el);
+    return { stroke: cs.webkitTextStrokeWidth, transform: cs.transform };
+  });
+  expect(parseFloat(style.stroke)).toBeGreaterThanOrEqual(4);
+  expect(style.transform).not.toBe('none');
+});

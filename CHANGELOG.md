@@ -1,5 +1,16 @@
 # Changelog
 
+## Art pass 6: three tones, impact and framing
+
+Guided by a set of reference images (cel-shaded effect sheets, comic and pop-art panels, limited-palette posters). The existing universes, skies, palettes and world shader are unchanged.
+
+- **Cel-shaded effects.** Every effect sprite is now painted in three tones (shade, body, hot core) instead of one flat tint, with new hand-drawn sprites: a four-frame explosion, flame tongues, a crescent, an ember, a ground dust wave, a hexagon and focus lines.
+- **Destruction has impact.** Breaking something throws an explosion sized to the object, and large things (walls, pillars, containers, cores) add a dust wave along the floor and flame thrown the way you are running. A breached wall blasts across the width of its opening.
+- **Never in your face.** Effects are sized to how far away they are and nothing is drawn against the lens.
+- **Power-ups read in the world.** A pickup rings you with rising flame and opens a hexagon on the floor. While a sword power-up runs, each slash throws flame along the blade's own path, and a Forward Wave drags fire behind it.
+- **Comic call-outs.** Power-ups, rare finds and synergies appear on a tilted ink plate with outlined lettering and a halftone edge. The checkpoint split no longer prints on top of them.
+- **Framed track.** Turns run through a fan of gate arches with banners, hung off the hub by spokes with a lit collar; runways and pillar halls carry lintels and banners.
+
 ## Phase 5: a world that turns
 
 - **Courses change direction.** The section library can now lay real turns: quarter curves left and right and S-bends, built as geometry round a hub spire, with everything after a turn laid along the new heading. Inside a curve the view follows the path (you keep full mouse and strafe control) and the camera banks into it. Every course has 4 to 8 turns in its second part; the hand-built first part of each course is unchanged and still straight.

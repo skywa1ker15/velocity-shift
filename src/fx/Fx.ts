@@ -17,7 +17,14 @@ const STEP_FPS = 12;
 // ---------------------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------------------
-/** Sprite-sheet cells (4 x 4 grid). Animated sprites occupy a whole row, left to right. */
+/**
+ * Sprite-sheet cells (8 x 4 grid). Animated sprites occupy consecutive cells.
+ *
+ * Sprites are painted in three tones, not one: the sheet marks a SHADE band and a hot CORE band
+ * inside the paint, and the shader turns them into a dark and a white-hot version of the sprite's
+ * colour. Cel-shaded effects, as in hand-drawn animation: a dark outer mass, a saturated body, a
+ * bright core, all with hard edges.
+ */
 export const Sprite = {
   puff: 0, // 4 frames: a cartoon dust cloud that swells and breaks apart
   star: 4, // 4 frames: an impact burst that opens into a hollow ring of spikes
@@ -28,14 +35,25 @@ export const Sprite = {
   glint: 13, // a four-point sparkle
   chevron: 14,
   dot: 15,
+  burst: 16, // 4 frames: a cel explosion: hot core and spikes, then lobes of fire, then dark smoke
+  flame: 20, // 3 frames: a tongue of flame pointing along +X, with a bright core
+  crescent: 23, // a bold crescent: a cut mark, a wave
+  ember: 24, // a small hot fleck
+  shock: 25, // a ring of rolling dust (lies flat: a ground shockwave)
+  hex: 26, // a hexagonal ring inside a ring
+  spikes: 27, // focus lines: tapered spikes round an empty centre
 } as const;
+
+/** Sheet layout. */
+const COLS = 8,
+  ROWS = 4;
 
 /** Paint the sprite sheet: white shapes with black ink outlines, tinted per sprite at draw time. */
 function paintSheet(): THREE.Texture {
-  const S = 512,
-    C = 128;
+  const C = 128;
   const cv = document.createElement('canvas');
-  cv.width = cv.height = S;
+  cv.width = C * COLS;
+  cv.height = C * ROWS;
   const g = cv.getContext('2d')!;
   // deterministic wobble so the shapes look hand-drawn but are identical on every run
   let seed = 7;
@@ -45,13 +63,17 @@ function paintSheet(): THREE.Texture {
   };
   const cell = (i: number, draw: () => void) => {
     g.save();
-    g.translate((i % 4) * C + C / 2, Math.floor(i / 4) * C + C / 2);
+    g.translate((i % COLS) * C + C / 2, Math.floor(i / COLS) * C + C / 2);
     g.lineJoin = 'round';
     g.lineCap = 'round';
     draw();
     g.restore();
   };
   const INK = '#0b0d14';
+  // tone markers (decoded by the shader): plain paint, the shade band, the hot core
+  const BASE = '#ffffff',
+    SHADE = 'rgb(255,128,255)',
+    CORE = 'rgb(255,255,0)';
   const blob = (x: number, y: number, r: number) => {
     g.beginPath();
     const n = 9;
@@ -93,11 +115,17 @@ function paintSheet(): THREE.Texture {
         blob(x * spread, y * spread, Math.max(2, r * shrink - (f === 3 ? 3 : 0)));
         g.fill();
       }
-      g.fillStyle = 'rgba(11,13,20,0.22)';
-      for (const [x, y, r] of lobes.slice(0, 3)) {
+      // the underside of every lobe falls into shade (a hard-edged crescent)
+      g.fillStyle = SHADE;
+      for (const [x, y, r] of lobes.slice(0, 5 - (f === 3 ? 1 : 0))) {
+        const rr = Math.max(2, r * shrink - (f === 3 ? 3 : 0));
+        g.save();
+        blob(x * spread, y * spread, rr);
+        g.clip();
         g.beginPath();
-        g.arc(x * spread + 3, y * spread + r * shrink * 0.45, r * shrink * 0.55, 0.1, Math.PI - 0.1);
+        g.arc(x * spread + rr * 0.4, y * spread + rr * 0.85, rr * 0.95, 0, Math.PI * 2);
         g.fill();
+        g.restore();
       }
     });
   // impact stars
@@ -125,6 +153,18 @@ function paintSheet(): THREE.Texture {
       g.fillStyle = '#fff';
       path(0);
       g.fill();
+      if (!hole) {
+        // the heart of the impact is white-hot
+        g.fillStyle = CORE;
+        g.beginPath();
+        for (let i = 0; i < n * 2; i++) {
+          const a = (i / (n * 2)) * Math.PI * 2;
+          const r = i % 2 === 0 ? (outer - 4) * 0.62 * (0.78 + ((i * 7) % 5) * 0.06) : inner * 0.75 + 3;
+          g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        g.closePath();
+        g.fill();
+      }
       if (hole) {
         g.globalCompositeOperation = 'destination-out';
         g.beginPath();
@@ -259,6 +299,240 @@ function paintSheet(): THREE.Texture {
     blob(0, 0, 32);
     g.fill();
   });
+  // ----- cel effects: explosion, flame, crescent, ember, ground shock, hexagon, focus lines -----
+  const spikeStar = (n: number, outer: number, inner: number, jitter = 0.18, rot = 0) => {
+    g.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const a = (i / (n * 2)) * Math.PI * 2 + rot;
+      const r = i % 2 === 0 ? outer * (1 - jitter + ((i * 5) % 7) * (jitter / 3)) : inner;
+      g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    g.closePath();
+  };
+  const lobeSet = (list: number[][], col: string, pad: number, k = 1) => {
+    g.fillStyle = col;
+    for (const [x, y, r] of list) {
+      if (r * k + pad < 1.5) continue;
+      blob(x, y, r * k + pad);
+      g.fill();
+    }
+  };
+  // the explosion, drawn on fours: flash, fireball, smoke with fire inside, smoke breaking up
+  const SMOKE = [
+    [-20, 10, 22],
+    [14, 16, 24],
+    [-4, -16, 26],
+    [26, -8, 18],
+    [-28, -12, 17],
+    [4, 2, 22],
+  ];
+  for (let f = 0; f < 4; f++)
+    cell(Sprite.burst + f, () => {
+      if (f === 0) {
+        // the flash: a spiked star, white-hot nearly to the tips
+        g.fillStyle = INK;
+        spikeStar(9, 50, 17);
+        g.fill();
+        g.fillStyle = BASE;
+        spikeStar(9, 45, 13);
+        g.fill();
+        g.fillStyle = CORE;
+        spikeStar(9, 36, 10);
+        g.fill();
+        return;
+      }
+      const spread = [0, 0.78, 1.02, 1.3][f],
+        size = [0, 0.95, 1.0, 0.72][f];
+      const pts = SMOKE.map(([x, y, r]) => [x * spread, y * spread, r * size]);
+      // long thin spikes thrown out of the fireball (first two frames)
+      if (f <= 2) {
+        g.fillStyle = INK;
+        spikeStar(7, 60 - f * 2, 18, 0.3, 0.4);
+        g.fill();
+        g.fillStyle = f === 1 ? CORE : BASE;
+        spikeStar(7, 56 - f * 2, 14, 0.3, 0.4);
+        g.fill();
+      }
+      lobeSet(pts, INK, 5);
+      lobeSet(pts, SHADE, 0); // the smoke
+      // fire inside the smoke: shrinking as the smoke takes over
+      const fire = pts.map(([x, y, r]) => [x * 0.72 - 2, y * 0.72 - 3, r]);
+      lobeSet(fire, BASE, 0, [0, 0.95, 0.62, 0.3][f]);
+      lobeSet(
+        fire.map(([x, y, r]) => [x * 0.6, y * 0.6, r]),
+        CORE,
+        0,
+        [0, 0.6, 0.28, 0][f],
+      );
+      if (f === 3) {
+        // holes open in the smoke as it thins
+        g.globalCompositeOperation = 'destination-out';
+        for (const [x, y, r] of pts.slice(0, 4)) {
+          g.beginPath();
+          g.arc(x * 0.5 + 6, y * 0.5 - 4, r * 0.3, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.globalCompositeOperation = 'source-over';
+      }
+    });
+  // flame tongues: a fat root at -X licking to a point at +X; a second lick curls off the top
+  for (let f = 0; f < 3; f++)
+    cell(Sprite.flame + f, () => {
+      const sway = [-10, 6, -4][f],
+        curl = [14, -12, 9][f];
+      const tongue = (grow: number, len: number, wide: number) => {
+        g.beginPath();
+        g.moveTo(-56 - grow, 0);
+        g.bezierCurveTo(-40, -wide - grow, -6, -wide * 0.8 - grow + sway * 0.4, len + grow, sway);
+        g.bezierCurveTo(4, wide * 0.5 + grow + sway * 0.3, -30, wide + grow, -56 - grow, 0);
+        g.closePath();
+      };
+      const lick = (grow: number) => {
+        g.beginPath();
+        g.moveTo(-34, -6);
+        g.bezierCurveTo(-20, -24 - grow, 2, -30 - grow + curl * 0.3, 26 + grow, -22 + curl);
+        g.bezierCurveTo(6, -14 + curl * 0.2, -10, -8, -24, 2);
+        g.closePath();
+      };
+      g.fillStyle = INK;
+      tongue(5, 54, 27);
+      g.fill();
+      lick(5);
+      g.fill();
+      g.fillStyle = SHADE;
+      tongue(0, 54, 27);
+      g.fill();
+      lick(0);
+      g.fill();
+      g.fillStyle = BASE;
+      tongue(-1, 47, 20);
+      g.fill();
+      g.fillStyle = CORE;
+      tongue(-3, 30, 11);
+      g.fill();
+      // flecks torn off the tip
+      g.fillStyle = BASE;
+      for (const [x, y, r] of [
+        [44, sway - 12, 4],
+        [36, sway + 13, 3],
+      ]) {
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
+      }
+    });
+  // crescent: thick in the belly, pointed at both ends, hot along the cutting (outer) edge
+  cell(Sprite.crescent, () => {
+    const cres = (R: number, r: number, off: number) => {
+      g.beginPath();
+      g.arc(0, 0, R, -1.25, 1.25);
+      g.arc(off, 0, r, 1.02, -1.02, true);
+      g.closePath();
+    };
+    g.save();
+    g.translate(-26, 0);
+    g.fillStyle = INK;
+    cres(60, 58, -22);
+    g.fill();
+    g.fillStyle = BASE;
+    cres(55, 55, -15);
+    g.fill();
+    g.fillStyle = CORE;
+    cres(53, 56, -5);
+    g.fill();
+    g.restore();
+  });
+  cell(Sprite.ember, () => {
+    const drop = (k: number) => {
+      g.beginPath();
+      g.moveTo(-40 * k, 0);
+      g.quadraticCurveTo(0, -22 * k, 44 * k, 0);
+      g.quadraticCurveTo(0, 22 * k, -40 * k, 0);
+      g.closePath();
+    };
+    g.fillStyle = INK;
+    drop(1.1);
+    g.fill();
+    g.fillStyle = BASE;
+    drop(0.92);
+    g.fill();
+    g.fillStyle = CORE;
+    drop(0.55);
+    g.fill();
+  });
+  // ground shock: a ring of dust lobes rolling outward
+  cell(Sprite.shock, () => {
+    const ring: number[][] = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      ring.push([Math.cos(a) * 44, Math.sin(a) * 44, 10 + (i % 3) * 2.5]);
+    }
+    lobeSet(ring, INK, 4);
+    lobeSet(ring, BASE, 0);
+    g.fillStyle = SHADE;
+    for (const [x, y, r] of ring) {
+      g.save();
+      blob(x, y, r);
+      g.clip();
+      g.beginPath();
+      g.arc(x * 0.86, y * 0.86, r * 0.95, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+  });
+  // hexagon: a heavy hexagonal ring with a thin one inside it
+  cell(Sprite.hex, () => {
+    const hexPath = (R: number) => {
+      g.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+        g.lineTo(Math.cos(a) * R, Math.sin(a) * R);
+      }
+      g.closePath();
+    };
+    g.lineJoin = 'miter';
+    for (const [col, w] of [
+      [INK, 17],
+      [BASE, 10],
+      [CORE, 3.5],
+    ] as const) {
+      g.strokeStyle = col;
+      g.lineWidth = w;
+      hexPath(50);
+      g.stroke();
+    }
+    for (const [col, w] of [
+      [INK, 7],
+      [BASE, 3],
+    ] as const) {
+      g.strokeStyle = col;
+      g.lineWidth = w;
+      hexPath(32);
+      g.stroke();
+    }
+  });
+  // focus lines: spikes pointing in at an empty centre
+  cell(Sprite.spikes, () => {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + (i % 2) * 0.09;
+      const r0 = 24 + ((i * 7) % 5) * 3,
+        r1 = 60 - ((i * 3) % 4) * 4,
+        w = 0.085 + ((i * 5) % 3) * 0.02;
+      const tri = (grow: number) => {
+        g.beginPath();
+        g.moveTo(Math.cos(a) * (r0 - grow), Math.sin(a) * (r0 - grow));
+        g.lineTo(Math.cos(a - w) * (r1 + grow), Math.sin(a - w) * (r1 + grow));
+        g.lineTo(Math.cos(a + w) * (r1 + grow), Math.sin(a + w) * (r1 + grow));
+        g.closePath();
+      };
+      g.fillStyle = INK;
+      tri(3);
+      g.fill();
+      g.fillStyle = i % 4 === 0 ? CORE : BASE;
+      tri(0);
+      g.fill();
+    }
+  });
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 2;
@@ -326,7 +600,7 @@ export class Stickers {
   private next = 0;
   private live = 0;
 
-  constructor(private n = 180) {
+  constructor(private n = 260) {
     this.tex = paintSheet();
     const geo = (this.geo = new THREE.InstancedBufferGeometry());
     geo.setAttribute(
@@ -351,8 +625,8 @@ export class Stickers {
         attribute vec3 aPos, aX, aY; attribute vec4 aCol; attribute float aCell;
         varying vec2 vUv; varying vec4 vCol;
         void main() {
-          vec2 c = vec2(mod(aCell, 4.0), floor(aCell / 4.0));
-          vUv = (c + position.xy + 0.5) * 0.25;
+          vec2 c = vec2(mod(aCell, 8.0), floor(aCell / 8.0));
+          vUv = (c + position.xy + 0.5) * vec2(0.125, 0.25);
           vUv.y = 1.0 - vUv.y;
           vCol = aCol;
           gl_Position = projectionMatrix * viewMatrix * vec4(aPos + aX * position.x + aY * position.y, 1.0);
@@ -364,15 +638,28 @@ export class Stickers {
         void main() {
           vec2 uv = vUv;
           // pixel universes: the drawn sprite becomes a 12x12 block of texels
-          if (uMode > 2.5 && uMode < 3.5) uv = (floor(uv * 48.0) + 0.5) / 48.0;
+          if (uMode > 2.5 && uMode < 3.5) uv = (floor(uv * vec2(96.0, 48.0)) + 0.5) / vec2(96.0, 48.0);
           vec4 t = texture2D(uMap, uv);
           float a = t.a * vCol.a;
           if (a < 0.02) discard;
-          // white paint takes the sprite's colour, ink stays ink
-          vec3 col = t.rgb * mix(vec3(1.0), vCol.rgb, smoothstep(0.2, 0.9, t.r));
-          if (uMode > 0.5 && uMode < 1.5) col = vCol.rgb * (0.5 + 1.9 * t.r);                 // light: no ink, it glows
-          else if (uMode > 1.5 && uMode < 2.5) col = mix(vec3(0.035, 0.035, 0.045), vec3(0.955, 0.94, 0.9), step(0.5, t.r)); // ink on paper
-          else if (uMode > 3.5) col = mix(col, col.gbr, step(0.5, fract(uv.y * 40.0 + uTime * 6.0)));
+          // three tones from one colour. The sheet marks them: red = paint (ink where it is 0),
+          // a low green = the shade band, a low blue = the hot core.
+          float paint = smoothstep(0.2, 0.9, t.r);
+          float shade = (1.0 - smoothstep(0.6, 0.9, t.g)) * paint;
+          float core = (1.0 - smoothstep(0.25, 0.75, t.b)) * paint * (1.0 - shade);
+          vec3 base = vCol.rgb;
+          vec3 dark = mix(base * 0.36, vec3(0.13, 0.05, 0.11), 0.4);
+          vec3 hot = mix(base, vec3(1.0, 0.97, 0.74), 0.82);
+          vec3 col = mix(vec3(0.043, 0.051, 0.078), base, paint);
+          col = mix(col, dark, shade);
+          col = mix(col, hot, core);
+          if (uMode > 0.5 && uMode < 1.5) {
+            // light: no ink, it glows; the core burns white, the shade band is a dim halo
+            col = base * (0.5 + 1.9 * t.r) * (1.0 - 0.6 * shade) + vec3(1.0, 0.97, 0.9) * core * 1.1;
+          } else if (uMode > 1.5 && uMode < 2.5) {
+            // ink on paper: the shade band is solid black (heavy spot blacks), the rest is paper
+            col = mix(vec3(0.035, 0.035, 0.045), vec3(0.955, 0.94, 0.9), step(0.5, t.r) * (1.0 - step(0.5, shade)));
+          } else if (uMode > 3.5) col = mix(col, col.gbr, step(0.5, fract(uv.y * 40.0 + uTime * 6.0)));
           gl_FragColor = vec4(col, a);
           #include <colorspace_fragment>
         }`,
@@ -437,6 +724,18 @@ export class Stickers {
       s.p.addScaledVector(_n, 0.02); // sit just off the surface
     }
     this.live = Math.max(this.live, 1);
+  }
+
+  /** Live sprites (visual tests): which sprite, where, and how big it is and will get. */
+  debugLive(): { sprite: number; size: number; grow: number; flat: boolean; p: [number, number, number] }[] {
+    return this.pool
+      .filter((s) => s.life > 0)
+      .map((s) => ({ sprite: s.sprite, size: s.size, grow: s.grow, flat: s.flat, p: [s.p.x, s.p.y, s.p.z] }));
+  }
+
+  /** The painted sprite sheet as a PNG data URL (visual tests and the art docs). */
+  sheetDataUrl(): string {
+    return (this.tex.image as HTMLCanvasElement).toDataURL('image/png');
   }
 
   /** 0 inked sprites, 1 glowing light, 2 black-and-paper, 3 pixel blocks, 4 corrupted. */
