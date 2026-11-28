@@ -4,7 +4,7 @@
  * Every claim in docs/overhaul is checked here against the deterministic simulation: each
  * ability's first level makes a measured, large difference; every evolution stage changes
  * behaviour; synergies do what they say; each slashable kind gives its reward; the Kinetic Chain
- * builds, pays out and breaks; and none of it touches Pure.
+ * builds, pays out and breaks; and none of it touches the base simulation.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { T, type AbilityId } from '../../src/evolution/abilities';
@@ -530,7 +530,7 @@ describe('upgrades never take control away (a stronger runner can always make th
   });
 });
 
-describe('Pure is untouched', () => {
+describe('the base simulation is untouched', () => {
   test('no rewards, no tuning layer, same movement whatever is cut', async () => {
     const d = await makeSim((b) => {
       floor(b);

@@ -3,7 +3,7 @@
  * laid out in a straight line heading +Z. Also used by the automated bot test.
  * The second half is the Evolve gym: one station per way of catching a collectible (run through,
  * slide under, in the air, dash through, cut, along a wall, a chain in turn), then Flow and Surge.
- * The stations are real obstacles in Pure too; their collectibles appear only in Evolve.
+ * The stations are real obstacles on their own; their collectibles are Evolve's.
  */
 import { LevelBuilder } from '../LevelBuilder';
 import type { LevelData } from '../types';

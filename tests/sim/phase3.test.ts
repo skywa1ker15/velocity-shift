@@ -302,7 +302,7 @@ describe('mechanisms', () => {
     expect(evo.hud().effects).toEqual([]);
   });
 
-  test('Pure: mechanisms work, cores give nothing', async () => {
+  test('base simulation: mechanisms work, cores give nothing', async () => {
     const d = await sections((c) => c.runway());
     d.sim.director.forced = 2;
     d.sim.restart();
@@ -346,7 +346,7 @@ describe('the courses', () => {
     }
   }, 900000);
 
-  test('the Director escalates through a course in Pure (the reference run)', async () => {
+  test('the Director escalates through a course in the base simulation (the reference run)', async () => {
     const l = levels.find((x) => x.meta.id === 'awakening')!;
     const data = (await l.load()).build();
     const sim = new Simulation(l.meta, data);

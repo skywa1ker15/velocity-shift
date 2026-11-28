@@ -1,7 +1,7 @@
 /**
  * Evolve mode, through the real simulation: collectibles and how each is caught, the spawner,
  * every ability and its levels / caps / evolutions, Flow, the momentum links, synergies, the run
- * model (respawns keep upgrades, restarts do not) — and that Pure is untouched.
+ * model (respawns keep upgrades, restarts do not) — and that the base simulation (reference runs) is untouched.
  */
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, test } from 'vitest';
@@ -46,7 +46,7 @@ const slotsOf = (id: string): Slot[] => JSON.parse(readFileSync(`src/evolution/s
 
 beforeAll(() => initPhysics());
 
-describe('Pure is the original game', () => {
+describe('the base simulation (reference runs) is the original course', () => {
   test('no evolution layer, shared tuning, neutral sword', async () => {
     const d = await makeSim(floor);
     expect(d.sim.evo).toBeNull();

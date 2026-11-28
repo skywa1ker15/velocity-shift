@@ -29,6 +29,8 @@ it; run straight at a waist-high obstacle to vault it.
 - **Movement**: momentum-based sprint, slide (with slopes, slide-jumps and slide-landings), a
   two-charge dash, double jump with redirect, wall-run and wall-jump, vault, coyote time and jump
   buffering — one state machine, so everything chains.
+- **Evolve, the one mode**: every run grows as you play it — collectibles, upgrades that change how
+  you move and cut, timed power-ups, Flow and the Kinetic Chain. There is no mode to pick.
 - **A visible body**: arms, hands, legs and torso animated in code and reacting to every move.
 - **Four places to run**: Training, The Awakening (dawn marble ruins), Verticality (a climb through
   violet spires) and Momentum (a neon chrome canyon), each with its own look, moving terrain,

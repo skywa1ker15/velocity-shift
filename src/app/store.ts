@@ -43,7 +43,7 @@ export interface HudState {
   stamina: number;
   sprinting: boolean;
   exhausted: boolean;
-  /** Evolve mode HUD (null in Pure). */
+  /** Evolve HUD (null only between levels). */
   evo: EvoHud | null;
 }
 

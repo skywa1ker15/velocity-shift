@@ -1,8 +1,10 @@
 /**
- * Evolve mode: the run-long progression layered over the simulation.
+ * Evolve: the run-long progression layered over the simulation. Every run the player starts has
+ * one (it is the game's only mode).
  *
- * One instance per Simulation, created only in Evolve. With no instance the simulation runs the
- * original code path untouched (Pure), which is what medals, ghosts and reference runs use.
+ * Without an instance the simulation runs the base course alone. Players never get that; the test
+ * bot's reference runs use it, and medal times and the Director are calibrated on them, because a
+ * reference must not depend on which collectibles a seed placed.
  *
  * Everything here is deterministic: the run's collectibles come from a seed, and all effects are
  * applied through the player's own tuning layer (`player.cfg`), the sword's modifiers, launches /

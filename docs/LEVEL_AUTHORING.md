@@ -157,11 +157,11 @@ lane is a wall-run, a kick-off, then a double jump (a kick-off alone gains only 
 
 - Evolve collectibles are not authored per course: `npm run gen:slots` records slots along the autopilot reference line into `src/evolution/slots/<level>.json`, and `placeCollectibles(slots, seed)` places them at run start. Re-run it and commit the JSON whenever geometry or the reference line changes (a test checks freshness).
 - For hand-placed items (the Training gym) use `LevelData.evoItems` with `evoItem()` from the builder.
-- Courses must still keep exactly 3 collectibles of the old kind, checkpoint spacing under 85 m and a hidden route; Pure reference times set the medals.
+- Courses must still keep exactly 3 collectibles of the old kind, checkpoint spacing under 85 m and a hidden route; the reference bot's base-simulation times (no upgrades) set the medals.
 
 ## The slashable world
 
-- `src/gameplay/slashables.ts` places Prisms, Lanterns, Blooms, Spindle gates, Sentinels and Seals from a course's reference line (its slot file). The seed is the course seed, so the layout is fixed per course and the same in Pure and Evolve.
+- `src/gameplay/slashables.ts` places Prisms, Lanterns, Blooms, Spindle gates, Sentinels and Seals from a course's reference line (its slot file). The seed is the course seed, so the layout is fixed per course, the same on every run and for the reference bot.
 - The game and the tests load courses through `withSlashables(build(), slots, seed)`. In tests, use `loadCourse` from `tests/sim/course.ts`.
 - Hand-authored courses (any course with `evoItems`, i.e. Training) are skipped. Place objects there with `b.breakable(kind, …)`, and give Spindles a shared `gate` number.
 - Floating kinds (panel, sign, lantern, prism, seal) get no floor by default.
@@ -188,7 +188,7 @@ b.bot(...ext.bot);
 - Rules for variants (tested): a higher tier may only add things the line already clears (a laser inside a jump arc or a slide), narrower or crumbling footing on the same line, faster telegraphed cycles (never under the telegraph time) or more to cut. It never needs an ability the runner might not have.
 - Mechanisms raise level events: a breakable's `fires: 'name'`, a trigger, and an entity's `on:` (start) or `off:` (switch off for the attempt, restored on respawn). A mover with `visible: false` is an invisible wall (the glass seal).
 - `tests/sim/phase3.test.ts` builds every section on its own and runs its line at tier 0 and tier 2, and runs every full course at tier 2; `levels.test.ts` runs the natural (Director-chosen) line.
-- After any geometry change: `npm run gen:slots`, then re-measure the Pure reference time and set medals (gold just above it, platinum ×0.86, silver ×1.33, bronze ×1.9) and bump the course's `layout` so old bests reset.
+- After any geometry change: `npm run gen:slots`, then re-measure the reference time (base simulation) and set medals (gold just above it, platinum ×0.86, silver ×1.33, bronze ×1.9) and bump the course's `layout` so old bests reset.
 
 ### Turns (Phase 5)
 

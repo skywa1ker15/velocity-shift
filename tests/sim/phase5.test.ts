@@ -289,7 +289,7 @@ describe('timed power-ups', () => {
     expect([0, 1, 2].map((i) => d.sim.broken[i])).toEqual([true, true, false]);
   });
 
-  test('Pure mode has no power-ups', async () => {
+  test('the base simulation (reference runs) has no power-ups', async () => {
     const d = await makeSim((b) => {
       b.plat(0, 0, 60, 30, 160);
       (b.data.powerups ??= []).push({ kind: 'haste', p: [0, 1.1, 6] });

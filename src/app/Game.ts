@@ -199,6 +199,11 @@ export class Game {
     this.save.layouts = Object.fromEntries(levels.map((l) => [l.meta.id, l.meta.layout ?? 1]));
     const was = Object.fromEntries(Object.entries(this.save.data.levels).map(([id, r]) => [id, r.layout]));
     for (const id of applyLayouts(this.save.data, this.save.layouts)) void deleteGhost(ghostKey(id, was[id]));
+    // a best time taken over from an old Evolve best: the stored ghost was a different run
+    for (const id of this.save.mergedBests) {
+      const layout = this.save.data.levels[id]?.layout;
+      if (layout === this.save.layouts[id]) void deleteGhost(ghostKey(id, layout));
+    }
     this.save.save();
     this.body.setVisible(false);
 
@@ -246,14 +251,6 @@ export class Game {
     this.applySettings();
     this.save.save();
     ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
-  }
-
-  /** Evolve / Pure from the ready card: the level is rebuilt in the chosen mode. */
-  async setGameMode(mode: Settings['gameMode']) {
-    if (this.settings.gameMode === mode) return;
-    this.updateSettings({ gameMode: mode });
-    const id = this.meta?.id;
-    if (id && (this.mode === 'ready' || this.mode === 'paused')) await this.loadLevel(id);
   }
 
   private applySettings() {
@@ -949,16 +946,14 @@ export class Game {
       set({ loadProgress: 0.45, loadLabel: 'Building geometry' });
       await nextFrame();
       const slots = await loadSlots(id);
-      // the slashable world: seeded per course, the same in both modes
+      // the slashable world: seeded per course
       const data = withSlashables(mod.build(), slots, entry.meta.seed);
       this.clearLevel();
       this.meta = entry.meta;
       this.data = data;
       this.setEnv(entry.meta.env);
-      const evolve =
-        this.settings.gameMode === 'evolve'
-          ? { seed: this.evoSeed ?? (Math.random() * 2 ** 31) >>> 0, slots }
-          : undefined;
+      // every run is an Evolve run: collectibles, upgrades and power-ups
+      const evolve = { seed: this.evoSeed ?? (Math.random() * 2 ** 31) >>> 0, slots };
       if (token !== this.loadToken) return;
       this.sim = new Simulation(entry.meta, data, { evolve });
       if (this.sim.evo) {
@@ -1383,8 +1378,8 @@ export class Game {
       audio.checkpoint();
       _n.set(-Math.sin(this.input.yaw), 0, -Math.cos(this.input.yaw));
       this.multiverse.checkpoint(index, _v.set(pl.pos.x, pl.pos.y, pl.pos.z), _n);
-      // split deltas compare Pure runs only (an upgraded run is not the same race)
-      const best = sim.evo ? undefined : this.save.record(sim.meta.id).splits[index];
+      // split deltas against the personal best's splits
+      const best = this.save.record(sim.meta.id).splits[index];
       ui.getState().fire(
         'checkpoint',
         `CHECKPOINT ${index}/${sim.data.checkpoints.length - 1}`,
@@ -1866,24 +1861,16 @@ export class Game {
 
   private showResults() {
     const sim = this.sim!;
-    const evo = sim.evo;
-    const res = finishRun(
-      this.save,
-      sim.meta,
-      sim.data,
-      sim.stats,
-      evo
-        ? {
-            pickups: evo.stats.pickups,
-            byKind: evo.stats.byKind,
-            peakTier: evo.stats.peakTier,
-            peakStreak: evo.peakStreak,
-            stage: evo.stage,
-            abilities: evo.hud().abilities.map((a) => ({ name: a.name, level: a.level, max: a.max })),
-            synergies: [...evo.synergies].map((id) => SYNERGIES.find((s) => s.id === id)!.name),
-          }
-        : undefined,
-    );
+    const evo = sim.evo!;
+    const res = finishRun(this.save, sim.meta, sim.data, sim.stats, {
+      pickups: evo.stats.pickups,
+      byKind: evo.stats.byKind,
+      peakTier: evo.stats.peakTier,
+      peakStreak: evo.peakStreak,
+      stage: evo.stage,
+      abilities: evo.hud().abilities.map((a) => ({ name: a.name, level: a.level, max: a.max })),
+      synergies: [...evo.synergies].map((id) => SYNERGIES.find((s) => s.id === id)!.name),
+    });
     if (res.isRecord) {
       // the new best becomes the ghost straight away, and is stored for next time
       const run = this.recorder.toArray();

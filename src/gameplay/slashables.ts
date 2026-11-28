@@ -1,7 +1,7 @@
 /**
  * The slashable world: objects placed along every course for the blade.
  *
- * Placement is seeded per course (the same in Pure and Evolve, so Pure stays one fixed game), and
+ * Placement is seeded per course (the same on every run and for the reference bot), and
  * comes from the course's reference line (src/evolution/slots/<level>.json): every object stands
  * where the line really passes, at blade height beside it or above it, never on it. Running the
  * line without the sword never touches them; with the sword most of them are in reach.
@@ -14,7 +14,7 @@
  *   Seal cluster   a Rift Seal with Hollow Sentinels around it: cut the seal, the wave takes the rest.
  *   Sentinel       a lone Hollow Sentinel: nothing but satisfying.
  *
- * Rewards are Evolution's business (Evolve only); in Pure these are props to cut.
+ * Rewards are Evolution's business; the base simulation treats them as props to cut.
  */
 import { quatFromEuler } from '../core/math';
 import { exclusionZones, type Slot } from '../evolution/slots';

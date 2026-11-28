@@ -18,7 +18,7 @@ export interface InputFrame {
   /** Sword: attack (draws it first if needed) and draw / sheathe. */
   attackPressed: boolean;
   swordPressed: boolean;
-  /** Evolve: Surge (Timeslip). Ignored in Pure. */
+  /** Evolve: Surge (Timeslip). Ignored by the base simulation. */
   surgePressed: boolean;
 }
 

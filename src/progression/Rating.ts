@@ -1,8 +1,8 @@
 /**
- * Performance rating. Pure: the same run always earns the same grade.
+ * Performance rating. Deterministic: the same run always earns the same grade.
  *
  * A run is scored on five parts, each 0..1, and weighted into a 0..1000 score:
- *   Pace    how close the time is to the course's platinum time (Pure) / gold (Evolve, whose upgrades help)
+ *   Pace    how close the time is to the course's gold time (the run's upgrades help, so not platinum)
  *   Blade   sword points against what the course's cuttable objects could give you
  *   Flow    average speed and wall-run chaining: did you keep momentum?
  *   Clean   deaths (each costs a lot, the first the most)
@@ -50,10 +50,9 @@ export function rate(
   meta: LevelMeta,
   data: LevelData,
   extras: { done: number; total: number },
-  evolve = false,
 ): Rating {
   const time = stats.ticks / 120;
-  const target = evolve ? meta.medals.gold : meta.medals.platinum;
+  const target = meta.medals.gold;
   const slow = meta.medals.bronze;
   const pace = clamp01((slow - time) / Math.max(1, slow - target));
   const pot = bladePotential(data);

@@ -481,15 +481,7 @@ export function Hud({ frozen }: { frozen?: boolean }) {
 
       <div className="hud-tc">
         <div className={'timer mono-num' + (hud.started ? '' : ' idle')}>{formatTime(hud.time)}</div>
-        {hud.evo ? (
-          rec?.evolveBest ? (
-            <div className="pb mono-num">EVOLVE PB {formatTime(rec.evolveBest)}</div>
-          ) : (
-            <div className="pb mono-num">EVOLVE</div>
-          )
-        ) : rec?.best ? (
-          <div className="pb mono-num">PB {formatTime(rec.best)}</div>
-        ) : null}
+        {rec?.best ? <div className="pb mono-num">PB {formatTime(rec.best)}</div> : null}
       </div>
 
       <div className="hud-tr">

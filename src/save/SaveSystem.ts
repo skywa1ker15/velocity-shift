@@ -8,7 +8,7 @@
 import { defaultBindings, sanitizeBindings, type Bindings } from '../input/bindings';
 import { defaultSettings, sanitizeSettings, type Settings } from '../settings/settings';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 const KEY = 'velocity-shift.save';
 const BACKUP_KEY = 'velocity-shift.save.corrupt';
 
@@ -21,9 +21,7 @@ export interface LevelRecord {
   completions: number;
   /** Course layout version this record was set on (see LevelMeta.layout). */
   layout: number;
-  /** Evolve: best time with upgrades (kept apart from the Pure best, medals and ghost). */
-  evolveBest: number | null;
-  /** Best performance score (0..1000, Pure runs) and longest blade combo; see progression/Rating. */
+  /** Best performance score (0..1000) and longest blade combo; see progression/Rating. */
   bestScore: number;
   bestCombo: number;
 }
@@ -66,7 +64,6 @@ export const emptyRecord = (layout = 1): LevelRecord => ({
   objectives: [],
   completions: 0,
   layout,
-  evolveBest: null,
   bestScore: 0,
   bestCombo: 0,
 });
@@ -74,7 +71,7 @@ export const emptyRecord = (layout = 1): LevelRecord => ({
 /**
  * A course was rebuilt: records set on an older layout lose their best time, splits and medal
  * (they were set on a different course). Collectibles, objectives and completions are kept, as
- * are achievements. Returns the ids that were reset. Pure: the caller saves and clears ghosts.
+ * are achievements. Returns the ids that were reset. The caller saves and clears ghosts.
  */
 export function applyLayouts(data: SaveData, layouts: Record<string, number>): string[] {
   const reset: string[] = [];
@@ -86,7 +83,6 @@ export function applyLayouts(data: SaveData, layouts: Record<string, number>): s
       r.best = null;
       r.splits = [];
       r.medal = 0;
-      r.evolveBest = null;
       r.bestScore = 0;
       r.bestCombo = 0;
     }
@@ -129,7 +125,36 @@ export function migrate(raw: any): any {
     d.equipped = { ...d.equipped, hud: d.equipped?.hud ?? 'ion' };
     d.version = 2;
   }
+  if (d.version === 2) {
+    // v2 → v3: there is one mode (Evolve), so one best time per course. A course's old Evolve best
+    // becomes its best when it was faster; the old best's splits then no longer belong to it.
+    for (const r of Object.values<any>(d.levels ?? {})) {
+      if (!r || typeof r !== 'object') continue;
+      const e = r.evolveBest;
+      if (typeof e === 'number' && e > 0 && (typeof r.best !== 'number' || r.best <= 0 || e < r.best)) {
+        r.best = e;
+        r.splits = [];
+      }
+      delete r.evolveBest;
+    }
+    d.version = 3;
+  }
   return d;
+}
+
+/**
+ * Courses whose best time a v2 → v3 load replaces with the old Evolve best: their stored ghost was
+ * the old best's run, so the caller removes it. Pure: reads the raw save, changes nothing.
+ */
+export function bestsMergedOnLoad(raw: any): string[] {
+  if (!raw || typeof raw !== 'object' || (typeof raw.version === 'number' && raw.version >= 3)) return [];
+  const out: string[] = [];
+  for (const [id, r] of Object.entries<any>(raw.levels ?? {})) {
+    const e = r?.evolveBest;
+    if (typeof e === 'number' && e > 0 && (typeof r.best !== 'number' || r.best <= 0 || e < r.best))
+      out.push(id);
+  }
+  return out;
 }
 
 const strArr = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
@@ -153,7 +178,6 @@ export function sanitizeSave(raw: unknown): SaveData {
         objectives: strArr(r.objectives),
         completions: Math.max(0, Math.floor(numOr(r.completions, 0))),
         layout: Math.max(1, Math.floor(numOr(r.layout, 1))),
-        evolveBest: typeof r.evolveBest === 'number' && r.evolveBest > 0 ? r.evolveBest : null,
         bestScore: Math.min(1000, Math.max(0, Math.floor(numOr(r.bestScore, 0)))),
         bestCombo: Math.max(0, Math.floor(numOr(r.bestCombo, 0))),
       };
@@ -175,6 +199,8 @@ export class SaveSystem {
   data: SaveData;
   /** False when the browser refuses storage (private mode); the game then runs without saving. */
   available = true;
+  /** Courses whose best time this load took from the old Evolve best (their ghosts are stale). */
+  mergedBests: string[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -199,7 +225,9 @@ export class SaveSystem {
     }
     if (!text) return defaultSave();
     try {
-      return sanitizeSave(JSON.parse(text));
+      const raw = JSON.parse(text);
+      this.mergedBests = bestsMergedOnLoad(raw);
+      return sanitizeSave(raw);
     } catch {
       try {
         localStorage.setItem(BACKUP_KEY, text); // keep the broken blob for recovery

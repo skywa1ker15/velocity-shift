@@ -441,37 +441,13 @@
   }
 }
 
-/* Evolve runs: what the run became, in place of the medal ladder */
-.res-medal.evolve .badge.evo {
-  display: flex;
-  align-items: center;
-  gap: 0.8em;
-}
-.evo-stage {
-  display: grid;
-  place-items: center;
-  width: 2.4em;
-  height: 2.4em;
-  font-style: normal;
-  font-weight: 800;
-  font-family: var(--display);
-  color: #0a0c14;
-  background: #7ff3ff;
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-}
-.evo-stage.s3,
-.evo-stage.s4 {
-  background: #ff5cf0;
-}
-.res-medal.evolve .quiet {
-  display: block;
-  font-size: 0.8em;
+/* what the run became (stage, abilities, synergies), under the objectives */
+.evo-build h3 .quiet {
   opacity: 0.7;
-  margin-top: 2px;
 }
 .evo-sum {
   list-style: none;
-  margin: 0.8em 0 0;
+  margin: 0.2em 0 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

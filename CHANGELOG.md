@@ -1,5 +1,13 @@
 # Changelog
 
+## One mode: Evolve
+
+- **Pure mode is gone.** The mode picker on the ready card, the Game mode setting and every Pure label are removed. Every course, restart, checkpoint and replay runs Evolve.
+- **Every run counts.** Personal bests, medals, splits, the ghost and the rating now come from your runs (they used to come from Pure runs only). The results screen shows one best and the medal ladder, and the run's build (stage, abilities, synergies) moves under the objectives. The rating's pace target is the gold time.
+- **Saves carry over (save version 3).** A course's old Evolve best becomes its best when it was faster (its stale splits and ghost are dropped); a stale "Pure" choice in old settings is ignored. Medals already earned are kept.
+- The achievement "Pure Momentum" is now called "Light Touch" (same condition: finish using 3 dashes or fewer).
+- Unchanged: Evolve's mechanics, balance, power-ups, effects and courses. The base simulation without the Evolve layer stays for the test bot's reference runs, which set the medal times.
+
 ## Art pass 6: three tones, impact and framing
 
 Guided by a set of reference images (cel-shaded effect sheets, comic and pop-art panels, limited-palette posters). The existing universes, skies, palettes and world shader are unchanged.

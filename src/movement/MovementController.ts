@@ -28,11 +28,11 @@ const _l = v3();
 export class MovementController {
   /**
    * Tuning for this player. Normally the shared config itself (so the dev panel edits it live and
-   * Pure runs stay exact to the tick); Evolve gives the player its own layer over it
+   * the base simulation stays exact to the tick); Evolve gives the player its own layer over it
    * (`Object.create(movementConfig)`) and writes upgrades into that layer.
    */
   cfg: MovementConfig = movementConfig;
-  /** Evolve: air jumps on top of the double jump (Spring's triple jump). 0 in Pure. */
+  /** Evolve: air jumps on top of the double jump (Spring's triple jump). 0 without upgrades. */
   extraAirJumps = 0;
   private airJumpsLeft = 0;
   readonly pos = v3();

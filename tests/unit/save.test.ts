@@ -14,26 +14,41 @@ import {
   migrate,
   sanitizeSave,
   SAVE_VERSION,
+  bestsMergedOnLoad,
 } from '../../src/save/SaveSystem';
 import { defaultSettings, motionProfile, sanitizeSettings } from '../../src/settings/settings';
 
-describe('Evolve / Pure', () => {
-  test('Evolve is the default mode; a broken value falls back to it', () => {
-    expect(defaultSettings.gameMode).toBe('evolve');
-    expect(sanitizeSettings({ gameMode: 'pure' }).gameMode).toBe('pure');
-    expect(sanitizeSettings({ gameMode: 'cheat' }).gameMode).toBe('evolve');
+describe('one mode', () => {
+  test('there is no game-mode setting; an old save that chose Pure loads as a normal save', () => {
+    expect('gameMode' in defaultSettings).toBe(false);
+    expect('gameMode' in sanitizeSettings({ gameMode: 'pure' })).toBe(false);
+    const s = sanitizeSave({ version: 2, settings: { gameMode: 'pure', fov: 100 } });
+    expect(s.settings.fov).toBe(100);
+    expect('gameMode' in s.settings).toBe(false);
   });
-  test('Evolve bests load, repair and reset with the course layout', () => {
-    const s = sanitizeSave({
-      version: SAVE_VERSION,
-      levels: { awakening: { best: 50, evolveBest: 30 }, x: { evolveBest: -4 } },
-    });
-    expect(s.levels.awakening.evolveBest).toBe(30);
-    expect(s.levels.x.evolveBest).toBeNull();
-    s.levels.awakening.layout = 1;
-    applyLayouts(s, { awakening: 2 });
-    expect(s.levels.awakening.evolveBest).toBeNull();
-    expect(emptyRecord().evolveBest).toBeNull();
+  test('v2 → v3: a faster old Evolve best becomes the best (its stale splits go); a slower one is dropped', () => {
+    const raw = {
+      version: 2,
+      levels: {
+        awakening: { best: 50, splits: [0, 25], evolveBest: 30, medal: 2 },
+        verticality: { best: 40, splits: [0, 20], evolveBest: 45 },
+        momentum: { best: null, evolveBest: 70 },
+        x: { evolveBest: -4 },
+      },
+    };
+    expect(bestsMergedOnLoad(raw).sort()).toEqual(['awakening', 'momentum']);
+    const s = sanitizeSave(raw);
+    expect(s.version).toBe(3);
+    expect(s.levels.awakening.best).toBe(30);
+    expect(s.levels.awakening.splits).toEqual([]);
+    expect(s.levels.awakening.medal).toBe(2);
+    expect(s.levels.verticality.best).toBe(40);
+    expect(s.levels.verticality.splits).toEqual([0, 20]);
+    expect(s.levels.momentum.best).toBe(70);
+    expect(s.levels.x.best).toBeNull();
+    for (const r of Object.values(s.levels)) expect('evolveBest' in r).toBe(false);
+    expect('evolveBest' in emptyRecord()).toBe(false);
+    expect(bestsMergedOnLoad({ ...raw, version: 3 })).toEqual([]);
   });
 });
 
@@ -190,7 +205,6 @@ describe('save data', () => {
       objectives: [],
       completions: 0,
       layout: 1,
-      evolveBest: null,
       bestScore: 0,
       bestCombo: 0,
     });

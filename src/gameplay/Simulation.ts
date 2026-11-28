@@ -122,7 +122,7 @@ export interface SimEvents {
 const RESPAWN_TICKS = 30; // 0.25 s
 
 export interface SimOptions {
-  /** Evolve mode: collectibles and upgrades (absent = Pure, the original game exactly). */
+  /** Evolve: collectibles and upgrades. The game always passes it; absent = the base simulation (reference runs and tests). */
   evolve?: { seed: number; slots: readonly Slot[] };
 }
 
@@ -151,7 +151,7 @@ export class Simulation {
   readonly broken: boolean[] = [];
   private targets: (SwordTarget | null)[] = [];
   private targetsLive: SwordTarget[] = [];
-  /** Evolve mode state (null in Pure). */
+  /** Evolve state (null in the base simulation used for reference runs). */
   readonly evo: Evolution | null = null;
   /** World clock step this tick (SIM_DT, or less while Timeslip / Reflex slow the world). */
   dt = SIM_DT;

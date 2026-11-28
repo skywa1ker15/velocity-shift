@@ -242,7 +242,7 @@ export class Sword {
   combo = 0;
   /** Index of the attack in this session (lets the renderer spot a new swing). */
   serial = 0;
-  /** Evolve modifiers (Edge, Reach, Severance, Mirror Edge). 1 and 0 in Pure. */
+  /** Evolve modifiers (Edge, Reach, Severance, Mirror Edge). 1 and 0 without upgrades. */
   attackSpeed = 1;
   reachAdd = 0;
   private buffered = false;

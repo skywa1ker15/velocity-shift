@@ -1,6 +1,6 @@
 /**
  * Sprint and stamina (Phase 3). Full pace (11 m/s) is the normal run and is unchanged; the sprint
- * key adds a burst on top that draws stamina. Pure and Evolve both have it; no gap needs it.
+ * key adds a burst on top that draws stamina. the base simulation and Evolve both have it; no gap needs it.
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { Evolution } from '../../src/evolution/Evolution';

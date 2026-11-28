@@ -237,7 +237,7 @@ export const achievements: AchievementDef[] = [
   },
   {
     id: 'frugal',
-    name: 'Pure Momentum',
+    name: 'Light Touch',
     desc: 'Finish a course using 3 dashes or fewer.',
     test: (c) => !!c.stats && !!c.meta && !c.meta.training && c.stats.finished && c.stats.dashes <= 3,
   },
@@ -468,10 +468,9 @@ export interface ResultsData {
   newAchievements: AchievementDef[];
   newCosmetics: CosmeticDef[];
   nextLevelId: string | null;
-  /** Which mode the run was played in; Evolve runs carry their upgrade summary. */
-  mode: 'pure' | 'evolve';
-  evolve?: EvolveSummary;
-  /** Performance rating for this run, the best score before it, and whether it is a new best (Pure only). */
+  /** What the run became (upgrades, stage, pickups). */
+  evolve: EvolveSummary;
+  /** Performance rating for this run, the best score before it, and whether it is a new best. */
   rating: Rating;
   previousScore: number;
   isBestScore: boolean;
@@ -479,8 +478,6 @@ export interface ResultsData {
 
 /** What an Evolve run became (results screen). */
 export interface EvolveSummary {
-  previousBest: number | null;
-  isRecord: boolean;
   pickups: number;
   byKind: Partial<Record<string, number>>;
   peakTier: number;
@@ -539,34 +536,26 @@ export function finishRun(
   meta: LevelMeta,
   data: LevelData,
   stats: RunStats,
-  evolve?: Omit<EvolveSummary, 'previousBest' | 'isRecord'>,
+  evolve: EvolveSummary,
 ): ResultsData {
   const save = saveSys.data;
   const rec = saveSys.record(meta.id);
   const time = stats.ticks / 120;
-  const pure = !evolve;
   const unlockedBefore = new Set(
     cosmetics.filter((c) => c.unlocked(save)).map((c) => c.category + ':' + c.id),
   );
 
-  // medals, the personal best, splits and the ghost come from Pure runs only
+  // the personal best, medals, splits and the ghost come from every run
   const previousBest = rec.best;
   const previousMedal = rec.medal;
   const bestSplits = rec.splits.slice();
-  const isRecord = pure && (previousBest === null || time < previousBest);
-  const medal = pure ? medalFor(time, meta.medals) : 0;
+  const isRecord = previousBest === null || time < previousBest;
+  const medal = medalFor(time, meta.medals);
   if (isRecord) {
     rec.best = time;
     rec.splits = stats.splits.slice();
   }
   rec.medal = Math.max(rec.medal, medal);
-  let evo: EvolveSummary | undefined;
-  if (evolve) {
-    const prev = rec.evolveBest;
-    const rec2 = prev === null || time < prev;
-    if (rec2) rec.evolveBest = time;
-    evo = { ...evolve, previousBest: prev, isRecord: rec2 };
-  }
   rec.completions++;
   for (const id of stats.collected) if (!rec.collectibles.includes(id)) rec.collectibles.push(id);
 
@@ -578,20 +567,17 @@ export function finishRun(
   });
 
   const done = objectives.filter((o) => o.ever).length;
-  const rating = rate(
-    stats,
-    meta,
-    data,
-    { done: done + rec.collectibles.length, total: objectives.length + data.collectibles.length },
-    !pure,
-  );
+  const rating = rate(stats, meta, data, {
+    done: done + rec.collectibles.length,
+    total: objectives.length + data.collectibles.length,
+  });
   const previousScore = rec.bestScore;
-  const isBestScore = pure && rating.score > previousScore;
+  const isBestScore = rating.score > previousScore;
   if (isBestScore) rec.bestScore = rating.score;
-  if (pure) rec.bestCombo = Math.max(rec.bestCombo, stats.bestCombo);
+  rec.bestCombo = Math.max(rec.bestCombo, stats.bestCombo);
 
   addTotals(save, stats);
-  const newAchievements = checkAchievements(save, stats, meta, data, medal, pure ? rating : null);
+  const newAchievements = checkAchievements(save, stats, meta, data, medal, rating);
   const newCosmetics = cosmetics.filter(
     (c) => c.unlocked(save) && !unlockedBefore.has(c.category + ':' + c.id),
   );
@@ -615,8 +601,7 @@ export function finishRun(
     newAchievements,
     newCosmetics,
     nextLevelId: next ? next.meta.id : null,
-    mode: pure ? 'pure' : 'evolve',
-    evolve: evo,
+    evolve,
     rating,
     previousScore,
     isBestScore,

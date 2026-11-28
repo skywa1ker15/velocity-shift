@@ -24,12 +24,14 @@ test.afterEach(() => {
   expect(errors, 'console errors:\n' + errors.join('\n')).toEqual([]);
 });
 
-async function boot(page: Page, mode: 'pure' | 'evolve' = 'pure') {
+async function boot(page: Page) {
   await page.goto('/');
   await page.waitForSelector('.title', { timeout: 90_000 });
-  // keep software rendering quick; the course tests below were written for Pure (the original
-  // game), the Evolve tests at the end ask for Evolve
-  await page.evaluate((m) => (window as any).__vs.updateSettings({ preset: 'low', gameMode: m }), mode);
+  // keep software rendering quick; a fixed Evolve seed keeps collectible layouts the same run to run
+  await page.evaluate(() => {
+    (window as any).__vs.evoSeed = 1;
+    (window as any).__vs.updateSettings({ preset: 'low' });
+  });
   await page.click('.title');
   await page.waitForSelector('.menu');
 }
@@ -590,7 +592,7 @@ test('Evolve (real keyboard): in the Training gym, running catches Glints, C und
   page,
 }) => {
   test.setTimeout(240_000);
-  await boot(page, 'evolve');
+  await boot(page);
   await evolveTraining(page, 362);
   expect(await page.evaluate(() => (window as any).__vs.sim.evo !== null)).toBe(true);
   // a person presses each key a little before the obstacle; the page tells us when we get there
@@ -624,7 +626,7 @@ test('Evolve (real keyboard): V triggers Surge, which spends Flux and slows the 
   page,
 }) => {
   test.setTimeout(240_000);
-  await boot(page, 'evolve');
+  await boot(page);
   await evolveTraining(page, 546);
   // setup through the debug handle: the Timeslip ability and enough Flux to spend
   await page.evaluate(() => {
@@ -653,37 +655,47 @@ test('Evolve (real keyboard): V triggers Surge, which spends Flux and slows the 
   await expect(row).toHaveCount(0, { timeout: 3000 });
 });
 
-test('the ready card switches between Evolve and Pure: a Pure run has no collectibles and no Evolve HUD', async ({
+test('one mode: every course starts in Evolve straight from its ready card, with no mode to pick anywhere', async ({
   page,
 }) => {
   test.setTimeout(240_000);
-  await boot(page, 'evolve');
+  await boot(page);
   await page.evaluate(() => (window as any).__vs.updateSettings({ unlockAll: true, tutorials: false }));
-  await page.evaluate(() => (window as any).__vs.loadLevel('awakening'));
-  await page.waitForSelector('.ready-card', { timeout: 90_000 });
-  await expect(page.locator('.mode-pick .mode.on')).toContainText('Evolve');
-  expect(await page.evaluate(() => (window as any).__vs.sim.evo.items.length)).toBeGreaterThan(10);
-  await page.click('.mode-pick >> text=Pure');
-  await page.waitForFunction(
-    () => (window as any).__vs.mode === 'ready' && (window as any).__vs.sim?.evo === null,
-    null,
-    {
-      timeout: 90_000,
-    },
-  );
-  await expect(page.locator('.mode-pick .mode.on')).toContainText('Pure');
-  expect(await page.evaluate(() => (window as any).__vs.settings.gameMode)).toBe('pure');
-  await page.click('.ready-card .primary');
-  await page.waitForSelector('.hud');
-  await expect(page.locator('.evo-meters')).toHaveCount(0);
-  await expect(page.locator('.evo-rail')).toHaveCount(0);
+  // no game-mode setting in the settings screen
+  await page.click('nav >> text=Settings');
+  for (const tab of ['Graphics', 'Display', 'Controls', 'Comfort', 'Audio', 'Gameplay', 'Data']) {
+    await page.click(`.tabs >> text=${tab}`);
+    await expect(page.locator('.set-row', { hasText: /game mode/i })).toHaveCount(0);
+  }
+  await page.keyboard.press('Escape');
+  for (const id of ['training', 'awakening', 'shiftpoint']) {
+    await page.evaluate((l) => (window as any).__vs.loadLevel(l), id);
+    await page.waitForSelector('.ready-card', { timeout: 90_000 });
+    await expect(page.locator('.mode-pick')).toHaveCount(0);
+    await expect(page.locator('.ready-card')).not.toContainText(/\bpure\b/i);
+    expect(await page.evaluate(() => (window as any).__vs.sim.evo !== null)).toBe(true);
+    expect(await page.evaluate(() => (window as any).__vs.sim.evo.items.length)).toBeGreaterThan(2);
+    await page.click('.ready-card .primary');
+    await page.waitForSelector('.hud');
+    await expect(page.locator('.evo-meters')).toHaveCount(1);
+    // restarting stays in Evolve
+    await page.keyboard.press('KeyP');
+    await page.click('text=Restart Level');
+    await page.waitForSelector('.pause', { state: 'detached' });
+    expect(await page.evaluate(() => (window as any).__vs.sim.evo !== null)).toBe(true);
+    await page.keyboard.press('KeyP');
+    await page.click('text=Return to Main Menu');
+    await page.click('text=Yes, leave');
+    await expect(page.locator('.menu')).toBeVisible();
+  }
+  expect(await page.evaluate(() => 'gameMode' in (window as any).__vs.settings)).toBe(false);
 });
 
 test('Evolve (real keyboard): slashing on the run through the slashable world builds a Kinetic Chain, clears a Spindle gate and never slows the runner', async ({
   page,
 }) => {
   test.setTimeout(240_000);
-  await boot(page, 'evolve');
+  await boot(page);
   await evolveTraining(page, 660);
   const kinds = await page.evaluate(() =>
     (window as any).__vs.sim.data.breakables.map((b: { kind: string }) => b.kind),
@@ -774,7 +786,7 @@ test("Phase 5: holding W through Momentum's first turn (real keyboard, real-time
 test('Phase 5 (Evolve): a power-up pickup starts a timed effect in the panel, and it stacks with a second one', async ({
   page,
 }) => {
-  await boot(page, 'evolve');
+  await boot(page);
   await page.evaluate(() => (window as any).__vs.updateSettings({ unlockAll: true, tutorials: false }));
   await startLevel(page, 'awakening');
   const n = await page.evaluate(() => (window as any).__vs.sim.evo.powerItems.length);

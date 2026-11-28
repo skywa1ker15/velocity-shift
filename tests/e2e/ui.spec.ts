@@ -561,7 +561,7 @@ test('destruction has impact, and never fills the view: a breached wall throws a
 test('HUD: a power-up call-out and a checkpoint split on screen together do not overlap', async ({
   page,
 }) => {
-  await boot(page, { gameMode: 'evolve' });
+  await boot(page);
   await page.evaluate(() => (window as any).__vs.updateSettings({ unlockAll: true, tutorials: false }));
   // hold the universe still: a shift announces itself in the same call-out line
   await page.evaluate(() => {

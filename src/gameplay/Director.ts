@@ -17,7 +17,7 @@
  *  - dying in an encounter lowers its tier on the next attempt (down to 0);
  *  - everything is a pure function of simulation state: same inputs, same course.
  *
- * Both modes run it. In Pure there are no upgrades, so it follows the course and your consistency.
+ * Without upgrades (the reference bot's base runs) it follows the course and your consistency alone.
  */
 import type { DifficultyDim, EncounterDef } from '../levels/types';
 import type { Simulation } from './Simulation';

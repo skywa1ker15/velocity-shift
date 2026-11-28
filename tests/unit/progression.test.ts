@@ -29,7 +29,6 @@ const fakeSaveSystem = (data: SaveData) =>
         objectives: [],
         completions: 0,
         layout: 1,
-        evolveBest: null,
         bestScore: 0,
         bestCombo: 0,
       }),
@@ -53,6 +52,7 @@ const data = (): LevelData => ({
   finish: { p: [0, 0, 0], s: [1, 1, 1] },
   bot: [],
 });
+const EVO = { pickups: 9, byKind: { glint: 7 }, peakTier: 3, stage: 2, abilities: [], synergies: [] };
 const run = (seconds: number, over: Partial<ReturnType<typeof newStats>> = {}) => ({
   ...newStats(),
   started: true,
@@ -86,6 +86,7 @@ describe('finishing a run', () => {
       awakening,
       data(),
       run(50, { splits: [0, 10, 20], collected: ['a1'] }),
+      EVO,
     );
     expect(r.isRecord).toBe(true);
     expect(r.previousBest).toBeNull();
@@ -98,32 +99,28 @@ describe('finishing a run', () => {
     expect(r.nextLevelId).toBe('verticality');
   });
 
-  test('an Evolve run never sets the medal, the Pure best or splits, and keeps its own best', () => {
+  test('every run counts: a faster run sets the best, the splits and the medal, and carries its build', () => {
     const save = defaultSave();
     const sys = fakeSaveSystem(save);
-    finishRun(sys, awakening, data(), run(60, { splits: [0, 30] }));
-    const evo = { pickups: 9, byKind: { glint: 7 }, peakTier: 3, stage: 2, abilities: [], synergies: [] };
-    const r = finishRun(sys, awakening, data(), run(20, { splits: [0, 5] }), evo);
-    expect(r.mode).toBe('evolve');
-    expect(r.medal).toBe(0);
-    expect(r.isRecord).toBe(false);
-    expect(save.levels.awakening.best).toBe(60);
-    expect(save.levels.awakening.splits).toEqual([0, 30]);
-    expect(save.levels.awakening.medal).toBe(medalFor(60, awakening.medals));
-    expect(save.levels.awakening.evolveBest).toBe(20);
-    expect(r.evolve?.isRecord).toBe(true);
-    const r2 = finishRun(sys, awakening, data(), run(25), evo);
-    expect(r2.evolve?.isRecord).toBe(false);
-    expect(r2.evolve?.previousBest).toBe(20);
-    expect(save.levels.awakening.completions).toBe(3); // Evolve clears still unlock the next course
+    finishRun(sys, awakening, data(), run(60, { splits: [0, 30] }), EVO);
+    const r = finishRun(sys, awakening, data(), run(20, { splits: [0, 5] }), EVO);
+    expect(r.isRecord).toBe(true);
+    expect(r.previousBest).toBe(60);
+    expect(save.levels.awakening.best).toBe(20);
+    expect(save.levels.awakening.splits).toEqual([0, 5]);
+    expect(save.levels.awakening.medal).toBe(medalFor(20, awakening.medals));
+    expect(r.evolve.stage).toBe(2);
+    expect(r.evolve.pickups).toBe(9);
+    expect('mode' in r).toBe(false);
+    expect(save.levels.awakening.completions).toBe(2);
   });
 
   test('a slower run never overwrites the record or lowers the medal', () => {
     const save = defaultSave();
     const sys = fakeSaveSystem(save);
-    finishRun(sys, awakening, data(), run(40));
+    finishRun(sys, awakening, data(), run(40), EVO);
     const medal = save.levels.awakening.medal;
-    const r = finishRun(sys, awakening, data(), run(70));
+    const r = finishRun(sys, awakening, data(), run(70), EVO);
     expect(r.isRecord).toBe(false);
     expect(save.levels.awakening.best).toBe(40);
     expect(save.levels.awakening.medal).toBe(medal);
@@ -133,10 +130,10 @@ describe('finishing a run', () => {
   test('objectives are remembered once earned', () => {
     const save = defaultSave();
     const sys = fakeSaveSystem(save);
-    const r1 = finishRun(sys, awakening, data(), run(60, { deaths: 0, shortcuts: ['aw-hidden'] }));
+    const r1 = finishRun(sys, awakening, data(), run(60, { deaths: 0, shortcuts: ['aw-hidden'] }), EVO);
     expect(r1.objectives.find((o) => o.label.includes('without dying'))?.newly).toBe(true);
     expect(save.levels.awakening.objectives).toEqual(expect.arrayContaining(['aw-clean', 'aw-hidden']));
-    const r2 = finishRun(sys, awakening, data(), run(60, { deaths: 4 }));
+    const r2 = finishRun(sys, awakening, data(), run(60, { deaths: 4 }), EVO);
     const o = r2.objectives.find((x) => x.label.includes('without dying'))!;
     expect(o.done).toBe(false);
     expect(o.ever).toBe(true);
@@ -149,6 +146,7 @@ describe('finishing a run', () => {
       awakening,
       data(),
       run(60, { distance: 400, deaths: 2, topSpeed: 27, longestWallChain: 3 }),
+      EVO,
     );
     expect(save.totals.runs).toBe(1);
     expect(save.totals.distance).toBe(400);
@@ -227,7 +225,6 @@ describe('level unlocks', () => {
       objectives: [],
       completions: 1,
       layout: 1,
-      evolveBest: null,
       bestScore: 0,
       bestCombo: 0,
     };
@@ -247,7 +244,6 @@ describe('course achievements (Phase F)', () => {
     objectives: [],
     completions: 1,
     layout: 1,
-    evolveBest: null,
     bestScore: 0,
     bestCombo: 0,
   });
