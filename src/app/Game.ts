@@ -41,7 +41,7 @@ import {
   type CosmeticCategory,
 } from '../progression/Progression';
 import { LevelView } from '../render/LevelView';
-import { AutoQuality, guessTier, type TierName } from '../render/quality';
+import { AutoQuality, guessTier, tiers, type TierName } from '../render/quality';
 import { Renderer } from '../render/Renderer';
 import { GhostPlayer, GhostRecorder } from '../replay/Ghost';
 import { breakableCentre } from '../gameplay/breakables';
@@ -983,6 +983,7 @@ export class Game {
       this.beginMultiverse(id, data.checkpoints.length - 1);
       const owned = new Set(this.save.record(id).collectibles);
       this.view = new LevelView(data, this.env, this.sim, owned);
+      this.view.setDetailRange(tiers[this.renderer.tierName].detailRange);
       this.breaks = new BreakableView(data.breakables, this.env.palette, this.sim);
       this.breaks.onCrumble = (at) => this.puffs(at, 5, 1.2, 0.45);
       this.renderer.scene.add(this.view.group, this.breaks.group);

@@ -22,6 +22,9 @@ import {
 import type { Simulation } from '../gameplay/Simulation';
 import type { DecorDef, LevelData, MatId } from '../levels/types';
 import { GeoBuilder, type Fx } from './geometry';
+import { dressLevel, isSlab, type DressPaints, type DressResult } from '../geometry/dress';
+import { buildSlab } from '../geometry/platform';
+import { Kit, type Paint } from '../geometry/kit';
 import { createWorldMaterial } from './WorldMaterial';
 import { ROLE, RoleColor } from '../multiverse/uniforms';
 
@@ -53,6 +56,9 @@ interface DebrisPool {
   alive: number;
 }
 const DEBRIS_PER_SHAPE = 96;
+/** Detail chunks: architecture detail is batched per square of this size and hidden beyond LOD_FAR. */
+const CHUNK = 160;
+const LOD_FAR = 260;
 
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -74,6 +80,11 @@ export class LevelView {
   private gemMat: THREE.MeshBasicMaterial;
   private inkMat = new THREE.MeshBasicMaterial({ color: 0x0b0d14, side: THREE.BackSide, fog: false });
   private gemMatDim: THREE.MeshBasicMaterial;
+  /** What the architecture pass generated (debug overlay, tests). */
+  dress: DressResult | null = null;
+  /** Detail chunks (THREE.LOD): near the camera only. */
+  readonly lods: THREE.LOD[] = [];
+  private shades = new Map<string, RoleColor>();
 
   constructor(
     private data: LevelData,
@@ -106,8 +117,7 @@ export class LevelView {
     });
     this.disposables.push(this.gemMat, this.gemMatDim, this.inkMat);
 
-    this.buildStatic();
-    this.buildDecor();
+    this.buildWorld();
     if (sim) this.buildEntities(sim);
     this.buildCollectibles(owned);
   }
@@ -120,9 +130,96 @@ export class LevelView {
     ];
   }
 
-  private buildStatic() {
-    const b = new GeoBuilder();
-    for (const s of this.data.solids) {
+  /** Paints the architecture pass uses: the same colours and shader flags as the plain boxes. */
+  private dressPaints(): DressPaints {
+    const p = this.palette;
+    const decor = (mat: MatId, glow?: number): Paint => ({
+      color: mat === 'base' ? this.structure : p[mat],
+      fx: this.fxOf(mat, false, glow),
+    });
+    const shade = (pt: Paint, k: number): Paint => {
+      const key = pt.color.getHexString() + (pt.color as RoleColor).role + ':' + k;
+      let c = this.shades.get(key);
+      if (!c) {
+        c = new RoleColor()
+          .copy(pt.color)
+          .multiplyScalar(k)
+          .withRole((pt.color as RoleColor).role ?? 0);
+        this.shades.set(key, c);
+      }
+      return { color: c, fx: pt.fx };
+    };
+    return {
+      surface: (mat, wallrun, glow) => ({ color: p[mat], fx: this.fxOf(mat, wallrun, glow) }),
+      decor,
+      shade,
+      arch: (mat) => {
+        const body = decor(mat);
+        return {
+          body,
+          trim: mat === 'dark' ? decor('alt') : decor('dark'),
+          deep: shade(decor('dark'), mat === 'dark' ? 0.55 : 0.8),
+          glass: { color: p.glass, fx: [0, 0.12, 0] },
+          light: { color: p.accent, fx: [0, 0.9, 0] },
+        };
+      },
+    };
+  }
+
+  /**
+   * Static world: collider envelopes (shadow-casting), decoration and generated architecture
+   * (receive only), and per-chunk detail behind LOD. Draw calls: 2 + visible detail chunks.
+   */
+  private buildWorld() {
+    const solidB = new GeoBuilder();
+    const decorB = new GeoBuilder();
+    const chunks = new Map<string, { mass: GeoBuilder; detail: GeoBuilder }>();
+    const chunk = (x: number, z: number) => {
+      const k = Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK);
+      let c = chunks.get(k);
+      if (!c) chunks.set(k, (c = { mass: new GeoBuilder(), detail: new GeoBuilder() }));
+      return c;
+    };
+    this.dress = dressLevel(this.data, this.dressPaints(), {
+      solid: solidB,
+      decor: decorB,
+      mass: (x, z) => chunk(x, z).mass,
+      detail: (x, z) => chunk(x, z).detail,
+    });
+    this.buildStatic(solidB, this.dress.solids);
+    this.buildDecor(decorB, this.dress.decor);
+    // architecture: one culled mesh per chunk for the silhouette, plus its detail behind a LOD
+    for (const c of chunks.values()) {
+      // each mesh is centred on its own bounds: tight culling, and LOD distances measured from
+      // where the detail actually is (not the ground under it)
+      const centred = (b: GeoBuilder) => {
+        const geo = b.build();
+        const at = geo.boundingSphere!.center.clone();
+        geo.translate(-at.x, -at.y, -at.z);
+        this.disposables.push(geo);
+        const mesh = new THREE.Mesh(geo, this.material);
+        mesh.receiveShadow = true;
+        return { mesh, at };
+      };
+      if (c.mass.vertexCount) {
+        const { mesh, at } = centred(c.mass);
+        mesh.position.copy(at);
+        this.group.add(mesh);
+      }
+      if (!c.detail.vertexCount) continue;
+      const { mesh, at } = centred(c.detail);
+      const lod = new THREE.LOD();
+      lod.position.copy(at);
+      lod.addLevel(mesh, 0);
+      lod.addLevel(new THREE.Object3D(), LOD_FAR);
+      this.group.add(lod);
+      this.lods.push(lod);
+    }
+  }
+
+  private buildStatic(b: GeoBuilder, done: Set<number>) {
+    this.data.solids.forEach((s, i) => {
+      if (done.has(i)) return;
       let q: THREE.Quaternion | null = null;
       if (s.q) q = _q.set(s.q[0], s.q[1], s.q[2], s.q[3]).clone();
       else if (s.r) q = new THREE.Quaternion().setFromEuler(_e.set(s.r[0], s.r[1], s.r[2], 'XYZ'));
@@ -137,7 +234,7 @@ export class LevelView {
         this.palette[s.mat],
         this.fxOf(s.mat, s.wallrun, s.glow),
       );
-    }
+    });
     if (!b.vertexCount) return;
     const geo = b.build();
     const mesh = new THREE.Mesh(geo, this.material);
@@ -163,9 +260,10 @@ export class LevelView {
     }
   }
 
-  private buildDecor() {
-    const b = new GeoBuilder();
-    for (const d of this.data.decor) {
+  private buildDecor(b: GeoBuilder, done: Set<number>) {
+    for (let i = 0; i < this.data.decor.length; i++) {
+      if (done.has(i)) continue;
+      const d = this.data.decor[i];
       const color = d.mat === 'base' ? this.structure : this.palette[d.mat];
       const fx = this.fxOf(d.mat, false, d.glow);
       const rot = d.r ? new THREE.Quaternion().setFromEuler(_e.set(d.r[0], d.r[1], d.r[2], 'XYZ')) : null;
@@ -211,6 +309,48 @@ export class LevelView {
     }
   }
 
+  /**
+   * A box for an entity: slab-shaped pieces get the same layered envelope as static floors
+   * (exactly the collider), everything else stays a plain box.
+   */
+  private entityBox(
+    b: GeoBuilder,
+    p: readonly number[],
+    sz: readonly number[],
+    q: THREE.Quaternion | null,
+    mat: MatId,
+    wallrun?: boolean,
+    glow?: number,
+  ) {
+    const fx = this.fxOf(mat, wallrun, glow);
+    const slab = isSlab({ p: [p[0], p[1], p[2]], s: [sz[0], sz[1], sz[2]], mat, wallrun, glow });
+    if (!slab) {
+      b.addBox(p[0], p[1], p[2], sz[0], sz[1], sz[2], q, this.palette[mat], fx);
+      return;
+    }
+    const kit = new Kit(b, b);
+    const top = new THREE.Vector3(0, sz[1] / 2, 0);
+    if (q) top.applyQuaternion(q);
+    const surface = { color: this.palette[mat], fx };
+    const groove = { color: this.groove(), fx: [0, 0, 0] as Fx };
+    kit.frame({ x: p[0] + top.x, y: p[1] + top.y, z: p[2] + top.z }, q, () =>
+      buildSlab(kit, { w: sz[0], h: sz[1], d: sz[2] }, surface, groove),
+    );
+  }
+  /** Draw distance for architecture detail (by graphics tier); silhouettes are always drawn. */
+  setDetailRange(m: number) {
+    for (const lod of this.lods) lod.levels[1].distance = m;
+  }
+  private groove(): THREE.Color {
+    let c = this.shades.get('groove');
+    if (!c)
+      this.shades.set(
+        'groove',
+        (c = new RoleColor().copy(this.palette.dark).multiplyScalar(0.8).withRole(ROLE.dark)),
+      );
+    return c;
+  }
+
   private entityMaterial(): { mat: THREE.MeshToonMaterial; warn: { value: number } } {
     const warn = { value: 0 };
     const mat = createWorldMaterial({ warn });
@@ -226,7 +366,7 @@ export class LevelView {
         const d = e.def;
         if (d.visible === false) continue;
         const m: MatId = d.lethal ? 'hazard' : (d.mat ?? 'alt');
-        b.addBox(0, 0, 0, d.s[0], d.s[1], d.s[2], null, this.palette[m], this.fxOf(m, d.wallrun));
+        this.entityBox(b, [0, 0, 0], d.s, null, m, d.wallrun);
         // glowing underside strip so moving terrain reads as "alive"
         if (!d.lethal && d.s[0] > 1 && d.s[2] > 1)
           b.addBox(
@@ -258,17 +398,7 @@ export class LevelView {
       } else if (e instanceof Collapse || e instanceof Blink) {
         const d = e.def;
         const m: MatId = d.mat ?? (e instanceof Blink ? 'glass' : 'base');
-        b.addBox(
-          0,
-          0,
-          0,
-          d.s[0],
-          d.s[1],
-          d.s[2],
-          null,
-          this.palette[m],
-          this.fxOf(m, false, e instanceof Blink ? 0.35 : undefined),
-        );
+        this.entityBox(b, [0, 0, 0], d.s, null, m, false, e instanceof Blink ? 0.35 : undefined);
       } else if (e instanceof Hazard) {
         if (e.def.visible === false) continue;
         const d = e.def;
@@ -317,17 +447,7 @@ export class LevelView {
           const pq = part.r
             ? new THREE.Quaternion().setFromEuler(_e.set(part.r[0], part.r[1], part.r[2]))
             : null;
-          b.addBox(
-            part.p[0],
-            part.p[1],
-            part.p[2],
-            part.s[0],
-            part.s[1],
-            part.s[2],
-            pq,
-            this.palette[m],
-            this.fxOf(m, part.wallrun),
-          );
+          this.entityBox(b, part.p, part.s, pq, m, part.wallrun);
           // a glowing seam along each floor so moving architecture reads as alive
           if (part.s[0] > 2 && part.s[2] > 2 && part.s[1] < 2)
             b.addBox(

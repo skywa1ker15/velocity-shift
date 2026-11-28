@@ -13,6 +13,8 @@ export interface Tier {
   smaa: 0 | 1 | 2;
   particles: number; // density multiplier
   speedLines: number; // instance count
+  /** How far generated architecture detail is drawn (metres; the silhouette always is). */
+  detailRange: number;
 }
 
 export const tiers: Record<TierName, Tier> = {
@@ -27,6 +29,7 @@ export const tiers: Record<TierName, Tier> = {
     smaa: 0,
     particles: 0.35,
     speedLines: 40,
+    detailRange: 110,
   },
   medium: {
     maxPixelRatio: 1,
@@ -39,6 +42,7 @@ export const tiers: Record<TierName, Tier> = {
     smaa: 0,
     particles: 0.6,
     speedLines: 70,
+    detailRange: 180,
   },
   high: {
     maxPixelRatio: 1.25,
@@ -51,6 +55,7 @@ export const tiers: Record<TierName, Tier> = {
     smaa: 1,
     particles: 1,
     speedLines: 110,
+    detailRange: 260,
   },
   ultra: {
     maxPixelRatio: 2,
@@ -63,6 +68,7 @@ export const tiers: Record<TierName, Tier> = {
     smaa: 2,
     particles: 1.5,
     speedLines: 150,
+    detailRange: 340,
   },
 };
 

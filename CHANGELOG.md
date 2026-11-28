@@ -1,5 +1,12 @@
 # Changelog
 
+## A world worth looking at: districts, destruction, comic events and architecture
+
+- **Districts and landmarks.** The second half of every course now runs through composed districts (dense city, rooftops, industrial yard, floating fragments, colonnade, canyon, open space, scaffold, ruins, engine room), each with its own structures, density, overhead features and a gate where it changes, plus 3–6 landmarks per course (a colossus astride the track, a broken halo, a tower frozen mid-collapse, a mega-arch, a giant comic page and more). Picks are weighted and never repeat back to back; every course gets its own mix. Seeded, so a course is the same every run. The track itself, checkpoints, medals and bests are unchanged.
+- **Breakable set pieces.** Groups of props beside the line (crate stacks and forts, barricades, glass rows, sign rows, pylons, colonnades, container stacks, target rows) that break together: stacks collapse, rows topple like dominoes, glass shatters outward, piles scatter. Four set pieces: domino hall, glass corridor, smash gauntlet, crate fort. Nothing is placed where your body passes.
+- **Comic events.** Big moments are lettered on screen where they happened, with four tiers from a small aside to a full-page moment: long jumps ("SOARING!" with the distance), sustained speed, cut chains, smash runs, move chains ("UNREAL!"), domino runs, hard landings. Cooldowns and fatigue stop the same praise repeating. The biggest moments also hold the world for an instant, and a page-stopper gets an impact frame. Reduce Motion gives a plain fade.
+- **Architecture.** Background towers are now built from parametric styles (setbacks, fluted and ribbed facades, recessed windows, crowns and spires) instead of plain boxes, platforms have layered edges and keels or girders underneath, and there are pylons, trusses and sky bridges. Colliders are untouched: the visible floor surface is exactly the collision surface, and nothing generated stands in the racing line. Close-range detail is drawn within 110–340 m depending on the graphics preset.
+
 ## Reference pass: beats, kicks and lettering
 
 Guided by two short reference clips of animated film action (a chase and a rooftop fight; third-person film, not gameplay). Taken from them: action that lands on held beats, horizons that kick off level, lettering in the scene, and two-tone impact frames. No characters, assets or names were used.
