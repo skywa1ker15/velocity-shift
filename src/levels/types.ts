@@ -404,6 +404,11 @@ export interface LevelData {
   turns?: TurnDef[];
   /** Phase 5: timed power-up pickups (Evolve only; see evolution/powerups.ts). */
   powerups?: { kind: PowerKind; p: Vec3Tuple }[];
+  /**
+   * Campaign zones only (see campaign/contract.ts): fights, goals, the Keystone shard, secrets,
+   * pages and story cues. Absent on every existing course, which is what keeps them untouched.
+   */
+  campaign?: import('../campaign/contract').ZoneCampaign;
 }
 
 /** A quarter turn of the course: centre of curvature, centreline radius, side and entry heading. */

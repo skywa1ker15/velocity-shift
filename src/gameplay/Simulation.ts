@@ -5,6 +5,7 @@
  * No rendering, audio or DOM — the browser Game wraps this, and tests/bots drive it directly.
  * One call to tick() advances exactly 1/120 s.
  */
+import type { CombatSimEvents, CombatView } from '../campaign/contract';
 import { Emitter } from '../core/events';
 import { SIM_DT } from '../core/loop';
 import { quatFromEuler, wrapAngle, type Vec3Tuple } from '../core/math';
@@ -102,7 +103,7 @@ export const newStats = (): RunStats => ({
   cutPoints: 0,
 });
 
-export interface SimEvents {
+export interface SimEvents extends CombatSimEvents {
   start: Record<string, never>;
   checkpoint: { index: number; time: number };
   death: { reason: string };
@@ -132,6 +133,13 @@ export class Simulation {
   readonly entities: Entity[] = [];
   readonly events = new Emitter<SimEvents>();
   stats: RunStats = newStats();
+  /**
+   * Campaign: the combat layer for this zone (null on courses and on zones without fights), and a
+   * gate the zone runtime sets so the exit only counts once the zone's goals are done.
+   * See campaign/contract.ts.
+   */
+  combat: CombatView | null = null;
+  finishGate: (() => boolean) | null = null;
   /** Level clock in seconds (drives all dynamic terrain). */
   time = 0;
   checkpoint = 0;
@@ -592,7 +600,12 @@ export class Simulation {
       this.activePrompt = prompt;
       this.events.emit('prompt', { index: prompt });
     }
-    if (st.started && !st.finished && playerInVolume(pl, d.finish.p, d.finish.s)) {
+    if (
+      st.started &&
+      !st.finished &&
+      playerInVolume(pl, d.finish.p, d.finish.s) &&
+      (!this.finishGate || this.finishGate())
+    ) {
       st.finished = true;
       this.events.emit('finish', { time: this.runTime });
     }

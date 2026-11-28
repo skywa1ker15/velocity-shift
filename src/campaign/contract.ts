@@ -1,0 +1,253 @@
+/**
+ * The campaign contract: the types shared between the campaign's layers.
+ *
+ * Owner: the integrator. Additive changes only (mark them `// <area>:`), never rename or remove.
+ *
+ * Who writes and who reads:
+ *  - Level authors (levels/campaign) write `ZoneCampaign` data on each zone's LevelData.
+ *  - The combat simulation (src/combat) runs `FightDef`s and publishes `EnemyState`s and events.
+ *  - The zone runtime (campaign/runtime) runs goals, pickups, exits and the run's totals.
+ *  - Presentation (enemy views, HUD, effects) only reads.
+ *
+ * A campaign level is an ordered list of zones. Each zone is an ordinary `LevelData` (built by the
+ * same builders, simulated by the same `Simulation`) with a `campaign` block. The existing courses
+ * have no `campaign` block, so nothing here can touch them.
+ *
+ * Design source of truth: docs/campaign/01..08.
+ */
+import type { Vec3Tuple } from '../core/math';
+import type { LevelData } from '../levels/types';
+
+// ----- identity -------------------------------------------------------------------------------
+export type ChapterId = 1 | 2 | 3 | 4 | 5 | 6;
+/** The seven weapons: the sword, then one per chapter (docs/campaign/04). */
+export type WeaponId = 'edge' | 'fangs' | 'caster' | 'breaker' | 'lash' | 'gauntlets' | 'line';
+export const WEAPON_IDS: readonly WeaponId[] = [
+  'edge',
+  'fangs',
+  'caster',
+  'breaker',
+  'lash',
+  'gauntlets',
+  'line',
+];
+/** The weapon each chapter's Keystone becomes. */
+export const CHAPTER_WEAPON: Record<ChapterId, WeaponId> = {
+  1: 'fangs',
+  2: 'caster',
+  3: 'breaker',
+  4: 'lash',
+  5: 'gauntlets',
+  6: 'line',
+};
+export type Rank = 'D' | 'C' | 'B' | 'A' | 'S' | 'S+';
+export const RANKS: readonly Rank[] = ['D', 'C', 'B', 'A', 'S', 'S+'];
+/** What a level is (docs/campaign/03), and which rank weighting it uses (docs/campaign/05). */
+export type LevelKind =
+  'traversal' | 'combat' | 'exploration' | 'puzzle' | 'chase' | 'survival' | 'mixed' | 'boss';
+export type RankKind = 'traversal' | 'combat' | 'exploration' | 'mixed' | 'boss';
+export type Difficulty = 'story' | 'standard' | 'hard';
+
+/** Level ids are 'c<chapter>-<two digits>', e.g. 'c1-01' .. 'c6-10'. */
+export const levelId = (chapter: ChapterId, index: number) => `c${chapter}-${String(index).padStart(2, '0')}`;
+
+// ----- zones ----------------------------------------------------------------------------------
+/** One zone of a campaign level: its own lazy chunk, built into an ordinary LevelData. */
+export interface ZoneEntry {
+  id: string;
+  load: () => Promise<{ build(): LevelData }>;
+  /** Environment preset and music for this zone (default: the chapter's). */
+  env?: string;
+  music?: string;
+}
+
+/** The campaign block of a zone's LevelData. Everything is optional: a zone can be a plain run. */
+export interface ZoneCampaign {
+  /** Enemy encounters in this zone. */
+  fights?: FightDef[];
+  /**
+   * What must be done before the zone's exit opens. The exit is the zone's `finish` volume.
+   * Empty or absent: reaching the exit is enough.
+   */
+  goals?: GoalDef[];
+  /** The level's Keystone shard, if it is in this zone. */
+  shard?: { p: Vec3Tuple };
+  /** Secret areas (entering the box finds it) and collectible story pages. */
+  secrets?: { id: string; p: Vec3Tuple; s: Vec3Tuple }[];
+  pages?: { id: string; p: Vec3Tuple }[];
+  /** Story captions (docs/campaign/01): shown once when their cue fires. */
+  comms?: CommsCue[];
+  /** A second bot route that collects the shard and rejoins the main line (for the completion tests). */
+  shardRoute?: LevelData['bot'];
+}
+
+export interface CommsCue {
+  id: string;
+  who: 'dess' | 'sable' | 'curator' | 'bram' | 'chorus' | 'kite';
+  /** At most 20 words. */
+  text: string;
+  /** Fires on entering this box, or on a named event ('fight:<id>:clear', 'goal:<id>', 'shard', 'zone:start'). */
+  at?: { p: Vec3Tuple; s: Vec3Tuple };
+  on?: string;
+}
+
+// ----- goals ----------------------------------------------------------------------------------
+/** A step the zone asks for. `label` is the HUD objective line. The zone runtime owns these. */
+export type GoalDef = { id: string; label: string; optional?: boolean } & (
+  | { kind: 'clear'; fight: string }
+  | { kind: 'destroy'; tag: string; count: number }
+  | { kind: 'reach'; p: Vec3Tuple; s: Vec3Tuple }
+  | { kind: 'survive'; seconds: number; fight?: string }
+  | { kind: 'defend'; target: string }
+  | { kind: 'switches'; ids: string[] }
+  | { kind: 'custom' }
+);
+
+// ----- fights and enemies ---------------------------------------------------------------------
+export type EnemyKind =
+  | 'stalker'
+  | 'bulwark'
+  | 'lancer'
+  | 'skimmer'
+  | 'forgehand'
+  | 'tinker'
+  | 'turret'
+  | 'shardback'
+  | 'bloomcaster'
+  | 'null'
+  | 'echo'
+  | 'archivist'
+  // mini-bosses and bosses
+  | 'sable'
+  | 'gatekeeper'
+  | 'tidemother'
+  | 'anvil'
+  | 'chorus'
+  | 'seedling'
+  | 'prime'
+  | 'curator';
+
+export interface EnemySpawn {
+  kind: EnemyKind;
+  p: Vec3Tuple;
+  yaw?: number;
+  /** A "perfected" or elite variant. */
+  elite?: boolean;
+  /** Stands as a statue until the runner comes within `wake` metres (default 9) or the fight starts. */
+  asleep?: boolean;
+  wake?: number;
+}
+
+/** An enemy encounter, as a level author writes it. The combat simulation runs it. */
+export interface FightDef {
+  id: string;
+  /**
+   * Where ground enemies may walk: convex polygons in XZ (counter-clockwise) at height `y`.
+   * Enemies never leave their fight's floors.
+   */
+  floors: { id: string; y: number; poly: [number, number][] }[];
+  /** Jump links between floors (enemies hop from `a` to `b`). */
+  links?: { from: string; to: string; a: Vec3Tuple; b: Vec3Tuple }[];
+  /** Box [min, max] flyers stay inside. */
+  air?: [Vec3Tuple, Vec3Tuple];
+  /** The fight starts when the runner enters this box. Absent: enemies are simply there (ambient). */
+  trigger?: { p: Vec3Tuple; s: Vec3Tuple };
+  waves: {
+    spawns: EnemySpawn[];
+    /** The next wave arrives when this many of the current wave remain (default 0), after `delay` seconds. */
+    when?: number;
+    delay?: number;
+  }[];
+  /** Barriers that close while the fight runs and open when it is cleared (boxes: centre, size). */
+  barriers?: { p: Vec3Tuple; s: Vec3Tuple }[];
+}
+
+export type EnemyPhase =
+  'asleep' | 'idle' | 'alert' | 'pursue' | 'circle' | 'windup' | 'attack' | 'recover' | 'stagger' | 'dead';
+
+/** What presentation may read about an enemy. Written only by the combat simulation. */
+export interface EnemyState {
+  readonly id: number;
+  readonly kind: EnemyKind;
+  readonly elite: boolean;
+  readonly fight: string;
+  readonly pos: { x: number; y: number; z: number };
+  readonly prevPos: { x: number; y: number; z: number };
+  /** Facing (radians, 0 = -Z, as for the runner). */
+  readonly yaw: number;
+  readonly phase: EnemyPhase;
+  /** Seconds in the current phase, and its planned length (0 when open-ended). */
+  readonly phaseT: number;
+  readonly phaseDur: number;
+  /** The attack being wound up or delivered ('lunge', 'bash', …); '' otherwise. */
+  readonly attack: string;
+  readonly health: number;
+  readonly maxHealth: number;
+  /** 0..1 shield or armour remaining (1 when the kind has none). */
+  readonly guard: number;
+  readonly alive: boolean;
+}
+
+/** Simulation events the combat layer emits (merged into SimEvents). */
+export interface CombatSimEvents {
+  enemy: {
+    type: 'spawn' | 'wake' | 'alert' | 'tell' | 'attack' | 'hit' | 'stagger' | 'guardBreak' | 'death';
+    id: number;
+    kind: EnemyKind;
+    at: { x: number; y: number; z: number };
+    /** For 'hit' and 'death': what did it, and the direction of the blow. */
+    by?: WeaponId | 'env' | 'body';
+    dir?: { x: number; y: number; z: number };
+    damage?: number;
+    /** For 'tell' and 'attack': the attack id. */
+    attack?: string;
+  };
+  integrity: {
+    type: 'damage' | 'heal' | 'down';
+    pips: number;
+    max: number;
+    /** Where the blow came from (for the direction marker). */
+    from?: { x: number; y: number; z: number };
+  };
+  fight: { type: 'start' | 'wave' | 'clear' | 'reset'; id: string; wave?: number };
+  weapon: { type: 'switch'; from: WeaponId; to: WeaponId };
+}
+
+/** What presentation and the zone runtime may read about combat. Provided by the combat simulation. */
+export interface CombatView {
+  readonly integrity: number;
+  readonly maxIntegrity: number;
+  readonly enemies: readonly EnemyState[];
+  readonly weapon: WeaponId;
+  /** 'idle' before it starts, 'active' while it runs, 'clear' when done. */
+  fightState(id: string): 'idle' | 'active' | 'clear';
+  /** Enemies defeated so far in this zone (standard, elite). */
+  readonly defeated: { standard: number; elite: number };
+  /** Pips lost in this zone. */
+  readonly damageTaken: number;
+}
+
+// ----- a run through a level ------------------------------------------------------------------
+/** What a finished level reports to progression (campaign/progression decides rank and rewards). */
+export interface LevelResult {
+  levelId: string;
+  difficulty: Difficulty;
+  seconds: number;
+  deaths: number;
+  falls: number;
+  damageTaken: number;
+  enemies: { standard: number; elite: number; total: number };
+  /** Kills made with the environment (traps, presses, beams). */
+  envKills: number;
+  /** Distinct weapons and distinct move kinds used; longest chain. */
+  weaponsUsed: WeaponId[];
+  moveKinds: number;
+  bestChain: number;
+  /** Ranged shots fired and landed (0, 0 when none were fired). */
+  shots: { fired: number; hit: number };
+  objects: { broken: number; total: number };
+  shard: boolean;
+  optionalDone: string[];
+  secretsFound: string[];
+  pagesFound: string[];
+}
