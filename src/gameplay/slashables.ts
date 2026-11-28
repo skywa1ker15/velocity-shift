@@ -21,6 +21,8 @@ import { exclusionZones, type Slot } from '../evolution/slots';
 import { rng } from '../evolution/collectibles';
 import type { BreakableDef, BreakableKind, LevelData, SolidDef } from '../levels/types';
 import { BREAKABLE_SPECS } from './breakables';
+import { composeWorld } from '../levels/world/compose';
+import { levels } from '../levels/registry';
 
 type P = [number, number, number];
 
@@ -64,11 +66,22 @@ export const SLASH_BUDGET: SlashBudget = { every: 20 };
  * The course with its slashable world added (a new LevelData; the input is not changed).
  * Deterministic: same data + slots + seed → the same objects.
  */
-export function withSlashables(data: LevelData, slots: readonly Slot[], seed: number): LevelData {
+export function withSlashables(
+  data: LevelData,
+  slots: readonly Slot[],
+  seed: number,
+  levelId = levelIdOfSeed(seed),
+): LevelData {
   // hand-authored courses (Training's stations) place their own
   if (!slots.length || data.evoItems) return data;
   const extra = placeSlashables(data, slots, seed);
-  return { ...data, breakables: [...data.breakables, ...extra] };
+  // then the composed world: districts, landmarks and destructible prop groups (levels/world)
+  return composeWorld({ ...data, breakables: [...data.breakables, ...extra] }, slots, levelId, seed);
+}
+
+/** The course a seed belongs to (every course has its own seed in the registry). */
+function levelIdOfSeed(seed: number): string {
+  return levels.find((l) => l.meta.seed === seed)?.meta.id ?? `seed-${seed}`;
 }
 
 export function placeSlashables(
