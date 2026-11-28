@@ -317,7 +317,17 @@ export type BreakableKind =
   | 'core'
   | 'conduit'
   | 'chain'
-  | 'mote';
+  | 'mote'
+  // world: everyday destructibles (models in render/breakArt.ts, sizes in gameplay/breakables.ts)
+  | 'barrel'
+  | 'blastBarrel'
+  | 'bench'
+  | 'lamp'
+  | 'fence'
+  | 'urn'
+  | 'window'
+  | 'door'
+  | 'hangSign';
 export interface BreakableDef {
   id: string;
   kind: BreakableKind;

@@ -710,9 +710,60 @@ export class Course {
       const bs = Math.round((z - z0) / 8) % 2 ? 1 : -1;
       b.decor('box', [this.x + bs * 6.2, y + 6.7, z], [1.2, 4.2, 0.06], 'accent', { glow: 0.3 });
     }
+    this.vault(z0 + 24, this.theme.level % 2 ? 1 : -1);
     this.scenery(z0, z0 + len, this.n + 1);
     this.pt(0, 0, z0 + len - 2);
     this.z = z0 + len;
+  }
+
+  /**
+   * A side room off a hall, 7 m from the line, behind a weak wall: small weathered bricks with a
+   * crack and two bricks already gone, set in a heavy dark frame (the walls that stay). Only the
+   * blade opens it. Inside: a relic, a Flux Bloom and a clutter of urns, crates and a barrel.
+   * Nothing on the line changes: the room hangs off the floor's edge between two columns.
+   */
+  private vault(zc: number, side: 1 | -1) {
+    const b = this.b,
+      y = this.y;
+    const D = 5,
+      W = 6,
+      H = 3.8;
+    const x0 = this.x + side * 7; // the hall floor's edge
+    const cx = x0 + side * (D / 2 + 0.5);
+    b.plat(cx, y, zc, D + 1, W + 1, { mat: this.alt, dress: false });
+    // the room: back, sides and roof
+    b.solid({ p: [x0 + side * (D + 0.75), y + H / 2, zc], s: [0.5, H, W + 1], mat: 'dark' });
+    for (const sz of [-1, 1])
+      b.solid({ p: [cx, y + H / 2, zc + sz * (W / 2 + 0.25)], s: [D + 1, H, 0.5], mat: 'dark' });
+    b.solid({ p: [cx, y + H + 0.25, zc], s: [D + 1, 0.5, W + 1], mat: 'dark' });
+    // the front: a heavy frame round a 4 m opening, and the weak wall that fills it
+    for (const sz of [-1, 1])
+      b.solid({ p: [x0 + side * 0.25, y + H / 2, zc + sz * 2.5], s: [0.5, H, 1], mat: 'dark' });
+    b.solid({ p: [x0 + side * 0.25, y + 3.5, zc], s: [0.5, 0.6, 4], mat: 'dark' });
+    const open = `open-${this.theme.id}-vault-${Math.round(zc)}`;
+    b.breakable('wall', x0 + side * 0.25, y, zc, { ground: y, yaw: (side * Math.PI) / 2, fires: open });
+    b.entity({
+      type: 'mover',
+      on: open,
+      visible: false,
+      s: [0.3, 3.2, 4],
+      path: [
+        [x0 + side * 0.45, y + 1.6, zc],
+        [x0 + side * 0.45, y - 6, zc],
+      ],
+      speed: 40,
+      mode: 'once',
+    });
+    // what it keeps: light at the back, and things worth the detour
+    b.strip([x0 + side * (D + 0.45), y + 2.7, zc], [0.1, 0.12, W - 1.6], 0.9);
+    b.strip([x0 + side * (D + 0.45), y + 0.5, zc], [0.1, 0.06, W - 1.6], 0.6);
+    b.breakable('relic', x0 + side * 4.3, y, zc);
+    b.breakable('bloom', x0 + side * 2.6, y, zc - 1.5);
+    b.breakable('urn', x0 + side * 4.5, y, zc + 1.8, { yaw: 0.7 });
+    b.breakable('urn', x0 + side * 4.6, y, zc - 2.1, { yaw: 2.1, scale: 0.85 });
+    b.breakable('crate', x0 + side * 2.1, y, zc + 2.2, { yaw: 0.25, scale: 0.9 });
+    b.breakable('crate', x0 + side * 1.3, y, zc + 2.4, { yaw: -0.5, scale: 0.6 });
+    b.breakable('barrel', x0 + side * 3.3, y, zc + 2.3, { yaw: 1.2 });
   }
 
   /**

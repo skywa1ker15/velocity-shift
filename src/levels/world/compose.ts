@@ -16,7 +16,10 @@
  *  3. one feature per stretch over or across the line (a bridge, a gantry, an arch, a halo);
  *  4. landmarks: the level's monuments, spread along the course, no repeats within it;
  *  5. destructible set pieces (a domino hall, a glass corridor, a smash gauntlet, a crate fort) on
- *     the straights, and prop groups between them chosen by district and level.
+ *     the straights, one powder line per course (explosive barrels close enough to set each other
+ *     off), and prop groups between them chosen by district and level;
+ *  6. environment detail along the course's own edges (details.ts): rubble, pipes, cables,
+ *     supports, broken walls and plants, by district.
  *
  * Deterministic: the same course, slots and seed give the same world. No Math.random.
  */
@@ -28,10 +31,19 @@ import { Dresser } from './dresser';
 import { DISTRICT_PROPS, identityFor, type Identity } from './identity';
 import { LANDMARKS, type LandmarkId } from './landmarks';
 import { rhythm, range, VarietyPool, type Rng } from './pool';
-import { ARCHETYPES, Placer, placeArchetype, type Archetype, type PropGroup, type PropId } from './props';
+import {
+  ARCHETYPES,
+  BLAST_RADIUS,
+  Placer,
+  placeArchetype,
+  type Archetype,
+  type PropGroup,
+  type PropId,
+} from './props';
 import { keepOutFor, Line } from './space';
+import { layDetails, type DetailDef } from './details';
 
-export type SetPieceId = 'dominoHall' | 'glassCorridor' | 'smashGauntlet' | 'crateFort';
+export type SetPieceId = 'dominoHall' | 'glassCorridor' | 'smashGauntlet' | 'crateFort' | 'powderLine';
 export const SET_PIECE_IDS: readonly SetPieceId[] = [
   'dominoHall',
   'glassCorridor',
@@ -57,6 +69,8 @@ export interface WorldPlan {
   setPieces: { id: SetPieceId; d: number }[];
   /** Destructible groups (indices into the course's breakables). */
   groups: PropGroup[];
+  /** Environment detail along the course's edges (built at render time by geometry/detail.ts). */
+  details: DetailDef[];
   stats: {
     decor: number;
     structures: number;
@@ -114,6 +128,7 @@ export function composeWorld(
     landmarks: [],
     setPieces: [],
     groups,
+    details: [],
     stats: {
       decor: 0,
       structures: 0,
@@ -183,6 +198,7 @@ export function composeWorld(
   }
   function layPiece(kind: SetPieceId, d: number): boolean {
     const before = groups.length;
+    const mark = placer.mark();
     const sp = `${kind}-${plan.setPieces.length}`;
     const side = rng() < 0.5 ? 1 : -1;
     if (kind === 'dominoHall') {
@@ -241,7 +257,68 @@ export function composeWorld(
     const drop = groups.splice(before);
     const firstIdx = drop.length ? drop[0].members[0] - base : props.length;
     props.length = firstIdx;
+    placer.rollback(mark);
     return false;
+  }
+
+  // one powder line per course: explosive caches down one side, each within reach of the next,
+  // so setting off the first sends the blast running ahead of the runner
+  {
+    const first = rng() < 0.5 ? 1 : -1;
+    const lat = range(rng, 1.6, 1.75);
+    // 4.2 m apart: inside each other's reach, and clear of each other's footprint
+    const cache: Archetype = {
+      behaviour: 'explode',
+      lat: [lat, lat],
+      members: (r) => [
+        { kind: 'blastBarrel', out: 0, along: 0, up: 0, turn: range(r, 0, 3), grounded: true },
+        { kind: 'barrel', out: 0.7, along: 0.4, up: 0, turn: range(r, 0, 3), scale: 0.95, grounded: true },
+      ],
+    };
+    const cands: number[] = [];
+    for (let d = 40; d < line.length - 50; d += 4)
+      if (line.straight(d, d + 14, 0.8) && !reserved.some(([a, b]) => d + 22 > a && d < b)) cands.push(d);
+    cands.sort((a, b) => Math.abs(a - line.length * 0.45) - Math.abs(b - line.length * 0.45));
+    const sp = `powderLine-${plan.setPieces.length}`;
+    // the longest unbroken run wins: at least `need` caches, each next to the one before
+    const lay = (d: number, side: number, need: number) => {
+      const before = groups.length,
+        mark = placer.mark();
+      let run = 0;
+      for (let z = 0; z < 20; z += 4.2) {
+        if (!addGroup(cache, 'powderCache', line.at(d + z), side, sp)) break;
+        // every charge must stand within reach of the one before, or the chain stops there
+        if (run > 0) {
+          const a = props[groups[groups.length - 2].members[0] - base].p,
+            b = props[groups[groups.length - 1].members[0] - base].p;
+          if (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) > BLAST_RADIUS - 0.1) {
+            const g = groups.pop()!;
+            props.length = g.members[0] - base;
+            break;
+          }
+        }
+        run++;
+      }
+      if (run >= need) return true;
+      const drop = groups.splice(before);
+      if (drop.length) props.length = drop[0].members[0] - base;
+      placer.rollback(mark);
+      return false;
+    };
+    let laid = -1;
+    for (const need of [4, 3, 2]) {
+      for (const d of cands) {
+        if (lay(d, first, need) || lay(d, -first, need)) {
+          laid = d;
+          break;
+        }
+      }
+      if (laid >= 0) break;
+    }
+    if (laid >= 0) {
+      plan.setPieces.push({ id: 'powderLine', d: Math.round(laid) });
+      reserved.push([laid - 10, laid + 30]);
+    }
   }
 
   // prop groups along the rest of the line, by district and level
@@ -279,6 +356,29 @@ export function composeWorld(
     if (!ok) step = 12;
     d += step;
   }
+
+  // what each explosive charge reaches: the other props within its radius, nearest first
+  for (const g of groups) {
+    if (g.behaviour !== 'explode') continue;
+    const c = props[g.members[0] - base].p;
+    const near: { i: number; d: number }[] = [];
+    props.forEach((b, k) => {
+      const i = base + k;
+      if (g.members.includes(i)) return;
+      const d = Math.hypot(b.p[0] - c[0], b.p[1] - c[1], b.p[2] - c[2]);
+      if (d <= BLAST_RADIUS) near.push({ i, d });
+    });
+    if (near.length) g.blast = near.sort((a, b) => a.d - b.d || a.i - b.i).map((n) => n.i);
+  }
+
+  // environment detail along the course's own edges, from its own sequence (nothing above shifts)
+  plan.details = layDetails(
+    { ...data, breakables: [...data.breakables, ...props] },
+    line,
+    districtAt,
+    seedOf(levelId, seed) ^ 0x51ed270b,
+    id.flora ?? 1,
+  );
 
   plan.stats.decor = decor.length;
   plan.stats.structures = dr.stats.structures;
@@ -392,7 +492,8 @@ function layLandmarks(plan: WorldPlan, id: Identity, line: Line, dr: Dresser, rn
   );
   for (let k = 0; k < n; k++) {
     const target = ((k + 0.3 + rng() * 0.4) / n) * line.length;
-    const lid = pool.pick();
+    // a monument stands once per course, however the picks fall
+    const lid = pool.pick((v) => !plan.landmarks.some((l) => l.id === v));
     if (!lid) break;
     const lm = LANDMARKS[lid];
     let placed = false;
