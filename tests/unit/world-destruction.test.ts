@@ -229,12 +229,17 @@ describe('destructible models', () => {
   it('stays within a triangle budget per object', () => {
     for (const kind of kinds) {
       const a = art(kind, 1, palette);
-      let tris = 0;
-      for (const p of [...a.cut, ...a.remain, ...a.fine]) {
-        const t = p.faces.reduce((n, f) => n + f.length - 2, 0);
-        tris += p.opts?.noInk ? t : t * 2; // the outline hull doubles a part
-      }
-      expect(tris, kind).toBeLessThan(1200);
+      const count = (parts: typeof a.cut) =>
+        parts.reduce((n, p) => {
+          const t = p.faces.reduce((m, f) => m + f.length - 2, 0);
+          return n + (p.opts?.noInk ? t : t * 2); // the outline hull doubles a part
+        }, 0);
+      const far = count(a.cut) + count(a.remain);
+      // guardian figures (there are about twenty a course) may carry more close-range detail,
+      // but what is drawn at any distance stays as light as everything else
+      const figure = kind === 'sentinel' || kind === 'target';
+      expect(far, kind).toBeLessThan(figure ? 700 : 1200);
+      expect(far + count(a.fine), kind).toBeLessThan(figure ? 2000 : 1200);
     }
   });
 });

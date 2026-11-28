@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import type { BreakableKind } from '../levels/types';
 import type { PartOpts } from './ink';
+import { buildGuardian, buildTarget } from '../character/figures';
 import { boxPart, prismPart, type ConvexPart } from './convex';
 
 export interface KindArt {
@@ -29,6 +30,19 @@ export interface ArtPalette {
 }
 
 const PI = Math.PI;
+
+/** Bounding-box volume of a part (to tell a figure's mass from its trim). */
+function bulk(p: ConvexPart): number {
+  const lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity];
+  for (const f of p.faces)
+    for (const v of f)
+      for (let k = 0; k < 3; k++) {
+        if (v[k] < lo[k]) lo[k] = v[k];
+        if (v[k] > hi[k]) hi[k] = v[k];
+      }
+  return (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2]);
+}
 
 const m4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) =>
   new THREE.Matrix4().compose(
@@ -74,37 +88,22 @@ export function art(kind: BreakableKind, hang: number, palette: ArtPalette): Kin
   const A = palette.accent;
   const G = palette.glass;
   switch (kind) {
-    // ----- guardian figures: owned by the character layer, unchanged here ---------------------
-    case 'target': {
-      remain.push(boxPart(0.035, 0.74, 0.035, WOOD_D, m4(0, 0.74, 0.03)));
-      remain.push(boxPart(0.22, 0.03, 0.22, INKY, m4(0, 0.03, 0.03)));
-      const disc = (r: number, z: number, c: number, gl = 0) =>
-        prismPart(
-          18,
-          r,
-          0.018,
-          c,
-          m4(0, 1.45, z, PI / 2),
-          gl ? { glow: gl, noInk: true } : undefined,
-          WOOD_IN,
-        );
-      cut.push(disc(0.47, 0, 0xe9dcc4));
-      cut.push(disc(0.36, -0.021, 0xd8402f));
-      cut.push(disc(0.24, -0.026, 0xf2ead8));
-      cut.push(disc(0.11, -0.031, A, 0.6));
-      break;
-    }
+    // ----- guardian figures: designed by the character layer (character/figures.ts) -------------
+    case 'target':
     case 'sentinel': {
-      const S = 0x3a3f52,
-        SI = 0x9098b8;
-      remain.push(boxPart(0.36, 0.05, 0.24, INKY, m4(0, 0.05, 0)));
-      for (const x of [-0.17, 0.17]) cut.push(boxPart(0.09, 0.38, 0.1, S, m4(x, 0.48, 0), undefined, SI));
-      cut.push(prismPart(6, 0.24, 0.42, S, m4(0, 1.3, 0), undefined, SI, 0.34));
-      for (const x of [-0.42, 0.42])
-        cut.push(boxPart(0.12, 0.1, 0.14, 0x2a2e3e, m4(x, 1.66, 0), undefined, SI));
-      cut.push(prismPart(4, 0.16, 0.16, S, m4(0, 1.95, 0), undefined, SI, 0.12, PI / 4));
-      cut.push(boxPart(0.12, 0.025, 0.006, A, m4(0, 1.97, -0.15), { glow: 1.8, noInk: true }, A));
-      cut.push(boxPart(0.05, 0.16, 0.006, A, m4(0, 1.3, -0.28), { glow: 0.8, noInk: true }, A));
+      const fig = kind === 'target' ? buildTarget({ accent: A }) : buildGuardian({ accent: A });
+      // each named group's mass is what the blade cuts and throws; its trim rides along as detail,
+      // which keeps a figure of 70-odd parts inside the fragment budget
+      const keep = kind === 'sentinel' ? 2 : 3;
+      for (const g of fig.parts) {
+        if (g.remain) {
+          remain.push(...g.parts);
+          continue;
+        }
+        const bySize = [...g.parts].sort((x, y) => bulk(y) - bulk(x));
+        cut.push(...bySize.slice(0, keep));
+        fine.push(...bySize.slice(keep));
+      }
       break;
     }
 
