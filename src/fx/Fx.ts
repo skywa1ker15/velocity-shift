@@ -42,6 +42,11 @@ export const Sprite = {
   shock: 25, // a ring of rolling dust (lies flat: a ground shockwave)
   hex: 26, // a hexagonal ring inside a ring
   spikes: 27, // focus lines: tapered spikes round an empty centre
+  // comic lettering, painted in the world where the thing happened (original words, hand-set)
+  krak: 28, // a wall or pillar giving way
+  shnk: 29, // a heavy blade cut
+  wham: 30, // a body smash
+  vwoom: 31, // a power-up / burst
 } as const;
 
 /** Sheet layout. */
@@ -533,6 +538,66 @@ function paintSheet(): THREE.Texture {
       g.fill();
     }
   });
+  // lettering: heavy condensed caps, ink outline, a dark drop (shade) and a hot upper band (core)
+  const word = (i: number, text: string, tilt: number) => {
+    const L = document.createElement('canvas');
+    L.width = L.height = C;
+    const lg = L.getContext('2d')!;
+    lg.font = '900 60px Impact, "Arial Black", "Helvetica Neue", sans-serif';
+    lg.textAlign = 'center';
+    lg.textBaseline = 'middle';
+    const w = lg.measureText(text).width;
+    const sx = Math.min(1, (C - 22) / w);
+    const paint = (ctx: CanvasRenderingContext2D, fill: string, dx: number, dy: number) => {
+      ctx.save();
+      ctx.translate(C / 2 + dx, C / 2 + dy);
+      ctx.rotate(tilt);
+      ctx.scale(sx, 1.15);
+      ctx.font = lg.font;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = fill;
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    };
+    paint(lg, BASE, 0, 0);
+    // the hot band: only where the letters already are
+    lg.globalCompositeOperation = 'source-atop';
+    lg.fillStyle = CORE;
+    lg.save();
+    lg.translate(C / 2, C / 2);
+    lg.rotate(tilt);
+    lg.fillRect(-C, -C, C * 2, C - 14);
+    lg.restore();
+    lg.globalCompositeOperation = 'source-over';
+    cell(i, () => {
+      g.translate(-C / 2, -C / 2);
+      // ink outline: the word stamped round in eight directions, then the dark drop
+      g.save();
+      g.lineJoin = 'round';
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        g.save();
+        g.translate(Math.cos(a) * 5, Math.sin(a) * 5);
+        g.translate(C / 2, C / 2);
+        g.rotate(tilt);
+        g.scale(sx, 1.15);
+        g.font = lg.font;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = INK;
+        g.fillText(text, 0, 0);
+        g.restore();
+      }
+      g.restore();
+      paint(g, SHADE, 4, 5);
+      g.drawImage(L, 0, 0);
+    });
+  };
+  word(Sprite.krak, 'KRAK', -0.14);
+  word(Sprite.shnk, 'SHNK', 0.1);
+  word(Sprite.wham, 'WHAM', -0.08);
+  word(Sprite.vwoom, 'VWOOM', 0.12);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 2;
@@ -626,8 +691,9 @@ export class Stickers {
         varying vec2 vUv; varying vec4 vCol;
         void main() {
           vec2 c = vec2(mod(aCell, 8.0), floor(aCell / 8.0));
-          vUv = (c + position.xy + 0.5) * vec2(0.125, 0.25);
-          vUv.y = 1.0 - vUv.y;
+          // cell (col, row) counted from the sheet's top-left; +Y on the quad is the top of the cell
+          // (the canvas texture is flipped on upload, so canvas-down is uv-down)
+          vUv = vec2((c.x + position.x + 0.5) * 0.125, 1.0 - (c.y + 0.5 - position.y) * 0.25);
           vCol = aCol;
           gl_Position = projectionMatrix * viewMatrix * vec4(aPos + aX * position.x + aY * position.y, 1.0);
         }`,

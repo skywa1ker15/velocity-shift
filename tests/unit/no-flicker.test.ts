@@ -28,7 +28,23 @@ describe('no flickering horizontal rows', () => {
     expect(fx).not.toMatch(/class SpeedLines/);
     expect(fx).not.toMatch(/class Streaks/);
     const game = src('src/app/Game.ts');
-    expect(game).not.toMatch(/SpeedLines|Streaks|streakT/);
+    // the old screen-space systems (rows of lines re-rolled over the frame) must not come back
+    expect(game).not.toMatch(/SpeedLines|new Streaks|streakT/);
+  });
+
+  it('speed streaks are world-space brush strokes, placed by a fixed sequence, that fade on their own', () => {
+    const game = src('src/app/Game.ts');
+    const body = game.slice(game.indexOf('private speedStreaks'), game.indexOf('// ----- cel effects'));
+    expect(body).toMatch(/this\.stickers\.spawn\(/); // pooled world sprites, not a screen overlay
+    expect(body).toMatch(/along:/); // laid along the direction of travel
+    expect(body).not.toMatch(/Math\.random|this\.time/); // no per-frame random placement
+  });
+
+  it('impact frames hold briefly then ease out; the pattern does not change over time', () => {
+    const post = src('src/render/UniversePost.ts');
+    const glsl = post.slice(post.indexOf('if (uImpact'), post.indexOf('// a brief lift'));
+    expect(glsl).not.toMatch(/uT/);
+    expect(post).toMatch(/impact - dt \* 7/);
   });
 
   it('no shader steps a pattern on the clock (the flicker mechanism)', () => {

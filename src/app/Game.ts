@@ -74,7 +74,10 @@ const _fr = new THREE.Vector3(),
   _fu = new THREE.Vector3(),
   _fv = new THREE.Vector3(),
   _fp = new THREE.Vector3(),
-  _fq = new THREE.Vector3();
+  _fq = new THREE.Vector3(),
+  _fn = new THREE.Vector3(),
+  _sn = new THREE.Vector3();
+const _fwdX = new THREE.Vector3(1, 0, 0);
 const _bd: [number, number, number] = [0, 0, 0];
 /** How big an object's destruction is drawn (burst size in metres), by kind. */
 const BURST_SIZE: Partial<Record<string, number>> = {
@@ -143,6 +146,14 @@ export class Game {
   /** Share of the player's velocity that new dust inherits (so it is seen from first person). */
   private carry = new THREE.Vector3();
   private impactFx = 0;
+  /** Hit-stop: real seconds left in which the world nearly holds still, and when the last began. */
+  private stopLeft = 0;
+  private lastStop = -9;
+  private lastImpactFrame = -9;
+  private lastWord = -9;
+  /** World-space speed streaks: spawn accumulator and a deterministic placement sequence. */
+  private streakAcc = 0;
+  private streakSeq = 0;
   private motes: Motes | null = null;
   private view: LevelView | null = null;
   private data: LevelData | null = null;
@@ -621,6 +632,7 @@ export class Game {
       const it = index >= 0 ? evo.powerItems[index] : null;
       if (it) _v.set(it.p[0], it.p[1], it.p[2]);
       else _v.set(pl.pos.x, pl.pos.y + 1, pl.pos.z);
+      if (!extended) this.heavyMoment({ stop: 0.05, frame: 0.55 });
       this.glints(_v, this.count(14), 5, 0.5, col, 1);
       // it catches: a ring of flame rises round you (never across your view) and a hexagon opens
       // on the floor
@@ -1321,6 +1333,7 @@ export class Game {
       this.flowMove();
       audio.wallJump();
       this.body.onWallJump();
+      this.rig.onWallJump(pl.wallSide);
       // kick off: an impact star stamped on the wall and dust thrown along it
       _n.set(pl.wallNormal.x, 0, pl.wallNormal.z);
       this.wallPoint(1.1, 0.22);
@@ -1449,6 +1462,14 @@ export class Game {
       else if (kind === 'collapse' && d < 40) {
         audio.collapse();
         this.rig.shake(Math.max(0, 0.5 - d * 0.02));
+        // a structure coming down ahead is lettered where it falls (rate-limited like every word)
+        if (d > 6)
+          this.heavyMoment({
+            stop: 0,
+            word: Sprite.vwoom,
+            at: _w.set(entity.p.x, entity.p.y + 1.5, entity.p.z),
+            size: 3,
+          });
       }
       // Phase G
       if (kind === 'collapse' || kind === 'fall') this.breakApart(entity, d);
@@ -1600,6 +1621,17 @@ export class Game {
         }
         this.puffs(c, 8, 4, 0.7);
       }
+    }
+    // the biggest breaks get a held beat, and the largest a print frame and lettering
+    if (near && big >= 2) {
+      const huge = info.kind === 'wall' || info.kind === 'pillar';
+      this.heavyMoment({
+        stop: info.kind === 'wall' ? 0.075 : 0.055,
+        frame: huge ? (info.kind === 'wall' ? 0.9 : 0.6) : 0,
+        word: sword ? Sprite.shnk : huge ? Sprite.krak : Sprite.wham,
+        at: c,
+        size: 1.6 + big * 0.35,
+      });
     }
     switch (info.mat) {
       case 'wood':
@@ -1761,6 +1793,96 @@ export class Game {
     const pl = this.sim?.player;
     if (!pl) return this.renderer.camera.position.distanceTo(at);
     return Math.hypot(at.x - pl.pos.x, at.y - (pl.pos.y + pl.height * 0.9), at.z - pl.pos.z);
+  }
+
+  // ----- heavy moments (reference pass: hit-stop, impact frames, lettering) --------------------
+  /**
+   * A beat of emphasis on the biggest impacts, the way an animated action scene holds a frame:
+   * the world pauses for `stop` seconds (simulation and effects; the camera keeps moving), the
+   * picture can flip to a two-tone print for a few frames, and the event can be lettered where it
+   * happened. All of it is rate-limited, and off under Reduce Motion / zero motion intensity.
+   */
+  private heavyMoment(o: {
+    stop: number;
+    frame?: number;
+    word?: number;
+    at?: THREE.Vector3;
+    color?: THREE.Color;
+    size?: number;
+  }) {
+    if (!this.motion.screenFx || this.mode !== 'playing') return;
+    const t = this.time;
+    if (o.stop > 0 && t - this.lastStop > 0.45) {
+      this.lastStop = t;
+      this.stopLeft = Math.max(this.stopLeft, o.stop * Math.min(1, this.motion.intensity + 0.2));
+    }
+    if (o.frame && t - this.lastImpactFrame > 1.4) {
+      this.lastImpactFrame = t;
+      this.renderer.universeFx.impactFrame(o.frame);
+    }
+    if (o.word !== undefined && o.at && t - this.lastWord > 0.9) {
+      const d = this.eyeDist(o.at);
+      if (d < 2.4 || d > 60) return;
+      this.lastWord = t;
+      // set a little toward the eye so it reads in front of the debris, sized to the distance
+      _fp.copy(this.renderer.camera.position).sub(o.at).normalize();
+      _fp.multiplyScalar(Math.min(1.2, d * 0.3)).add(o.at);
+      _fp.y += 0.6;
+      this.fxSeed = (this.fxSeed * 1.618 + 0.37) % 1;
+      this.stickers.spawn(_fp, o.color ?? this.accent, {
+        sprite: o.word,
+        size: Math.min(o.size ?? 2.2, d * 0.32),
+        grow: 1.3,
+        life: 0.62,
+        rot: (this.fxSeed - 0.5) * 0.3,
+        vel: _fq.set(0, 0.9, 0),
+        drag: 2,
+      });
+    }
+  }
+
+  /**
+   * Speed streaks: at a flat-out pace, thin brush strokes appear in the air around the runner,
+   * parallel to the direction of travel. They hang still in the world, so they rush past; each
+   * fades in and out over its short life (no per-frame flashing, nothing in the centre of view).
+   */
+  private speedStreaks(pl: Simulation['player'], dt: number) {
+    const sp = Math.hypot(pl.vel.x, pl.vel.y, pl.vel.z);
+    const k = clamp((sp - 14) / 16, 0, 1) * this.motion.speedLines;
+    if (k <= 0 || this.stopLeft > 0) {
+      this.streakAcc = 0;
+      return;
+    }
+    this.streakAcc += dt * (10 + 34 * k);
+    const inv = 1 / Math.max(1e-3, sp);
+    _sn.set(pl.vel.x * inv, pl.vel.y * inv, pl.vel.z * inv);
+    // a frame around the travel direction
+    _fr.crossVectors(_sn, Math.abs(_sn.y) > 0.9 ? _fwdX : UP).normalize();
+    _fu.crossVectors(_fr, _sn).normalize();
+    const eye = this.rig.eye;
+    while (this.streakAcc >= 1) {
+      this.streakAcc -= 1;
+      // a low-discrepancy walk round the view: even coverage, the same pattern every run
+      const s = ++this.streakSeq;
+      const a = (s * 2.39996) % (Math.PI * 2);
+      const r = 1.7 + ((s * 0.618034) % 1) * 2.6;
+      const ahead = 5 + ((s * 0.414214) % 1) * 9;
+      _fp
+        .copy(eye)
+        .addScaledVector(_sn, ahead)
+        .addScaledVector(_fr, Math.cos(a) * r * 1.3)
+        .addScaledVector(_fu, Math.sin(a) * r * 0.8);
+      _fn.copy(eye).sub(_fp).normalize();
+      this.stickers.spawn(_fp, s % 5 === 0 ? this.accent : WHITE, {
+        sprite: Sprite.streak,
+        size: 0.34 + 0.2 * k,
+        stretch: 8 + 6 * k,
+        life: 0.24,
+        normal: _fn,
+        along: _sn,
+        alpha: (0.35 + 0.3 * k) * (s % 5 === 0 ? 1.2 : 1),
+      });
+    }
   }
 
   // ----- cel effects (three-tone sprites: see fx/Fx.ts) -----------------------------------------
@@ -1943,7 +2065,13 @@ export class Game {
     } else {
       this.frameMenu(dt);
     }
-    const fxDt = playing && !this.debugFxHold ? dt : 0;
+    // hit-stop: for a few hundredths of a second after a heavy impact, the world (simulation and
+    // effects) all but stops while the camera keeps reacting; then everything resumes exactly
+    if (this.stopLeft > 0 && playing) this.stopLeft -= dt;
+    else this.stopLeft = 0;
+    const scale = this.stopLeft > 0 ? 0.06 : 1;
+    if (this.loop) this.loop.timeScale = scale;
+    const fxDt = playing && !this.debugFxHold ? dt * scale : 0;
     this.stickers.update(fxDt, this.renderer.camera);
     this.sparks.update(fxDt);
     this.renderer.dashFx = this.motion.screenFx ? this.dashFx * Math.min(1, this.motion.intensity) : 0;
@@ -2095,6 +2223,7 @@ export class Game {
     const lv = pl.toLocal(pl.vel, _lvel);
     const speed3 = Math.hypot(speed, lv.y);
     this.impactFx = Math.max(0, this.impactFx - dt * 4.5);
+    if (this.mode === 'playing') this.speedStreaks(pl, dt);
     // speed reads through a steady edge vignette (the old flickering speed lines are gone)
     this.renderer.universeFx.speed =
       clamp((Math.max(speed, speed3 * 0.9) - 11.5) / 14, 0, 1) * this.motion.speedLines;
@@ -2537,6 +2666,19 @@ export class Game {
   /** Visual tests: the effect sprite sheet (tone markers, before the shader colours them). */
   debugSpriteSheet() {
     return this.stickers.sheetDataUrl();
+  }
+
+  /**
+   * Visual tests: stage a heavy moment `dist` metres ahead of the view (impact frame, lettering,
+   * hit-stop), ignoring the rate limits. Returns whether the comfort settings allowed it.
+   */
+  debugHeavy(word: 'krak' | 'shnk' | 'wham' | 'vwoom' = 'krak', dist = 9, frame = 0.9) {
+    this.lastStop = this.lastImpactFrame = this.lastWord = -9;
+    const cam = this.renderer.camera;
+    _sn.set(0, 0, -1).applyQuaternion(cam.quaternion);
+    _fn.copy(cam.position).addScaledVector(_sn, dist);
+    this.heavyMoment({ stop: 0.075, frame, word: Sprite[word], at: _fn, size: 3 });
+    return this.stopLeft > 0;
   }
 
   /** Visual tests: the effect sprites alive right now. */

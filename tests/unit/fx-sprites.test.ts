@@ -19,6 +19,10 @@ const FRAMES: Record<keyof typeof Sprite, number> = {
   shock: 1,
   hex: 1,
   spikes: 1,
+  krak: 1,
+  shnk: 1,
+  wham: 1,
+  vwoom: 1,
 };
 
 describe('effect sprites', () => {

@@ -5,7 +5,7 @@
  * director just blends the numbers as the camera crosses the front.
  */
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing';
-import { Uniform, Vector2 } from 'three';
+import { Uniform, Vector2, Vector3 } from 'three';
 import { NO_SCREEN, type ScreenLook } from '../multiverse/universes';
 
 const frag = /* glsl */ `
@@ -13,6 +13,9 @@ uniform float uRain;
 uniform float uSpeed;
 uniform float uFlash;
 uniform float uSlow;
+uniform float uImpact;
+uniform vec3 uInk;
+uniform vec3 uPaperC;
 uniform float uHalftone, uScan, uPixel, uFringe, uGrain, uPosterize, uPaper, uHueDrift, uT, uBurst;
 uniform vec2 uRes;
 float uvH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -108,6 +111,21 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     float v = length((uv - 0.5) * vec2(1.25, 1.0));
     col *= 1.0 - uSpeed * 0.3 * smoothstep(0.38, 0.85, v);
   }
+  // impact frame (a heavy breach, a power-up): for a few frames the picture turns into a two-tone
+  // print — ink shadows, paper lights — crossed by focus lines that converge on the centre. The
+  // pattern is fixed (no time, no noise), so it can only ever fade in and out, never shimmer.
+  if (uImpact > 0.001) {
+    float l3 = dot(col, vec3(0.299, 0.587, 0.114));
+    vec3 duo = mix(uInk, uPaperC, smoothstep(0.44, 0.56, l3));
+    vec2 d = (uv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
+    float r = length(d);
+    float a = atan(d.y, d.x) * (1.0 / 6.28318) + 0.5;
+    float ray = fract(a * 48.0 + uvH(vec2(floor(a * 48.0), 3.0)) * 0.5);
+    float lines = smoothstep(0.62, 0.7, ray) * (1.0 - smoothstep(0.66, 0.74, ray))
+      * smoothstep(0.24, 0.5, r);
+    duo = mix(duo, uInk, lines * 0.85);
+    col = mix(col, duo, uImpact);
+  }
   // a brief lift as the front passes through the lens
   col += uFlash * (0.35 + 0.65 * col);
   // negative channels (hue rotation, grain) would turn into NaN in the output transform
@@ -126,6 +144,15 @@ export class UniverseEffect extends Effect {
   intensity = 1;
   /** Evolve: 0..1, how strongly the slowed-world grade shows (eased by the game). */
   slow = 0;
+  /** Impact frame: strength 0..1 and how long it holds at full before fading (seconds). */
+  impact = 0;
+  impactHold = 0;
+  /** Show an impact frame (the caller rate-limits; comfort settings scale it through intensity). */
+  impactFrame(strength: number, hold = 0.05) {
+    if (strength <= this.impact) return;
+    this.impact = Math.min(1, strength);
+    this.impactHold = hold;
+  }
 
   constructor() {
     super('UniverseEffect', frag, {
@@ -135,6 +162,9 @@ export class UniverseEffect extends Effect {
         ['uRain', new Uniform(0)],
         ['uFlash', new Uniform(0)],
         ['uSlow', new Uniform(0)],
+        ['uImpact', new Uniform(0)],
+        ['uInk', new Uniform(new Vector3(0.03, 0.03, 0.06))],
+        ['uPaperC', new Uniform(new Vector3(1.0, 0.95, 0.84))],
         ['uSpeed', new Uniform(0)],
         ['uHalftone', new Uniform(0)],
         ['uScan', new Uniform(0)],
@@ -184,6 +214,11 @@ export class UniverseEffect extends Effect {
     this.flash = Math.max(0, this.flash - dt * 3.2);
     this.uniforms.get('uFlash')!.value = this.flash * this.flash * 0.5 * this.intensity;
     this.uniforms.get('uSlow')!.value = this.slow;
+    if (this.impactHold > 0) this.impactHold -= dt;
+    else this.impact = Math.max(0, this.impact - dt * 7);
+    // eased so it settles out of the print look instead of dropping in one frame
+    const k = this.impact;
+    this.uniforms.get('uImpact')!.value = k * k * (3 - 2 * k) * 0.85 * this.intensity;
   }
 
   override setSize(width: number, height: number) {

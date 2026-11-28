@@ -1,5 +1,18 @@
 # Changelog
 
+## Reference pass: beats, kicks and lettering
+
+Guided by two short reference clips of animated film action (a chase and a rooftop fight; third-person film, not gameplay). Taken from them: action that lands on held beats, horizons that kick off level, lettering in the scene, and two-tone impact frames. No characters, assets or names were used.
+
+- **Hit-stop.** The biggest impacts (a wall breached, a pillar, a container or core breaking, a new power-up) hold the world still for 50–75 ms while the camera keeps reacting, then everything carries on exactly where it was. The simulation is never changed, it just gets no ticks for that moment, so runs, ghosts and the run clock are unaffected. At most one hold every 0.45 s.
+- **Impact frames.** A breached wall or a pillar, and a fresh power-up, turn the picture into a two-tone ink-and-paper print with focus lines for a few frames, then ease back. Rate-limited to one every 1.4 s; the pattern is fixed, so it fades but never shimmers.
+- **Lettering in the world.** Big breaks are lettered where they happen: KRAK (a wall or pillar giving way), SHNK (a heavy cut), WHAM (a heavy smash), and VWOOM over a structure collapsing ahead. Hand-set in the effect sheet's free cells with an ink outline, a dark drop and a hot top band. At most one word every 0.9 s, never against the lens.
+- **Dutch kicks.** The horizon snaps a few degrees off level on a dash, a wall kick, an air step and a slide drop, and springs back (about 3° on a dash). It leans the way you are drifting; dashing straight it alternates.
+- **Speed streaks.** Above about 14 m/s, thin brush strokes appear in the air around you along your direction of travel and rush past. They are placed by a fixed pattern, never in the centre of the view, and each fades on its own (the old flickering screen lines are not coming back).
+- **Sprint lean.** Flat out on the ground the eye sits up to 7 cm lower.
+- **Fix:** effect sprites were drawn upside down (most are symmetric, so it went unseen). Puffs, flames and lettering are now the right way up.
+- **Comfort.** Hit-stop, impact frames and lettering are off with Reduce Motion or zero motion intensity; impact frames also follow the Shift intensity slider; streaks follow the Speed vignette slider; kicks follow Camera roll.
+
 ## One mode: Evolve
 
 - **Pure mode is gone.** The mode picker on the ready card, the Game mode setting and every Pure label are removed. Every course, restart, checkpoint and replay runs Evolve.
@@ -227,6 +240,7 @@ No level layouts, obstacle timings or movement values changed.
 ## Unreleased — Level 3 (Momentum) fairness pass
 
 ### Fixed
+
 - **Crusher hall was timed for one narrow pace.** The three crushers were phased for the test bot's
   8.7 m/s line, so a player holding a sprint got through on about 2% of arrival times at 11 m/s and
   0% at 12 m/s. They now run as a "green wave" for a ~10 m/s sprint: 1.5 s up, 0.37 s slam (same
@@ -238,6 +252,7 @@ No level layouts, obstacle timings or movement values changed.
   has lethal movers), so a graze at speed is not a death.
 
 ### Added
+
 - `rest` (dwell at `path[0]`) and `telegraph` fields on movers; glowing floor lines where crushers land;
   a clearer crusher prompt.
 - `tests/sim/hazards.test.ts`: crusher pass rate and window per pace, telegraph lead time for every
@@ -247,16 +262,19 @@ No level layouts, obstacle timings or movement values changed.
 ## 1.0.0 — first release
 
 ### Phase 0 — Discovery
+
 - Repository `skywa1ker15/velocity-shift` existed and was empty.
 - Defaults adopted: one tested push per milestone, generated assets first, auto-sprint on, slide on C.
 - Cloudflare Pages had no Git connection on the account → hosting moved to Vercel (owner's call).
 
 ### Phase 1 — Foundation
+
 - Vite + TypeScript (strict) + React + three.js + Rapier; ESLint, Prettier, Vitest, Playwright, CI workflow.
 - 120 Hz fixed-timestep loop with render interpolation; raw-input pointer lock; latched key presses.
 - Renderer with quality tiers, procedural sky, height fog, merged post-processing pass.
 
 ### Phase 2 — Movement
+
 - Kinematic "hover capsule" controller and the full state machine: sprint, slide, dash (2 charges),
   double jump, wall-run, wall-jump, vault, coyote time, jump buffer, moving-platform carry,
   shove / crush by moving walls.
@@ -267,33 +285,40 @@ No level layouts, obstacle timings or movement values changed.
 - 50 simulation tests, including all seven chains, tunnelling and determinism.
 
 ### Phase 3 — Character
+
 - Procedural arms, hands (articulated fingers), legs, feet and torso; spring-driven poses per state,
   two-bone IK, event impulses (land, dash, double jump, wall kick). Arms render in a separate pass.
 
 ### Phase 4 — Visual development
+
 - Art direction document; world material (bevels, seams, wall-run rails, hazard stripes, telegraph
   flicker, height fog); four environment presets; pooled speed lines, bursts, sparks, motes.
 
 ### Phase 5 — Gameplay
+
 - Entity system: movers, rotators, collapsing and blinking platforms, hazards, boost and jump pads,
   gravity zones, triggers. Level builder, lazy-loaded level chunks.
 - Training plus three courses, each completed by the reference bot without dying:
   Training 34.4 s · The Awakening 38.7 s · Verticality 41.8 s · Momentum 45.0 s.
 
 ### Phase 6 — Progression and UI
+
 - Title, main menu with a live fly-through, level select, level intro card, HUD, pause, results,
   settings (7 tabs, applied live), key rebinding, achievements (22), cosmetics (15), career stats.
 - Versioned save with migration, validation, export / import / reset; personal-best ghosts in IndexedDB.
 
 ### Phase 7 — Polish
+
 - Fully synthesised audio: 25+ effects, speed-driven wind / slide / wall layers, generative music
   per level whose intensity follows speed. Reduce Motion, high-contrast hazards, HUD options.
 - All shaders (including pooled effects) are compiled during loading.
 
 ### Phase 8 — Testing and deployment
+
 - 109 unit and simulation tests and 5 end-to-end browser tests passing; lint and typecheck clean.
 - Production build: game code 54 kB, UI libraries 68 kB, three.js + post 207 kB, physics 1.67 MB (all gzipped).
 - Deployed on Vercel from `main`.
 
 ### Known limitations
+
 See `docs/DECISIONS.md` ("Cut or reduced" and "Known risks").

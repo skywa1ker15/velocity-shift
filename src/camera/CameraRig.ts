@@ -48,6 +48,15 @@ export class CameraRig {
   private leanX = 0;
   private lastYaw = 0;
   private landRoll = new Spring(140, 13);
+  /**
+   * Dutch kick (radians): the horizon snaps a few degrees off level on an explosive move — dash,
+   * wall kick, air step, slide drop — and springs back. Visual only; aim never moves.
+   */
+  private dutch = new Spring(95, 10);
+  private dutchFlip = 1;
+  private lateralV = 0;
+  /** Eye height lost at a flat-out sprint (the runner leans into the speed). */
+  private speedCrouch = 0;
   /** 0..1: how close the ground is for a falling player (set each frame by the game). */
   brace = 0;
   private braceS = 0;
@@ -73,6 +82,8 @@ export class CameraRig {
     this.lurch.reset();
     this.nod.reset();
     this.landRoll.reset();
+    this.dutch.reset();
+    this.speedCrouch = 0;
     this.braceS = 0;
     this.wallOff = 0;
     this.trauma = 0;
@@ -94,6 +105,7 @@ export class CameraRig {
     this.nod.kick(-0.05 * this.fxK);
     this.fovPunch.kick((boosted ? 70 : 28) * this.fxK);
     this.lurch.kick(0.9 * this.fxK);
+    this.kickDutch(boosted ? 0.7 : 0.35);
   }
   /** Up and over a ledge: the view ducks toward the hands as they plant, then lifts with the push. */
   onVault() {
@@ -109,6 +121,22 @@ export class CameraRig {
   onDash() {
     this.fovPunch.kick(150 * this.fxK);
     this.lurch.kick(1.4 * this.fxK);
+    this.kickDutch(0.9);
+  }
+  /** Kicking off a wall: the view tips away from it and the lens opens with the push. */
+  onWallJump(wallSide: number) {
+    this.dutch.kick(-wallSide * 1.1 * this.fxK);
+    this.fovPunch.kick(40 * this.fxK);
+    this.nod.kick(0.1 * this.fxK);
+  }
+  /**
+   * The dutch kick leans into the direction of travel (the side the runner is drifting toward);
+   * moving straight it alternates, so a chain of dashes rocks the frame rather than tilting it one way.
+   */
+  private kickDutch(amount: number) {
+    let side = Math.sign(this.lateralV);
+    if (Math.abs(this.lateralV) < 0.8) side = this.dutchFlip = -this.dutchFlip;
+    this.dutch.kick(-side * amount * this.fxK);
   }
   /** Sprint kicking in: a gentle push of the lens (the speed itself then widens it further). */
   onSprint() {
@@ -118,6 +146,7 @@ export class CameraRig {
   onDoubleJump() {
     this.dip.kick(0.9 * this.fxK);
     this.nod.kick(0.16 * this.fxK);
+    this.kickDutch(0.45);
   }
   /** A blade connecting: a short visual nod and a small FOV squeeze (aim never moves). */
   onCut(power: number) {
@@ -173,9 +202,20 @@ export class CameraRig {
     // how hard the slide is still going: the view sits lower the faster the ground rushes past
     const slideK = sliding ? clamp((pl.speed - 3) / 9, 0, 1) : 0;
     this.braceS = damp(this.braceS, this.brace, 16, dt);
+    // flat out on the ground the eye sits a little lower: a forward lean that sells the pace
+    this.speedCrouch = damp(
+      this.speedCrouch,
+      pl.grounded && !sliding ? clamp((pl.speed - cfg.sprintSpeed) / 12, 0, 1) * 0.07 * m.headBob : 0,
+      3,
+      dt,
+    );
     this.eyeHeight = damp(
       this.eyeHeight,
-      pl.height - cfg.eyeOffset - (sliding ? 0.06 + slideK * 0.05 : 0) - this.braceS * 0.045 * m.landing,
+      pl.height -
+        cfg.eyeOffset -
+        (sliding ? 0.06 + slideK * 0.05 : 0) -
+        this.braceS * 0.045 * m.landing -
+        this.speedCrouch,
       sliding ? 15 : 11,
       dt,
     );
@@ -211,6 +251,7 @@ export class CameraRig {
     const sy = Math.sin(yaw),
       cy = Math.cos(yaw);
     const lateral = lv.x * cy - lv.z * sy; // velocity along camera-right
+    this.lateralV = lateral;
     this.leanX = damp(this.leanX, clamp(-lateral * 0.0035, -0.05, 0.05), 8, dt);
 
     // roll: away from the wall while wall-running, slight tilt in slides, tiny strafe lean
@@ -248,7 +289,8 @@ export class CameraRig {
     // a long fall: wind flutters the view very slightly (no shake, no aim change)
     const fallK = !pl.grounded ? clamp((-lv.y - 12) / 18, 0, 1) : 0;
     const flutter = fallK > 0 ? Math.sin(this.t * 23) * 0.002 * fallK * fallK * m.headBob : 0;
-    const lroll = this.landRoll.update(0, dt) * 0.03 * m.roll;
+    const lroll =
+      this.landRoll.update(0, dt) * 0.03 * m.roll + clamp(this.dutch.update(0, dt), -0.09, 0.09) * m.roll;
     cam.rotation.set(
       pitch + shy * 0.5 + nod + lean,
       yaw + shx * 0.5,

@@ -225,7 +225,7 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
             <Row label="Tutorial prompts">{toggle('tutorials')}</Row>
             <Row
               label="Shift intensity"
-              hint="Strength of flashes, glitches, colour fringes and hue drift when the world shifts"
+              hint="Strength of flashes, glitches, colour fringes and hue drift when the world shifts, and of impact frames"
             >
               {slider('shiftIntensity', 0, 1, 0.05, pct)}
             </Row>

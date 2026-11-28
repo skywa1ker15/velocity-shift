@@ -16,6 +16,12 @@ export class FixedLoop {
   private running = false;
   /** When > 0 the render callback is throttled to this FPS. */
   fpsCap = 0;
+  /**
+   * How fast simulation time passes relative to real time (1 = normal). The game drops it for a
+   * few tens of milliseconds on heavy impacts (hit-stop); the simulation itself never sees it, it
+   * just receives fewer ticks for that moment, so runs stay deterministic.
+   */
+  timeScale = 1;
   private lastRender = 0;
 
   constructor(
@@ -38,7 +44,7 @@ export class FixedLoop {
       if (dt > MAX_FRAME) dt = MAX_FRAME;
       if (dt < 0) dt = 0;
       this.preFrame?.(dt);
-      this.acc += dt;
+      this.acc += dt * this.timeScale;
       while (this.acc >= SIM_DT) {
         this.tick();
         this.acc -= SIM_DT;
