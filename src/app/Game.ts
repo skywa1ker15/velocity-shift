@@ -55,6 +55,9 @@ import { EvoView } from '../render/EvoView';
 import { ABILITIES, FLOW_NAMES, FLOW_TIERS, T as EVO_T, SYNERGIES } from '../evolution/abilities';
 import { KINDS, type CollectibleKind, type Rarity } from '../evolution/collectibles';
 import type { Slot } from '../evolution/slots';
+// world-variety: the composed world at run time (destruction cascades, comic lettering)
+import { WorldRuntime } from '../levels/world/WorldRuntime';
+import type { ComicCategory, Tier } from '../comic/ComicDirector';
 
 const SLOT_FILES = import.meta.glob('../evolution/slots/*.json', { import: 'default' }) as Record<
   string,
@@ -173,6 +176,8 @@ export class Game {
   private menuRunner = new Runner(false);
   private slash = new SlashFx();
   private breaks: BreakableView | null = null;
+  /** world-variety: destruction cascades and comic lettering for the loaded course. */
+  private world = new WorldRuntime();
   private menuAcc = 0;
   private menuYaw = Math.PI;
   private menuCam = new THREE.Vector3();
@@ -341,6 +346,7 @@ export class Game {
   }
 
   private clearLevel() {
+    this.world.detach(); // world-variety
     this.view?.dispose();
     this.view = null;
     this.evoView?.dispose();
@@ -971,6 +977,8 @@ export class Game {
       this.buildScenery(id, data);
       this.body.setSword(this.sim.sword);
       this.wireSim(this.sim);
+      // world-variety: cascades and comic events for this course
+      this.world.attach(this.sim, data, entry.meta.seed, this.renderer.canvas);
       set({ loadProgress: 0.7, loadLabel: 'Compiling shaders' });
       await nextFrame();
       this.body.setVisible(true);
@@ -1915,6 +1923,7 @@ export class Game {
           false;
     }
     sim.tick(inp);
+    this.world.tick(sim); // world-variety
     // Phase G: a gravity round trip folded its leftover turn into the look; keep the view still
     const fix = sim.gravity.takeYawFix();
     if (fix) this.input.setLook(this.input.yaw + fix, this.input.pitch);
@@ -2064,6 +2073,16 @@ export class Game {
     );
     this.body.update(pl, this.rig.feet, this.gait, dt, yaw, pitch, this.rig.roll);
     this.view?.update(alpha, this.time, dt);
+    // world-variety: comic lettering follows its moments on screen
+    const cv = this.renderer.canvas;
+    this.world.frame(
+      dt,
+      this.renderer.camera,
+      cv.clientWidth,
+      cv.clientHeight,
+      this.motion,
+      this.settings.reduceMotion,
+    );
     this.breaks?.update(dt);
     this.breaks?.cull(this.rig.eye);
     this.evoView?.update(this.time);
@@ -2528,6 +2547,7 @@ export class Game {
         swordPressed: !!keys.sword && i === 0,
         surgePressed: !!keys.surge && i === 0,
       });
+      this.world.tick(this.sim); // world-variety
       // as in the real loop: the view follows gravity round trips and the course's turns
       const fix = this.sim.gravity.takeYawFix() + this.sim.takeTurnYaw();
       if (fix) this.input.setLook(this.input.yaw + fix, this.input.pitch);
@@ -2538,6 +2558,40 @@ export class Game {
   debugSpriteSheet() {
     return this.stickers.sheetDataUrl();
   }
+
+  // ----- world-variety: debug hooks -----------------------------------------------------------
+  /** Tests: the composed world's plan, recent comic events and what the lettering shows. */
+  debugWorld() {
+    return this.world.debug();
+  }
+  /** Tests: where the course's destructible prop groups stand. */
+  debugWorldGroups() {
+    return this.world.groups();
+  }
+  /** Visual tests: stand at checkpoint `k` facing along the course (the world is frozen there). */
+  debugWarp(k: number) {
+    const sim = this.sim;
+    if (!sim) return null;
+    k = Math.max(0, Math.min(sim.data.checkpoints.length - 1, Math.round(k)));
+    const cp = sim.data.checkpoints[k];
+    sim.checkpoint = k;
+    sim.player.reset(cp.p[0], cp.p[1] + 0.05, cp.p[2], cp.yaw);
+    this.placeCamera();
+    // the autopilot picks up from the nearest waypoint
+    this.dbgBot = new Bot(sim);
+    (this.dbgBot as unknown as { resync(): void }).resync();
+    return { k, p: cp.p, of: sim.data.checkpoints.length };
+  }
+  /** Visual tests: show a comic callout by hand. */
+  debugComic(
+    category: ComicCategory,
+    tier: Tier,
+    word?: string,
+    anchor: [number, number, number] | null = null,
+  ) {
+    return this.world.fire(category, tier, word, anchor);
+  }
+  // ----- end world-variety ------------------------------------------------------------------------
 
   /** Visual tests: the effect sprites alive right now. */
   debugFx() {
@@ -2610,6 +2664,7 @@ export class Game {
         this.input.setLook(inp.yaw, inp.pitch);
       }
       sim.tick(inp);
+      this.world.tick(sim); // world-variety
     }
     this.debugFrozen = true;
     this.inManual = true;
@@ -2641,6 +2696,7 @@ export class Game {
       const inp = bot.step();
       this.input.setLook(inp.yaw, inp.pitch);
       sim.tick(inp);
+      this.world.tick(sim); // world-variety
       held = until && moveStateNames[sim.player.state] === until ? held + SIM_DT : 0;
       if (until && held >= hold) break;
     }

@@ -198,3 +198,29 @@ b.bot(...ext.bot);
 - Nothing may assume "forward is +Z": use distances, the reference line, or the Director's `reached` order.
 - More sections: `breakWall` (a tunnel sealed by a slashable `wall`), `pillarHall`, `splitRoute`. `ext.power(kind)` places a timed power-up (Evolve) 5 m on from the cursor.
 - `tests/sim/phase5.test.ts` covers the map, turns by hand and by the bot, the wall, every power-up, and each full course (turn count, 180–230 s, gold on the reference run, no cut needed).
+
+## The composed world (world variety)
+
+Every course except Training is dressed at load by `composeWorld()` (`src/levels/world/compose.ts`).
+It is called from `withSlashables`, after the slashable world, from the course's slot file. It adds only
+decoration and non-colliding destructible props, so it never changes how a course plays, its
+reference time, medals or slot files.
+
+- **Districts** (`districts.ts`): ten kinds of place (city, rooftops, foundry, floating fragments,
+  colonnade, canyon, open space, scaffold, ruins, engine room). Each has a kit of structures, a density
+  range, stretch lengths, a way of using the sides, and one feature over or across the line. A
+  threshold gate marks each change.
+- **Identity** (`identity.ts`): each course's weighted district mix, landmarks, props, density,
+  rhythm and set-piece rate. To make a course feel different, change its identity, not the composer.
+- **Landmarks** (`landmarks.ts`): big one-off structures, a few per course, never repeated within it.
+- **Props** (`props.ts`): archetypes made from existing breakable kinds, each a group with a
+  behaviour (collapse, topple, shatter, scatter, swing, split, burst). `cascade.ts` runs the group when
+  one member breaks.
+- **Controlled randomness** (`pool.ts`): `VarietyPool` never repeats a pick straight away and
+  penalises recent picks and repeated pairs. Everything is seeded by the course id and seed.
+- **Keep-out** (`space.ts`): dressing never stands within 3.4 m of the line, within 4.6 m over any floor,
+  inside anything that moves or kills, or round checkpoints and the finish. A structure is kept whole
+  or dropped whole. Props follow the slashable-world rules and stay clear of the line's body.
+
+`tests/sim/levels-world.test.ts` checks variety, identity, clearance, budgets and the behaviours
+on every course.

@@ -1,0 +1,485 @@
+/*
+ * Comic lettering (ComicLayer). Every animation runs once, eased; nothing loops, nothing strobes.
+ * --cx-k (0..1) is the motion-intensity setting: it scales overshoot, rotation and travel.
+ * .cx-calm (Reduce Motion) replaces every treatment with a plain fade.
+ */
+.comic-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  --cx-k: 1;
+  contain: layout style;
+}
+
+.cx {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  will-change: transform;
+}
+.cx.cx-live {
+  display: block;
+}
+.cx-inner {
+  --cx-star: polygon(
+    50% 0%,
+    58% 26%,
+    79% 6%,
+    74% 32%,
+    100% 22%,
+    83% 45%,
+    99% 62%,
+    76% 64%,
+    86% 92%,
+    62% 76%,
+    52% 100%,
+    42% 77%,
+    18% 96%,
+    25% 68%,
+    0% 72%,
+    15% 50%,
+    1% 30%,
+    26% 33%,
+    20% 6%,
+    41% 25%
+  );
+  position: relative;
+  transform: translate(-50%, -50%) rotate(var(--cx-lean, 0deg));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation-duration: var(--cx-life, 1s);
+  animation-fill-mode: both;
+}
+
+/* ----- the lettering -------------------------------------------------------------------------- */
+.cx-word {
+  position: relative;
+  z-index: 3;
+  font-family: 'Unbounded', 'Chakra Petch', system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 0.95;
+  white-space: nowrap;
+  color: var(--cx-fill, #ffd23a);
+  -webkit-text-stroke: 0.11em #0b0b12;
+  paint-order: stroke fill;
+  text-shadow:
+    0.07em 0.08em 0 #0b0b12,
+    0.11em 0.13em 0 var(--cx-shade, #ff3b2f);
+}
+/* colour separation: two offset plates behind the word (static, never jittered) */
+.cx-word::before,
+.cx-word::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  opacity: 0.75;
+}
+.cx-word::before {
+  color: #23d4ff;
+  transform: translate(-0.045em, 0.02em);
+}
+.cx-word::after {
+  color: #ff2f92;
+  transform: translate(0.05em, -0.02em);
+}
+.cx-sub {
+  position: relative;
+  z-index: 3;
+  margin-top: 0.35em;
+  padding: 0.18em 0.6em 0.14em;
+  font-family: 'Chakra Petch', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.26em;
+  letter-spacing: 0.14em;
+  color: #0b0b12;
+  background: #fff6dc;
+  border: 0.12em solid #0b0b12;
+  box-shadow: 0.14em 0.14em 0 #0b0b12;
+  transform: rotate(-2deg);
+}
+.cx-sub:empty {
+  display: none;
+}
+
+/* sizes by tier (relative to the smaller viewport side) */
+.cx-t1 .cx-inner {
+  font-size: clamp(18px, 3.6vmin, 34px);
+}
+.cx-t2 .cx-inner {
+  font-size: clamp(26px, 6vmin, 56px);
+}
+.cx-t3 .cx-inner {
+  font-size: clamp(36px, 8.8vmin, 84px);
+}
+.cx-t4 .cx-inner {
+  font-size: clamp(48px, 12vmin, 118px);
+}
+/* long words are shrunk to fit the screen (--cx-fit, measured when the card appears) */
+.cx-inner {
+  zoom: var(--cx-fit, 1);
+}
+
+/* ----- the starburst, its ink outline and halftone ----------------------------------------------- */
+.cx-burst,
+.cx-dots,
+.cx-lines {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  pointer-events: none;
+  z-index: 1;
+}
+.cx-burst {
+  width: 2.9em;
+  height: 1.9em;
+  margin: -0.95em 0 0 -1.45em;
+  clip-path: var(--cx-star);
+}
+.cx-burst-ink {
+  background: #0b0b12;
+  transform: scale(1.12);
+}
+.cx-burst-fill {
+  background: var(--cx-burst, #ff3b2f);
+}
+.cx-dots {
+  width: 2.6em;
+  height: 1.6em;
+  margin: -0.8em 0 0 -1.3em;
+  clip-path: var(--cx-star);
+  background-image: radial-gradient(circle, rgba(11, 11, 18, 0.34) 30%, transparent 33%);
+  background-size: 0.16em 0.16em;
+  mask-image: radial-gradient(ellipse at 30% 30%, transparent 25%, #000 75%);
+  -webkit-mask-image: radial-gradient(ellipse at 30% 30%, transparent 25%, #000 75%);
+}
+/* tier 1 is just the lettering: a small aside */
+.cx-t1 .cx-burst,
+.cx-t1 .cx-dots {
+  display: none;
+}
+.cx-t1 .cx-word {
+  -webkit-text-stroke-width: 0.13em;
+}
+/* speed lines behind a streak (static stripes that only stretch in, never scroll) */
+.cx-lines {
+  display: none;
+  width: 4.6em;
+  height: 1.3em;
+  margin: -0.65em 0 0 -3.6em;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 0.09em,
+    rgba(11, 11, 18, 0.85) 0.09em 0.13em,
+    transparent 0.13em 0.24em
+  );
+  mask-image: linear-gradient(90deg, transparent, #000 55%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 55%, transparent);
+  transform-origin: 100% 50%;
+}
+.cx-streak .cx-lines {
+  display: block;
+}
+.cx-streak .cx-inner {
+  --cx-star: polygon(0% 30%, 100% 0%, 92% 50%, 100% 100%, 0% 72%, 12% 50%);
+}
+.cx-streak .cx-dots {
+  display: none;
+}
+
+/* ----- colour schemes ----------------------------------------------------------------------------- */
+.cx-hot {
+  --cx-fill: #ffe14a;
+  --cx-shade: #ff3b2f;
+  --cx-burst: #ff4a2a;
+}
+.cx-cool {
+  --cx-fill: #e9fbff;
+  --cx-shade: #2a5cff;
+  --cx-burst: #3fb4ff;
+}
+.cx-acid {
+  --cx-fill: #e4ff3a;
+  --cx-shade: #0aa36e;
+  --cx-burst: #19d38f;
+}
+.cx-ink {
+  --cx-fill: #ffffff;
+  --cx-shade: #ff2f6a;
+  --cx-burst: #16161f;
+}
+.cx-ink .cx-burst-ink {
+  background: #fff6dc;
+}
+.cx-pop {
+  --cx-fill: #ff5fd2;
+  --cx-shade: #3a1cff;
+  --cx-burst: #ffe14a;
+}
+
+/* ----- treatments ---------------------------------------------------------------------------------- */
+.cx-live.cx-soar .cx-inner {
+  animation-name: cx-soar;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.cx-live.cx-streak .cx-inner {
+  animation-name: cx-streak;
+  animation-timing-function: cubic-bezier(0.15, 0.85, 0.3, 1);
+}
+.cx-live.cx-streak .cx-lines {
+  animation: cx-lines var(--cx-life, 1s) ease-out both;
+}
+.cx-live.cx-slam .cx-inner,
+.cx-live.cx-quake .cx-inner {
+  animation-name: cx-slam;
+  animation-timing-function: cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+.cx-live.cx-slice .cx-inner {
+  animation-name: cx-slice;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.cx-live.cx-slice .cx-word {
+  animation: cx-slice-cut var(--cx-life, 1s) cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.cx-live.cx-pop .cx-inner {
+  animation-name: cx-pop;
+  animation-timing-function: cubic-bezier(0.25, 1.4, 0.5, 1);
+}
+.cx-live.cx-out .cx-inner {
+  opacity: 0;
+  transition: opacity 0.14s ease-out;
+}
+
+@keyframes cx-soar {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 1.2em * var(--cx-k))) rotate(var(--cx-lean)) scale(0.6, 1.4);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, calc(-50% - 0.2em * var(--cx-k))) rotate(var(--cx-lean)) scale(1.08, 0.94);
+  }
+  26% {
+    transform: translate(-50%, -50%) rotate(var(--cx-lean)) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, calc(-50% - 0.35em * var(--cx-k))) rotate(var(--cx-lean)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% - 0.9em * var(--cx-k))) rotate(var(--cx-lean)) scale(0.92, 1.1);
+  }
+}
+@keyframes cx-streak {
+  0% {
+    opacity: 0;
+    transform: translate(calc(-50% - 2.5em * var(--cx-k)), -50%) rotate(var(--cx-lean))
+      skewX(calc(-24deg * var(--cx-k))) scale(1.4, 0.8);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(calc(-50% + 0.15em * var(--cx-k)), -50%) rotate(var(--cx-lean)) skewX(-10deg)
+      scale(1.05, 0.97);
+  }
+  30% {
+    transform: translate(-50%, -50%) rotate(var(--cx-lean)) skewX(-8deg) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(calc(-50% + 0.3em * var(--cx-k)), -50%) rotate(var(--cx-lean)) skewX(-8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + 1.6em * var(--cx-k)), -50%) rotate(var(--cx-lean))
+      skewX(calc(-20deg * var(--cx-k))) scale(1.2, 0.9);
+  }
+}
+@keyframes cx-lines {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.2);
+  }
+  20% {
+    opacity: 1;
+    transform: scaleX(1.15);
+  }
+  80% {
+    opacity: 0.9;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.4);
+  }
+}
+@keyframes cx-slam {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--cx-lean) - 16deg * var(--cx-k)))
+      scale(calc(1 + 1.6 * var(--cx-k)));
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--cx-lean))
+      scale(calc(1 - 0.12 * var(--cx-k)), calc(1 - 0.22 * var(--cx-k)));
+  }
+  22% {
+    transform: translate(-50%, -50%) rotate(var(--cx-lean))
+      scale(calc(1 + 0.06 * var(--cx-k)), calc(1 + 0.04 * var(--cx-k)));
+  }
+  32% {
+    transform: translate(-50%, -50%) rotate(var(--cx-lean)) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--cx-lean)) scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--cx-lean) + 4deg * var(--cx-k))) scale(1.12);
+  }
+}
+@keyframes cx-slice {
+  0% {
+    opacity: 0;
+    transform: translate(calc(-50% + 0.8em * var(--cx-k)), calc(-50% - 0.5em * var(--cx-k)))
+      rotate(calc(var(--cx-lean) - 8deg)) scale(0.9);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--cx-lean)) scale(1.06);
+  }
+  24% {
+    transform: translate(-50%, -50%) rotate(var(--cx-lean)) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% - 0.4em * var(--cx-k)), calc(-50% + 0.3em * var(--cx-k)))
+      rotate(var(--cx-lean)) scale(0.96);
+  }
+}
+/* the word is revealed along a diagonal cut, then its halves part slightly */
+@keyframes cx-slice-cut {
+  0% {
+    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+  }
+  16% {
+    clip-path: polygon(0 0, 115% 0, 85% 100%, 0 100%);
+  }
+  100% {
+    clip-path: polygon(0 0, 115% 0, 85% 100%, 0 100%);
+  }
+}
+@keyframes cx-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--cx-lean) + 20deg * var(--cx-k))) scale(0.2);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(calc(var(--cx-lean) - 5deg * var(--cx-k)))
+      scale(calc(1 + 0.22 * var(--cx-k)));
+  }
+  26% {
+    transform: translate(-50%, -50%) rotate(var(--cx-lean)) scale(calc(1 - 0.06 * var(--cx-k)));
+  }
+  36% {
+    transform: translate(-50%, -50%) rotate(var(--cx-lean)) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--cx-lean)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--cx-lean)) scale(0.7);
+  }
+}
+
+/* ----- tier 4: a comic-panel frame round the screen for a moment ------------------------------- */
+.cx-frame {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  box-shadow:
+    inset 0 0 0 clamp(6px, 1.1vmin, 12px) #0b0b12,
+    inset 0 0 0 clamp(9px, 1.6vmin, 17px) var(--cx-fill, #ffe14a);
+}
+.cx-frame::before,
+.cx-frame::after {
+  content: '';
+  position: absolute;
+  width: 34vmin;
+  height: 34vmin;
+  background-image: radial-gradient(circle, rgba(11, 11, 18, 0.5) 32%, transparent 35%);
+  background-size: 1.4vmin 1.4vmin;
+}
+.cx-frame::before {
+  left: 0;
+  top: 0;
+  mask-image: radial-gradient(circle at 0 0, #000 0%, transparent 70%);
+  -webkit-mask-image: radial-gradient(circle at 0 0, #000 0%, transparent 70%);
+}
+.cx-frame::after {
+  right: 0;
+  bottom: 0;
+  mask-image: radial-gradient(circle at 100% 100%, #000 0%, transparent 70%);
+  -webkit-mask-image: radial-gradient(circle at 100% 100%, #000 0%, transparent 70%);
+}
+.cx-frame.cx-frame-on {
+  animation: cx-frame 0.9s ease-out both;
+}
+@keyframes cx-frame {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ----- Reduce Motion: a plain fade, no scale, spin, slide or panel frame ------------------------- */
+.cx-calm .cx-live .cx-inner,
+.cx-calm .cx-live .cx-word,
+.cx-calm .cx-live .cx-lines {
+  animation-name: cx-fade !important;
+  animation-timing-function: ease-in-out !important;
+}
+.cx-calm .cx-live .cx-word {
+  clip-path: none;
+}
+.cx-calm .cx-frame {
+  display: none;
+}
+@keyframes cx-fade {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
