@@ -1,6 +1,6 @@
 # Shared plan: character & sword, world & destruction, combat VFX
 
-Status: plan and contracts agreed before implementation. Base: `main` @ `e919cc6`.
+Status: built and integrated (see CHANGELOG, "Blade, body and breakage"). Base: `main` @ `e919cc6`.
 
 ## 1. How the systems talk today
 
