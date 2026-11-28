@@ -2,6 +2,7 @@
  * Progression: medals, optional objectives, achievements and cosmetic unlocks.
  * Everything is earned by playing — there is no currency and no monetisation.
  */
+import type { SwordForm } from '../core/presentation';
 import type { RunStats } from '../gameplay/Simulation';
 import { rate, GRADE_AT, type Rating } from './Rating';
 import { levels } from '../levels/registry';
@@ -315,7 +316,7 @@ export const achievements: AchievementDef[] = [
 ];
 
 // ----- cosmetics -------------------------------------------------------------------------
-export type CosmeticCategory = 'suit' | 'trail' | 'lines' | 'hud';
+export type CosmeticCategory = 'suit' | 'trail' | 'lines' | 'hud' | 'blade';
 export interface CosmeticDef {
   id: string;
   category: CosmeticCategory;
@@ -323,6 +324,8 @@ export interface CosmeticDef {
   color: number;
   /** Trail style index (0 ring, 1 double ring, 2 starburst). */
   style?: number;
+  /** Sword form worn when no power-up is running (category 'blade'). */
+  form?: SwordForm;
   how: string;
   unlocked(s: SaveData): boolean;
 }
@@ -442,6 +445,34 @@ export const cosmetics: CosmeticDef[] = [
     color: 0x21e4ff,
     how: 'Earn a gold medal',
     unlocked: (s) => has(s, 'gold-rush'),
+  },
+  // sword form (the look of the plain blade; sword power-ups still transform it while they run)
+  {
+    id: 'steel',
+    category: 'blade',
+    name: 'Shift Edge',
+    color: 0xdfe6f2,
+    form: 'base',
+    how: 'Default',
+    unlocked: () => true,
+  },
+  {
+    id: 'frost',
+    category: 'blade',
+    name: 'Frost',
+    color: 0xa8e6ff,
+    form: 'frost',
+    how: 'Cut 5 objects in a row',
+    unlocked: (s) => has(s, 'chainblade'),
+  },
+  {
+    id: 'celestial',
+    category: 'blade',
+    name: 'Celestial',
+    color: 0xffd76a,
+    form: 'celestial',
+    how: 'Earn an S rank',
+    unlocked: (s) => has(s, 'srank'),
   },
 ];
 

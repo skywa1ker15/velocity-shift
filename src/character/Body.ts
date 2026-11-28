@@ -230,6 +230,9 @@ const UPPER = 0.29,
   THIGH = 0.46,
   SHIN = 0.47;
 
+/** Direction of the carried blade in view space (see SwordPhase.Ready). */
+const CARRY: [number, number, number] = [0.34, 0.85, -0.4];
+
 export class Body {
   private arms: Arm[] = [];
   private legs: Leg[] = [];
@@ -1390,7 +1393,12 @@ export class Body {
         break;
       }
       case SwordPhase.Ready: {
-        const r = readyDir();
+        // carried upright and tipped a little forward, so the blade (and whatever form it has
+        // taken) stands in the right of the view; the simulation's own guard direction, back over
+        // the shoulder, would leave only the hilt on screen. Strokes still start from the
+        // simulation's pose: the hand springs across in the wind-up.
+        const r = CARRY;
+        void readyDir;
         // the carried blade follows the body: tip lifts on the way up, drops when falling, points
         // low and forward in a slide, lags behind a fast look, dips with a landing, and is never
         // quite still when standing

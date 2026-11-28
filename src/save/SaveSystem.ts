@@ -43,6 +43,7 @@ export interface Equipped {
   trail: string;
   lines: string;
   hud: string;
+  blade: string;
 }
 
 export interface SaveData {
@@ -100,7 +101,7 @@ export const defaultSave = (): SaveData => ({
   bindings: structuredClone(defaultBindings),
   levels: {},
   achievements: {},
-  equipped: { suit: 'ion', trail: 'pulse', lines: 'classic', hud: 'ion' },
+  equipped: { suit: 'ion', trail: 'pulse', lines: 'classic', hud: 'ion', blade: 'steel' },
   totals: {
     runs: 0,
     deaths: 0,

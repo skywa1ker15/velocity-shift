@@ -206,7 +206,7 @@ describe('achievements and cosmetics', () => {
     expect(cosmeticFor(s, 'suit').id).toBe('void');
   });
   test('every cosmetic category has a default that is always unlocked', () => {
-    for (const cat of ['suit', 'trail', 'lines', 'hud'] as const)
+    for (const cat of ['suit', 'trail', 'lines', 'hud', 'blade'] as const)
       expect(cosmetics.find((c) => c.category === cat)!.unlocked(defaultSave())).toBe(true);
   });
 });

@@ -388,6 +388,7 @@ export class Game {
     this.body.setAccent(suit.color);
     this.ghost.setColor(suit.color);
     this.trailStyle = cosmeticFor(s, 'trail').style ?? 0;
+    this.equippedForm = cosmeticFor(s, 'blade').form ?? 'base';
     const lines = cosmeticFor(s, 'lines');
     this.streak.set(lines.color || this.universeStreak || this.env.streak);
     document.documentElement.dataset.hud = cosmeticFor(s, 'hud').id;

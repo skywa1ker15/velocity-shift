@@ -196,6 +196,7 @@ const categoryNames: Record<CosmeticCategory, string> = {
   trail: 'Burst style',
   lines: 'Action lines',
   hud: 'HUD theme',
+  blade: 'Sword form',
 };
 
 export function Collection() {
