@@ -24,6 +24,8 @@ import { buildLandmark } from './landmark';
 import type { ArchPaint } from './paint';
 import { buildPylon, buildRampStringers, buildSlab, buildUnderside, UNDER_MARGIN } from './platform';
 import { Rng, seedOf } from './rng';
+import { buildDetail, type DetailPaints } from './detail';
+import { worldOf } from '../levels/world/compose';
 
 export interface DressPaints {
   /** The paint LevelView would give a solid (colour + shader flags). */
@@ -34,6 +36,8 @@ export interface DressPaints {
   arch(mat: MatId): ArchPaint;
   /** A darker version of a paint (same material role, so universes repaint it consistently). */
   shade(p: Paint, k: number): Paint;
+  /** The green of things that grow (optional: defaults to a shade of the 'alt' decoration). */
+  flora?(): Paint;
 }
 
 export interface DressTargets {
@@ -56,6 +60,8 @@ export interface DressStats {
   bridges: number;
   landmarks: number;
   columns: number;
+  /** Environment detail pieces along the course's edges (levels/world/details.ts). */
+  details: number;
 }
 
 export interface DressResult {
@@ -79,6 +85,8 @@ export interface DressOptions {
   landmarks?: boolean;
   /** Sky-bridges between neighbouring towers (on by default). */
   bridges?: boolean;
+  /** Environment detail along the course's edges (on by default). */
+  details?: boolean;
 }
 
 const _q = new THREE.Quaternion();
@@ -154,6 +162,7 @@ export function dressLevel(
     bridges: 0,
     landmarks: 0,
     columns: 0,
+    details: 0,
   };
   const res: DressResult = { solids: new Set(), decor: new Set(), stats, hung: [], blocked: {} };
 
@@ -501,6 +510,33 @@ export function dressLevel(
     res.decor.add(j);
     stats.columns++;
   });
+
+  // ----- environment detail along the course's edges (placed by the world composer) ----------
+  const details = opts.details !== false ? worldOf(data)?.details : undefined;
+  if (details?.length) {
+    const stone = paints.decor('base');
+    const flora = paints.flora?.() ?? paints.shade(paints.decor('alt'), 0.8);
+    const dp: DetailPaints = {
+      stone,
+      shade: paints.shade(stone, 0.78),
+      dark: paints.shade(paints.decor('dark'), 0.8),
+      metal: paints.decor('dark'),
+      light: paints.decor('accent', 0.9),
+      flora,
+      floraDeep: paints.shade(flora, 0.68),
+    };
+    const kits = new Map<GeoBuilder, Kit>();
+    for (const d of details) {
+      const b = out.detail(d.p[0], d.p[2]);
+      let kit = kits.get(b);
+      if (!kit) kits.set(b, (kit = new Kit(b, b)));
+      const k = kit;
+      k.frame({ x: d.p[0], y: d.p[1], z: d.p[2] }, new THREE.Quaternion().setFromAxisAngle(UP, d.yaw), () =>
+        buildDetail(k, d, dp),
+      );
+      stats.details++;
+    }
+  }
 
   return res;
 }

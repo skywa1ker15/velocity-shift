@@ -26,6 +26,18 @@ import { dressLevel, isSlab, type DressPaints, type DressResult } from '../geome
 import { buildSlab } from '../geometry/platform';
 import { Kit, type Paint } from '../geometry/kit';
 import { createWorldMaterial } from './WorldMaterial';
+import {
+  blinkFrame,
+  collapseDetail,
+  crusher,
+  laserBeam,
+  laserCurtain,
+  lethalShape,
+  longAxis,
+  platformUnder,
+  rotorHub,
+  type EntityPaints,
+} from './entityArt';
 import { ROLE, RoleColor } from '../multiverse/uniforms';
 
 interface Animated {
@@ -153,6 +165,16 @@ export class LevelView {
       surface: (mat, wallrun, glow) => ({ color: p[mat], fx: this.fxOf(mat, wallrun, glow) }),
       decor,
       shade,
+      flora: () => {
+        // a green pulled toward the course's own secondary colour, so plants belong to the place
+        let c = this.shades.get('flora');
+        if (!c)
+          this.shades.set(
+            'flora',
+            (c = new RoleColor(0x5f9a3c).lerp(p.alt, 0.3).withRole(ROLE.alt) as RoleColor),
+          );
+        return { color: c, fx: [0, 0, 0] };
+      },
       arch: (mat) => {
         const body = decor(mat);
         return {
@@ -341,6 +363,24 @@ export class LevelView {
   setDetailRange(m: number) {
     for (const lod of this.lods) lod.levels[1].distance = m;
   }
+  /** Paints for the entity models (entityArt.ts): the same palette roles as the plain boxes. */
+  private entityPaints(mat: MatId): EntityPaints {
+    return {
+      hazard: { color: this.palette.hazard, fx: [0, 0, 1] },
+      dark: { color: this.groove(), fx: [0, 0, 0] },
+      light: { color: this.palette.accent, fx: [0, 1.2, 0] },
+      body: { color: this.palette[mat], fx: this.fxOf(mat) },
+    };
+  }
+  /** A lethal box: a toothed crusher, a laser bar or a laser curtain, all inside the collider. */
+  private lethalBox(b: GeoBuilder, s: readonly [number, number, number], travel: 0 | 1 | 2) {
+    const kit = new Kit(b, b);
+    const p = this.entityPaints('hazard');
+    const shape = lethalShape(s);
+    if (shape === 'block') crusher(kit, s, travel, p);
+    else if (shape === 'beam') laserBeam(kit, s, p);
+    else laserCurtain(kit, s, p);
+  }
   private groove(): THREE.Color {
     let c = this.shades.get('groove');
     if (!c)
@@ -366,20 +406,30 @@ export class LevelView {
         const d = e.def;
         if (d.visible === false) continue;
         const m: MatId = d.lethal ? 'hazard' : (d.mat ?? 'alt');
-        this.entityBox(b, [0, 0, 0], d.s, null, m, d.wallrun);
-        // glowing underside strip so moving terrain reads as "alive"
-        if (!d.lethal && d.s[0] > 1 && d.s[2] > 1)
-          b.addBox(
-            0,
-            -d.s[1] / 2 - 0.04,
-            0,
-            d.s[0] * 0.6,
-            0.06,
-            d.s[2] * 0.6,
-            null,
-            this.palette.accent,
-            [0, 1, 0],
-          );
+        if (d.lethal) {
+          // a crusher shows teeth the way it travels; thin lethal pieces are lasers
+          const a = d.path[0],
+            z = d.path[d.path.length - 1];
+          const travel = longAxis([Math.abs(z[0] - a[0]), Math.abs(z[1] - a[1]), Math.abs(z[2] - a[2])]);
+          this.lethalBox(b, d.s, travel);
+        } else {
+          this.entityBox(b, [0, 0, 0], d.s, null, m, d.wallrun);
+          const deck = !d.wallrun && d.s[1] <= 1.6 && Math.min(d.s[0], d.s[2]) >= 1.4;
+          if (deck) platformUnder(new Kit(b, b), d.s, this.entityPaints(m));
+          // other moving terrain keeps its glowing underside strip so it reads as "alive"
+          else if (d.s[0] > 1 && d.s[2] > 1)
+            b.addBox(
+              0,
+              -d.s[1] / 2 - 0.04,
+              0,
+              d.s[0] * 0.6,
+              0.06,
+              d.s[2] * 0.6,
+              null,
+              this.palette.accent,
+              [0, 1, 0],
+            );
+        }
       } else if (e instanceof Rotator) {
         for (const part of e.def.parts) {
           const m: MatId = part.lethal ? 'hazard' : (part.mat ?? 'alt');
@@ -395,14 +445,23 @@ export class LevelView {
             this.fxOf(m, part.wallrun),
           );
         }
+        rotorHub(new Kit(b, b), e.def.parts, this.entityPaints('alt'));
       } else if (e instanceof Collapse || e instanceof Blink) {
         const d = e.def;
         const m: MatId = d.mat ?? (e instanceof Blink ? 'glass' : 'base');
         this.entityBox(b, [0, 0, 0], d.s, null, m, false, e instanceof Blink ? 0.35 : undefined);
+        const flat = d.s[1] <= 1.6 && Math.min(d.s[0], d.s[2]) >= 1.4;
+        if (flat && e instanceof Blink) blinkFrame(new Kit(b, b), d.s, this.entityPaints(m));
+        else if (flat)
+          collapseDetail(
+            new Kit(b, b),
+            d.s,
+            this.entityPaints(m),
+            Math.round(e.p.x * 31 + e.p.y * 17 + e.p.z * 7),
+          );
       } else if (e instanceof Hazard) {
         if (e.def.visible === false) continue;
-        const d = e.def;
-        b.addBox(0, 0, 0, d.s[0], d.s[1], d.s[2], null, this.palette.hazard, [0, 0, 1]);
+        this.lethalBox(b, e.def.s, longAxis(e.def.s));
       } else if (e instanceof Boost || e instanceof JumpPad) {
         const d = e.def;
         const c = e instanceof Boost ? this.palette.accent : this.palette.glass;

@@ -22,6 +22,10 @@ import type { PropGroup } from './props';
 /** Sword cuts within this many seconds of each other form a chain (the simulation's combo window). */
 const CUT_CHAIN = 1.6;
 
+const RUNTIMES = new WeakMap<Simulation, WorldRuntime>();
+/** The runtime attached to a simulation (the destruction layer reads cascade state through it). */
+export const worldRuntimeFor = (sim: Simulation): WorldRuntime | null => RUNTIMES.get(sim) ?? null;
+
 export class WorldRuntime {
   director = new ComicDirector();
   private fired = 0;
@@ -42,6 +46,7 @@ export class WorldRuntime {
   attach(sim: Simulation, data: LevelData, seed: number, parent: HTMLElement | null) {
     this.detach();
     this.sim = sim;
+    RUNTIMES.set(sim, this);
     this.data = data;
     this.plan = worldOf(data);
     this.cascade = this.plan ? new DestructionCascade(this.plan.groups, data.breakables.length) : null;
@@ -102,6 +107,14 @@ export class WorldRuntime {
   /** The prop group breakable `i` belongs to (null: a single object). */
   groupOf(i: number) {
     return this.cascade?.groupAt(i) ?? null;
+  }
+  /** Breakables the cascade is about to break (they show cracks until then). */
+  waiting(): number[] {
+    return this.cascade?.waitingIndices() ?? [];
+  }
+  /** The explosive charge whose blast broke (or is about to break) breakable `i`; -1: none. */
+  blastSource(i: number): number {
+    return this.cascade?.blastSource(i) ?? -1;
   }
 
   /** After every simulation tick. */
@@ -168,6 +181,7 @@ export class WorldRuntime {
   detach() {
     for (const f of this.off) f();
     this.off.length = 0;
+    if (this.sim && RUNTIMES.get(this.sim) === this) RUNTIMES.delete(this.sim);
     this.sim = null;
     this.data = null;
     this.plan = undefined;

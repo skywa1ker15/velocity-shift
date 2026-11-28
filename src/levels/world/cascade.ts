@@ -12,6 +12,10 @@
  *   swing     the hit sign's neighbours swing loose and drop a beat later, then theirs
  *   split     nothing else: a clean single cut
  *   burst     the rest of the shrine bursts together a moment later
+ *   explode   a charge (an explosive barrel) and what stands round it: when the charge goes, the
+ *             rest of its group and everything else in reach (`blast`) goes with it, nearest
+ *             first; if a neighbour is broken first, the charge cooks off after a short fuse.
+ *             A charge in another charge's reach is set off in turn, so they chain.
  *
  * It is deterministic: it runs on the simulation's tick count, reads only simulation state, and
  * breaks pieces through the simulation's own `cutObject`, so stats, points and events stay in one
@@ -49,7 +53,11 @@ export const CASCADE_TIMING: Record<Behaviour, { first: number; step: number } |
   swing: { first: 22, step: 22 },
   split: null,
   burst: { first: 8, step: 0 },
+  explode: { first: 18, step: 2 },
 };
+
+/** Ticks a charge takes to cook off when something beside it is broken first. */
+export const FUSE_TICKS = 42;
 
 export class DestructionCascade {
   /** Group index of each breakable (-1: not in a group). */
@@ -58,6 +66,9 @@ export class DestructionCascade {
   private started = new Set<number>();
   private broke = new Map<number, number>();
   private lastTick = -1;
+  /** Charges that have gone off, and what each blast reached (breakable → the charge that did it). */
+  private blown = new Set<number>();
+  private blastBy = new Map<number, number>();
 
   constructor(
     readonly groups: readonly PropGroup[],
@@ -90,9 +101,13 @@ export class DestructionCascade {
     const gi = this.groupOf[index] ?? -1;
     if (gi < 0) return;
     this.broke.set(gi, (this.broke.get(gi) ?? 0) + 1);
+    const g = this.groups[gi];
+    if (g.behaviour === 'explode') {
+      this.explode(gi, index, tick);
+      return;
+    }
     if (this.started.has(gi)) return;
     this.started.add(gi);
-    const g = this.groups[gi];
     const t = CASCADE_TIMING[g.behaviour];
     if (!t) return;
     const hit = g.members.indexOf(index);
@@ -124,6 +139,44 @@ export class DestructionCascade {
     this.pending.sort((a, b) => a.at - b.at || a.index - b.index);
   }
 
+  /** An explosive group: the charge is its first member. */
+  private explode(gi: number, index: number, tick: number) {
+    const g = this.groups[gi];
+    const charge = g.members[0];
+    if (index !== charge) {
+      // a neighbour went first: the charge cooks off
+      if (!this.started.has(gi)) {
+        this.started.add(gi);
+        this.pending.push({ index: charge, at: tick + FUSE_TICKS, group: gi });
+        this.pending.sort((a, b) => a.at - b.at || a.index - b.index);
+      }
+      return;
+    }
+    if (this.blown.has(gi)) return;
+    this.blown.add(gi);
+    this.started.add(gi);
+    // the fuse (if one was burning) is spent
+    this.pending = this.pending.filter((p) => p.index !== charge);
+    const t = CASCADE_TIMING.explode!;
+    let rank = 0;
+    for (const m of [...g.members.slice(1), ...(g.blast ?? [])]) {
+      if (m < 0 || m >= this.groupOf.length) continue;
+      this.pending.push({ index: m, at: tick + t.first + t.step * rank++, group: gi });
+      this.blastBy.set(m, charge);
+    }
+    this.pending.sort((a, b) => a.at - b.at || a.index - b.index);
+  }
+
+  /** Breakables scheduled to break (they show cracks until they do). */
+  waitingIndices(): number[] {
+    return this.pending.map((p) => p.index);
+  }
+
+  /** The charge whose blast is breaking / broke breakable `index` (-1: not a blast). */
+  blastSource(index: number): number {
+    return this.blastBy.get(index) ?? -1;
+  }
+
   /**
    * Advance to `tick`: break every piece now due (through `breakOne`, which must ignore pieces
    * already broken), and report groups that just finished coming apart.
@@ -148,6 +201,8 @@ export class DestructionCascade {
     this.pending.length = 0;
     this.started.clear();
     this.broke.clear();
+    this.blown.clear();
+    this.blastBy.clear();
   }
 
   /** The group a breakable belongs to (for presentation: what kind of break this is). */
@@ -238,6 +293,16 @@ export const BREAK_PROFILES: Record<Behaviour, BreakProfile> = {
     hinge: 0,
     directional: false,
   },
+  explode: {
+    fragments: 6,
+    spread: 6.5,
+    lift: 3.4,
+    spin: 6,
+    gravity: 1,
+    bend: 0,
+    hinge: 0,
+    directional: false,
+  },
 };
 
 /** Seconds a group's full cascade takes, for a hit on member `hit` (for tests and tuning). */
@@ -245,6 +310,12 @@ export function cascadeSeconds(g: PropGroup, hit = 0): number {
   const t = CASCADE_TIMING[g.behaviour];
   if (!t) return 0;
   const n = g.members.length;
+  if (g.behaviour === 'explode') {
+    // hit on the charge: the group and its reach; hit on a neighbour: the fuse first
+    const reach = n - 1 + (g.blast?.length ?? 0);
+    const boom = reach > 0 ? (t.first + t.step * (reach - 1)) / HZ : 0;
+    return hit === 0 ? boom : FUSE_TICKS / HZ + boom;
+  }
   const ranks =
     g.behaviour === 'collapse' || g.behaviour === 'topple'
       ? n - 1 - hit

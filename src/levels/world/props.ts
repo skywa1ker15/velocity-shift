@@ -15,6 +15,8 @@
  *   swing     hanging signs: the neighbours swing loose and drop a beat later
  *   split     single cut-through targets: only the one you hit (clean, no chain)
  *   burst     energy and relics: the one you hit, and the rest of the shrine bursts with it
+ *   explode   an explosive barrel and what stands round it: the charge takes the group and
+ *             everything else within reach, and sets off the next charge
  *
  * Placement follows the same fairness rules as the slashable world: on a real floor, never inside
  * geometry, never near hazards, checkpoints or the finish, and never where the reference line's body
@@ -28,7 +30,16 @@ import type { BreakableDef, BreakableKind, LevelData, SolidDef } from '../types'
 import { range, type Rng } from './pool';
 import { Line, type Frame, type V3 } from './space';
 
-export type Behaviour = 'collapse' | 'topple' | 'shatter' | 'scatter' | 'swing' | 'split' | 'burst';
+export type Behaviour =
+  | 'collapse'
+  | 'topple'
+  | 'shatter'
+  | 'scatter'
+  | 'swing'
+  | 'split'
+  | 'burst'
+  // world: an explosive charge that takes its surroundings with it (cascade.ts)
+  | 'explode';
 
 export type PropId =
   | 'crateStack'
@@ -41,7 +52,17 @@ export type PropId =
   | 'containerStack'
   | 'pillarRow'
   | 'targetRow'
-  | 'relicShrine';
+  | 'relicShrine'
+  | 'barrelCluster'
+  | 'powderCache'
+  | 'benchRest'
+  | 'lampRow'
+  | 'signPost'
+  | 'fenceLine'
+  | 'urnRow'
+  | 'windowRow'
+  | 'doorway'
+  | 'hangSignRow';
 
 export const PROP_IDS: readonly PropId[] = [
   'crateStack',
@@ -55,7 +76,20 @@ export const PROP_IDS: readonly PropId[] = [
   'pillarRow',
   'targetRow',
   'relicShrine',
+  'barrelCluster',
+  'powderCache',
+  'benchRest',
+  'lampRow',
+  'signPost',
+  'fenceLine',
+  'urnRow',
+  'windowRow',
+  'doorway',
+  'hangSignRow',
 ];
+
+/** Metres an explosive barrel reaches: props this close to a charge go with it. */
+export const BLAST_RADIUS = 4.6;
 
 /** One member of an archetype, in the line's local space at the archetype's anchor. */
 interface Member {
@@ -265,6 +299,203 @@ export const ARCHETYPES: Record<PropId, Archetype> = {
       { kind: 'column', out: 0, along: 1.4, up: 0, grounded: true, scale: 0.8 },
     ],
   },
+  // ----- everyday destructibles ------------------------------------------------------------------
+  barrelCluster: {
+    // barrels stood together, one a size smaller: the lot goes flying
+    behaviour: 'scatter',
+    lat: [1.5, 1.8],
+    members: (rng) => {
+      const k = range(rng, 0.9, 1.05);
+      const ms: Member[] = [
+        { kind: 'barrel', out: 0, along: 0, up: 0, turn: range(rng, 0, 3), scale: k, grounded: true },
+        { kind: 'barrel', out: 0.62, along: 0.5, up: 0, turn: range(rng, 0, 3), scale: k, grounded: true },
+        {
+          kind: 'barrel',
+          out: 0.05,
+          along: 0.95,
+          up: 0,
+          turn: range(rng, 0, 3),
+          scale: k * 0.82,
+          grounded: true,
+        },
+      ];
+      if (rng() < 0.5)
+        ms.push({
+          kind: 'crate',
+          out: 0.7,
+          along: -0.45,
+          up: 0,
+          turn: range(rng, -0.4, 0.4),
+          scale: 0.75,
+          grounded: true,
+        });
+      return ms;
+    },
+  },
+  powderCache: {
+    // the charge first (cascade.ts: `explode` reads member 0 as the charge), then what it takes
+    behaviour: 'explode',
+    lat: [1.55, 1.8],
+    members: (rng) => {
+      const ms: Member[] = [
+        { kind: 'blastBarrel', out: 0, along: 0, up: 0, turn: range(rng, 0, 3), grounded: true },
+        { kind: 'barrel', out: 0.7, along: 0.35, up: 0, turn: range(rng, 0, 3), scale: 0.95, grounded: true },
+      ];
+      if (rng() < 0.6)
+        ms.push({
+          kind: 'crate',
+          out: 0.55,
+          along: -0.75,
+          up: 0,
+          turn: range(rng, -0.3, 0.3),
+          scale: 0.8,
+          grounded: true,
+        });
+      return ms;
+    },
+  },
+  benchRest: {
+    // a bench with something left on it: cut the bench and what it carried comes down
+    behaviour: 'collapse',
+    lat: [1.5, 1.75],
+    members: (rng) => [
+      { kind: 'bench', out: 0, along: 0, up: 0, turn: Math.PI / 2 + range(rng, -0.08, 0.08), grounded: true },
+      rng() < 0.5
+        ? {
+            kind: 'crate',
+            out: 0,
+            along: range(rng, -0.4, 0.4),
+            up: 0.47,
+            turn: range(rng, -0.5, 0.5),
+            scale: 0.5,
+            grounded: false,
+          }
+        : { kind: 'urn', out: 0, along: range(rng, -0.4, 0.4), up: 0.47, scale: 0.75, grounded: false },
+    ],
+  },
+  lampRow: {
+    // street lamps down the kerb: they go over one after another
+    behaviour: 'topple',
+    minMembers: 2,
+    lat: [1.4, 1.65],
+    members: (rng) => {
+      const n = 3 + Math.floor(rng() * 2);
+      return Array.from({ length: n }, (_, i) => ({
+        kind: 'lamp' as const,
+        out: 0,
+        along: i * 3.4,
+        up: 0,
+        turn: Math.PI / 2,
+        grounded: true,
+      }));
+    },
+  },
+  signPost: {
+    // a lamp post carrying a board on chains: cut the post and the board drops
+    behaviour: 'collapse',
+    lat: [1.45, 1.65],
+    members: (rng) => {
+      const hang = range(rng, 0.3, 0.45);
+      return [
+        { kind: 'lamp', out: 0, along: 0, up: 0, turn: Math.PI / 2, grounded: true },
+        // hung from the ladder bar (2.62 m up), beside the post
+        {
+          kind: 'hangSign',
+          out: 0,
+          along: 0.78,
+          up: 2.62 - 0.4 - hang,
+          turn: Math.PI / 2,
+          grounded: false,
+          hang,
+        },
+      ];
+    },
+  },
+  fenceLine: {
+    behaviour: 'scatter',
+    minMembers: 2,
+    lat: [1.35, 1.6],
+    members: (rng) => {
+      const n = 3 + Math.floor(rng() * 2);
+      return Array.from({ length: n }, (_, i) => ({
+        kind: 'fence' as const,
+        out: 0,
+        along: i * 2.2,
+        up: 0,
+        turn: Math.PI / 2 + range(rng, -0.05, 0.05),
+        grounded: true,
+      }));
+    },
+  },
+  urnRow: {
+    behaviour: 'shatter',
+    minMembers: 2,
+    lat: [1.4, 1.7],
+    members: (rng) => {
+      const n = 3 + Math.floor(rng() * 2);
+      return Array.from({ length: n }, (_, i) => ({
+        kind: 'urn' as const,
+        out: i % 2 ? 0.25 : 0,
+        along: i * 1.25,
+        up: 0,
+        turn: range(rng, 0, 3),
+        scale: range(rng, 0.85, 1.15),
+        grounded: true,
+      }));
+    },
+  },
+  windowRow: {
+    // windows of a lost house front, turned to meet the runner: the break runs along them
+    behaviour: 'shatter',
+    minMembers: 2,
+    lat: [1.7, 1.9],
+    members: (rng) => {
+      const n = 2 + Math.floor(rng() * 2);
+      const turn = range(rng, 1.0, 1.25);
+      return Array.from({ length: n }, (_, i) => ({
+        kind: 'window' as const,
+        out: 0,
+        along: i * 2.3,
+        up: 0,
+        turn,
+        grounded: true,
+      }));
+    },
+  },
+  doorway: {
+    behaviour: 'split',
+    minMembers: 1,
+    lat: [1.65, 1.85],
+    members: (rng) => {
+      const n = 1 + Math.floor(rng() * 2);
+      const turn = range(rng, 0.85, 1.15);
+      return Array.from({ length: n }, (_, i) => ({
+        kind: 'door' as const,
+        out: 0,
+        along: i * 2.6,
+        up: 0,
+        turn,
+        grounded: true,
+      }));
+    },
+  },
+  hangSignRow: {
+    behaviour: 'swing',
+    minMembers: 2,
+    lat: [1.4, 1.65],
+    members: (rng) => {
+      const n = 2 + Math.floor(rng() * 2);
+      return Array.from({ length: n }, (_, i) => ({
+        kind: 'hangSign' as const,
+        out: 0,
+        along: i * 2.1,
+        up: range(rng, 2.2, 2.6),
+        turn: Math.PI / 2 + range(rng, -0.15, 0.15),
+        grounded: false,
+        hang: range(rng, 0.45, 0.9),
+      }));
+    },
+  },
 };
 
 /** A placed group of breakables that behave as one. */
@@ -278,6 +509,11 @@ export interface PropGroup {
   dir: [number, number];
   /** Set piece it belongs to, if any. */
   setPiece?: string;
+  /**
+   * Explosive groups: other breakables within the charge's reach (nearest first). They break
+   * with it, and a charge among them goes off in turn.
+   */
+  blast?: number[];
 }
 
 /** Is a point inside a solid (oriented box)? */
@@ -435,6 +671,14 @@ export class Placer {
 
   take(p: V3) {
     this.taken.push(p);
+  }
+
+  /** A mark to roll back to if what is placed next is taken out again. */
+  mark() {
+    return this.taken.length;
+  }
+  rollback(mark: number) {
+    this.taken.length = mark;
   }
 }
 
