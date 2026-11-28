@@ -137,6 +137,10 @@ export interface CharacterView {
   readonly transformT: number;
   /** World-space blade base and tip this frame; false while the sword is not drawn. */
   bladeLine(base: THREE.Vector3, tip: THREE.Vector3): boolean;
+  // fx: optional. The same line in the hands camera's own space (what Body.bladeBase / bladeTip
+  // hold), for effects drawn in the view scene exactly on the blade (the aura). When absent the
+  // effects layer derives it from bladeLine() through the main camera.
+  bladeLineView?(base: THREE.Vector3, tip: THREE.Vector3): boolean;
 }
 
 /** Read-only destructible state. Provided by the world layer. */

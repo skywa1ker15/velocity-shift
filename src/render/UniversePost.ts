@@ -16,7 +16,7 @@ uniform float uSlow;
 uniform float uImpact;
 uniform vec3 uInk;
 uniform vec3 uPaperC;
-uniform float uHalftone, uScan, uPixel, uFringe, uGrain, uPosterize, uPaper, uHueDrift, uT, uBurst;
+uniform float uHalftone, uScan, uPixel, uFringe, uGrain, uPosterize, uPaper, uHueDrift, uT, uBurst, uKick;
 uniform vec2 uRes;
 float uvH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float uvN(vec2 p) {
@@ -45,7 +45,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     p = (floor(p / px) + 0.5) * px;
   }
   vec3 col;
-  float fr = uFringe + glitch * 0.6;
+  // (a special attack adds a brief fringe of its own: a single pulse that eases out, never a pattern)
+  float fr = uFringe + glitch * 0.6 + uKick * 0.75;
   if (fr > 0.001 || pixel > 0.5 || glitch > 0.001) {
     vec2 off = (p - 0.5) * fr * 0.012;
     col = vec3(texture2D(inputBuffer, p + off).r, texture2D(inputBuffer, p).g, texture2D(inputBuffer, p - off).b);
@@ -147,6 +148,12 @@ export class UniverseEffect extends Effect {
   /** Impact frame: strength 0..1 and how long it holds at full before fading (seconds). */
   impact = 0;
   impactHold = 0;
+  /** 0..1 momentary colour fringe (special attacks): set through fringePulse, eases out in ~0.2 s. */
+  fringe = 0;
+  /** A brief colour fringe at the edges of the view. The caller gates it on the comfort settings. */
+  fringePulse(strength: number) {
+    this.fringe = Math.max(this.fringe, Math.min(1, strength));
+  }
   /** Show an impact frame (the caller rate-limits; comfort settings scale it through intensity). */
   impactFrame(strength: number, hold = 0.05) {
     if (strength <= this.impact) return;
@@ -176,6 +183,7 @@ export class UniverseEffect extends Effect {
         ['uHueDrift', new Uniform(0)],
         ['uT', new Uniform(0)],
         ['uBurst', new Uniform(0)],
+        ['uKick', new Uniform(0)],
         ['uRes', new Uniform(new Vector2(1, 1))],
       ]),
     });
@@ -210,6 +218,8 @@ export class UniverseEffect extends Effect {
     this.uniforms.get('uT')!.value = time;
     this.burst = Math.max(0, this.burst - dt * 2.2);
     this.uniforms.get('uBurst')!.value = this.burst * this.intensity;
+    this.fringe = Math.max(0, this.fringe - dt * 5);
+    this.uniforms.get('uKick')!.value = this.fringe * this.fringe * this.intensity;
     this.uniforms.get('uSpeed')!.value = this.speed;
     this.flash = Math.max(0, this.flash - dt * 3.2);
     this.uniforms.get('uFlash')!.value = this.flash * this.flash * 0.5 * this.intensity;
