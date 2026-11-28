@@ -95,6 +95,15 @@ export class WorldRuntime {
     });
   }
 
+  /** True while the cascade is breaking a follower (the break event being emitted is a chain break). */
+  get chainBreak() {
+    return this.chaining;
+  }
+  /** The prop group breakable `i` belongs to (null: a single object). */
+  groupOf(i: number) {
+    return this.cascade?.groupAt(i) ?? null;
+  }
+
   /** After every simulation tick. */
   tick(sim: Simulation) {
     if (sim !== this.sim) return;

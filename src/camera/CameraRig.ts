@@ -158,6 +158,18 @@ export class CameraRig {
     this.dip.kick(0.5 * this.fxK * k);
     this.nod.kick(0.12 * this.fxK * k); // chin lifts as the legs drive
   }
+  /**
+   * Effects layer (CameraFx): a direct kick on one of the view springs, in the same units the
+   * built-in reactions use (dutch ~1 = a dash's tilt, nod ~0.1, fov ~100, lurch ~1). Scaled by the
+   * comfort settings like everything else here; aim never moves.
+   */
+  kick(kind: 'dutch' | 'nod' | 'fov' | 'lurch', amount: number) {
+    const k = amount * this.fxK;
+    if (kind === 'dutch') this.dutch.kick(k);
+    else if (kind === 'nod') this.nod.kick(k);
+    else if (kind === 'fov') this.fovPunch.kick(k);
+    else this.lurch.kick(k);
+  }
   /** Big world events only (collapses, crushers). */
   shake(amount: number) {
     this.trauma = Math.min(1, this.trauma + amount);

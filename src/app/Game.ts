@@ -17,7 +17,20 @@ import { AudioEngine } from '../audio/AudioEngine';
 import { CameraRig } from '../camera/CameraRig';
 import { Body } from '../character/Body';
 import { Gait } from '../character/Gait';
+import { Emitter } from '../core/events';
 import { FixedLoop, SIM_DT } from '../core/loop';
+import {
+  POWER_FORM,
+  roleOf,
+  type PresentationCtx,
+  type PresentationEvents,
+  type PresentationModule,
+  type Strength,
+  type SwordForm,
+} from '../core/presentation';
+import { attachCharacter } from '../character/CharacterPresentation';
+import { attachCombatFx } from '../fx/CombatFx';
+import { attachDestruction } from '../render/DestructionPresentation';
 import { getEnv, type EnvPreset } from '../environment/presets';
 import { Motes, Sparks, Sprite, Stickers } from '../fx/Fx';
 import { worldUniforms } from '../render/WorldMaterial';
@@ -47,7 +60,7 @@ import { GhostPlayer, GhostRecorder } from '../replay/Ghost';
 import { breakableCentre } from '../gameplay/breakables';
 import { Bot } from '../gameplay/Bot';
 import { Runner } from '../character/Runner';
-import { moveStateNames } from '../movement/types';
+import { moveStateNames, type MoveEvents } from '../movement/types';
 import { applyLayouts, deleteGhost, ghostKey, loadGhost, saveGhost, SaveSystem } from '../save/SaveSystem';
 import { motionProfile, type MotionProfile, type Settings } from '../settings/settings';
 import { ui, type EvoHud } from './store';
@@ -57,6 +70,7 @@ import { KINDS, type CollectibleKind, type Rarity } from '../evolution/collectib
 import type { Slot } from '../evolution/slots';
 // world-variety: the composed world at run time (destruction cascades, comic lettering)
 import { WorldRuntime } from '../levels/world/WorldRuntime';
+import { BREAK_PROFILES } from '../levels/world/cascade';
 import type { ComicCategory, Tier } from '../comic/ComicDirector';
 
 const SLOT_FILES = import.meta.glob('../evolution/slots/*.json', { import: 'default' }) as Record<
@@ -82,6 +96,21 @@ const _fr = new THREE.Vector3(),
   _sn = new THREE.Vector3();
 const _fwdX = new THREE.Vector3(1, 0, 0);
 const _bd: [number, number, number] = [0, 0, 0];
+const MOVE_KINDS: (keyof MoveEvents)[] = [
+  'jump',
+  'doubleJump',
+  'dash',
+  'dashEnd',
+  'land',
+  'slideStart',
+  'slideEnd',
+  'wallRunStart',
+  'wallRunEnd',
+  'wallJump',
+  'vault',
+  'bump',
+  'sprintStart',
+];
 /** How big an object's destruction is drawn (burst size in metres), by kind. */
 const BURST_SIZE: Partial<Record<string, number>> = {
   wall: 3.6,
@@ -149,6 +178,14 @@ export class Game {
   /** Share of the player's velocity that new dust inherits (so it is seen from first person). */
   private carry = new THREE.Vector3();
   private impactFx = 0;
+  // ----- presentation contract (core/presentation.ts): the bus the three layers listen on ------
+  readonly bus = new Emitter<PresentationEvents>();
+  private pctx!: PresentationCtx;
+  private layers: PresentationModule[] = [];
+  /** The sword's form right now, and the one worn when no power-up is running. */
+  private swordForm: SwordForm = 'base';
+  equippedForm: SwordForm = 'base';
+  private lastStrength: Strength = 1;
   /** Hit-stop: real seconds left in which the world nearly holds still, and when the last began. */
   private stopLeft = 0;
   private lastStop = -9;
@@ -207,6 +244,37 @@ export class Game {
     this.body = new Body(this.renderer.viewScene, this.renderer.scene);
     this.body.setMotion(this.motion);
     this.stickers = new Stickers(300);
+    this.pctx = {
+      bus: this.bus,
+      scene: this.renderer.scene,
+      viewScene: this.renderer.viewScene,
+      camera: this.renderer.camera,
+      eye: this.rig.eye,
+      cameraFx: {
+        kick: (kind, amount) => this.rig.kick(kind, amount),
+        shake: (amount) => this.rig.shake(amount * this.motion.shake),
+        beat: (o) => this.heavyMoment({ stop: o.stop ?? 0, frame: o.frame }),
+      },
+      motion: () => this.motion,
+      density: () => tiers[this.renderer.tierName].particles,
+      accent: this.accent,
+      character: null,
+      destructibles: null,
+      form: () => this.swordForm,
+    };
+    for (const type of [
+      'slash',
+      'swordForm',
+      'hit',
+      'destroy',
+      'collapse',
+      'power',
+      'comic',
+      'move',
+    ] as const)
+      this.bus.on(type, () => (this.busCounts[type] = (this.busCounts[type] ?? 0) + 1));
+    // order matters: effects read what the character and world layers provide
+    this.layers = [attachCharacter(this.pctx), attachDestruction(this.pctx), attachCombatFx(this.pctx)];
     this.renderer.viewScene.add(this.slash.group);
     this.renderer.scene.add(this.stickers.mesh, this.sparks.points);
     this.ghost = new GhostPlayer(0xffffff);
@@ -357,6 +425,8 @@ export class Game {
   }
 
   private clearLevel() {
+    for (const l of this.layers) l.clear?.();
+    this.swordForm = this.equippedForm;
     this.world.detach(); // world-variety
     this.view?.dispose();
     this.view = null;
@@ -639,6 +709,7 @@ export class Game {
       if (it) _v.set(it.p[0], it.p[1], it.p[2]);
       else _v.set(pl.pos.x, pl.pos.y + 1, pl.pos.z);
       if (!extended) this.heavyMoment({ stop: 0.05, frame: 0.55 });
+      this.bus.emit('power', { kind, left, extended, at: _v });
       this.glints(_v, this.count(14), 5, 0.5, col, 1);
       // it catches: a ring of flame rises round you (never across your view) and a hexagon opens
       // on the floor
@@ -898,6 +969,7 @@ export class Game {
       this.menuSeeded = false;
       this.view = new LevelView(this.menuData, this.env, this.menuSim);
       this.breaks = new BreakableView(this.menuData.breakables, this.env.palette, this.menuSim);
+      for (const l of this.layers) l.level?.(this.menuSim, this.menuData, true);
       const br = this.breaks;
       this.menuSim.events.on('break', ({ index, by, hit }) => {
         const info = br.break(
@@ -996,7 +1068,9 @@ export class Game {
       this.world.onComic = (ev) => {
         if (ev.tier >= 4) this.heavyMoment({ stop: 0.06, frame: 0.7 });
         else if (ev.tier >= 3) this.heavyMoment({ stop: 0.04 });
+        this.bus.emit('comic', ev);
       };
+      for (const l of this.layers) l.level?.(this.sim, data, false);
       set({ loadProgress: 0.7, loadLabel: 'Compiling shaders' });
       await nextFrame();
       this.body.setVisible(true);
@@ -1145,6 +1219,17 @@ export class Game {
         ui.getState().call('rare', 'GATE POWERED DOWN', 'You cut its conduit');
       }
     });
+    // presentation contract: every movement event, with the pace it happened at
+    for (const kind of MOVE_KINDS)
+      ev.on(kind, (p) => {
+        const o = p as { side?: 1 | -1; speed?: number };
+        this.bus.emit('move', {
+          kind,
+          speed: pl.speed,
+          side: o.side ?? 0,
+          impact: kind === 'land' ? (o.speed ?? 0) : 0,
+        });
+      });
     const feet = () => _v.set(pl.pos.x, pl.pos.y + 0.04, pl.pos.z);
     // a spot on the ground a moment ahead: where a first-person player actually sees a decal
     const ahead = (t: number) => _v.set(pl.pos.x + pl.vel.x * t, pl.pos.y + 0.04, pl.pos.z + pl.vel.z * t);
@@ -1485,6 +1570,8 @@ export class Game {
             size: 3,
           });
       }
+      if (kind === 'collapse' || kind === 'fall' || kind === 'structure')
+        this.bus.emit('collapse', { kind, at: _fq.set(entity.p.x, entity.p.y, entity.p.z), dist: d });
       // Phase G
       if (kind === 'collapse' || kind === 'fall') this.breakApart(entity, d);
       else if (kind === 'impulse') {
@@ -1533,12 +1620,63 @@ export class Game {
         }
         if (fromSheath) this.impactFx = Math.max(this.impactFx, 0.3);
         this.slashFlames(sim);
+        // presentation contract: Vertical closes the ground combo; quick-draws and aerial cuts are heavy
+        const pwr = sim.evo?.power;
+        const special = !!pwr && (pwr.blade > 0 || pwr.wave > 0 || pwr.burst > 0);
+        this.lastStrength = special ? 3 : kind === 1 || kind === 4 || fromSheath ? 2 : 1;
+        this.bus.emit('slash', {
+          serial: sw.serial,
+          kind,
+          strength: this.lastStrength,
+          combo: sw.combo,
+          fromSheath: !!fromSheath,
+          form: this.swordForm,
+          pose: sw.pose,
+          reach: sw.reachAdd,
+        });
       }
     });
     sim.events.on('break', ({ index, by, hit }) => {
       const info = this.breaks?.break(index, by, hit, _vel.set(pl.vel.x, pl.vel.y, pl.vel.z), this.rig.eye);
       if (!info) return;
       this.breakFx(info, true);
+      {
+        // presentation contract
+        const chain = this.world.chainBreak;
+        const g = this.world.groupOf(index);
+        const who = chain ? 'chain' : by;
+        const role = roleOf(info.kind);
+        this.bus.emit('hit', {
+          index,
+          target: info.kind,
+          role,
+          mat: info.mat,
+          at: info.centre,
+          normal: info.normal,
+          along: info.along,
+          power: info.power,
+          strength: who === 'sword' ? this.lastStrength : 1,
+          form: this.swordForm,
+          by: who,
+          bullseye: info.bullseye,
+        });
+        this.bus.emit('destroy', {
+          index,
+          kind: info.kind,
+          role,
+          mat: info.mat,
+          behaviour: g?.group.behaviour ?? null,
+          profile: g ? BREAK_PROFILES[g.group.behaviour] : null,
+          group: g?.index ?? -1,
+          at: info.centre,
+          along: info.along,
+          by: who,
+          power: info.power,
+          form: this.swordForm,
+          opensPath: info.kind === 'wall',
+          dist: this.eyeDist(info.centre),
+        });
+      }
       if (by === 'sword') {
         audio.cut(info.mat, info.power);
         this.rig.onCut(info.power);
@@ -1804,6 +1942,28 @@ export class Game {
     const pl = this.sim?.player;
     if (!pl) return this.renderer.camera.position.distanceTo(at);
     return Math.hypot(at.x - pl.pos.x, at.y - (pl.pos.y + pl.height * 0.9), at.z - pl.pos.z);
+  }
+
+  /** The sword takes the form of the sword power-up that is running (the newest wins), else the equipped one. */
+  private trackSwordForm() {
+    const pw = this.mode === 'playing' || this.mode === 'paused' ? this.sim?.evo?.power : null;
+    let to = this.equippedForm;
+    let cause: PresentationEvents['swordForm']['cause'] =
+      this.swordForm === this.equippedForm ? 'equip' : 'expire';
+    let seconds = 0;
+    if (pw)
+      for (const k of ['burst', 'wave', 'blade'] as const) {
+        // the one with the most time left is the one picked up last (or just extended)
+        if (pw[k] > seconds && POWER_FORM[k]) {
+          seconds = pw[k];
+          to = POWER_FORM[k]!;
+          cause = k;
+        }
+      }
+    if (to === this.swordForm) return;
+    const from = this.swordForm;
+    this.swordForm = to;
+    this.bus.emit('swordForm', { from, to, cause, seconds });
   }
 
   // ----- heavy moments (reference pass: hit-stop, impact frames, lettering) --------------------
@@ -2084,6 +2244,11 @@ export class Game {
     const scale = this.stopLeft > 0 ? 0.06 : 1;
     if (this.loop) this.loop.timeScale = scale;
     const fxDt = playing && !this.debugFxHold ? dt * scale : 0;
+    if (this.view) {
+      this.trackSwordForm();
+      const layerDt = this.mode === 'paused' || this.debugFxHold ? 0 : dt * scale;
+      for (const l of this.layers) l.frame?.(layerDt, this.time);
+    }
     this.stickers.update(fxDt, this.renderer.camera);
     this.sparks.update(fxDt);
     this.renderer.dashFx = this.motion.screenFx ? this.dashFx * Math.min(1, this.motion.intensity) : 0;
@@ -2737,6 +2902,18 @@ export class Game {
     return this.world.fire(category, tier, word, anchor);
   }
   // ----- end world-variety ------------------------------------------------------------------------
+
+  private busCounts: Partial<Record<keyof PresentationEvents, number>> = {};
+  /** Tests: how many presentation events of each type have fired, and the sword's form. */
+  debugPresentation() {
+    return { counts: { ...this.busCounts }, form: this.swordForm, equipped: this.equippedForm };
+  }
+  /** Visual tests: wear a sword form (as if equipped), with no power-up needed. */
+  debugForm(form: SwordForm) {
+    this.equippedForm = form;
+    this.trackSwordForm();
+    return this.swordForm;
+  }
 
   /** Visual tests: the effect sprites alive right now. */
   debugFx() {

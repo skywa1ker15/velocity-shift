@@ -69,6 +69,12 @@ export class DestructionCascade {
     });
   }
 
+  /** Group and index of breakable `index` (null: not in a group). */
+  groupAt(index: number): { index: number; group: PropGroup } | null {
+    const gi = this.groupOf[index] ?? -1;
+    return gi < 0 ? null : { index: gi, group: this.groups[gi] };
+  }
+
   /** Pieces still waiting to break. */
   get waiting() {
     return this.pending.length;
