@@ -14,14 +14,21 @@
  * Bones (index): 0 upper, 1 fore, 2 twist (mid-forearm, carries half the hand's roll),
  * 3 hand, then four fingers x 3 phalanges (4..15) and the thumb x 3 (16..18).
  *
- * Design: a long sleeve with a bold accent band and a rolled cuff, a gauntlet bracer with a swept
- * "shift fin" along the back of the forearm, a glove with a bone-white knuckle plate and a lit
- * knuckle line, and accent-painted fingertips. Outline weight varies per part: heavy on the big
- * sleeve forms, fine on the fingers, so the figure reads like inked line art.
+ * Design, shoulder to fingertip: a long sleeve with an elbow guard, a piped seam, a bold accent
+ * band and a rolled, buttoned cuff; a bracer of three overlapping lames strapped and buckled over
+ * the gauntlet, with a lit channel down its outer side and the swept, notched "shift fin" along
+ * the back; a banded wrist; a glove armoured with a wrist plate and a knuckle plate, a lit inlay,
+ * a lit knuckle line and four knuckle studs; plated finger backs and accent-painted fingertips.
+ * Outline weight varies per part: heavy on the big sleeve forms, fine on the fingers, so the
+ * figure reads like inked line art.
+ *
+ * Detail is layered flat plates (12 triangles each), not tessellation: the arm is richer than the
+ * one it replaces and slightly lighter.
  */
 import * as THREE from 'three';
 import { lathe, PartBuilder, xf } from '../render/ink';
-import { outfit as o } from './Body';
+import { outfit as o } from './outfit';
+import { box, slab, taper } from './shapes';
 
 export const ARM = { upper: 0.29, fore: 0.27 } as const;
 const ELBOW = ARM.upper;
@@ -121,21 +128,20 @@ export function buildArm(side: 1 | -1, mat: THREE.Material): ArmRig {
 
   const b = new PartBuilder();
   const SKIN = { skin: armSkin } as const;
+  const HALF_PI = Math.PI / 2;
 
-  // ---- sleeve: long, slightly flared toward the shoulder, with a bold accent band and a cuff
+  // ---- sleeve: long, slightly flared toward the shoulder
   b.add(
     lathe(
       [
         [0.05, -0.02],
         [0.062, 0.04],
-        [0.058, 0.12],
-        [0.051, 0.22],
+        [0.056, 0.15],
         [0.054, ELBOW],
-        [0.051, 0.34],
-        [0.0465, 0.4],
+        [0.049, 0.36],
         [0.0445, 0.452],
       ],
-      12,
+      8,
       1,
       0.9,
     ),
@@ -143,15 +149,26 @@ export function buildArm(side: 1 | -1, mat: THREE.Material): ArmRig {
     o.jacket,
     { tone: 'sleeve', inkW: 1.25, ...SKIN },
   )
+    // elbow guard: a plate over the point of the elbow
+    .add(taper(0.05, 0.016, 0.04, 0.012, 0.086), xf(0, ELBOW + 0.002, 0.047, 0.05), o.guard, {
+      tone: 'trim',
+      inkW: 0.9,
+      ...SKIN,
+    })
+    // piped seam down the outside of the forearm
+    .add(box(0.005, 0.118, 0.013), xf(side * 0.0478, 0.378, 0.006, 0, 0, side * 0.045), o.guard, {
+      accent: true,
+      noInk: true,
+      ...SKIN,
+    })
     // accent band: a stitched stripe around the forearm
     .add(
       lathe(
         [
           [0.0496, 0.376],
-          [0.0489, 0.386],
           [0.0481, 0.396],
         ],
-        12,
+        8,
         1,
         0.9,
       ),
@@ -159,7 +176,7 @@ export function buildArm(side: 1 | -1, mat: THREE.Material): ArmRig {
       o.guard,
       { accent: true, noInk: true, ...SKIN },
     )
-    // rolled cuff
+    // rolled cuff with a button tab
     .add(
       lathe(
         [
@@ -169,7 +186,7 @@ export function buildArm(side: 1 | -1, mat: THREE.Material): ArmRig {
           [0.0495, 0.48],
           [0.041, 0.487],
         ],
-        12,
+        8,
         1,
         0.9,
       ),
@@ -177,6 +194,7 @@ export function buildArm(side: 1 | -1, mat: THREE.Material): ArmRig {
       o.cuff,
       { tone: 'trim', inkW: 1.1, ...SKIN },
     )
+    .add(box(0.007, 0.016, 0.016), xf(side * 0.0515, 0.465, 0.004), o.guard, { inkW: 0.6, ...SKIN })
     // gauntlet: narrows from the cuff to the wrist, then runs on into the glove
     .add(
       lathe(
@@ -188,61 +206,123 @@ export function buildArm(side: 1 | -1, mat: THREE.Material): ArmRig {
           [0.0275, WRIST],
           [0.0285, WRIST + 0.02],
         ],
-        12,
+        8,
         1,
         0.9,
       ),
       null,
       o.glove,
       { tone: 'glove', inkW: 0.9, ...SKIN },
-    )
-    // bracer plate on the back of the forearm + accent ring at its lower edge
-    .add(
-      lathe(
-        [
-          [0.0395, 0.496],
-          [0.0365, 0.522],
-          [0.033, 0.55],
-        ],
-        8,
-        1,
-        0.9,
-        -1.15,
-        2.3,
-      ),
-      null,
-      o.guard,
-      { tone: 'trim', inkW: 0.9, ...SKIN },
-    )
-    .add(
-      lathe(
-        [
-          [0.0412, 0.491],
-          [0.0412, 0.4965],
-        ],
-        12,
-        1,
-        0.9,
-      ),
-      null,
-      o.guard,
-      { accent: true, noInk: true, ...SKIN },
     );
-  // the "shift fin": a swept blade along the back of the forearm, the arm's signature silhouette
-  {
-    const s = new THREE.Shape();
-    s.moveTo(0.034, 0.47);
-    s.lineTo(0.0625, 0.506);
-    s.lineTo(0.058, 0.512);
-    s.lineTo(0.037, 0.552);
-    s.lineTo(0.03, 0.552);
-    s.closePath();
-    const g = new THREE.ExtrudeGeometry(s, { depth: 0.007, bevelEnabled: false, curveSegments: 1 });
-    g.translate(0, 0, -0.0035);
-    b.add(g, xf(0, 0, 0, 0, -Math.PI / 2, 0), o.guard, { accent: true, inkW: 0.7, ...SKIN });
-  }
 
-  // ---- hand: tapered flat palm, knuckle plate on the back, lit knuckle line, thumb mound
+  // ---- bracer: three overlapping lames across the back of the forearm, each outlined, so the
+  // armour reads as layered plates
+  const lames: [[number, number][], number][] = [
+    [
+      [
+        [0.0428, 0.468],
+        [0.0418, 0.49],
+        [0.0392, 0.507],
+      ],
+      1.28,
+    ],
+    [
+      [
+        [0.0408, 0.497],
+        [0.0388, 0.516],
+        [0.0362, 0.532],
+      ],
+      1.16,
+    ],
+    [
+      [
+        [0.0378, 0.523],
+        [0.0352, 0.54],
+        [0.0326, 0.555],
+      ],
+      1.04,
+    ],
+  ];
+  for (const [prof, half] of lames)
+    b.add(lathe(prof, 6, 1, 0.9, -half, half * 2), null, o.guard, { tone: 'trim', inkW: 0.85, ...SKIN });
+  // a lit channel down the outer side of the first lame
+  b.add(
+    lathe(
+      [
+        [0.0434, 0.473],
+        [0.0424, 0.488],
+        [0.0402, 0.502],
+      ],
+      1,
+      1,
+      0.9,
+      side * 0.78 - 0.1,
+      0.2,
+    ),
+    null,
+    o.guard,
+    { glow: 1, noInk: true, ...SKIN },
+  );
+  // two straps round the underside, each with a buckle on the outer side
+  const straps: [number, number][] = [
+    [0.4795, 0.0393],
+    [0.5295, 0.0336],
+  ];
+  for (const [y, r] of straps) {
+    b.add(
+      lathe(
+        [
+          [r, y - 0.0048],
+          [r - 0.0004, y + 0.0048],
+        ],
+        5,
+        1,
+        0.9,
+        Math.PI - 1.55,
+        3.1,
+      ),
+      null,
+      o.strap,
+      { noInk: true, ...SKIN },
+    ).add(box(0.0065, 0.0135, 0.012), xf(side * (r + 0.0012), y, 0.003), o.guard, { inkW: 0.6, ...SKIN });
+  }
+  // the "shift fin": a swept, notched blade along the back of the forearm, the arm's signature
+  b.add(
+    slab(
+      [
+        [0.034, 0.468],
+        [0.0645, 0.503],
+        [0.0595, 0.509],
+        [0.0595, 0.5165],
+        [0.0515, 0.523],
+        [0.038, 0.556],
+        [0.031, 0.556],
+      ],
+      0.007,
+    ),
+    xf(0, 0, 0, 0, -HALF_PI, 0),
+    o.guard,
+    { accent: true, inkW: 0.7, ...SKIN },
+  );
+
+  // ---- wrist band between bracer and glove
+  b.add(
+    lathe(
+      [
+        [0.0302, WRIST - 0.013],
+        [0.0326, WRIST - 0.005],
+        [0.0304, WRIST + 0.004],
+      ],
+      8,
+      1,
+      0.9,
+    ),
+    null,
+    o.strap,
+    { inkW: 0.8, ...SKIN },
+  );
+
+  // ---- hand: tapered flat palm, armoured back, lit knuckle line, thumb mound
   b.add(
     lathe(
       [
@@ -254,7 +334,7 @@ export function buildArm(side: 1 | -1, mat: THREE.Material): ArmRig {
         [0.03, WRIST + 0.1],
         [0, WRIST + 0.102],
       ],
-      14,
+      10,
       1,
       0.44,
     ),
@@ -262,15 +342,33 @@ export function buildArm(side: 1 | -1, mat: THREE.Material): ArmRig {
     o.glove,
     { tone: 'glove', inkW: 0.85, ...SKIN },
   )
+    // wrist plate, then the knuckle plate overlapping it
     .add(
       lathe(
         [
-          [0.0425, WRIST + 0.05],
-          [0.0485, WRIST + 0.066],
-          [0.0505, WRIST + 0.08],
-          [0.0475, WRIST + 0.094],
+          [0.0352, WRIST + 0.006],
+          [0.0398, WRIST + 0.026],
+          [0.0438, WRIST + 0.047],
         ],
-        8,
+        6,
+        1,
+        0.5,
+        -0.8,
+        1.6,
+      ),
+      null,
+      o.guard,
+      { tone: 'trim', inkW: 0.75, ...SKIN },
+    )
+    .add(
+      lathe(
+        [
+          [0.0432, WRIST + 0.05],
+          [0.049, WRIST + 0.066],
+          [0.051, WRIST + 0.08],
+          [0.048, WRIST + 0.094],
+        ],
+        6,
         1,
         0.5,
         -0.95,
@@ -280,11 +378,18 @@ export function buildArm(side: 1 | -1, mat: THREE.Material): ArmRig {
       o.guard,
       { tone: 'trim', inkW: 0.8, ...SKIN },
     )
+    // a lit diamond set into the wrist plate
+    .add(box(0.0115, 0.0115, 0.003), xf(0, WRIST + 0.027, 0.0204, 0, 0, Math.PI / 4), o.guard, {
+      glow: 1.2,
+      noInk: true,
+      ...SKIN,
+    })
+    // lit knuckle line
     .add(
       lathe(
         [
-          [0.0455, WRIST + 0.072],
-          [0.047, WRIST + 0.078],
+          [0.0458, WRIST + 0.072],
+          [0.0473, WRIST + 0.078],
         ],
         4,
         1,
@@ -297,13 +402,23 @@ export function buildArm(side: 1 | -1, mat: THREE.Material): ArmRig {
       { glow: 1, noInk: true, ...SKIN },
     )
     .add(
-      new THREE.SphereGeometry(0.022, 10, 6),
+      new THREE.SphereGeometry(0.022, 6, 4),
       xf(side * -0.034, WRIST + 0.032, -0.008, 0, 0, 0, 1.3, 0.8, 1),
       o.glove,
       { tone: 'glove', inkW: 0.8, ...SKIN },
     );
+  // knuckle studs: one over each knuckle, standing proud of the plate
+  for (let i = 0; i < 4; i++) {
+    const x = (i - 1.5) * 0.0214;
+    const z = Math.sqrt(Math.max(0, 1 - (x / 0.0505) ** 2)) * 0.0505 * 0.5;
+    b.add(taper(0.0135, 0.0125, 0.008, 0.0065, 0.006), xf(x, WRIST + 0.087, z + 0.0022, HALF_PI), o.guard, {
+      inkW: 0.55,
+      ...SKIN,
+    });
+  }
 
-  // ---- fingers: one tapered tube each (so the knuckles bend smoothly) + an accent-painted tip
+  // ---- fingers: one tapered tube each (so the knuckles bend smoothly), a plate on the back of the
+  // first two joints, and an accent-painted tip
   const fingers: FingerRig[] = [];
   const lens = [0.9, 1, 0.95, 0.78];
   const seg: [number, number, number] = [0.036, 0.026, 0.021];
@@ -326,12 +441,18 @@ export function buildArm(side: 1 | -1, mat: THREE.Material): ArmRig {
     const cut = l1 + l2 + 0.004;
     const body = prof.filter(([, t]) => t <= cut);
     const tip = [[r * 0.93, cut - 0.002], ...prof.filter(([, t]) => t > cut)] as [number, number][];
-    b.add(lathe(body, 6, 1, 0.92), xf(x0, y0, z0), o.glove, { tone: 'glove', inkW: 0.6, skin }).add(
-      lathe(tip, 6, 1, 0.92),
-      xf(x0, y0, z0),
-      o.guard,
-      { accent: true, inkW: 0.6, skin },
-    );
+    b.add(lathe(body, 6, 1, 0.92), xf(x0, y0, z0), o.glove, { tone: 'glove', inkW: 0.6, skin })
+      .add(lathe(tip, 6, 1, 0.92), xf(x0, y0, z0), o.guard, { accent: true, inkW: 0.6, skin })
+      .add(box(r * 1.5, l1 * 0.56, 0.004), xf(x0, y0 + l1 * 0.5, z0 + r * 0.92 + 0.0012), o.guard, {
+        tone: 'trim',
+        inkW: 0.45,
+        skin,
+      })
+      .add(box(r * 1.35, l2 * 0.52, 0.0034), xf(x0, y0 + l1 + l2 * 0.5, z0 + r * 0.89 + 0.001), o.guard, {
+        tone: 'trim',
+        noInk: true,
+        skin,
+      });
     fingers.push({ bones: [prox, mid, dist], spread });
     return fingers[fingers.length - 1];
   };
