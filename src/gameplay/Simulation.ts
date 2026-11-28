@@ -7,7 +7,7 @@
  */
 import { Emitter } from '../core/events';
 import { SIM_DT } from '../core/loop';
-import { quatFromEuler, type Vec3Tuple } from '../core/math';
+import { quatFromEuler, wrapAngle, type Vec3Tuple } from '../core/math';
 import { createEntity, playerInVolume, type Entity, type EntityCtx } from '../entities/Entities';
 import type { LevelData, LevelMeta } from '../levels/types';
 import { MovementController } from '../movement/MovementController';
@@ -63,7 +63,12 @@ export const CUT_POINTS: Record<string, number> = {
   conduit: 70,
   chain: 50,
   mote: 15,
+  wall: 120,
+  pillar: 70,
+  container: 50,
 };
+/** Sealed kinds: backed by an invisible wall, so only the blade opens them. */
+export const SEALED = new Set(['glass', 'wall']);
 
 export const newStats = (): RunStats => ({
   started: false,
@@ -289,6 +294,9 @@ export class Simulation {
     this.wallChain = 0;
     this.comboRun = 0;
     this.lastCutTick = -1;
+    this.turnIn = -1;
+    this.turnYaw = 0;
+    this.turnRate = 0;
     this.dt = SIM_DT;
     this.evo?.respawn();
     this.events.emit('respawn', { index: this.checkpoint });
@@ -377,6 +385,7 @@ export class Simulation {
       if (!pl.grounded && s !== MoveState.WallRun) st.airTime += SIM_DT;
     }
 
+    this.tickTurns();
     if (pl.pos.y < this.meta.killY || this.outOfBounds()) {
       this.kill('void');
       return;
@@ -413,6 +422,51 @@ export class Simulation {
   private lastCutTick = -1;
   private comboRun = 0;
 
+  // ----- Phase 5: turns ------------------------------------------------------------------------
+  /** View yaw owed to the path's turns since it was last taken (the camera follows the curve). */
+  private turnYaw = 0;
+  private turnIn = -1;
+  private turnLast = 0;
+  /** How fast the path is turning under the runner (rad/s, + = left): the camera banks with it. */
+  turnRate = 0;
+  /** Take (and clear) the yaw the view should turn by. */
+  takeTurnYaw() {
+    const y = this.turnYaw;
+    this.turnYaw = 0;
+    return y;
+  }
+  private tickTurns() {
+    const ts = this.data.turns;
+    if (!ts) return;
+    const p = this.player.pos;
+    let found = -1,
+      psi = 0;
+    for (let i = 0; i < ts.length; i++) {
+      const t = ts[i];
+      const dx = p.x - t.c[0],
+        dz = p.z - t.c[2];
+      const r = Math.hypot(dx, dz);
+      if (Math.abs(r - t.R) > t.w / 2 + 1.5 || Math.abs(p.y - t.c[1]) > 8) continue;
+      const ux = dx / r,
+        uz = dz / r;
+      // heading of the path here: the tangent of the arc
+      const ps = t.dir > 0 ? Math.atan2(uz, -ux) : Math.atan2(-uz, ux);
+      const prog = t.dir * wrapAngle(ps - t.a0);
+      if (prog < -0.02 || prog > Math.PI / 2 + 0.02) continue;
+      found = i;
+      psi = ps;
+      break;
+    }
+    let d = 0;
+    if (found >= 0 && found === this.turnIn) {
+      d = wrapAngle(psi - this.turnLast);
+      this.turnYaw += d;
+    }
+    this.turnIn = found;
+    this.turnLast = psi;
+    this.turnRate += (d / SIM_DT - this.turnRate) * 0.08;
+  }
+
   private tickSword(inp: InputFrame) {
     const sw = this.sword;
     const before = sw.phase,
@@ -438,7 +492,7 @@ export class Simulation {
     for (let i = 0; i < bs.length; i++) {
       if (this.broken[i] || !this.breakPresent[i]) continue;
       // (a glass seal is the one exception: it is backed by an invisible wall and only the blade opens it)
-      if (bs[i].kind === 'glass') continue;
+      if (SEALED.has(bs[i].kind)) continue;
       if (bodyTouches(bs[i], pl.pos.x, pl.pos.y, pl.pos.z, pl.height)) this.breakObject(i, 'body');
     }
   }

@@ -388,6 +388,26 @@ export class AudioEngine {
     );
   }
   /** Evolve: an ability level gained (an evolution rings longer). */
+  /** A timed power-up: each kind has its own rising figure (index 0..4). */
+  powerUp(kind: number, extended: boolean) {
+    const root = [659, 554, 440, 880, 740][kind] ?? 660;
+    const steps = [
+      [1, 1.5, 2],
+      [1, 1.2, 1.8],
+      [1, 0.75, 1.5],
+      [1, 1.25, 1.5, 2],
+      [1, 1.335, 2.67],
+    ][kind] ?? [1, 1.5, 2];
+    steps.forEach((k, i) =>
+      this.tone('ui', i % 2 ? 'triangle' : 'square', root * k, root * k * 1.02, 0.2, 0.12, i * 0.06),
+    );
+    this.burst('ui', 'bandpass', root * 2, root * 6, 0.35, extended ? 0.06 : 0.12, 1.2, 0.05);
+  }
+  /** Forward Wave leaving the blade. */
+  powerWave() {
+    this.burst('sfx', 'bandpass', 600, 2600, 0.3, 0.16, 0.9);
+    this.tone('sfx', 'sawtooth', 220, 520, 0.22, 0.07);
+  }
   evoUpgrade(evolution: boolean) {
     this.tone('ui', 'sine', 523, 1047, 0.25, 0.14);
     if (evolution) {

@@ -30,6 +30,8 @@ export class CameraRig {
   readonly feet = new THREE.Vector3();
   fov = 74;
   roll = 0;
+  /** How fast the course is turning under the runner (rad/s, + = left); set by the game each frame. */
+  turnRate = 0;
   /** Run-cycle phase shared with the character animation so bob and footfalls line up. */
   bobPhase = 0;
 
@@ -220,6 +222,8 @@ export class CameraRig {
     else if (sliding)
       rollTarget = -3 * DEG + clamp(this.yawRate * 0.9, -3.5, 3.5) * DEG; // leans into the carve
     else rollTarget = clamp(-lateral * 0.0018, -2.2 * DEG, 2.2 * DEG);
+    // Phase 5: bank into the course's turns (the faster the path turns, the more)
+    rollTarget += clamp(this.turnRate * 0.27, -0.15, 0.15);
     this.roll = damp(this.roll, rollTarget * m.roll, pl.state === MoveState.WallRun ? 9 : 7, dt);
 
     // shake: reserved for heavy events, squared trauma for a soft falloff

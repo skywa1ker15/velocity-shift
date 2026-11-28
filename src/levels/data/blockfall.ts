@@ -134,15 +134,32 @@ export function build(): LevelData {
 
   // ===== Phase 3: the course goes on (section library + Difficulty Director) =================
   const ext = new Course(b, [6, Y0, 474], { id: 'blo', level: 7 });
+  // Phase 5: the course turns, breaks open and hands out timed power-ups (Evolve) on the way
   ext.climbOver();
+  ext.power('haste');
   ext.gaps();
+  ext.turn(-1, 24);
   ext.climbOver();
   ext.hurdles();
+  ext.power('blade');
+  ext.pillarHall();
+  ext.turn(-1, 24);
   ext.laserGate();
   ext.roll(1);
+  ext.power('wave');
+  ext.breakWall();
+  ext.turn(1, 24);
   ext.wallChain();
+  ext.splitRoute();
   ext.climbOver();
+  ext.turn(1, 24);
   ext.collapseRun();
+  ext.sBend(-1, 24);
+  ext.drawbridge();
+  ext.power('sky');
+  ext.stairs(4, 0.6);
+  ext.runway(50);
+  ext.power('burst');
   const { finishZ } = ext.finale();
   ext.finish(finishZ);
 

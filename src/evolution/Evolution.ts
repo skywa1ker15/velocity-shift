@@ -33,6 +33,9 @@ import { KINDS, placeCollectibles, rng, type CollectibleKind, type Placed } from
 import type { BreakableKind } from '../levels/types';
 import type { Slot } from './slots';
 
+import { POWER, POWERS, POWER_KINDS, noPowers } from './powerups';
+import type { PowerKind } from '../levels/types';
+
 export interface EvoEvents {
   pickup: { index: number; kind: CollectibleKind };
   upgrade: { id: AbilityId; level: number; evolution?: string };
@@ -72,6 +75,10 @@ export interface EvoEvents {
   streak: { n: number; milestone?: string; broken?: boolean };
   /** A temporary effect started or ended (the active-effects HUD lists them). */
   effect: { id: string; on: boolean };
+  /** A timed power-up was collected (`extended`: it was already running). */
+  power: { kind: PowerKind; index: number; left: number; extended: boolean };
+  /** Forward Wave: a wave left the blade. */
+  pwave: { x: number; y: number; z: number; dx: number; dz: number };
   /** A Chain Spindle gate was cleared (or ran out of time). */
   gate: { gate: number; cleared: boolean; left: number };
 }
@@ -162,6 +169,71 @@ export class Evolution {
   private glyphIdx: number[] = []; // item index for each glyph target
   private airPeak = 0;
 
+  // ----- timed power-ups (see powerups.ts) ----------------------------------------------------
+  /** Seconds left on each power-up (0 = not running). */
+  readonly power = noPowers();
+  /** The course's power-up pickups. */
+  powerItems: { kind: PowerKind; p: [number, number, number]; taken: boolean }[] = [];
+  /** Forward Waves in flight. */
+  readonly waves: { x: number; y: number; z: number; dx: number; dz: number; left: number }[] = [];
+
+  /** Collect (or extend) a power-up. Different kinds run together; the same kind adds time up to a cap. */
+  grantPower(kind: PowerKind, index = -1) {
+    const def = POWERS[kind];
+    const extended = this.power[kind] > 0;
+    this.power[kind] = Math.min(def.time * POWER.cap, this.power[kind] + def.time);
+    this.stats.pickups++;
+    this.events.emit('power', { kind, index, left: this.power[kind], extended });
+    this.events.emit('effect', { id: 'pw-' + kind, on: true });
+    this.bumpStreak();
+    this.apply();
+  }
+
+  private tickPowers(dt: number) {
+    for (const k of POWER_KINDS) {
+      if (this.power[k] <= 0) continue;
+      this.power[k] -= dt;
+      if (this.power[k] <= 0) {
+        this.power[k] = 0;
+        this.events.emit('effect', { id: 'pw-' + k, on: false });
+      }
+    }
+    // pickups: run through them
+    const c = this.centre();
+    for (let i = 0; i < this.powerItems.length; i++) {
+      const it = this.powerItems[i];
+      if (it.taken) continue;
+      if (Math.hypot(it.p[0] - c.x, it.p[1] - c.y, it.p[2] - c.z) > POWER.radius) continue;
+      it.taken = true;
+      this.grantPower(it.kind, i);
+    }
+    // waves in flight cut everything in their lane
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const w = this.waves[i];
+      const step = POWER.waveSpeed * dt;
+      w.x += w.dx * step;
+      w.z += w.dz * step;
+      w.left -= dt;
+      this.areaDepth++;
+      this.cutNear(w.x, w.y, w.z, POWER.waveRadius);
+      this.areaDepth--;
+      if (w.left <= 0) this.waves.splice(i, 1);
+    }
+  }
+
+  /** A slash while Forward Wave / Blade Burst run. */
+  private powerSlash() {
+    const pl = this.sim.player;
+    if (this.power.wave > 0 && this.waves.length < 4) {
+      const c = this.centre();
+      const dx = -Math.sin(pl.yaw),
+        dz = -Math.cos(pl.yaw);
+      this.waves.push({ x: c.x + dx, y: c.y + 0.2, z: c.z + dz, dx, dz, left: POWER.waveLife });
+      this.events.emit('pwave', { x: c.x + dx, y: c.y + 0.2, z: c.z + dz, dx, dz });
+    }
+    if (this.power.burst > 0) this.shockwave(POWER.burstRadius, 'finisher');
+  }
+
   constructor(
     private sim: Simulation,
     private slots: readonly Slot[],
@@ -199,6 +271,13 @@ export class Evolution {
         }))
       : placeCollectibles(this.slots, (this.seed + this.run * 7919) >>> 0, undefined, this.occupied());
     this.place(placed);
+    for (const k of POWER_KINDS) this.power[k] = 0;
+    this.waves.length = 0;
+    this.powerItems = (this.sim.data.powerups ?? []).map((q) => ({
+      kind: q.kind,
+      p: [...q.p],
+      taken: false,
+    }));
     this.run++;
     this.respawn();
     this.apply();
@@ -241,6 +320,7 @@ export class Evolution {
     this.overchargeLeft = 0;
     this.skimming = false;
     this.gates.clear();
+    this.waves.length = 0; // (power-up clocks keep running through a respawn)
     // an Echo Chain in progress starts over
     if (this.echoNext > 0 && this.echoNext < 4) this.resetChain(false);
   }
@@ -370,6 +450,18 @@ export class Evolution {
       at(T.reachAdd, L.reach) +
       (sw.combo >= 2 ? at(T.severanceAdd, L.severance) : 0) +
       (L.mirror > 0 ? T.mirrorReach : 0);
+    // timed power-ups sit on top of everything above and leave nothing behind when they end
+    const P = this.power;
+    if (P.haste > 0) {
+      c.sprintSpeed += POWER.hasteAdd;
+      c.runSpeed += POWER.hasteAdd;
+      c.softSpeedCap += POWER.hasteAdd;
+    }
+    if (P.sky > 0) {
+      c.jumpVelocity *= POWER.skyJump;
+      c.doubleJumpVelocity *= POWER.skyJump;
+    }
+    if (P.blade > 0) sw.reachAdd += POWER.bladeReach;
   }
 
   // ----- Flux and Flow --------------------------------------------------------------------------
@@ -547,6 +639,7 @@ export class Evolution {
     se.on('sword', ({ action, combo }) => {
       if (action !== 'slash') return;
       this.use('combat', 0.5);
+      this.powerSlash();
       // a slash straight out of a dash extends it
       if (this.now - this.lastDashEnd < 0.2 && this.dashCutUsed !== this.sim.stats.dashes) {
         this.dashCutUsed = this.sim.stats.dashes;
@@ -783,6 +876,15 @@ export class Evolution {
         left: -1,
         max: -1,
       });
+    for (const k of POWER_KINDS)
+      if (this.power[k] > 0)
+        out.push({
+          id: 'pw-' + k,
+          name: POWERS[k].name,
+          desc: POWERS[k].desc,
+          left: this.power[k],
+          max: Math.max(POWERS[k].time, this.power[k]),
+        });
     return out;
   }
 
@@ -1179,6 +1281,7 @@ export class Evolution {
     if (!pl.grounded) this.airPeak += dt;
     this.landBoostLeft = Math.max(0, this.landBoostLeft - dt);
     this.lockLeft = Math.max(0, this.lockLeft - dt);
+    this.tickPowers(dt);
     if (this.overchargeLeft > 0) {
       this.overchargeLeft -= dt;
       if (this.overchargeLeft <= 0) {

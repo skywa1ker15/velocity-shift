@@ -179,6 +179,82 @@ test('results: card fits the window, achievements sit inside it, nothing floats 
   await expect(page.locator('.res-foot >> text=Main Menu')).toBeVisible();
 });
 
+// A real run has dozens of checkpoints: the card must still fit the window and every button work.
+for (const [w, h] of [
+  [1280, 720],
+  [1366, 768],
+  [1536, 864],
+  [1920, 1080],
+] as const) {
+  test(`results after a long run at ${w}x${h}: the card and all four buttons are on screen and work (mouse and keys)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await boot(page);
+    const finish = async () => {
+      await page.evaluate(() => {
+        const g = (window as any).__vs;
+        g.debugAdvance(0.5, { moveZ: 1 });
+        // as after a full course: 38 checkpoint splits
+        g.sim.stats.splits = Array.from({ length: 39 }, (_, i) => i * 5.25);
+        g.sim.player.reset(0, -12.9, 691, Math.PI);
+        g.input.setLook(Math.PI, 0);
+      });
+      await page.keyboard.down('KeyW');
+      await page.waitForSelector('.results', { timeout: 30_000 });
+      await page.keyboard.up('KeyW');
+      await page.keyboard.press('Shift');
+      await page.waitForTimeout(450);
+    };
+    await startLevel(page, 'training');
+    await finish();
+    const b = await boxes(page, ['.res-card', '.res-foot', '.rating', '.splits-sec']);
+    const card = b['.res-card']!,
+      foot = b['.res-foot']!;
+    expect(card.y).toBeGreaterThanOrEqual(0);
+    expect(card.y + card.h).toBeLessThanOrEqual(h + 0.5);
+    expect(card.x).toBeGreaterThanOrEqual(0);
+    expect(card.x + card.w).toBeLessThanOrEqual(w + 0.5);
+    expect(foot.y + foot.h).toBeLessThanOrEqual(h + 0.5);
+    await expect(page.locator('.split-chips li')).toHaveCount(40);
+    // every button is inside the window and clickable
+    for (const label of ['Retry', 'Next', 'Level Select', 'Main Menu']) {
+      const btn = page.locator(`.res-foot >> text=${label}`);
+      await expect(btn).toBeVisible();
+      const r = (await btn.boundingBox())!;
+      expect(r.y + r.height, label).toBeLessThanOrEqual(h);
+      expect(r.x + r.width, label).toBeLessThanOrEqual(w);
+    }
+    // from laptop height up nothing in the body needs scrolling
+    if (h >= 864) {
+      const over = await page.evaluate(() => {
+        const body = document.querySelector('.res-body') as HTMLElement;
+        return body.scrollHeight - body.clientHeight;
+      });
+      expect(over).toBeLessThanOrEqual(1);
+    }
+    // Level Select (mouse)
+    await page.click('.res-foot >> text=Level Select');
+    await expect(page.locator('.lv-card').first()).toBeVisible();
+    // Main Menu (Esc)
+    await startLevel(page, 'training');
+    await finish();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.menu')).toBeVisible();
+    // Retry (mouse) starts a fresh run
+    await startLevel(page, 'training');
+    await finish();
+    await page.click('.res-foot >> text=Retry');
+    await page.waitForSelector('.hud');
+    expect((await page.evaluate(() => (window as any).__vs.debugState())).runTime).toBe(0);
+    // Next (N key) loads the next course
+    await finish();
+    await page.keyboard.press('KeyN');
+    await page.waitForSelector('.ready-card', { timeout: 90_000 });
+    await expect(page.locator('.ready-card')).toContainText(/AWAKENING/i);
+  });
+}
+
 test('level select: locked cards say what unlocks them; arrows move focus; Escape goes back', async ({
   page,
 }) => {

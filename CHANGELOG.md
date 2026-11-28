@@ -1,5 +1,14 @@
 # Changelog
 
+## Phase 5: a world that turns
+
+- **Courses change direction.** The section library can now lay real turns: quarter curves left and right and S-bends, built as geometry round a hub spire, with everything after a turn laid along the new heading. Inside a curve the view follows the path (you keep full mouse and strafe control) and the camera banks into it. Every course has 4 to 8 turns in its second part; the hand-built first part of each course is unchanged and still straight.
+- **About 200 seconds per course.** Reference Pure runs went from 124–178 s to 192–212 s (2049–2518 m). New sections: slashable-wall tunnels, pillar halls, and split high/low routes that rejoin.
+- **A destructible world.** New breakables with their own breaks: walls (burst block by block and open a tunnel; only the blade opens them), pillars (the top slides off the cut) and steel containers. They score 120 / 70 / 50 blade points.
+- **Timed power-ups (Evolve).** Five pickups, each with its own shape, colour, sound and clock: Energy Blade (reach +2.4 m, 20 s), Forward Wave (every slash throws a wave that cuts its lane for about 37 m, 14 s), Blade Burst (every slash cuts everything within 6.5 m, 10 s), Haste (+3.5 m/s, 12 s), Skybound (jumps about 80% higher, 16 s). Different ones run together; the same one adds time up to twice its duration. They show in the effects panel in their own colours and leave every value exactly as it was when they end.
+- **Results screen fixed.** The card could grow past the window on a real run (one row per checkpoint), pushing the buttons off screen with no way to scroll. The card is now bounded by the window, splits are a compact strip, and Retry (R), Next (N), Level Select (L) and Main Menu (Esc) are always visible.
+- **Medals and bests:** Pure medals recalibrated on the new reference runs; layout versions bumped (bests and ranks reset).
+
 ## Phase 4: rank, blade score and where to improve
 
 - **Performance rating (Pure and Evolve).** Every finished run is scored 0–1000 on five parts: Pace (time against platinum, gold in Evolve), Blade (cut points against what the course offers), Flow (average speed and wall-run chains), Clean (deaths) and Extras (objectives and shards). Grades are D, C, B, A (780) and S (900). The results screen shows the grade, the score, a bar per part and up to two tips for the weakest parts. Best score and best combo are saved per course (Pure only; Evolve runs are scored but not ranked). Level cards show the rank. Old saves load as unrated and rebuilt courses reset their score with their time.

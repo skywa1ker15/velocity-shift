@@ -88,7 +88,16 @@ export function Results() {
   const r = useUi((s) => s.results);
   const retry = useCallback(() => game.restartLevel(), [game]);
   const menu = useCallback(() => game.quitToMenu(), [game]);
-  const ref = useMenuNav(menu);
+  const toLevels = useCallback(() => {
+    game.quitToMenu();
+    useUi.getState().set({ screen: 'levels' });
+  }, [game]);
+  const nextId = r?.nextLevelId ?? null;
+  const canNext = !!nextId && isUnlocked(game.save.data, nextId);
+  const next = useCallback(() => {
+    if (nextId && canNext) void game.loadLevel(nextId);
+  }, [game, nextId, canNext]);
+  const ref = useMenuNav(menu, true, true);
   const [stage, setStage] = useState(0);
 
   // staged reveal: time → medal → details. Any key skips straight to the end.
@@ -109,10 +118,13 @@ export function Results() {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (game.save.data.bindings.restart.includes(e.code)) retry();
+      else if (e.code === 'KeyN') next();
+      else if (e.code === 'KeyL') toLevels();
+      else if (e.code === 'KeyM') menu();
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [game, retry]);
+  }, [game, retry, next, toLevels, menu]);
 
   if (!r) return null;
   const entry = levelById(r.levelId)!;
@@ -289,29 +301,6 @@ export function Results() {
             </p>
           </section>
           <section>
-            <h3>Splits</h3>
-            <table className="splits">
-              <tbody>
-                {splits.map(({ t, i }) => (
-                  <tr key={i}>
-                    <td>Checkpoint {i}</td>
-                    <td className="mono-num">{formatTime(t)}</td>
-                    <td>
-                      <Delta a={t} b={r.bestSplits[i]} />
-                    </td>
-                  </tr>
-                ))}
-                <tr className="total">
-                  <td>Finish</td>
-                  <td className="mono-num">{formatTime(r.time)}</td>
-                  <td>
-                    <Delta a={r.time} b={r.previousBest} />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </section>
-          <section>
             <h3>Movement</h3>
             <div className="stats-grid">
               <Stat label="Top speed" value={st.topSpeed.toFixed(1) + ' m/s'} />
@@ -366,32 +355,48 @@ export function Results() {
               </div>
             )}
           </section>
+          <section className="splits-sec">
+            <h3>
+              Splits <span className="quiet">· {splits.length} checkpoints</span>
+            </h3>
+            <ol className="split-chips">
+              {splits.map(({ t, i }) => (
+                <li key={i}>
+                  <span>CP {i}</span>
+                  <b className="mono-num">{formatTime(t)}</b>
+                  <Delta a={t} b={r.bestSplits[i]} />
+                </li>
+              ))}
+              <li className="total">
+                <span>Finish</span>
+                <b className="mono-num">{formatTime(r.time)}</b>
+                <Delta a={r.time} b={r.previousBest} />
+              </li>
+            </ol>
+          </section>
         </div>
 
         <footer className="res-foot">
-          <Btn className="primary" data-autofocus onClick={retry}>
+          <Btn className="primary" data-autofocus={nextOpen ? undefined : true} onClick={retry}>
             Retry <kbd>{keyLabel(game.save.data.bindings.restart[0])}</kbd>
           </Btn>
           {r.nextLevelId && (
             <Btn
               className={nextOpen ? 'next' : ''}
               disabled={!nextOpen}
-              onClick={() => void game.loadLevel(r.nextLevelId!)}
+              data-autofocus={nextOpen ? true : undefined}
+              onClick={next}
             >
               Next · {nextName}
               <Arrow />
+              {nextOpen && <kbd>N</kbd>}
             </Btn>
           )}
-          <Btn
-            onClick={() => {
-              game.quitToMenu();
-              useUi.getState().set({ screen: 'levels' });
-            }}
-          >
-            Level Select
+          <Btn onClick={toLevels}>
+            Level Select <kbd>L</kbd>
           </Btn>
           <Btn className="ghost" onClick={menu}>
-            Main Menu
+            Main Menu <kbd>Esc</kbd>
           </Btn>
         </footer>
       </div>

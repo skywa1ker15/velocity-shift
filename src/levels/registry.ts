@@ -42,9 +42,9 @@ export const levels: LevelEntry[] = [
       env: 'awakening',
       music: 'awakening',
       spawn: { p: [0, 0, -4], yaw: Math.PI },
-      layout: 3, // 2: doubled: the second half; 3: Phase 3, the course goes on (bests reset)
+      layout: 4, // 2: doubled: the second half; 3: Phase 3, the course goes on (bests reset); 4: Phase 5, the course turns (bests reset)
       killY: -45,
-      medals: { bronze: 310, silver: 217, gold: 163, platinum: 140 },
+      medals: { bronze: 392, silver: 274, gold: 206, platinum: 177 },
       objectives: [
         { id: 'aw-clean', kind: 'noDeath', label: 'Finish without dying' },
         { id: 'aw-hidden', kind: 'hiddenRoute', label: 'Find the hidden route' },
@@ -64,9 +64,9 @@ export const levels: LevelEntry[] = [
       env: 'verticality',
       music: 'verticality',
       spawn: { p: [0, 0, -4], yaw: Math.PI },
-      layout: 3, // 2: doubled: the upper spires; 3: Phase 3, the course goes on (bests reset)
+      layout: 4, // 2: doubled: the upper spires; 3: Phase 3, the course goes on (bests reset); 4: Phase 5, the course turns (bests reset)
       killY: -50,
-      medals: { bronze: 302, silver: 211, gold: 159, platinum: 136.5 },
+      medals: { bronze: 379, silver: 265, gold: 199, platinum: 171 },
       objectives: [
         { id: 've-clean', kind: 'noDeath', label: 'Finish without dying' },
         { id: 've-wall', kind: 'wallTime', value: 12, label: 'Spend 12 seconds wall-running in one run' },
@@ -86,9 +86,9 @@ export const levels: LevelEntry[] = [
       env: 'momentum',
       music: 'momentum',
       spawn: { p: [0, 0, -4], yaw: Math.PI },
-      layout: 4, // 2: the first Dynamic World act; 3: doubled with the overdrive; 4: Phase 3, the course goes on (bests reset)
+      layout: 5, // 2: the first Dynamic World act; 3: doubled with the overdrive; 4: Phase 3, the course goes on (bests reset); 5: Phase 5, the course turns (bests reset)
       killY: -90,
-      medals: { bronze: 321, silver: 225, gold: 169, platinum: 145.5 },
+      medals: { bronze: 387, silver: 270, gold: 204, platinum: 174.5 },
       objectives: [
         { id: 'mo-clean', kind: 'noDeath', label: 'Finish without dying' },
         { id: 'mo-dash', kind: 'maxDashes', value: 6, label: 'Finish using 6 dashes or fewer' },
@@ -109,9 +109,9 @@ export const levels: LevelEntry[] = [
       env: 'breakpoint',
       music: 'awakening',
       spawn: { p: [0, 0, -4], yaw: Math.PI },
-      layout: 3, // 2: rebuilt with the gravity blocks; 3: Phase 3, the course goes on (bests reset)
+      layout: 4, // 2: rebuilt with the gravity blocks; 3: Phase 3, the course goes on (bests reset); 4: Phase 5, the course turns (bests reset)
       killY: -45,
-      medals: { bronze: 264, silver: 185, gold: 139, platinum: 119.5 },
+      medals: { bronze: 385, silver: 269, gold: 202, platinum: 173.5 },
       objectives: [
         { id: 'bp-clean', kind: 'noDeath', label: 'Finish without dying' },
         { id: 'bp-hidden', kind: 'hiddenRoute', label: 'Find the hidden route' },
@@ -132,9 +132,9 @@ export const levels: LevelEntry[] = [
       env: 'inkfalls',
       music: 'verticality',
       spawn: { p: [0, 0, -4], yaw: Math.PI },
-      layout: 4, // 2: the destruction act; 3: doubled with the lower gorge; 4: Phase 3, the course goes on (bests reset)
+      layout: 5, // 2: the destruction act; 3: doubled with the lower gorge; 4: Phase 3, the course goes on (bests reset); 5: Phase 5, the course turns (bests reset)
       killY: -90,
-      medals: { bronze: 300, silver: 210, gold: 158, platinum: 136 },
+      medals: { bronze: 380, silver: 266, gold: 200, platinum: 171.5 },
       objectives: [
         { id: 'if-clean', kind: 'noDeath', label: 'Finish without dying' },
         { id: 'if-hidden', kind: 'hiddenRoute', label: 'Find the hidden route' },
@@ -155,13 +155,13 @@ export const levels: LevelEntry[] = [
       env: 'faceted',
       music: 'training',
       spawn: { p: [0, 0, -4], yaw: Math.PI },
-      layout: 3, // 2: rebuilt with the folds; 3: Phase 3, the course goes on (bests reset)
+      layout: 4, // 2: rebuilt with the folds; 3: Phase 3, the course goes on (bests reset); 4: Phase 5, the course turns (bests reset)
       killY: -40,
       bounds: [
-        [-60, -40, -30],
-        [60, 60, 2600],
+        [-1500, -40, -1500],
+        [1500, 60, 4000],
       ],
-      medals: { bronze: 241, silver: 169, gold: 127, platinum: 109 },
+      medals: { bronze: 375, silver: 262, gold: 197, platinum: 169.5 },
       objectives: [
         { id: 'fa-clean', kind: 'noDeath', label: 'Finish without dying' },
         { id: 'fa-hidden', kind: 'hiddenRoute', label: 'Find the hidden route' },
@@ -182,13 +182,13 @@ export const levels: LevelEntry[] = [
       env: 'blockfall',
       music: 'verticality',
       spawn: { p: [0, 0, -4], yaw: Math.PI },
-      layout: 3, // 2: rebuilt with the turning blocks; 3: Phase 3, the course goes on (bests reset)
+      layout: 4, // 2: rebuilt with the turning blocks; 3: Phase 3, the course goes on (bests reset); 4: Phase 5, the course turns (bests reset)
       killY: -35,
       bounds: [
-        [-60, -35, -30],
-        [60, 60, 2600],
+        [-1500, -35, -1500],
+        [1500, 60, 4000],
       ],
-      medals: { bronze: 268, silver: 188, gold: 141, platinum: 121.5 },
+      medals: { bronze: 373, silver: 261, gold: 196, platinum: 168.5 },
       objectives: [
         { id: 'bf-clean', kind: 'noDeath', label: 'Finish without dying' },
         { id: 'bf-hidden', kind: 'hiddenRoute', label: 'Find the hidden route' },
@@ -209,13 +209,13 @@ export const levels: LevelEntry[] = [
       env: 'core',
       music: 'momentum',
       spawn: { p: [0, 0, -4], yaw: Math.PI },
-      layout: 3, // 2: rebuilt with Meltdown; 3: Phase 3, the course goes on (bests reset)
+      layout: 4, // 2: rebuilt with Meltdown; 3: Phase 3, the course goes on (bests reset); 4: Phase 5, the course turns (bests reset)
       killY: -70,
       bounds: [
-        [-60, -70, -30],
-        [60, 60, 2600],
+        [-1500, -70, -1500],
+        [1500, 60, 4000],
       ],
-      medals: { bronze: 285, silver: 200, gold: 150, platinum: 129 },
+      medals: { bronze: 383, silver: 268, gold: 201, platinum: 173 },
       objectives: [
         { id: 'co-clean', kind: 'noDeath', label: 'Finish without dying' },
         { id: 'co-hidden', kind: 'hiddenRoute', label: 'Find the hidden route' },
@@ -237,12 +237,12 @@ export const levels: LevelEntry[] = [
       music: 'momentum',
       spawn: { p: [0, 0, -4], yaw: Math.PI },
       killY: -60,
-      layout: 4, // 2: the finale added; 3: doubled with the reprise; 4: Phase 3, the course goes on (bests reset)
+      layout: 5, // 2: the finale added; 3: doubled with the reprise; 4: Phase 3, the course goes on (bests reset); 5: Phase 5, the course turns (bests reset)
       bounds: [
-        [-70, -60, -30],
-        [70, 80, 2600],
+        [-1500, -60, -1500],
+        [1500, 80, 4000],
       ],
-      medals: { bronze: 344, silver: 241, gold: 181, platinum: 155.5 },
+      medals: { bronze: 412, silver: 288, gold: 217, platinum: 186 },
       objectives: [
         { id: 'sp-clean', kind: 'noDeath', label: 'Finish without dying' },
         { id: 'sp-hidden', kind: 'hiddenRoute', label: 'Find the hidden route' },

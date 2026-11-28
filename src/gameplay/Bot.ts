@@ -78,7 +78,14 @@ export class Bot {
       // nothing that is not there, and no mechanisms (seals, chains, conduits): cutting those is a
       // choice that changes the course, not something the line brushes past
       const k = bs[i].kind;
-      if (sim.broken[i] || !sim.breakPresent[i] || k === 'glass' || k === 'chain' || k === 'conduit')
+      if (
+        sim.broken[i] ||
+        !sim.breakPresent[i] ||
+        k === 'glass' ||
+        k === 'wall' ||
+        k === 'chain' ||
+        k === 'conduit'
+      )
         continue;
       const c = breakableCentre(bs[i]);
       const dx = c.x - pl.pos.x,
@@ -111,6 +118,11 @@ export class Bot {
     _d.x = pt.p[0] - pl.pos.x;
     _d.y = pt.p[1] - pl.pos.y;
     _d.z = pt.p[2] - pl.pos.z;
+    // "ahead" along the line being run (courses turn, so not simply +Z)
+    const wl = Math.hypot(_d.x, _d.z) || 1,
+      wfx = _d.x / wl,
+      wfz = _d.z / wl;
+    const ahead = (q: { x: number; z: number }) => (q.x - pl.pos.x) * wfx + (q.z - pl.pos.z) * wfz;
     const dl = pl.toLocal(_d, _d);
     const dx = dl.x,
       dz = dl.z;
@@ -132,8 +144,8 @@ export class Bot {
           e instanceof Mover &&
           e.present &&
           e.def.telegraph &&
-          e.p.z > pl.pos.z &&
-          (!next || e.p.z < next.p.z)
+          ahead(e.p) > 0 &&
+          (!next || ahead(e.p) < ahead(next.p))
         )
           next = e;
       const rest = next ? (next.def.rest ?? next.def.pause ?? 0) : 0;

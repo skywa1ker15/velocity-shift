@@ -189,3 +189,12 @@ b.bot(...ext.bot);
 - Mechanisms raise level events: a breakable's `fires: 'name'`, a trigger, and an entity's `on:` (start) or `off:` (switch off for the attempt, restored on respawn). A mover with `visible: false` is an invisible wall (the glass seal).
 - `tests/sim/phase3.test.ts` builds every section on its own and runs its line at tier 0 and tier 2, and runs every full course at tier 2; `levels.test.ts` runs the natural (Director-chosen) line.
 - After any geometry change: `npm run gen:slots`, then re-measure the Pure reference time and set medals (gold just above it, platinum ×0.86, silver ×1.33, bronze ×1.9) and bump the course's `layout` so old bests reset.
+
+### Turns (Phase 5)
+
+- Sections are still written "unrolled", heading +Z. `ext.turn(1)` (left) / `ext.turn(-1)` (right) / `ext.sBend(dir)` insert a quarter turn (radius 22–40 m); when `ext.finish()` runs, everything the course built is mapped onto the real, turning path (`src/levels/bend.ts`). Nothing in a section needs to know which way it ends up facing.
+- Axis-aligned volumes (checkpoints, triggers, movers, collapse tiles, hazards without rotation) must sit on straights; the mapper throws if one lands inside a turn. Solids and decor may sit anywhere.
+- The mapper records each turn in `data.turns`; the simulation uses it to turn the view with the path, and the camera banks.
+- Nothing may assume "forward is +Z": use distances, the reference line, or the Director's `reached` order.
+- More sections: `breakWall` (a tunnel sealed by a slashable `wall`), `pillarHall`, `splitRoute`. `ext.power(kind)` places a timed power-up (Evolve) 5 m on from the cursor.
+- `tests/sim/phase5.test.ts` covers the map, turns by hand and by the bot, the wall, every power-up, and each full course (turn count, 180–230 s, gold on the reference run, no cut needed).

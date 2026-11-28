@@ -65,14 +65,27 @@ describe.each(levels.map((l) => [l.meta.id, l] as const))('level %s', (id, entry
     expect(m.objectives.length).toBeGreaterThanOrEqual(2);
   });
 
-  test('checkpoints follow the route in order and are spaced for quick retries', () => {
+  test('checkpoints follow the route in order and are spaced for quick retries', async () => {
+    // courses turn, so spacing is the distance over the ground between neighbours (not along Z),
+    // and "in order" is the order the reference run reaches them in
     const d = built.get(id)!;
-    const z = d.checkpoints.map((c) => c.p[2]);
-    for (let i = 1; i < z.length; i++) {
-      expect(z[i]).toBeGreaterThan(z[i - 1]);
-      expect(z[i] - z[i - 1]).toBeLessThan(85);
+    const c = d.checkpoints;
+    for (let i = 1; i < c.length; i++)
+      expect(
+        Math.hypot(c[i].p[0] - c[i - 1].p[0], c[i].p[2] - c[i - 1].p[2]),
+        `checkpoint ${i}`,
+      ).toBeLessThan(85);
+    const last = c[c.length - 1].p;
+    expect(Math.hypot(d.finish.p[0] - last[0], d.finish.p[2] - last[2])).toBeLessThan(85);
+    const r = await botRun(id, 240);
+    const splits = r.sim.stats.splits;
+    let prev = -1;
+    for (let i = 1; i < c.length; i++) {
+      if (splits[i] === undefined) continue; // skipped by the line (a shortcut)
+      expect(splits[i], `checkpoint ${i}`).toBeGreaterThan(prev);
+      prev = splits[i];
     }
-    expect(d.finish.p[2] - z[z.length - 1]).toBeLessThan(85);
+    expect(splits.filter((x) => x !== undefined).length).toBeGreaterThan(c.length * 0.8);
   });
 
   test('fairness: anything that drops the player telegraphs for at least 0.75 s', () => {

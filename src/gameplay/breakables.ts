@@ -41,6 +41,10 @@ export const BREAKABLE_SPECS: Record<BreakableKind, BreakableSpec> = {
   conduit: { hx: 0.32, hy: 0.55, hz: 0.22, cy: 1.15, mat: 'metal' },
   chain: { hx: 0.14, hy: 1.6, hz: 0.14, cy: 0, mat: 'metal' },
   mote: { hx: 0.22, hy: 0.22, hz: 0.22, cy: 1.4, mat: 'energy' },
+  // Phase 5: the destructible world
+  wall: { hx: 2.0, hy: 1.6, hz: 0.18, cy: 1.6, mat: 'stone' },
+  pillar: { hx: 0.42, hy: 2.0, hz: 0.42, cy: 2.0, mat: 'stone' },
+  container: { hx: 0.8, hy: 0.6, hz: 0.6, cy: 0.6, mat: 'metal' },
 };
 
 /** World-space hit-box centre and a bounding radius for the sword sweep. */

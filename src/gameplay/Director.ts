@@ -58,6 +58,8 @@ export class Director {
   private acc = 0;
   private lastIntense = -1;
   private current: string | null = null;
+  /** Index of the latest encounter whose start the runner has come to. */
+  private reached = -1;
 
   constructor(private sim: Simulation) {
     this.enc = sim.data.encounters ?? [];
@@ -78,6 +80,7 @@ export class Director {
       this.speedAvg = 11;
       for (const d of DIMS) this.dims[d] = d === 'visual' ? 0.3 : 0.15;
       for (const e of this.enc) this.apply(e, 0);
+      this.reached = -1;
     }
     this.current = null;
   }
@@ -153,27 +156,24 @@ export class Director {
       const lim = RATE * STEP;
       this.dims[d] += Math.max(-lim, Math.min(lim, delta));
     }
-    // decide encounters coming into sight; remember which one the runner is in
+    // decide encounters coming into sight; remember which one the runner is in. Courses turn, so
+    // "in" is not a z comparison: an encounter is entered by coming to its start (or the one after).
     const pp = pl.pos;
-    this.current = null;
     for (let k = 0; k < this.enc.length; k++) {
       const e = this.enc[k];
-      const dz = e.p[2] - pp.z,
-        d = Math.hypot(e.p[0] - pp.x, e.p[1] - pp.y, dz);
-      if (d < LOOK && !this.tiers.has(e.id)) this.decide(e, k);
-      // inside: from its start until the next encounter's start
-      const after = this.enc[k + 1];
-      const pastStart = Math.hypot(e.p[0] - pp.x, e.p[2] - pp.z) < 4 || pp.z > e.p[2];
-      const beforeNext = !after || pp.z < after.p[2];
-      if (pastStart && beforeNext) this.current = e.id;
+      const dx = e.p[0] - pp.x,
+        dy = e.p[1] - pp.y,
+        dz = e.p[2] - pp.z;
+      if (Math.hypot(dx, dy, dz) < LOOK && !this.tiers.has(e.id)) this.decide(e, k);
+      if (k > this.reached && k <= this.reached + 2 && Math.hypot(dx, dz) < 9 && Math.abs(dy) < 8)
+        this.reached = k;
     }
+    this.current = this.reached >= 0 ? this.enc[this.reached].id : null;
   }
 
   /** Index of the first encounter whose start is still ahead (-1 = past them all). */
   private nextEncounter() {
-    const z = this.sim.player.pos.z;
-    for (let k = 0; k < this.enc.length; k++) if (this.enc[k].p[2] > z) return k;
-    return -1;
+    return this.reached + 1 < this.enc.length ? this.reached + 1 : -1;
   }
 
   /** Choose and apply an encounter's tier. */

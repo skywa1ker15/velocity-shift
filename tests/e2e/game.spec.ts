@@ -121,7 +121,7 @@ test('play flow: load, move, pause, resume, restart, finish, results, retry', as
   await page.keyboard.up('KeyW');
   await expect(page.locator('.big-time')).toBeVisible();
   await expect(page.locator('.record')).toHaveText(/FIRST CLEAR/);
-  await expect(page.locator('.splits tr.total')).toBeVisible();
+  await expect(page.locator('.split-chips li.total')).toBeVisible();
   // the performance rating: a grade, a score, five parts and at least one tip
   await expect(page.locator('.rating .grade')).toHaveText(/^[SABCD]$/);
   await expect(page.locator('.rating .parts li')).toHaveCount(5);
@@ -730,4 +730,66 @@ test('Evolve (real keyboard): slashing on the run through the slashable world bu
   // slashing never stopped the run
   expect(minSpeed).toBeGreaterThan(6);
   await expect(page.locator('.evo-meters .streak')).toBeVisible();
+});
+
+test("Phase 5: holding W through Momentum's first turn (real keyboard, real-time) follows the curve: the view turns a quarter and the runner stays on the deck", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => ((window as any).__vsAllowUnlocked = true));
+  await boot(page);
+  await page.evaluate(() => (window as any).__vs.updateSettings({ unlockAll: true, tutorials: false }));
+  await startLevel(page, 'momentum');
+  // respawn at the checkpoint on the floor that leads into the first turn
+  const turn = await page.evaluate(() => {
+    const g = (window as any).__vs;
+    const sim = g.sim;
+    const t = sim.data.turns[0];
+    sim.checkpoint = sim.data.checkpoints.findIndex(
+      (c: { p: number[] }) => Math.abs(Math.hypot(c.p[0] - t.c[0], c.p[2] - t.c[2]) - t.R) < 2,
+    );
+    sim.restartFromCheckpoint();
+    return t as { c: number[]; R: number; dir: number };
+  });
+  expect(turn.dir).toBe(1);
+  const read = () =>
+    page.evaluate(() => {
+      const g = (window as any).__vs;
+      const p = g.sim.player;
+      return { x: p.pos.x, z: p.pos.z, yaw: g.input.yaw, grounded: p.grounded, deaths: g.sim.stats.deaths };
+    });
+  const yaw0 = (await read()).yaw;
+  await page.keyboard.down('KeyW');
+  let s = await read();
+  // a left turn from +Z ends heading +X: run until 10 m past the hub's x
+  for (let i = 0; i < 4000 && s.x < turn.c[0] + 10 && s.deaths === 0; i++) s = await read();
+  await page.keyboard.up('KeyW');
+  expect(s.deaths).toBe(0);
+  expect(s.x).toBeGreaterThanOrEqual(turn.c[0] + 10);
+  expect(Math.abs(s.yaw - yaw0 - Math.PI / 2)).toBeLessThan(0.12);
+  // on the deck of the new heading, near its centreline
+  expect(Math.abs(s.z - (turn.c[2] + turn.R))).toBeLessThan(3.5);
+});
+
+test('Phase 5 (Evolve): a power-up pickup starts a timed effect in the panel, and it stacks with a second one', async ({
+  page,
+}) => {
+  await boot(page, 'evolve');
+  await page.evaluate(() => (window as any).__vs.updateSettings({ unlockAll: true, tutorials: false }));
+  await startLevel(page, 'awakening');
+  const n = await page.evaluate(() => (window as any).__vs.sim.evo.powerItems.length);
+  expect(n).toBeGreaterThanOrEqual(4);
+  // walk into the first pickup
+  await page.evaluate(() => {
+    const g = (window as any).__vs;
+    const it = g.sim.evo.powerItems[0];
+    g.sim.player.reset(it.p[0], it.p[1] - 1.05, it.p[2] - 3, Math.PI);
+    g.input.setLook(Math.PI, 0);
+    g.debugAdvance(0.6, { moveZ: 1 });
+  });
+  await expect(page.locator('.fx-row.fx-pw-haste')).toBeVisible();
+  await expect(page.locator('.fx-row.fx-pw-haste .fx-time')).toHaveText(/^\d+\.\ds$/);
+  await page.evaluate(() => (window as any).__vs.sim.evo.grantPower('wave'));
+  await expect(page.locator('.fx-row.fx-pw-wave')).toBeVisible();
+  await expect(page.locator('.fx-row[class*="fx-pw-"]')).toHaveCount(2);
 });

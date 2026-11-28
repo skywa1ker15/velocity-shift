@@ -98,6 +98,7 @@ export class Driver {
     i.surgePressed = !!keys.surge;
     if (keys.slide) i.slideHeld = true;
     this.sim.tick(i);
+    this.inp.yaw += this.sim.takeTurnYaw(); // the view follows the path through turns, as in the game
     const s = this.pl.state;
     if (this.states[this.states.length - 1] !== s) this.states.push(s);
   }

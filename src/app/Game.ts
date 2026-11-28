@@ -8,6 +8,8 @@
  */
 import { BreakableView, type BreakInfo } from '../render/BreakableView';
 import { SlashFx } from '../fx/SlashFx';
+import { PowerView } from '../render/PowerView';
+import { POWERS, POWER_KINDS } from '../evolution/powerups';
 import { SLASHES, SwordPhase } from '../gameplay/Sword';
 import * as THREE from 'three';
 import type { Entity } from '../entities/Entities';
@@ -67,6 +69,7 @@ const FLOW_COLS = FLOW_COLORS.map((c) => new THREE.Color(c));
 
 type Mode = 'idle' | 'menu' | 'loading' | 'ready' | 'playing' | 'paused' | 'results';
 
+const _pc = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();
@@ -321,6 +324,9 @@ export class Game {
     this.view = null;
     this.evoView?.dispose();
     this.evoView = null;
+    if (this.powerView) this.renderer.scene.remove(this.powerView.group);
+    this.powerView?.dispose();
+    this.powerView = null;
     this.evoHudPrev = null;
     this.body.setGlow(1);
     if (this.evoTint >= 0) {
@@ -423,6 +429,7 @@ export class Game {
   // Evolve mode
   // =====================================================================================
   private evoView: EvoView | null = null;
+  private powerView: PowerView | null = null;
   private evoHudPrev: EvoHud | null = null;
   private evoHudT = 0;
   private wispT = 0;
@@ -575,6 +582,36 @@ export class Game {
       this.renderer.universeFx.flash = Math.max(this.renderer.universeFx.flash, 0.45);
     });
     evo.events.on('reflex', () => store().call('close', 'REFLEX', 'Time slows'));
+    evo.events.on('power', ({ kind, index, left, extended }) => {
+      const def = POWERS[kind];
+      const col = new THREE.Color(def.color);
+      audio.powerUp(POWER_KINDS.indexOf(kind), extended);
+      store().call(
+        'evolve',
+        def.name.toUpperCase(),
+        `${def.desc} · ${Math.round(left)} s${extended ? ' (extended)' : ''}`,
+      );
+      this.renderer.universeFx.flash = Math.max(this.renderer.universeFx.flash, 0.4);
+      this.rig.shake(0.25);
+      const it = index >= 0 ? evo.powerItems[index] : null;
+      if (it) _v.set(it.p[0], it.p[1], it.p[2]);
+      else _v.set(pl.pos.x, pl.pos.y + 1, pl.pos.z);
+      this.glints(_v, this.count(18), 5, 0.5, col, 1);
+      for (const grow of [5, 9])
+        this.stickers.spawn(_v, col, {
+          sprite: Sprite.ring,
+          frames: 2,
+          size: 1.2,
+          grow,
+          life: 0.55,
+          normal: UP,
+        });
+    });
+    evo.events.on('pwave', ({ x, y, z }) => {
+      audio.powerWave();
+      _v.set(x, y, z);
+      this.glints(_v, this.count(6), 4, 0.3, _pc.set(POWERS.wave.color), 1);
+    });
     evo.events.on('effect', ({ id, on }) => {
       if (id === 'overcharge' && on) {
         store().call('evolve', 'OVERCHARGE', 'Sprint costs no stamina · Flux ×1.5');
@@ -882,6 +919,8 @@ export class Game {
       if (this.sim.evo) {
         this.evoView = new EvoView(this.sim.evo);
         this.renderer.scene.add(this.evoView.group);
+        this.powerView = new PowerView(this.sim.evo);
+        this.renderer.scene.add(this.powerView.group);
       }
       this.beginMultiverse(id, data.checkpoints.length - 1);
       const owned = new Set(this.save.record(id).collectibles);
@@ -1030,7 +1069,11 @@ export class Game {
         ui.getState().call('flow', 'THE WORLD MOVES', 'Hold on: it is telegraphed');
       } else if (name.startsWith('open-')) {
         audio.evoBoost(true);
-        ui.getState().call('rare', 'BYPASS OPEN', 'The glass is gone: the clear lane is yours');
+        if (name.includes('breakwall')) {
+          this.renderer.universeFx.flash = Math.max(this.renderer.universeFx.flash, 0.3);
+          this.rig.shake(0.5);
+          ui.getState().call('rare', 'WALL BREACHED', 'Straight through: the tunnel is yours');
+        } else ui.getState().call('rare', 'BYPASS OPEN', 'The glass is gone: the clear lane is yours');
       } else if (name.startsWith('off-')) {
         audio.staminaEmpty();
         ui.getState().call('rare', 'GATE POWERED DOWN', 'You cut its conduit');
@@ -1394,7 +1437,25 @@ export class Game {
         const sw = sim.sword;
         audio.slash(kind, sw.attacking ? 0.5 + 0.5 * (kind === 1 ? 1 : kind === 3 ? 0.8 : 0.5) : 0.5);
         // the arc shows the blade's real reach (Reach, Severance, the speed lead)
-        this.slash.spawn(sw.pose, sw.serial, 1 + Math.min(0.7, sw.reachAdd * 0.22));
+        {
+          // the slash is drawn as big as it reaches; a sword power-up colours it
+          const pw = sim.evo?.power;
+          const tint = pw
+            ? pw.blade > 0
+              ? 'blade'
+              : pw.wave > 0
+                ? 'wave'
+                : pw.burst > 0
+                  ? 'burst'
+                  : null
+            : null;
+          this.slash.setAccent(tint ? _pc.set(POWERS[tint].color) : this.accent);
+          this.slash.spawn(
+            sw.pose,
+            sw.serial,
+            pw && pw.blade > 0 ? 1.9 : 1 + Math.min(0.7, sw.reachAdd * 0.22),
+          );
+        }
         if (fromSheath) this.impactFx = Math.max(this.impactFx, 0.3);
       }
     });
@@ -1668,6 +1729,9 @@ export class Game {
     // Phase G: a gravity round trip folded its leftover turn into the look; keep the view still
     const fix = sim.gravity.takeYawFix();
     if (fix) this.input.setLook(this.input.yaw + fix, this.input.pitch);
+    // Phase 5: the view follows the course through its turns
+    const turn = sim.takeTurnYaw();
+    if (turn) this.input.setLook(this.input.yaw + turn, this.input.pitch);
     if (sim.stats.started && !sim.stats.finished) this.recorder.sample(sim.player);
   }
 
@@ -1796,6 +1860,7 @@ export class Game {
     _gq1.set(cf.x, cf.y, cf.z, cf.w);
     _gq0.slerp(_gq1, alpha);
     this.gravityFeedback(sim, dt);
+    this.rig.turnRate = sim.turnRate;
     this.rig.update(
       pl,
       alpha,
@@ -1812,6 +1877,7 @@ export class Game {
     this.breaks?.update(dt);
     this.breaks?.cull(this.rig.eye);
     this.evoView?.update(this.time);
+    this.powerView?.update(this.time);
     this.evoVisuals(dt);
     const sw = sim.sword;
     this.slash.update(dt, sw.serial, sw.phase === SwordPhase.Attack ? sw.t + alpha * SIM_DT : -1);
@@ -2258,6 +2324,9 @@ export class Game {
         swordPressed: !!keys.sword && i === 0,
         surgePressed: !!keys.surge && i === 0,
       });
+      // as in the real loop: the view follows gravity round trips and the course's turns
+      const fix = this.sim.gravity.takeYawFix() + this.sim.takeTurnYaw();
+      if (fix) this.input.setLook(this.input.yaw + fix, this.input.pitch);
     }
   }
 

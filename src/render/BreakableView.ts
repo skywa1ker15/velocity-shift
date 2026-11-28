@@ -30,7 +30,7 @@ import {
   type P3,
 } from './convex';
 
-const MAX_PIECES = 28;
+const MAX_PIECES = 40;
 /** Objects further than this from the eye are not drawn. */
 const CULL = 110;
 const PI = Math.PI;
@@ -228,6 +228,50 @@ function art(kind: BreakableKind, hang: number, palette: { accent: number; glass
       cut.push(prismPart(4, 0.16, 0.16, S, m4(0, 1.95, 0), undefined, SI, 0.12, PI / 4));
       cut.push(boxPart(0.12, 0.025, 0.006, A, m4(0, 1.97, -0.15), { glow: 1.8, noInk: true }, A));
       cut.push(boxPart(0.05, 0.16, 0.006, A, m4(0, 1.3, -0.28), { glow: 0.8, noInk: true }, A));
+      break;
+    }
+    // ----- Phase 5: the destructible world -----------------------------------------------------
+    case 'wall': {
+      // a wall of heavy blocks with a lit fracture across it: the mark of something the blade opens
+      const W = 0x4a5068,
+        WI = 0xb9c0dc;
+      for (let ix = 0; ix < 4; ix++)
+        for (let iy = 0; iy < 3; iy++)
+          cut.push(
+            boxPart(
+              0.495,
+              0.525,
+              0.16,
+              (ix + iy) % 2 ? W : 0x565d78,
+              m4(-1.5 + ix * 1.0, 0.535 + iy * 1.06, 0),
+              undefined,
+              WI,
+            ),
+          );
+      // the fracture: two glowing seams crossing the face
+      cut.push(boxPart(1.9, 0.035, 0.012, A, m4(0, 1.6, -0.17, 0, 0, 0.55), { glow: 1.6, noInk: true }, A));
+      cut.push(boxPart(1.9, 0.035, 0.012, A, m4(0, 1.6, -0.17, 0, 0, -0.55), { glow: 1.6, noInk: true }, A));
+      cut.push(prismPart(4, 0.2, 0.012, A, m4(0, 1.6, -0.18, PI / 2, 0, 0), { glow: 2, noInk: true }, A));
+      break;
+    }
+    case 'pillar': {
+      // a tall standing pillar: the top slides off the cut and topples
+      remain.push(boxPart(0.55, 0.1, 0.55, 0x3a3f52, m4(0, 0.1, 0)));
+      cut.push(prismPart(6, 0.4, 1.75, 0x70789a, m4(0, 1.95, 0), undefined, 0xc8d0ee, 0.34, PI / 6));
+      cut.push(prismPart(6, 0.415, 0.03, A, m4(0, 1.3, 0), { glow: 0.8, noInk: true }, A, 0.415, PI / 6));
+      cut.push(prismPart(6, 0.395, 0.03, A, m4(0, 2.6, 0), { glow: 0.8, noInk: true }, A, 0.395, PI / 6));
+      cut.push(boxPart(0.5, 0.12, 0.5, 0x4a5068, m4(0, 3.82, 0), undefined, 0xc8d0ee));
+      break;
+    }
+    case 'container': {
+      // a steel container: ribbed sides, a lit lock plate
+      const C = 0x3d6f8f,
+        CI = 0x9fd4f2;
+      cut.push(boxPart(0.78, 0.58, 0.58, C, m4(0, 0.6, 0), undefined, CI));
+      for (const x of [-0.5, 0, 0.5])
+        cut.push(boxPart(0.04, 0.6, 0.6, 0x2b4f68, m4(x, 0.6, 0), undefined, CI));
+      cut.push(boxPart(0.8, 0.03, 0.6, 0x2b4f68, m4(0, 1.19, 0), undefined, CI));
+      cut.push(boxPart(0.14, 0.14, 0.006, A, m4(0, 0.6, -0.585), { glow: 0.9, noInk: true }, A));
       break;
     }
     // ----- Phase 3: mechanisms and new materials ------------------------------------------------
@@ -605,7 +649,7 @@ export class BreakableView {
       const vel = new THREE.Vector3();
       let mode: Mode = 'fly';
       const isLow = sgn === 1 ? lowFront : !lowFront;
-      if (kind === 'column') {
+      if (kind === 'column' || kind === 'pillar') {
         if (isLow) mode = 'stay';
         else {
           mode = 'slide';
@@ -625,6 +669,19 @@ export class BreakableView {
           .copy(down.normalize())
           .multiplyScalar(isLow ? 0.4 : 1.6)
           .addScaledVector(along, isLow ? 0.3 : 1.4);
+      } else if (kind === 'wall') {
+        // the wall bursts: every block is thrown clear of the opening, away from the runner
+        for (const part of ps) {
+          const v = new THREE.Vector3()
+            .addScaledVector(along, 2 + Math.random() * 2)
+            .addScaledVector(playerVel, 1.15)
+            .addScaledVector(n, sgn * (1 + Math.random() * 2))
+            .add(
+              new THREE.Vector3((Math.random() - 0.5) * 4, 1 + Math.random() * 3, (Math.random() - 0.5) * 2),
+            );
+          this.spawn(i, [part], v, 'fly', 2.2, d.ground, sgn);
+        }
+        continue;
       } else if (kind === 'glass') {
         // shattered: each half breaks again into its pieces and they spray along the blade
         vel

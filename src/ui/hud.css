@@ -1384,3 +1384,30 @@ html[data-universe='psyche'] .hud-tl {
   margin-left: 0.3rem;
   text-transform: uppercase;
 }
+
+/* timed power-ups: each row wears its pickup's colour */
+.fx-row.fx-pw-blade {
+  --fx: #7ff3ff;
+}
+.fx-row.fx-pw-wave {
+  --fx: #b98cff;
+}
+.fx-row.fx-pw-burst {
+  --fx: #ff7a3d;
+}
+.fx-row.fx-pw-haste {
+  --fx: #d8ff3d;
+}
+.fx-row.fx-pw-sky {
+  --fx: #5db8ff;
+}
+.fx-row[class*='fx-pw-'] .fx-icon {
+  background: var(--fx);
+  color: #0b0e14;
+}
+.fx-row[class*='fx-pw-']:not(.low) .fx-bar i {
+  background: var(--fx);
+}
+.fx-row[class*='fx-pw-'] {
+  border-left: 3px solid var(--fx);
+}

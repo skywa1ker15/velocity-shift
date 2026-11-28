@@ -20,7 +20,8 @@ import { arc, faceAt, floorAt, type Lane } from './profile';
 import type { LevelBuilder } from './LevelBuilder';
 import { tube } from './tubes';
 import type { Vec3Tuple } from '../core/math';
-import type { BotPoint, DifficultyDim, MatId } from './types';
+import { applyBends, mark, type Bend, type Marks } from './bend';
+import type { BotPoint, DifficultyDim, MatId, PowerKind } from './types';
 
 type P = [number, number, number, string?, number?];
 
@@ -41,6 +42,9 @@ export class Course {
   private n = 0;
   private gate = 100;
   private lastCp = -1e9;
+  /** Phase 5: the turns laid so far (applied to everything this course built when it is closed). */
+  readonly bends: Bend[] = [];
+  private marks: Marks;
 
   constructor(
     private b: LevelBuilder,
@@ -49,6 +53,7 @@ export class Course {
   ) {
     [this.x, this.y, this.z] = start;
     b.data.encounters ??= [];
+    this.marks = mark(b.data);
   }
 
   private get base(): MatId {
@@ -496,6 +501,201 @@ export class Course {
     this.z = z + 2 * L + 8;
   }
 
+  // ===== Phase 5: a world that turns, and breaks ============================================
+
+  /** Evolve: a timed power-up floating over the lane, `dz` metres on from here. */
+  power(kind: PowerKind, dz = 5, dx = 0) {
+    (this.b.data.powerups ??= []).push({ kind, p: [this.x + dx, this.y + 1.1, this.z + dz] });
+  }
+
+  /**
+   * A sweeping quarter turn (dir 1 = left, -1 = right) of centreline radius R. The deck is laid as
+   * a fan of slabs round a hub spire; the outer edge carries a lit rail and direction chevrons.
+   * Everything built after it lies along the new heading (see levels/bend.ts).
+   */
+  turn(dir: 1 | -1, R = 28) {
+    const b = this.b,
+      z0 = this.z,
+      y = this.y;
+    const W = 12,
+      N = 9,
+      L = (R * Math.PI) / 2,
+      step = L / N;
+    const lenOut = (R + W / 2) * (Math.PI / 2 / N) + 0.3;
+    const out = -dir; // lateral sign of the outside of the curve
+    this.cp(z0 - 1); // on the floor that leads in (checkpoints sit on straights)
+    for (let i = 0; i < N; i++) {
+      const zc = z0 + (i + 0.5) * step;
+      // neighbours overlap (a fan of rectangles): alternate tops by 2 cm so no two faces coincide
+      const top = y - (i % 2 ? 0.04 : 0.02);
+      b.plat(this.x, top, zc, W, lenOut, { mat: i % 2 ? this.alt : this.base });
+      // outer rail: a low wall with a lit cap, and a chevron pointing into the turn
+      const ox = this.x + out * (W / 2 + 0.25);
+      b.decor('box', [ox, top + 0.45, zc], [0.5, 0.9, lenOut], this.alt);
+      b.decor('box', [ox, top + 0.93, zc], [0.2, 0.08, lenOut - 0.3], 'accent', { glow: 1 });
+      b.decor('box', [ox + out * 0.3, top + 2.4, zc], [0.1, 1.5, 0.9], 'accent', {
+        glow: 1,
+        r: [0, 0, dir * 0.5],
+      });
+      // inner kerb light
+      b.decor('box', [this.x - out * (W / 2 - 0.2), top + 0.04, zc], [0.15, 0.05, step * 0.6], 'accent', {
+        glow: 0.7,
+      });
+      if (i % 3 === 1) b.column(this.x + out * (W / 2 + 4), y - 12, zc, 30, 0.9, 'dark');
+    }
+    // the hub the track sweeps round, and a halo over the deck
+    b.monolith(this.x + dir * R, y - 80, z0 + L / 2, 9, 130, 9, 'dark');
+    b.ring(
+      this.x + dir * R,
+      y + 26,
+      z0 + L / 2,
+      R * 0.55,
+      0.7,
+      [Math.PI / 2, 0, 0],
+      [0, 0, 0.06 * dir],
+      'alt',
+      0.3,
+    );
+    this.bends.push({ z: z0, x: this.x, y, dir, R, L, w: W });
+    for (let i = 1; i <= N; i += 2) this.pt(0, 0, z0 + i * step, undefined, 2.5);
+    this.z = z0 + L;
+  }
+
+  /** An S-bend: a turn one way, a short straight, and a turn back. */
+  sBend(dir: 1 | -1, R = 28, straight = 14) {
+    this.turn(dir, R);
+    this.b.plat(this.x, this.y, this.z + straight / 2, 12, straight, { mat: this.base });
+    this.cp(this.z + straight / 2);
+    this.pt(0, 0, this.z + straight - 1);
+    this.z += straight;
+    this.turn(-dir as 1 | -1, R);
+  }
+
+  /**
+   * A slashable wall: a block stands in the lane with a tunnel straight through it, sealed by a
+   * marked wall only the blade opens. The route everyone has goes round the block (a rail to jump
+   * on the left, an arch to slide on the right); the tunnel is the clean line, with cores to cut.
+   */
+  breakWall() {
+    const b = this.b,
+      z0 = this.z,
+      y = this.y,
+      len = 46;
+    const enc = this.encounter('breakwall', ['density', 'visual'], 1);
+    b.plat(this.x, y, z0 + len / 2, 13, len, { mat: this.base });
+    this.cp(z0 + 4);
+    const a = z0 + 14,
+      c = z0 + 30,
+      mid = (a + c) / 2;
+    for (const sx of [-2.5, 2.5])
+      b.solid({ p: [this.x + sx, y + 2.1, mid], s: [1, 4.2, c - a], mat: this.alt });
+    b.solid({ p: [this.x, y + 3.7, mid], s: [6, 1, c - a], mat: this.alt });
+    // the way in is marked: a lit frame, and a line on the floor leading to it
+    for (const sx of [-2.1, 2.1]) b.strip([this.x + sx, y + 1.6, a - 0.05], [0.12, 3.2, 0.1], 1);
+    b.strip([this.x, y + 3.25, a - 0.05], [4.3, 0.12, 0.1], 1);
+    b.strip([this.x, y + 0.03, a - 5], [0.25, 0.05, 9], 0.9);
+    const open = 'open-' + enc;
+    b.breakable('wall', this.x, y, a + 0.1, { ground: y, fires: open });
+    b.entity({
+      type: 'mover',
+      on: open,
+      visible: false,
+      s: [4, 3.2, 0.3],
+      path: [
+        [this.x, y + 1.6, a + 0.5],
+        [this.x, y - 5, a + 0.5],
+      ],
+      speed: 40,
+      mode: 'once',
+    });
+    b.shortcut(this.uid('tunnel'), [this.x, y + 1.6, mid], [4, 3.2, 8]);
+    b.breakable('core', this.x - 0.9, y, a + 5, { ground: y });
+    b.breakable('core', this.x + 0.9, y, a + 10, { ground: y });
+    b.breakable('container', this.x, y, c + 4, { ground: y, enc, tiers: [1, 1] });
+    // round the block: left a rail, right an arch
+    b.solid({ p: [this.x - 4.75, y + 0.4, mid - 2], s: [3.5, 0.8, 0.6], mat: this.alt });
+    b.solid({ p: [this.x + 4.75, y + 1.75, mid], s: [3.5, 1.4, 1.6], mat: this.alt });
+    b.strip([this.x + 4.75, y + 1.02, mid - 0.82], [3.2, 0.05, 0.05], 0.9);
+    this.pt(-4.75, 0, a - 3, undefined, 1.2);
+    this.pt(-4.75, 0, mid - 3.8, 'j', 0.6);
+    this.pt(-4.75, 0, c + 2, undefined, 1.5);
+    this.pt(0, 0, z0 + len - 2);
+    this.z = z0 + len;
+  }
+
+  /**
+   * A hall of standing pillars and stacked containers beside the line: nothing in the way, a lot
+   * to cut on the run. Tiers add more of both.
+   */
+  pillarHall(len = 56) {
+    const b = this.b,
+      z0 = this.z,
+      y = this.y;
+    const enc = this.encounter('hall', ['density', 'visual'], 2);
+    b.plat(this.x, y, z0 + len / 2, 14, len, { mat: this.base });
+    this.cp(z0 + 4);
+    let k = 0;
+    for (let z = z0 + 10; z < z0 + len - 6; z += 7, k++) {
+      const side = k % 2 ? 1 : -1;
+      b.breakable('pillar', this.x + side * 2.4, y, z, {
+        ground: y,
+        enc,
+        tiers: k % 3 === 0 ? [0, 2] : [1, 2],
+      });
+      if (k % 2 === 0)
+        b.breakable('container', this.x - side * 4.2, y, z + 3, {
+          ground: y,
+          enc,
+          tiers: [k % 4 ? 2 : 0, 2],
+        });
+      b.breakable('sign', this.x - side * 1.6, y + 2.5, z + 3.5, { enc, tiers: [2, 2] });
+    }
+    for (let z = z0 + 4; z < z0 + len; z += 8) {
+      b.column(this.x - 7.6, y, z, 9, 0.6);
+      b.column(this.x + 7.6, y, z, 9, 0.6);
+      b.decor('box', [this.x, y + 9.3, z], [16.4, 0.6, 0.9], 'dark');
+    }
+    this.scenery(z0, z0 + len, this.n + 1);
+    this.pt(0, 0, z0 + len - 2);
+    this.z = z0 + len;
+  }
+
+  /**
+   * The lane forks and rejoins: the low road keeps to the floor over two gaps; the high road
+   * climbs a ramp to a deck of cores and motes, then comes back down.
+   */
+  splitRoute() {
+    const b = this.b,
+      z0 = this.z,
+      y = this.y;
+    b.plat(this.x, y, z0 + 7, 13, 14, { mat: this.base });
+    this.cp(z0 + 4);
+    const z = z0 + 14,
+      lo = this.x - 3.4,
+      hi = this.x + 3.4,
+      H = 3;
+    // low road: three decks, two 3.5 m gaps
+    b.plat(lo, y, z + 7, 5.2, 14, { mat: this.base });
+    b.plat(lo, y, z + 17.5 + 5, 5.2, 10, { mat: this.alt });
+    b.plat(lo, y, z + 31 + 7.5, 5.2, 15, { mat: this.base });
+    // high road: ramp, deck, ramp
+    b.ramp([hi, y, z], [hi, y + H, z + 11], 5.2, { mat: this.alt });
+    b.plat(hi, y + H, z + 11 + 12, 5.2, 24, { h: 0.6, mat: this.alt });
+    b.ramp([hi, y + H, z + 35], [hi, y, z + 46], 5.2, { mat: this.alt });
+    b.strip([hi, y + 0.03, z - 3], [0.25, 0.05, 5], 0.9);
+    for (let i = 0; i < 4; i++) b.breakable('mote', hi - 1.2, y + H + (i % 2 ? 0.2 : 0), z + 13 + i * 1.8);
+    b.breakable('core', hi + 1.1, y + H, z + 24, { ground: y + H });
+    b.breakable('prism', hi - 1.1, y + H, z + 30, { ground: y + H });
+    for (const zz of [z + 12, z + 34]) b.decor('box', [hi, y + H / 2 - 0.3, zz], [0.8, H - 0.6, 0.8], 'dark');
+    b.plat(this.x, y, z + 46 + 8, 13, 16, { mat: this.base });
+    this.pt(-3.4, 0, z + 2, undefined, 1.2);
+    this.pt(-3.4, 0, z + 14 - 1.4, 'j', 0.6);
+    this.pt(-3.4, 0, z + 27.5 - 1.4, 'j', 0.6);
+    this.pt(-3.4, 0, z + 42, undefined, 1.5);
+    this.pt(0, 0, z + 46 + 12);
+    this.z = z + 46 + 16;
+  }
+
   /**
    * The finale: a launch pad over a gap through a turning halo, a crumbling run, a last Spindle
    * gate and the finish plaza. An intense encounter (the next would be held back a tier).
@@ -559,5 +759,7 @@ export class Course {
   finish(z: number, w = 12) {
     this.b.finish(this.x, this.y, z, w);
     this.b.gate(this.x, this.y, z + 5, w - 2, 8);
+    // lay everything this course built along its real, turning path
+    applyBends(this.b.data, this.marks, this.bends, this.bot);
   }
 }

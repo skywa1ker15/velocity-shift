@@ -301,6 +301,10 @@ export type BreakableKind =
   | 'sign'
   | 'energy'
   | 'pylon'
+  // Phase 5: the destructible world
+  | 'wall'
+  | 'pillar'
+  | 'container'
   // the slashable world (placed by gameplay/slashables.ts; rewards only in Evolve)
   | 'prism'
   | 'lantern'
@@ -386,7 +390,25 @@ export interface LevelData {
   evoItems?: { kind: string; p: [number, number, number]; group?: number; order?: number }[];
   /** Difficulty Director encounters (Phase 3 sections). */
   encounters?: EncounterDef[];
+  /** Phase 5: the course's turns (the view follows the path through them; see levels/bend.ts). */
+  turns?: TurnDef[];
+  /** Phase 5: timed power-up pickups (Evolve only; see evolution/powerups.ts). */
+  powerups?: { kind: PowerKind; p: Vec3Tuple }[];
 }
+
+/** A quarter turn of the course: centre of curvature, centreline radius, side and entry heading. */
+export interface TurnDef {
+  c: Vec3Tuple;
+  R: number;
+  /** +1 left, -1 right. */
+  dir: 1 | -1;
+  /** Heading on entry (radians from +Z toward +X). */
+  a0: number;
+  /** Lane width. */
+  w: number;
+}
+
+export type PowerKind = 'blade' | 'wave' | 'burst' | 'haste' | 'sky';
 
 export interface LevelMeta {
   id: string;

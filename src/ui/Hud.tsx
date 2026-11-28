@@ -310,6 +310,11 @@ const EFFECT_GLYPH: Record<string, string> = {
   shield: 'Sh',
   hover: 'Hv',
   overdrive: 'Od',
+  'pw-blade': 'EB',
+  'pw-wave': 'FW',
+  'pw-burst': 'BB',
+  'pw-haste': 'HA',
+  'pw-sky': 'SK',
 };
 
 /**
