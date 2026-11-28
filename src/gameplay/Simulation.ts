@@ -5,7 +5,12 @@
  * No rendering, audio or DOM — the browser Game wraps this, and tests/bots drive it directly.
  * One call to tick() advances exactly 1/120 s.
  */
-import type { CombatSimEvents, CombatView } from '../campaign/contract';
+import type {
+  CampaignSimEvents,
+  CampaignSimOptions,
+  CombatSimEvents,
+  CombatView,
+} from '../campaign/contract';
 import { Emitter } from '../core/events';
 import { SIM_DT } from '../core/loop';
 import { quatFromEuler, wrapAngle, type Vec3Tuple } from '../core/math';
@@ -103,7 +108,7 @@ export const newStats = (): RunStats => ({
   cutPoints: 0,
 });
 
-export interface SimEvents extends CombatSimEvents {
+export interface SimEvents extends CombatSimEvents, CampaignSimEvents {
   start: Record<string, never>;
   checkpoint: { index: number; time: number };
   death: { reason: string };
@@ -125,6 +130,8 @@ const RESPAWN_TICKS = 30; // 0.25 s
 export interface SimOptions {
   /** Evolve: collectibles and upgrades. The game always passes it; absent = the base simulation (reference runs and tests). */
   evolve?: { seed: number; slots: readonly Slot[] };
+  /** Campaign zones only: difficulty and what the runner carries in (see campaign/contract.ts). */
+  campaign?: CampaignSimOptions;
 }
 
 export class Simulation {

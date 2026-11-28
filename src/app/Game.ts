@@ -30,6 +30,7 @@ import {
   type SwordForm,
 } from '../core/presentation';
 import { attachCharacter } from '../character/CharacterPresentation';
+import { attachEnemies } from '../character/enemies/EnemyPresentation';
 import { attachCombatFx } from '../fx/CombatFx';
 import { attachDestruction } from '../render/DestructionPresentation';
 import { getEnv, type EnvPreset } from '../environment/presets';
@@ -271,6 +272,7 @@ export class Game {
     this.layers = [
       attachCharacter(this.pctx),
       attachDestruction(this.pctx),
+      attachEnemies(this.pctx),
       // fx: the effects layer draws through the kit and letters through the course's comic director
       attachCombatFx(this.pctx, { kit: this.fx, director: () => this.world.director }),
     ];

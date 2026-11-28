@@ -213,6 +213,26 @@ export interface CombatSimEvents {
   weapon: { type: 'switch'; from: WeaponId; to: WeaponId };
 }
 
+/** Simulation events the zone runtime emits (merged into SimEvents). */
+export interface CampaignSimEvents {
+  campaign:
+    | { type: 'shard' }
+    | { type: 'secret' | 'page'; id: string }
+    | { type: 'goal'; id: string; done: number; of: number }
+    | { type: 'goals-done' }
+    | { type: 'comms'; cue: CommsCue };
+}
+
+/** Passed to the Simulation for a campaign zone (SimOptions.campaign). Absent for courses. */
+export interface CampaignSimOptions {
+  difficulty: Difficulty;
+  /** Integrity carried in from the previous zone (default: full). */
+  integrity?: number;
+  /** Weapons the runner owns, and the one in hand. */
+  weapons: WeaponId[];
+  weapon: WeaponId;
+}
+
 /** What presentation and the zone runtime may read about combat. Provided by the combat simulation. */
 export interface CombatView {
   readonly integrity: number;
