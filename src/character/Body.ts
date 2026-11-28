@@ -321,6 +321,21 @@ export class Body {
     if (serial === this.atkSerial) this.atkWeight = WEIGHT[strength];
   }
 
+  /** The blade line in the hands camera's own space (for effects drawn over the view, on the blade). */
+  bladeView(base: THREE.Vector3, tip: THREE.Vector3): boolean {
+    if (!this.swordShown || !this.armRoot.visible) return false;
+    const g = this.swordRig.group;
+    g.updateWorldMatrix(true, false);
+    base.copy(SwordRig.BASE).applyMatrix4(g.matrixWorld);
+    tip.copy(SwordRig.TIP).applyMatrix4(g.matrixWorld);
+    const v = this.viewCam;
+    if (v) {
+      v.updateMatrixWorld();
+      base.applyMatrix4(v.matrixWorldInverse);
+      tip.applyMatrix4(v.matrixWorldInverse);
+    }
+    return true;
+  }
   /**
    * World-space blade base and tip as they appear on screen this frame. The arms are drawn by
    * their own camera (own field of view), so the points are carried through that camera into

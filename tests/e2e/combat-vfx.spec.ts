@@ -496,10 +496,10 @@ test('combat effects: capture tour', async ({ page }) => {
     at.y -= 0.9;
     const e = {
       index: -1,
-      kind: 'crate',
+      kind: 'blastBarrel',
       role: 'prop',
       mat: 'wood',
-      behaviour: 'burst',
+      behaviour: 'explode',
       profile: null,
       group: 0,
       at,

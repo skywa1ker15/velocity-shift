@@ -1609,7 +1609,9 @@ export class Game {
           normal: info.normal,
           along: info.along,
           power: info.power,
-          strength: who === 'sword' ? this.lastStrength : 1,
+          // a Blade Burst cut can land before its own swing is announced: any blade hit while a
+          // sword power-up runs is special
+          strength: who !== 'sword' ? 1 : this.swordForm !== this.equippedForm ? 3 : this.lastStrength,
           form: this.swordForm,
           by: who,
           bullseye: info.bullseye,

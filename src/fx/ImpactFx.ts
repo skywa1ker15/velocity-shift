@@ -634,11 +634,14 @@ export class ImpactFx {
 
   /** An explosive charge (the world layer's blast barrel): it detonates however it is set off. */
   static charge(e: Destroy) {
-    return (e.kind as string) === 'blastBarrel';
+    return e.kind === 'blastBarrel';
   }
-  /** Whether a break detonates (a `burst` group, or a charge), and so earns a shake. */
+  /**
+   * Whether a break detonates, and so earns fire and a shake: only a charge does. What its blast
+   * takes with it (and a `burst` group, which simply goes all at once) breaks the ordinary way.
+   */
   static explosive(e: Destroy) {
-    return e.behaviour === 'burst' || ImpactFx.charge(e);
+    return ImpactFx.charge(e);
   }
 
   // ===== a large piece of the level comes down ===========================================================

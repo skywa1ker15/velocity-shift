@@ -330,7 +330,7 @@ describe('destruction effects', () => {
     // the explosion of an explosive group: fire, two shocks, rising smoke
     spawned.length = 0;
     fx.destroy(
-      destroyEvent({ kind: 'crate', role: 'prop', mat: 'wood', behaviour: 'burst', by: 'body' }),
+      destroyEvent({ kind: 'blastBarrel', role: 'prop', mat: 'wood', behaviour: 'explode', by: 'body' }),
       pal,
       accent,
     );
@@ -338,7 +338,8 @@ describe('destruction effects', () => {
     expect(of(Sprite.shock)).toBe(2);
     expect(of(Sprite.flame)).toBeGreaterThanOrEqual(6);
     expect(of(Sprite.settle)).toBe(3);
-    expect(ImpactFx.explosive(destroyEvent({ behaviour: 'burst' }))).toBe(true);
+    expect(ImpactFx.explosive(destroyEvent({ kind: 'blastBarrel' }))).toBe(true);
+    expect(ImpactFx.explosive(destroyEvent({ behaviour: 'burst' }))).toBe(false);
     // a charge (the world layer's blast barrel) detonates in full even when a chain sets it off
     spawned.length = 0;
     fx.now += 5;

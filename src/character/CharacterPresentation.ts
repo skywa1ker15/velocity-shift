@@ -96,6 +96,9 @@ export function attachCharacter(ctx: PresentationCtx): PresentationModule {
     bladeLine(base, tip) {
       return hub.body ? hub.body.bladeWorld(ctx.camera, base, tip) : false;
     },
+    bladeLineView(base, tip) {
+      return hub.body ? hub.body.bladeView(base, tip) : false;
+    },
   };
   ctx.character = view;
 
