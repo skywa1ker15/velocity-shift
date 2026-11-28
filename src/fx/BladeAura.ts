@@ -98,6 +98,8 @@ void main() {
     col = mix(uDeep, uBody, clamp(halo * 2.0 + ray, 0.0, 1.0));
     col = mix(col, uCore, max(band, ray * 0.8));
   }
+  // the steel itself stays in view: the aura opens along the blade's axis and stands off its edges
+  if (uForm < 2.5 || uForm > 3.5) a *= smoothstep(0.1, 0.34, d);
   a *= uK;
   if (a < 0.02) discard;
   gl_FragColor = vec4(col, a);
