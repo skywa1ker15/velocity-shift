@@ -1,18 +1,28 @@
 /**
- * The player's visible body: an illustrated runner (deep navy jacket, bone-white guards, charcoal
- * gloves with accent-coloured fingertips), cel-shaded with ink outlines and animated entirely in
- * code.
+ * The player's visible body: an illustrated runner (deep navy jacket, bone-white armour plates,
+ * charcoal gloves with accent-coloured fingertips), cel-shaded with ink outlines and animated
+ * entirely in code.
  *
  * Two layers:
  *  - Viewmodel arms (viewScene, camera space): forearms + hands, drawn after the world so they
  *    never clip into walls.
- *  - World body (world scene): legs, feet and lower torso under the camera, visible when looking
- *    down and casting a shadow.
+ *  - World body (world scene): legs, boots and the belt line under the camera (thigh and knee
+ *    guards, shin plates, plated boots, belt, pouches, hip guards, the jacket's hem), visible
+ *    when looking down and casting a shadow.
  *
  * There are no baked animation clips. Each movement state supplies pose targets for hands and
  * feet; springs carry them there (giving follow-through and overshoot), two-bone IK places the
  * joints, and events (land, dash, double jump…) add impulses. That is what keeps the body
  * reacting to physics rather than playing canned loops.
+ *
+ * Sword strokes are acted by the whole upper body. The blade's direction is the simulation's
+ * (`bladeDir`: what you see cutting is what cuts) and is never bent; around it the body
+ *  - coils against the cut during the wind-up (shoulders turn away, the hilt draws back, the off
+ *    hand comes in to guard),
+ *  - drives through it (shoulders and torso rotate with the blade, the body drops and lunges, the
+ *    off hand whips out of the blade's way),
+ *  - follows through and settles on under-damped springs.
+ * Heavier strokes (strength 2 and 3) coil further, drop deeper and take longer to settle.
  */
 import * as THREE from 'three';
 import { clamp, damp } from '../core/math';
@@ -20,36 +30,29 @@ import type { MovementController } from '../movement/MovementController';
 import type { MotionProfile } from '../settings/settings';
 import { Gait } from './Gait';
 import { MoveState } from '../movement/types';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { createCharacterMaterial, PartBuilder, xf, type CharacterMaterial } from '../render/ink';
+import type { Strength, SwordForm } from '../core/presentation';
+import { createCharacterMaterial, lathe, PartBuilder, xf, type CharacterMaterial } from '../render/ink';
 import {
   bladeDir,
   DRAW_TIME,
   drawDir,
   readyDir,
   SHEATHE_TIME,
+  Slash,
   SLASHES,
   SwordPhase,
   windupOf,
   type Sword,
 } from '../gameplay/Sword';
-import { buildSword, SWORD } from './SwordModel';
+import { SWORD } from './SwordModel';
+import { SwordRig } from './SwordRig';
 import { buildArm, type ArmRig, type FingerRig } from './ArmRig';
 import { swingHilt } from '../fx/SlashFx';
+import { characterHub } from './hub';
+import { outfit } from './outfit';
+import { box, taper } from './shapes';
 
-/** The runner's outfit (shared with the ghost figure). */
-export const outfit = {
-  jacket: 0x2b3656,
-  cuff: 0x3d4a6b,
-  glove: 0x39425c,
-  guard: 0xece6d8,
-  strap: 0x14171f,
-  trouser: 0x2c3550,
-  sole: 0x14171f,
-};
-const rbox = (x: number, y: number, z: number, r: number) =>
-  new RoundedBoxGeometry(x, y, z, 2, Math.min(r, x / 2, y / 2, z / 2));
-const capsule = (r: number, len: number) => new THREE.CapsuleGeometry(r, len, 3, 8);
+export { outfit };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 interface ArmPose {
@@ -113,6 +116,14 @@ const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _q3 = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _v4 = new THREE.Vector3();
+const smooth01 = (x: number) => {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+/** How much harder a stroke of each strength is acted (index = strength). */
+const WEIGHT = [1, 1, 1.45, 1.8];
 
 /** Solve a two-bone chain: returns the elbow/knee position in `out`. */
 function solveTwoBone(
@@ -152,13 +163,6 @@ const _sh = new THREE.Vector3();
 const _sa = new THREE.Vector3();
 const _sr = new THREE.Vector3();
 const _sg = new THREE.Vector3();
-
-/** Place a Y-aligned segment mesh between two points. */
-function placeSegment(mesh: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3) {
-  mesh.position.addVectors(from, to).multiplyScalar(0.5);
-  _c.subVectors(to, from).normalize();
-  mesh.quaternion.setFromUnitVectors(Y, _c);
-}
 
 class Spring3 {
   readonly p = new THREE.Vector3();
@@ -262,7 +266,10 @@ export class Body {
   private geos: THREE.BufferGeometry[] = [];
   private skeletons: THREE.Skeleton[] = [];
   private sword: Sword | null = null;
-  private swordMesh!: THREE.Mesh;
+  /** The sword: one skinned mesh that changes form (see SwordRig). */
+  readonly swordRig: SwordRig;
+  /** The camera that draws the arms, noted when it first renders them (for `bladeWorld`). */
+  private viewCam: THREE.PerspectiveCamera | null = null;
   /** Camera-space blade direction and tip of the drawn sword (for effects). */
   readonly bladeTip = new THREE.Vector3();
   readonly bladeBase = new THREE.Vector3();
@@ -274,15 +281,71 @@ export class Body {
     this.mat = createCharacterMaterial({ view: true });
     this.buildArms();
     this.buildLegs();
-    {
-      const g = buildSword().build(0.0028);
-      this.geos.push(g);
-      this.swordMesh = new THREE.Mesh(g, this.mat);
-      this.swordMesh.visible = false;
-      this.armRoot.add(this.swordMesh);
-    }
+    this.swordRig = new SwordRig({ ink: 0.0028, view: true });
+    this.swordRig.group.visible = false;
+    // (an arm is on screen whenever the body is, so the camera is known before the sword is drawn)
+    this.arms[0].rig.mesh.onBeforeRender = (_r, _s, camera) => {
+      this.viewCam = camera as THREE.PerspectiveCamera;
+    };
+    this.armRoot.add(this.swordRig.group);
     viewScene.add(this.armRoot);
     worldScene.add(this.bodyRoot);
+    characterHub.body = this;
+  }
+
+  // ----- sword form (driven by the character layer from the `swordForm` event) ---------------
+  /** The form the sword has, or is changing into. */
+  get swordForm(): SwordForm {
+    return this.swordRig.form;
+  }
+  /** 0..1 through the sword's transformation (1 = settled). */
+  get transformT() {
+    return this.swordRig.transformT;
+  }
+  setSwordForm(form: SwordForm, animate = true) {
+    this.swordRig.setForm(form, animate);
+  }
+  /** Build every sword form ahead of time (level load), so a transformation never hitches. */
+  prewarm() {
+    this.swordRig.prewarm();
+  }
+  /** A sword power-up is running: strokes are acted at full weight from the wind-up on. */
+  setPowered(on: boolean) {
+    this.powered = on;
+  }
+  /** The `slash` event: the authoritative strength of the stroke that just opened. */
+  onSlash(serial: number, strength: Strength) {
+    if (serial === this.atkSerial) this.atkWeight = WEIGHT[strength];
+  }
+
+  /**
+   * World-space blade base and tip as they appear on screen this frame. The arms are drawn by
+   * their own camera (own field of view), so the points are carried through that camera into
+   * the world camera's frame: an effect placed there lines up with the blade you see.
+   * Returns false while the sword is not drawn.
+   */
+  bladeWorld(camera: THREE.PerspectiveCamera, base: THREE.Vector3, tip: THREE.Vector3): boolean {
+    if (!this.swordShown || !this.armRoot.visible) return false;
+    const g = this.swordRig.group;
+    g.updateWorldMatrix(true, false);
+    base.copy(SwordRig.BASE).applyMatrix4(g.matrixWorld);
+    tip.copy(SwordRig.TIP).applyMatrix4(g.matrixWorld);
+    let k = 1;
+    const v = this.viewCam;
+    if (v) {
+      v.updateMatrixWorld();
+      base.applyMatrix4(v.matrixWorldInverse);
+      tip.applyMatrix4(v.matrixWorldInverse);
+      k = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((v.fov * Math.PI) / 360);
+    }
+    base.x *= k;
+    base.y *= k;
+    tip.x *= k;
+    tip.y *= k;
+    camera.updateMatrixWorld();
+    base.applyMatrix4(camera.matrixWorld);
+    tip.applyMatrix4(camera.matrixWorld);
+    return true;
   }
 
   /** The simulation's sword, whose state drives the sword arm (null: no sword). */
@@ -292,9 +355,11 @@ export class Body {
   /** Evolve: how strongly the accent trims and fingertips glow (1 = normal). */
   setGlow(k: number) {
     this.mat.userData.glowK.value = k;
+    this.swordRig.setGlow(k);
   }
   setAccent(hex: number) {
     this.mat.userData.accent.value.set(hex);
+    this.swordRig.setAccent(hex);
   }
   /** Per-level sleeve / glove / trim colours so the hands contrast with the surfaces around them. */
   setPalette(h: { sleeve: number; glove: number; trim: number }) {
@@ -305,6 +370,16 @@ export class Body {
   setVisible(v: boolean) {
     this.armRoot.visible = v;
     this.bodyRoot.visible = v;
+  }
+  /** The palette the body is wearing (accent, sleeve, glove, trim), for figures that should match. */
+  palette() {
+    const u = this.mat.userData;
+    return {
+      accent: u.accent.value.getHex(),
+      sleeve: u.sleeve.value.getHex(),
+      glove: u.glove.value.getHex(),
+      trim: u.trim.value.getHex(),
+    };
   }
 
   private mesh(b: PartBuilder, ink: number): THREE.Mesh {
@@ -353,31 +428,165 @@ export class Body {
     const o = outfit;
     this.shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     for (const side of [1, -1] as const) {
+      // thigh (local +Y runs down to the knee, +Z is the front): trouser leg, a strap carrying an
+      // armoured holster plate on the outside, and piping down the front
       const thigh = this.mesh(
         new PartBuilder()
-          .add(capsule(0.08, THIGH - 0.16), null, o.trouser)
-          .add(rbox(0.012, THIGH - 0.14, 0.05, 0.004), xf(side * 0.079, 0, 0), o.trouser, { accent: true }),
+          .add(
+            lathe(
+              [
+                [0.05, -0.252],
+                [0.074, -0.225],
+                [0.088, -0.14],
+                [0.084, 0.0],
+                [0.071, 0.17],
+                [0.063, 0.235],
+              ],
+              8,
+              1,
+              1.05,
+            ),
+            null,
+            o.trouser,
+          )
+          .add(
+            lathe(
+              [
+                [0.0878, -0.05],
+                [0.0862, -0.018],
+              ],
+              8,
+              1,
+              1.05,
+            ),
+            null,
+            o.strap,
+            { noInk: true },
+          )
+          .add(taper(0.016, 0.076, 0.013, 0.06, 0.15), xf(side * 0.089, 0.012, 0.004), o.guard, {
+            tone: 'trim',
+            inkW: 0.9,
+          })
+          .add(box(0.005, 0.11, 0.022), xf(side * 0.0985, 0.012, 0.004), o.guard, {
+            accent: true,
+            noInk: true,
+          })
+          .add(box(0.022, 0.024, 0.01), xf(side * 0.05, -0.034, 0.078), o.guard, { inkW: 0.6 })
+          // thigh guard: two lames over the front of the thigh (what a downward glance sees)
+          .add(taper(0.1, 0.02, 0.085, 0.018, 0.15), xf(0, -0.085, 0.086, -0.06), o.guard, {
+            tone: 'trim',
+            inkW: 0.9,
+          })
+          .add(taper(0.088, 0.018, 0.07, 0.016, 0.13), xf(0, 0.05, 0.079, -0.1), o.guard, {
+            tone: 'trim',
+            inkW: 0.8,
+          })
+          .add(box(0.05, 0.008, 0.006), xf(0, -0.02, 0.096, -0.08), o.guard, { glow: 1, noInk: true })
+          .add(box(0.007, 0.34, 0.008), xf(side * 0.034, 0.03, 0.081, 0.07), o.guard, {
+            accent: true,
+            noInk: true,
+          }),
         0.006,
       );
-      // shin (local +Y runs up to the knee, local -Z is the front)
+      // shin (local +Y runs up to the knee, local -Z is the front): a layered knee guard, a long
+      // shin plate with a lit ridge, a calf strap with a buckle and a boot cuff
       const shin = this.mesh(
         new PartBuilder()
-          .add(new THREE.CylinderGeometry(0.072, 0.05, SHIN, 12, 1), null, o.trouser)
-          .add(rbox(0.1, 0.11, 0.04, 0.015), xf(0, SHIN / 2 - 0.04, -0.056, 0.12), o.guard)
-          .add(rbox(0.07, 0.21, 0.026, 0.01), xf(0, -0.03, -0.058, -0.05), o.guard)
-          .add(rbox(0.014, 0.16, 0.008, 0.003), xf(0, -0.03, -0.073, -0.05), o.guard, { glow: 1 })
-          .add(new THREE.CylinderGeometry(0.056, 0.054, 0.02, 12, 1), xf(0, -SHIN / 2 + 0.05), o.strap),
+          .add(
+            lathe(
+              [
+                [0.05, -0.235],
+                [0.056, -0.12],
+                [0.07, 0.06],
+                [0.073, 0.175],
+                [0.066, 0.235],
+                [0.03, 0.262],
+              ],
+              8,
+            ),
+            null,
+            o.trouser,
+          )
+          // knee: a cap, and a lame above it that covers the joint
+          .add(taper(0.1, 0.034, 0.086, 0.026, 0.115), xf(0, SHIN / 2 - 0.05, -0.064, 0.14), o.guard, {
+            tone: 'trim',
+            inkW: 0.9,
+          })
+          .add(taper(0.088, 0.028, 0.066, 0.02, 0.06), xf(0, SHIN / 2 + 0.03, -0.058, -0.2), o.guard, {
+            tone: 'trim',
+            inkW: 0.8,
+          })
+          .add(box(0.05, 0.009, 0.006), xf(0, SHIN / 2 - 0.03, -0.0825, 0.14), o.guard, {
+            glow: 1,
+            noInk: true,
+          })
+          // shin plate with its lit ridge
+          .add(taper(0.062, 0.022, 0.082, 0.028, 0.235), xf(0, -0.045, -0.058, -0.05), o.guard, {
+            tone: 'trim',
+            inkW: 0.9,
+          })
+          .add(box(0.014, 0.17, 0.008), xf(0, -0.04, -0.0745, -0.05), o.guard, { glow: 1, noInk: true })
+          // calf strap and buckle
+          .add(
+            lathe(
+              [
+                [0.0712, 0.064],
+                [0.0722, 0.084],
+              ],
+              8,
+            ),
+            null,
+            o.strap,
+            { noInk: true },
+          )
+          .add(box(0.01, 0.026, 0.024), xf(side * 0.074, 0.074, 0), o.guard, { inkW: 0.6 })
+          // boot cuff
+          .add(
+            lathe(
+              [
+                [0.057, -0.168],
+                [0.064, -0.15],
+                [0.06, -0.13],
+              ],
+              8,
+            ),
+            null,
+            o.glove,
+            { tone: 'glove', inkW: 0.9 },
+          ),
         0.006,
       );
-      // running shoe: chunky sole, bone midsole, dark upper, guard toe cap, accent heel tab
+      // boot (origin at the ankle, toe along -Z): a two-layer sole, a sloped upper, a plated toe
+      // cap, a heel counter with an accent tab, an ankle collar and a lit instep strap
       const foot = this.mesh(
         new PartBuilder()
-          .add(rbox(0.114, 0.026, 0.292, 0.01), xf(0, -0.04, -0.06), o.sole)
-          .add(rbox(0.11, 0.026, 0.286, 0.01), xf(0, -0.018, -0.06), o.guard)
-          .add(rbox(0.1, 0.07, 0.19, 0.03), xf(0, 0.025, -0.02), o.glove)
-          .add(rbox(0.102, 0.05, 0.1, 0.022), xf(0, 0.008, -0.158), o.guard)
-          .add(rbox(0.05, 0.05, 0.014, 0.005), xf(0, 0.035, 0.078), o.glove, { accent: true })
-          .add(rbox(0.104, 0.012, 0.11, 0.004), xf(0, 0.03, -0.07, 0.25), o.glove, { glow: 1 }),
+          .add(taper(0.106, 0.286, 0.114, 0.296, 0.022), xf(0, -0.042, -0.06), o.sole)
+          .add(taper(0.113, 0.292, 0.104, 0.274, 0.02), xf(0, -0.021, -0.06), o.guard)
+          .add(taper(0.1, 0.2, 0.08, 0.096, 0.072, 0, 0.036), xf(0, 0.025, -0.035), o.glove, {
+            tone: 'glove',
+          })
+          .add(taper(0.105, 0.1, 0.09, 0.066, 0.046, 0, 0.014), xf(0, 0.012, -0.158), o.guard, {
+            tone: 'trim',
+            inkW: 0.9,
+          })
+          .add(taper(0.098, 0.06, 0.084, 0.05, 0.086), xf(0, 0.032, 0.072), o.strap, { inkW: 0.9 })
+          .add(box(0.032, 0.05, 0.008), xf(0, 0.052, 0.1005), o.guard, { accent: true, noInk: true })
+          .add(
+            lathe(
+              [
+                [0.05, 0.034],
+                [0.058, 0.058],
+                [0.05, 0.076],
+              ],
+              8,
+            ),
+            xf(0, 0, 0.022),
+            o.glove,
+            { tone: 'glove', inkW: 0.8 },
+          )
+          .add(box(0.106, 0.014, 0.05), xf(0, 0.043, -0.066, 0.52), o.strap, { noInk: true })
+          .add(box(0.034, 0.0125, 0.018), xf(0, 0.049, -0.07, 0.52), o.guard, { glow: 1, noInk: true })
+          .add(box(0.094, 0.006, 0.012), xf(0, 0.03, -0.108, 0.52), o.guard, { accent: true, noInk: true }),
         0.006,
       );
       // the detailed (outlined) legs are only drawn when they can be seen; shadows come from
@@ -409,18 +618,43 @@ export class Body {
       this.legs.push(leg);
     }
 
-    // hips, belt and the jacket hem; the upper torso exists only as a shadow caster
+    // hips and the belt line (origin at the hips, -Z forward): pelvis, a belt with a plated,
+    // lit buckle, two pouches, a hip guard each side, a sash tail, and the jacket's hem with
+    // piping, a zip and the scabbard strap across it. The upper torso exists only as a shadow
+    // caster.
     this.torso = new THREE.Group();
-    const hips = this.mesh(
-      new PartBuilder()
-        .add(rbox(0.34, 0.2, 0.21, 0.05), null, o.trouser)
-        .add(rbox(0.352, 0.046, 0.222, 0.012), xf(0, 0.1, 0), o.strap)
-        .add(rbox(0.07, 0.034, 0.012, 0.004), xf(0, 0.1, -0.113), o.guard, { glow: 1 })
-        .add(rbox(0.09, 0.1, 0.05, 0.015), xf(0.16, 0.03, -0.03), o.guard)
-        .add(rbox(0.37, 0.17, 0.235, 0.05), xf(0, 0.215, 0.015), o.jacket)
-        .add(rbox(0.372, 0.016, 0.237, 0.005), xf(0, 0.135, 0.015), o.jacket, { accent: true }),
-      0.007,
-    );
+    const hb = new PartBuilder()
+      .add(taper(0.32, 0.19, 0.34, 0.21, 0.2), null, o.trouser)
+      .add(box(0.354, 0.046, 0.224), xf(0, 0.1, 0), o.strap)
+      .add(taper(0.07, 0.014, 0.084, 0.014, 0.056), xf(0, 0.1, -0.117), o.guard, { tone: 'trim', inkW: 0.8 })
+      .add(box(0.03, 0.02, 0.008), xf(0, 0.1, -0.1255, 0, 0, Math.PI / 4), o.guard, { glow: 1, noInk: true })
+      // jacket: split hem, piping along its lower edge, a zip up the front
+      .add(taper(0.37, 0.236, 0.384, 0.246, 0.2), xf(0, 0.236, 0.015), o.jacket, { tone: 'sleeve' })
+      .add(box(0.374, 0.014, 0.24), xf(0, 0.137, 0.015), o.jacket, { accent: true, noInk: true })
+      .add(box(0.014, 0.19, 0.008), xf(0, 0.238, -0.1085, -0.025), o.guard, { glow: 0.8, noInk: true })
+      // looking down, the eye sees into the jacket: a dark lining inside its rim
+      .add(box(0.318, 0.012, 0.186), xf(0, 0.3335, 0.016), o.under, { noInk: true })
+      // the scabbard strap crossing the front, with its buckle
+      .add(box(0.05, 0.22, 0.012), xf(0.03, 0.245, -0.111, -0.025, 0, -0.78), o.strap, { noInk: true })
+      .add(box(0.06, 0.036, 0.014), xf(0.058, 0.272, -0.115, -0.025, 0, -0.78), o.guard, { inkW: 0.6 })
+      // sash tail in the accent colour, hanging from the belt at the left hip
+      .add(taper(0.034, 0.008, 0.058, 0.012, 0.2), xf(-0.112, -0.022, -0.112, 0.06, 0, 0.1), o.guard, {
+        accent: true,
+        inkW: 0.8,
+      });
+    for (const sx of [1, -1]) {
+      // pouch with a flap, toward the front
+      hb.add(box(0.07, 0.082, 0.044), xf(sx * 0.108, 0.038, -0.112), o.glove, { tone: 'glove', inkW: 0.8 })
+        .add(box(0.074, 0.03, 0.048), xf(sx * 0.108, 0.07, -0.113), o.guard, { tone: 'trim', noInk: true })
+        .add(box(0.012, 0.014, 0.006), xf(sx * 0.108, 0.05, -0.1385), o.guard, { noInk: true })
+        // hip guard hanging from the belt
+        .add(taper(0.016, 0.12, 0.02, 0.15, 0.17), xf(sx * 0.182, 0.0, 0.0), o.guard, {
+          tone: 'trim',
+          inkW: 0.9,
+        })
+        .add(box(0.005, 0.12, 0.03), xf(sx * 0.1925, 0.0, 0.0), o.guard, { accent: true, noInk: true });
+    }
+    const hips = this.mesh(hb, 0.007);
     this.hips = hips;
     const sg = new THREE.CapsuleGeometry(0.19, 0.5, 2, 8);
     this.geos.push(sg);
@@ -577,6 +811,7 @@ export class Body {
 
     this.updateArms(pl, st, speed, grounded, dt, camRoll);
     this.updateLegs(pl, st, speed, grounded, feet, dt, yaw, pitch);
+    this.swordRig.update(dt);
   }
 
   // ----- arm pose layers -------------------------------------------------------------------
@@ -606,6 +841,7 @@ export class Body {
   };
   setMotion(m: MotionProfile) {
     this.motion = m;
+    this.swordRig.setIntensity(m.intensity);
   }
 
   private updateArms(
@@ -641,6 +877,8 @@ export class Body {
 
     this.carrySlide = this.stateW[POSE_SLIDE] / sum;
     this.carryRun = this.stateW[POSE_RUN] / sum;
+    this.idleW = this.stateW[POSE_IDLE] / sum;
+    this.landK = grounded ? landK : 0;
     const swordArm = this.swordPose(dt, sp);
     for (const a of this.arms) {
       const s = a.side;
@@ -654,7 +892,7 @@ export class Body {
         a.tBend = 0;
         a.tPole = 0.5;
         a.spring.k = this.swordStiff;
-        a.spring.d = 1.7 * Math.sqrt(this.swordStiff);
+        a.spring.d = this.swordDamp * Math.sqrt(this.swordStiff);
         a.spring.update(t, dt);
         a.curl = damp(a.curl, a.tCurl, 22, dt);
         a.splay = damp(a.splay, 0, 22, dt);
@@ -714,12 +952,40 @@ export class Body {
         t.x -= this.lateral * 0.045 * sway;
         a.tRoll += this.lateral * 0.35 * sway;
       }
-      // the free hand counter-swings against a sword stroke
-      if (swordArm && this.swordSwing > 0) {
-        t.x -= 0.07 * this.swordSwing;
-        t.y -= 0.04 * this.swordSwing;
-        t.z += 0.07 * this.swordSwing;
-        a.tCurl = Math.max(a.tCurl, 0.7);
+      // the free hand acts the stroke too: it comes in to guard while the blade is cocked, then
+      // whips out of the blade's way and back to the hip as the cut goes through
+      if (swordArm) {
+        const tv = this.travel;
+        const wgt = this.atkWeight * this.actK;
+        const c = this.atkCoil * wgt;
+        const f = this.atkFollow * wgt;
+        if (c > 0.001) {
+          t.x += 0.045 * c;
+          t.y += 0.03 * c;
+          t.z -= 0.05 * c;
+          a.tCurl = lerp(a.tCurl, 0.3, Math.min(1, c));
+          a.tSplay = Math.max(a.tSplay, 0.5 * Math.min(1, c));
+        }
+        if (f > 0.001) {
+          const up = Math.max(0, tv.y);
+          t.x += (tv.x * 0.06 - 0.03 - up * 0.05) * f;
+          t.y += (up * 0.07 - Math.max(0, -tv.y) * 0.03 - 0.015) * f;
+          t.z += (0.09 - up * 0.04) * f;
+          const k = Math.min(1, f);
+          // rising cuts throw the hand open for balance; the rest clench it at the hip
+          a.tCurl = lerp(a.tCurl, up > 0.4 ? 0.08 : 0.95, k);
+          a.tSplay = Math.max(a.tSplay, up > 0.4 ? k : 0);
+          a.tRoll += tv.x * 0.5 * k;
+          stiff = Math.max(stiff, 260);
+        }
+        // drawing and sheathing: the hand goes to the scabbard strap at the chest
+        const d = this.drawK * this.actK;
+        if (d > 0.001) {
+          t.x += 0.07 * d;
+          t.y += 0.05 * d;
+          t.z += 0.05 * d;
+          a.tCurl = lerp(a.tCurl, 0.9, d);
+        }
       }
       // out of a slide: the hands drive forward and up as the body rises
       if (ti !== POSE_SLIDE && this.exitT < 0.3) {
@@ -754,7 +1020,10 @@ export class Body {
 
     // the whole upper body: sinks on landings, leans into speed, stays upright when the view rolls
     const fall = c.fall;
-    this.rootDip = damp(this.rootDip, landK * (0.035 + this.landHard * 0.04), 20, dt);
+    // (after the dip the body rides up a touch past level, then settles: the recovery)
+    const rk = (this.landT - this.landDur) / 0.3;
+    const rebound = rk > 0 && rk < 1 ? Math.sin(rk * Math.PI) * 0.008 * this.landAmt : 0;
+    this.rootDip = damp(this.rootDip, landK * (0.035 + this.landHard * 0.04) - rebound, 20, dt);
     const g = this.gait;
     const stepping = g.moving && grounded ? clamp(sp, 0, 1.2) : 0;
     this.rootLean = damp(
@@ -769,12 +1038,21 @@ export class Body {
     // each step rolls and twists the shoulders a touch and shifts the weight sideways
     this.stepSway = damp(this.stepSway, stepping, 8, dt);
     const swayK = this.stepSway * sway;
-    this.armRoot.position.set(Math.cos(this.phase) * 0.004 * swayK, -this.rootDip - counterBob, 0);
-    this.armRoot.rotation.set(
-      this.rootLean,
-      Math.sin(this.phase) * 0.022 * swayK,
-      -camRoll * 0.45 + Math.cos(this.phase) * 0.014 * swayK,
+    // standing still: a slow shift of weight from side to side
+    const idle = this.idleW * sway;
+    const push = this.push.p;
+    this.armRoot.position.set(
+      Math.cos(this.phase) * 0.004 * swayK + Math.sin(this.t * 0.45) * 0.003 * idle + push.x,
+      -this.rootDip - counterBob + push.y,
+      push.z,
     );
+    this.armRoot.rotation.set(
+      this.rootLean - Math.max(0, Math.sin(this.phase * 2)) * 0.007 * swayK * g.sprint,
+      Math.sin(this.phase) * 0.022 * swayK,
+      -camRoll * 0.45 + Math.cos(this.phase) * 0.014 * swayK + Math.sin(this.t * 0.45) * 0.005 * idle,
+    );
+    // the sword stroke turns the shoulders and torso on top of that (see swordPose)
+    this.armRoot.quaternion.multiply(this.swingQ);
   }
 
   /** The locomotion pose of one arm in one state (index as in POSE_*), written into `p`. */
@@ -792,14 +1070,19 @@ export class Body {
     const fwd = Math.max(0, swing),
       back = Math.max(0, -swing);
     switch (i) {
-      case POSE_IDLE:
-        p.x = s * 0.215;
-        p.y = -0.268 + c.breathe;
-        p.z = -0.41;
-        p.curl = 0.5 + Math.sin(this.t * 0.7 + s) * 0.06;
-        p.roll = -s * 0.15;
+      case POSE_IDLE: {
+        // at rest the hands are never frozen: they rise and fall with the breath (a touch out of
+        // step with each other), drift a few millimetres, and the fingers work slowly
+        const sw = this.motion.armSway;
+        p.x = s * 0.215 + Math.sin(this.t * 0.45 + s * 0.6) * 0.004 * sw;
+        p.y = -0.268 + c.breathe * (1 + s * 0.3) + Math.sin(this.t * 0.8 + s * 1.4) * 0.002 * sw;
+        p.z = -0.41 + Math.sin(this.t * 0.62 + s) * 0.004 * sw;
+        p.curl = 0.5 + Math.sin(this.t * 0.7 + s) * 0.06 + Math.max(0, Math.sin(this.t * 0.31 + s * 2)) * 0.1;
+        p.roll = -s * (0.15 + Math.sin(this.t * 0.53 + s) * 0.04 * sw);
+        p.bend = Math.sin(this.t * 0.4 + s * 0.8) * 0.05 * sw;
         p.stiff = 150;
         break;
+      }
       case POSE_RUN: {
         // A pumping run. The gait changes character with pace, smoothly rather than at a
         // threshold: a JOG swings loose and low; a SPRINT drives harder and higher; at TOP speed
@@ -817,13 +1100,14 @@ export class Body {
           back_ * s * 0.02;
         p.y =
           -0.28 + fwd * amp * 0.55 - back * amp * 0.5 + sp * 0.012 - g.jog * 0.012 + back_ * 0.05 * (1 + fwd);
-        p.z = -0.4 - fwd * amp * 1.15 + back * amp + g.accel * 0.04 + tuck * 0.02;
+        // (at a sprint the lead hand punches a little further and the wrist cocks at the top)
+        p.z = -0.4 - fwd * amp * (1.15 + g.sprint * 0.14) + back * amp + g.accel * 0.04 + tuck * 0.02;
         // loose fists with the thumb turned up while running; the hand opens into a blade,
         // edge-on to the wind, only once the runner is well past sprint speed
         const blade = clamp((c.speed - 14) / 5, 0, 1);
         p.curl = lerp(lerp(0.72, 0.9, g.sprint), 0.1, blade);
         p.roll = -s * (0.85 + fwd * 0.2 + blade * 0.35) + g.dirR * 0.25;
-        p.bend = fwd * 0.2 - back * 0.1 + blade * 0.35;
+        p.bend = fwd * (0.2 + g.sprint * 0.16) - back * 0.1 + blade * 0.35;
         p.pole = lerp(0.46, 0.3, tuck);
         p.stiff = 200 + sp * 50;
         break;
@@ -928,6 +1212,8 @@ export class Body {
           Math.sin(this.t * 2.6 + s) * 0.008 * apex -
           b * 0.12;
         p.z = -0.42 - rise * lead * 0.05 + fall * 0.06 + fast * 0.05 * (1 - fall) - b * 0.03;
+        // a long fall adds a slow windmill, each arm out of step with the other
+        p.z += Math.sin(this.t * 4.2 + s * 1.6) * 0.03 * longFall * this.motion.armSway;
         p.y += Math.sin(this.t * 17 + s * 1.3) * 0.012 * fall * (0.4 + longFall);
         p.x += Math.cos(this.t * 13 + s) * 0.008 * fall * (0.4 + longFall);
         p.curl = lerp(lerp(0.6, 0.06, Math.max(fall, rise * 0.5)), 0.08, Math.max(apex * 0.6, b));
@@ -1005,9 +1291,32 @@ export class Body {
   private swordHandQ = new THREE.Quaternion();
   private swordQ = new THREE.Quaternion();
   private swordStiff = 900;
-  /** How much of the body's pose is slide / run right now (the carried sword follows it). */
+  /** Spring damping of the sword hand as a multiple of sqrt(stiffness): below ~2 it overshoots. */
+  private swordDamp = 1.7;
+  /** How much of the body's pose is slide / run / idle right now (the carried sword follows it). */
   private carrySlide = 0;
   private carryRun = 0;
+  private idleW = 1;
+  private landK = 0;
+  // ---- acting a stroke (see the file header) ----
+  /** The attack being acted (Sword.serial), and how heavily (WEIGHT[strength]). */
+  private atkSerial = -1;
+  private atkWeight = 1;
+  private powered = false;
+  /** Blade travel of the attack, camera space: cocked position to follow-through. */
+  private travel = new THREE.Vector3(-1, 0, 0);
+  /** 0..1 envelopes: wind-up coil, the cut and its follow-through, and draw / sheathe. */
+  private atkCoil = 0;
+  private atkFollow = 0;
+  private drawK = 0;
+  /** Comfort scale for the acted motion (Reduce Motion keeps a little of it). */
+  private actK = 1;
+  /** Shoulders and torso: pitch, yaw, roll (radians) and a small shift of the whole upper body. */
+  private twist = new Spring3(260, 18);
+  private twistT = new THREE.Vector3();
+  private push = new Spring3(260, 20);
+  private pushT = new THREE.Vector3();
+  private swingQ = new THREE.Quaternion();
   /** 0..1 how hard the current stroke is swinging (drives the off-hand and effects). */
   swordSwing = 0;
   private bd: [number, number, number] = [0, 0, 0];
@@ -1020,23 +1329,39 @@ export class Body {
    */
   private swordPose(dt: number, sp: number): boolean {
     const sw = this.sword;
+    this.actK = clamp(this.motion.intensity, 0.3, 1.15);
     if (!sw || sw.phase === SwordPhase.Sheathed) {
-      this.swordMesh.visible = false;
+      this.swordRig.group.visible = false;
       this.swordShown = false;
       this.swordSwing = 0;
+      this.atkCoil = this.atkFollow = this.drawK = 0;
+      this.settleSwing(dt, 150, 0.8);
       return false;
     }
     const b = this.bd,
       e = this.bd2;
+    const ak = this.motion.armSway;
+    const land = this.landK;
     let w = 0; // 0 = resting guard hilt, 1 = swinging arc hilt
     let visible = true;
     let reach = 0; // 0..1 how far behind the shoulder the hand is (drawing / sheathing)
     let swing = 0;
+    let coil = 0;
+    let follow = 0;
+    let draw = 0;
+    let lead = 0; // metres the hilt runs ahead along the blade's travel
+    let flare = 0; // metres the hilt arcs out to the side while drawing
     this.swordStiff = 700;
+    this.swordDamp = 1.7;
+    const tw = this.twistT.set(0, 0, 0);
+    const ps = this.pushT.set(0, 0, 0);
+    let bodyK = 150,
+      bodyD = 0.8;
     switch (sw.phase) {
       case SwordPhase.Drawing:
       case SwordPhase.Sheathing: {
-        let k = sw.phase === SwordPhase.Drawing ? sw.t / DRAW_TIME : 1 - sw.t / SHEATHE_TIME;
+        const drawing = sw.phase === SwordPhase.Drawing;
+        let k = drawing ? sw.t / DRAW_TIME : 1 - sw.t / SHEATHE_TIME;
         k = clamp(k, 0, 1);
         drawDir(clamp((k - 0.25) / 0.75, 0, 1), b);
         reach = 1 - clamp(k / 0.45, 0, 1);
@@ -1044,26 +1369,63 @@ export class Body {
         e[0] = 0;
         e[1] = 0;
         e[2] = -1;
+        // the shoulder turns toward the hilt and the hilt travels a wide arc out to the side;
+        // putting it away starts with a short flick of the blade down and out
+        const arc = Math.sin(k * Math.PI);
+        draw = arc;
+        flare = 0.07 * arc * ak;
+        if (!drawing) {
+          const fl = Math.sin(clamp((1 - k) / 0.38, 0, 1) * Math.PI) * ak;
+          b[0] += 0.3 * fl;
+          b[1] -= 0.55 * fl;
+          b[2] -= 0.45 * fl;
+        }
+        tw.set(0.03 * arc, -0.085 * arc, -0.035 * arc);
+        ps.set(0.006 * arc, 0.008 * arc, 0.01 * arc);
+        // a loose, slightly under-damped hand: the blade arrives with a little settle
         this.swordStiff = 520;
+        this.swordDamp = drawing ? 1.25 : 1.5;
+        bodyK = 190;
+        bodyD = 0.75;
         break;
       }
       case SwordPhase.Ready: {
         const r = readyDir();
-        const ak = this.motion.armSway;
         // the carried blade follows the body: tip lifts on the way up, drops when falling, points
-        // low and forward in a slide, and lags behind a fast look
-        b[0] = r[0] - this.sway.x * 1.5 * ak + this.lateral * 0.08 * ak;
-        b[1] = r[1] + (this.cx.rise * 0.12 - this.cx.fall * 0.16 - this.carrySlide * 0.25) * ak;
-        b[2] = r[2] + this.carrySlide * 0.15 * ak;
+        // low and forward in a slide, lags behind a fast look, dips with a landing, and is never
+        // quite still when standing
+        const drift = this.idleW * ak;
+        b[0] =
+          r[0] - this.sway.x * 1.5 * ak + this.lateral * 0.08 * ak + Math.sin(this.t * 0.9) * 0.02 * drift;
+        b[1] =
+          r[1] +
+          (this.cx.rise * 0.12 - this.cx.fall * 0.16 - this.carrySlide * 0.25) * ak -
+          land * 0.3 +
+          Math.sin(this.t * 1.3 + 1) * 0.014 * drift;
+        b[2] = r[2] + this.carrySlide * 0.15 * ak - land * 0.18;
         e[0] = 0;
         e[1] = 0.2;
         e[2] = -1;
+        this.swordDamp = 1.3;
         break;
       }
       case SwordPhase.Attack: {
         const p = sw.pose,
           sl = SLASHES[p.kind];
         const wu = windupOf(p);
+        if (sw.serial !== this.atkSerial) {
+          // a new stroke: note which way the blade will travel, and how heavy it is until the
+          // `slash` event says for certain (finishers, quick-draws and aerial cuts are heavy;
+          // anything swung during a sword power-up is special)
+          this.atkSerial = sw.serial;
+          bladeDir(p, wu, b);
+          bladeDir(p, wu + sl.active, e);
+          this.travel.set(e[0] - b[0], e[1] - b[1], e[2] - b[2]).normalize();
+          this.atkWeight =
+            WEIGHT[
+              this.powered ? 3 : p.kind === Slash.Vertical || p.kind === Slash.Aerial || p.fromSheath ? 2 : 1
+            ];
+        }
         bladeDir(p, sw.t, b);
         bladeDir(p, sw.t + 0.012, e);
         e[0] -= b[0];
@@ -1075,21 +1437,69 @@ export class Body {
           e[2] = -1;
         }
         const tr = sw.t - wu - sl.active;
-        w =
-          sw.t < wu ? clamp(sw.t / (wu * 0.8), 0, 1) : tr < 0 ? 1 : 1 - clamp(tr / (sl.recover * 0.7), 0, 1);
+        const wgt = this.atkWeight;
+        const act = this.actK;
+        // heavy strokes hang in the follow-through longer before the arm comes home
+        const hang = sl.recover * (0.7 + (wgt - 1) * 0.25);
+        w = sw.t < wu ? clamp(sw.t / (wu * 0.8), 0, 1) : tr < 0 ? 1 : 1 - smooth01(tr / hang);
         swing = sw.t < wu ? 0 : tr < 0 ? 1 : 1 - clamp(tr / (sl.recover * 0.6), 0, 1);
         if (p.fromSheath && sw.t < wu * 0.45) {
           reach = 1 - sw.t / (wu * 0.45);
           visible = sw.t > wu * 0.2;
         }
-        this.swordStiff = 1700;
+        const tv = this.travel;
+        if (sw.t < wu) {
+          // ANTICIPATION: everything goes the other way first
+          coil = 1 - (1 - sw.t / wu) ** 2;
+          lead = -0.05 * coil * wgt;
+          tw.set(-tv.y * 0.05, tv.x * 0.1, -tv.x * 0.045).multiplyScalar(coil * wgt * act);
+          ps.set(-tv.x * 0.012, -tv.y * 0.012 + 0.006, 0.014).multiplyScalar(coil * wgt * act);
+          // (wind-ups last well under a tenth of a second: the coil has to be quick to be seen)
+          bodyK = 2400;
+          bodyD = 0.85;
+          this.swordStiff = 1700;
+        } else if (tr < 0) {
+          // THE CUT: shoulders and torso go through with the blade; the body drops and lunges
+          follow = 1;
+          lead = 0.035 * wgt;
+          tw.set(tv.y * 0.085, -tv.x * 0.15, tv.x * 0.07).multiplyScalar(wgt * act);
+          ps.set(tv.x * 0.022, tv.y * 0.02 - 0.012 * wgt, -0.03 * wgt).multiplyScalar(act);
+          bodyK = 620;
+          bodyD = 0.8;
+          this.swordStiff = 1700;
+        } else {
+          // FOLLOW-THROUGH AND RECOVERY: the springs carry the turn past its mark and bring it
+          // home; the heavier the stroke, the softer (slower) the spring
+          const k = clamp(tr / sl.recover, 0, 1);
+          follow = 1 - smooth01(k / 0.75);
+          lead = 0.05 * wgt * (1 - smooth01(k / 0.6));
+          const hold = 1 - smooth01(k / 0.45);
+          tw.set(tv.y * 0.05, -tv.x * 0.08, tv.x * 0.04).multiplyScalar(hold * wgt * act);
+          ps.set(tv.x * 0.012, tv.y * 0.012 - 0.01 * wgt, -0.012 * wgt).multiplyScalar(hold * act);
+          bodyK = 150 / wgt;
+          bodyD = 0.5;
+          this.swordStiff = lerp(1100, 480, k) / (0.6 + 0.4 * wgt);
+          this.swordDamp = 1.2;
+        }
         break;
       }
     }
     this.swordSwing = swing;
-    _sb.set(b[0], b[1], b[2]).normalize();
+    this.atkCoil = coil;
+    this.atkFollow = follow;
+    this.drawK = draw;
+    this.twist.k = this.push.k = bodyK;
+    this.twist.d = this.push.d = 2 * bodyD * Math.sqrt(bodyK);
+    this.twist.update(tw, dt);
+    this.push.update(ps, dt);
+    const tp = this.twist.p;
+    this.swingQ.setFromEuler(_e.set(tp.x, tp.y, tp.z));
+    // the blade's direction is the simulation's; the turn of the body must not bend it, so the
+    // direction is expressed in the turned body's frame
+    _q3.copy(this.swingQ).invert();
+    _sb.set(b[0], b[1], b[2]).normalize().applyQuaternion(_q3);
     // edge: perpendicular to the blade, along its travel
-    _se.set(e[0], e[1], e[2]);
+    _se.set(e[0], e[1], e[2]).applyQuaternion(_q3);
     _se.addScaledVector(_sb, -_se.dot(_sb));
     if (_se.lengthSq() < 1e-8) _se.set(0, 0, -1).addScaledVector(_sb, _sb.z);
     _se.normalize();
@@ -1102,42 +1512,74 @@ export class Body {
     this.swordHandQ.setFromRotationMatrix(_m);
 
     // where the hilt is: resting low at the right, or carried on an arc around the chest
-    const ak = this.motion.armSway;
     const bob = Math.sin(this.phase * 2) * 0.012 * sp;
     // the carried hilt keeps the stride's rhythm, tucks low and back in a slide, rides up and down
-    // with the arc, hangs back when pushing off and leads when braking, and lags the look
+    // with the arc, hangs back when pushing off and leads when braking, lags the look, breathes
+    // when standing and sinks with a landing
     _sh.set(
       0.27 +
         (Math.sin(this.phase) * 0.012 * sp * this.carryRun - this.carrySlide * 0.03 + this.sway.x * 0.5) * ak,
       -0.3 +
         bob +
-        (this.cx.rise * 0.03 - this.cx.fall * 0.02 - this.carrySlide * 0.05 + this.sway.y * 0.5) * ak,
-      -0.37 + (this.carrySlide * 0.06 + this.gait.accel * 0.03) * ak,
+        (this.cx.rise * 0.03 - this.cx.fall * 0.02 - this.carrySlide * 0.05 + this.sway.y * 0.5) * ak +
+        this.cx.breathe * this.idleW -
+        land * 0.07,
+      -0.37 + (this.carrySlide * 0.06 + this.gait.accel * 0.03) * ak - land * 0.03,
     );
-    this.bd[0] = _sb.x;
-    this.bd[1] = _sb.y;
-    this.bd[2] = _sb.z;
+    this.bd[0] = b[0];
+    this.bd[1] = b[1];
+    this.bd[2] = b[2];
+    const bl = Math.hypot(b[0], b[1], b[2]) || 1;
+    this.bd[0] /= bl;
+    this.bd[1] /= bl;
+    this.bd[2] /= bl;
     swingHilt(this.bd, _sa);
     _sh.lerp(_sa, w);
+    // the hilt draws back against the cut, then runs ahead of it (less so downward: a chop that
+    // ran on would leave the view), and the arm commits: it reaches forward through the cut and
+    // the follow-through, which the forward shoulder now allows
+    if (lead !== 0) {
+      _v4.copy(this.travel);
+      if (_v4.y < 0) _v4.y *= 0.35;
+      _sh.addScaledVector(_v4, lead * this.actK);
+    }
+    const commit = follow * Math.min(1.5, this.atkWeight) * this.actK;
+    _sh.z -= 0.06 * commit;
+    _sh.y += 0.03 * commit;
+    _sh.x += flare;
+    _sh.y += flare * 0.4;
     // drawing: the hand reaches back over the shoulder to the hilt
     if (reach > 0) _sh.lerp(_sr.set(0.2, 0.06, 0.08), reach);
+    // (the hilt target is in the eye's frame too: carry it into the turned body's)
+    _sh.sub(this.push.p).applyQuaternion(_q3);
     // grip point → wrist
     _sg.set(0, 0.075, -0.024).applyQuaternion(this.swordHandQ);
     this.swordWrist.copy(_sh).sub(_sg);
-    this.swordMesh.visible = visible;
+    this.swordRig.group.visible = visible;
     this.swordShown = visible;
     return true;
+  }
+
+  /** No stroke to act: let the shoulders and torso come back to rest. */
+  private settleSwing(dt: number, k: number, ratio: number) {
+    this.twist.k = this.push.k = k;
+    this.twist.d = this.push.d = 2 * ratio * Math.sqrt(k);
+    this.twist.update(this.twistT.set(0, 0, 0), dt);
+    this.push.update(this.pushT.set(0, 0, 0), dt);
+    const tp = this.twist.p;
+    this.swingQ.setFromEuler(_e.set(tp.x, tp.y, tp.z));
   }
 
   private placeSword(a: Arm) {
     // follow the actual (sprung) hand so blade and fist never separate
     _sg.set(0, 0.075, -0.024).applyQuaternion(a.hand.quaternion);
     _sh.copy(a.hand.position).add(_sg);
-    this.swordMesh.quaternion.copy(this.swordQ);
+    const g = this.swordRig.group;
+    g.quaternion.copy(this.swordQ);
     _sb.set(0, 1, 0).applyQuaternion(this.swordQ);
-    this.swordMesh.position.copy(_sh).addScaledVector(_sb, -SWORD.grip);
-    this.bladeBase.copy(this.swordMesh.position);
-    this.bladeTip.copy(this.swordMesh.position).addScaledVector(_sb, SWORD.bladeLength);
+    g.position.copy(_sh).addScaledVector(_sb, -SWORD.grip);
+    this.bladeBase.copy(g.position);
+    this.bladeTip.copy(g.position).addScaledVector(_sb, SWORD.bladeLength);
   }
 
   private updateLegs(
@@ -1225,6 +1667,10 @@ export class Body {
           0.2 + tuck + rise * lead * 0.22 - fall * 0.14 - this.braceS * 0.1,
           (lead ? -0.34 : 0.1) - tuck * 0.5 + fall * (lead ? 0.12 : -0.14) - this.braceS * 0.06 * lead,
         );
+        // a long fall: the legs pedal slowly, reaching for ground that is not there yet
+        const pedal = clamp((pl.airTime - 0.5) / 0.7, 0, 1) * (1 - this.braceS);
+        t.z += Math.sin(this.t * 5 + s * 1.5) * 0.07 * pedal;
+        t.y += Math.cos(this.t * 5 + s * 1.5) * 0.04 * pedal;
       }
       l.spring.update(t, dt);
       const foot = l.spring.p;
@@ -1233,7 +1679,17 @@ export class Body {
       _b.copy(foot);
       _b.y += 0.05;
       solveTwoBone(l.hip, _b, THIGH, SHIN, _d, l.knee);
-      placeSegment(l.thigh, l.hip, l.knee);
+      // thigh: local +Y runs down to the knee, +X stays the body's right, +Z is the front
+      {
+        const tf = _a.subVectors(l.knee, l.hip).normalize();
+        const tr = _c.set(1, 0, 0).addScaledVector(tf, -tf.x);
+        if (tr.lengthSq() < 1e-6) tr.set(0, 0, 1);
+        tr.normalize();
+        _v4.crossVectors(tr, tf);
+        _m.makeBasis(tr, tf, _v4);
+        l.thigh.quaternion.setFromRotationMatrix(_m);
+        l.thigh.position.addVectors(l.hip, l.knee).multiplyScalar(0.5);
+      }
       const f = _a.subVectors(l.knee, _b).normalize(); // shin's local +Y points up to the knee
       const r = _c.set(1, 0, 0);
       const fw = _d.crossVectors(r, f).normalize();
@@ -1269,7 +1725,9 @@ export class Body {
     for (const sk of this.skeletons) sk.dispose();
     this.mat.dispose();
     this.shadowMat.dispose();
+    this.swordRig.dispose();
     this.armRoot.removeFromParent();
     this.bodyRoot.removeFromParent();
+    if (characterHub.body === this) characterHub.body = null;
   }
 }
