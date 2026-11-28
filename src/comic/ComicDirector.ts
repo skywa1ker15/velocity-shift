@@ -13,6 +13,12 @@
  *  - a global gap between callouts, which only a higher tier may break (it replaces the last);
  *  - the same word never comes back within the last several callouts.
  *
+ * Slash lettering (the words that appear with sword attacks, see slashWords.ts) is governed here
+ * too, through `slashWord()`: it shares the global gap, the word memory and the sequence numbers,
+ * and it knows how long the last callout stays on screen, so a slash word and a callout never
+ * stack. Whichever is bigger replaces the other; equal or smaller waits. Not every slash is
+ * lettered: light swings speak only now and then.
+ *
  * Pure and deterministic: time is the simulation tick, the word choice comes from a seeded rng,
  * and it never touches rendering. Presentation (ComicLayer) and other effects (impact frames,
  * hit-stop, in-world sprites, owned by the VFX side) subscribe to its `comic` event.
@@ -20,6 +26,7 @@
 import { makeRng } from '../core/math';
 import { Emitter } from '../core/events';
 import { WORDS, type ComicCategory, type Tier } from './words';
+import { slashPool, TREATMENT, type SlashLetter, type SlashWordRequest } from './slashWords';
 
 export type { ComicCategory, Tier } from './words';
 export type V3 = [number, number, number];
@@ -113,6 +120,29 @@ export const COMIC_TUNING = {
   gap: 0.5,
   /** Words remembered to avoid repeats. */
   wordMemory: 8,
+  /** Seconds a callout stays on screen, by tier (the lettering layer uses the same numbers). */
+  hold: [0, 0.8, 1.05, 1.4, 1.85],
+  /** Slash lettering: seconds on screen and the minimum time between two slash words, by strength. */
+  letterHold: [0, 0.5, 0.7, 0.95],
+  letterCooldown: [0, 0.8, 0.55, 0.45],
+  /**
+   * Not every slash is lettered: [n, of] = the first n of every `of` requests speak. A light
+   * swing through air speaks one time in three; a special always does.
+   */
+  letterEvery: {
+    swing: [
+      [0, 1],
+      [1, 3],
+      [1, 2],
+      [1, 1],
+    ],
+    hit: [
+      [0, 1],
+      [2, 3],
+      [1, 1],
+      [1, 1],
+    ],
+  } as Record<'swing' | 'hit', [number, number][]>,
 };
 
 const STYLE: Record<ComicCategory, ComicStyle> = {
@@ -144,11 +174,18 @@ export class ComicDirector {
   readonly events = new Emitter<ComicEvents>();
   /** Everything emitted, newest last (bounded). */
   readonly history: ComicEvent[] = [];
+  /** Slash words that got through, newest last (bounded). */
+  readonly letters: SlashLetter[] = [];
   private rng: () => number;
   private seq = 0;
   private tick = 0;
-  private last: ComicEvent | null = null;
+  /** The last thing lettered (a callout or a slash word): its number, tier and time on screen. */
+  private last: { seq: number; tier: number } | null = null;
   private lastAt = -1e9;
+  private lastUntil = -1e9;
+  private lastIsLetter = false;
+  private letterAt = -1e9;
+  private letterCount = { swing: [0, 0, 0, 0], hit: [0, 0, 0, 0] };
   private cool = new Map<ComicCategory, number>();
   private fatigue = new Map<ComicCategory, { f: number; at: number; tier: number }>();
   private words: string[] = [];
@@ -292,10 +329,61 @@ export class ComicDirector {
     if (tier) this.fire('cascade', tier as Tier, count, [...pos], dir, `${count} PIECES`);
   }
 
+  /**
+   * A sword attack asks for a word. Returns the lettering if the moment gets through the shared
+   * governance (cadence, cooldown, the gap after the last callout, anything bigger still on
+   * screen), else null. A word that gets through counts as the last thing said, so callouts obey
+   * the gap after it in turn.
+   */
+  slashWord(r: SlashWordRequest): SlashLetter | null {
+    const T = COMIC_TUNING;
+    const t = this.t;
+    const tier = r.strength;
+    // cadence: light attacks are lettered only now and then
+    const n = this.letterCount[r.kind][tier]++;
+    const [speak, of] = T.letterEvery[r.kind][tier];
+    if (n % of >= speak) return null;
+    // before the run starts the clock stands still: only the cadence applies, and nothing is timed
+    const timed = this.tick > 0;
+    // the shared stage: inside the gap, or while the last thing is still up, only something bigger
+    let replaces: number | undefined;
+    if (timed) {
+      if (t - this.letterAt < T.letterCooldown[tier]) return null;
+      if (this.last && (t - this.lastAt < T.gap || t < this.lastUntil)) {
+        if (tier <= this.last.tier) return null;
+        replaces = this.last.seq;
+      }
+    }
+    const letter: SlashLetter = {
+      seq: ++this.seq,
+      tick: this.tick,
+      word: this.pick(slashPool(r)),
+      tier,
+      form: r.form,
+      treatment: TREATMENT[tier],
+      kind: r.kind,
+    };
+    if (replaces !== undefined) letter.replaces = replaces;
+    if (timed) {
+      this.last = { seq: letter.seq, tier };
+      this.lastAt = t;
+      this.lastUntil = t + T.letterHold[tier];
+      this.lastIsLetter = true;
+      this.letterAt = t;
+    }
+    this.letters.push(letter);
+    if (this.letters.length > 32) this.letters.shift();
+    return letter;
+  }
+
   reset() {
     this.tick = 0;
     this.last = null;
     this.lastAt = -1e9;
+    this.lastUntil = -1e9;
+    this.lastIsLetter = false;
+    this.letterAt = -1e9;
+    this.letterCount = { swing: [0, 0, 0, 0], hit: [0, 0, 0, 0] };
     this.cool.clear();
     this.fatigue.clear();
     this.airborne = false;
@@ -370,8 +458,9 @@ export class ComicDirector {
     const minTier = 1 + Math.floor(f / T.fatigueStep);
     if (tier < minTier) return false;
     // the global gap: only something bigger may cut in
+    // (a slash word still on screen holds the stage the same way: only a bigger callout cuts in)
     let replaces: number | undefined;
-    if (t - this.lastAt < T.gap) {
+    if (t - this.lastAt < T.gap || (this.lastIsLetter && t < this.lastUntil)) {
       if (!this.last || tier <= this.last.tier) return false;
       replaces = this.last.seq;
     }
@@ -393,8 +482,10 @@ export class ComicDirector {
     if (replaces !== undefined) ev.replaces = replaces;
     this.cool.set(category, t + T.cooldown[category]);
     this.fatigue.set(category, { f: f + (fat && tier <= fat.tier ? 1.5 : 1), at: t, tier });
-    this.last = ev;
+    this.last = { seq: ev.seq, tier };
     this.lastAt = t;
+    this.lastUntil = t + T.hold[tier];
+    this.lastIsLetter = false;
     this.history.push(ev);
     if (this.history.length > 64) this.history.shift();
     this.events.emit('comic', ev);
@@ -402,7 +493,11 @@ export class ComicDirector {
   }
 
   private word(c: ComicCategory, tier: Tier): string {
-    const list = WORDS[c][tier];
+    return this.pick(WORDS[c][tier]);
+  }
+
+  /** A word from `list` that has not been used lately (callouts and slash words share the memory). */
+  private pick(list: readonly string[]): string {
     const fresh = list.filter((w) => !this.words.includes(w));
     // all used lately: the one used longest ago
     const w = fresh.length

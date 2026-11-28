@@ -84,7 +84,13 @@ describe('sword arc framing', () => {
     const fx = new SlashFx();
     const arcs = (fx as unknown as { arcs: { pos: Float32Array }[] }).arcs;
     for (let kind = 0; kind < 3; kind++) {
-      fx.spawn({ kind, mirror: kind === 1 ? -1 : 1, low: false, fromSheath: false } as never, kind + 1);
+      fx.spawn({
+        pose: { kind, mirror: kind === 1 ? -1 : 1, low: false, fromSheath: false } as never,
+        serial: kind + 1,
+        strength: 1,
+        form: 'base',
+        reach: 0,
+      });
       const arc = arcs[kind];
       for (let i = 0; i < arc.pos.length; i += 3) {
         expect(Math.abs(arc.pos[i])).toBeLessThan(1.3);

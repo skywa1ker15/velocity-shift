@@ -252,7 +252,7 @@
   animation-timing-function: cubic-bezier(0.25, 1.4, 0.5, 1);
 }
 .cx-live.cx-out .cx-inner {
-  opacity: 0;
+  opacity: 0 !important;
   transition: opacity 0.14s ease-out;
 }
 
@@ -482,4 +482,502 @@
   100% {
     opacity: 0;
   }
+}
+
+/* ====================================================================================================
+ * Slash lettering: the words that appear with sword attacks.
+ *
+ * Laid along the cut (--sx-rot), arriving the way the blade travelled (--sx-dir), sized and
+ * treated by the attack's strength and coloured by the sword form:
+ *   .sx-s1 .sx-swish   a small spaced word that flicks along the cut
+ *   .sx-s2 .sx-cleave  a heavy word wiped in along the cut, with the cut's line struck through it
+ *   .sx-s3 .sx-slam    a large word slammed down on a starburst with halftone and speed lines
+ * Every animation runs once; nothing loops or strobes. Reduce Motion gives a plain fade.
+ * ================================================================================================== */
+.sx {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  will-change: transform;
+}
+.sx.sx-live {
+  display: block;
+}
+.sx-inner {
+  --sx-fill: #ffffff;
+  --sx-shade: var(--uni, #ff9a3c);
+  --sx-burst: var(--uni, #ff9a3c);
+  --sx-ink: #0b0b12;
+  --sx-plate: #fff6dc;
+  --sx-star: polygon(
+    0% 46%,
+    13% 34%,
+    6% 10%,
+    27% 24%,
+    35% 0%,
+    47% 21%,
+    63% 3%,
+    68% 25%,
+    93% 9%,
+    85% 36%,
+    100% 50%,
+    86% 62%,
+    96% 90%,
+    72% 76%,
+    66% 100%,
+    52% 80%,
+    38% 98%,
+    31% 76%,
+    8% 92%,
+    15% 64%
+  );
+  position: relative;
+  transform: translate(-50%, -50%) rotate(var(--sx-rot, 0deg));
+  animation-duration: var(--sx-life, 0.6s);
+  animation-fill-mode: both;
+  zoom: var(--sx-fit, 1);
+}
+.sx-word {
+  position: relative;
+  z-index: 3;
+  display: block;
+  font-family: 'Unbounded', 'Chakra Petch', system-ui, sans-serif;
+  line-height: 0.95;
+  white-space: nowrap;
+  color: var(--sx-fill);
+  -webkit-text-stroke: 0.12em var(--sx-ink);
+  paint-order: stroke fill;
+  /* the lettering leans into the cut */
+  transform: skewX(-13deg);
+}
+
+/* ----- strength: size, weight, decoration ----- */
+.sx-s1 .sx-inner {
+  font-size: clamp(15px, 2.7vmin, 27px);
+}
+.sx-s1 .sx-word {
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  -webkit-text-stroke-width: 0.16em;
+  text-shadow: 0.07em 0.08em 0 var(--sx-ink);
+}
+.sx-s2 .sx-inner {
+  font-size: clamp(22px, 4.8vmin, 46px);
+}
+.sx-s2 .sx-word {
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-shadow:
+    0.06em 0.07em 0 var(--sx-ink),
+    0.1em 0.12em 0 var(--sx-shade);
+}
+.sx-s3 .sx-inner {
+  font-size: clamp(32px, 7vmin, 72px);
+}
+.sx-s3 .sx-word {
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  text-shadow:
+    0.06em 0.07em 0 var(--sx-ink),
+    0.11em 0.13em 0 var(--sx-shade),
+    0.15em 0.18em 0 var(--sx-ink);
+}
+/* colour separation behind a special's word: two fixed offset plates */
+.sx-s3 .sx-word::before,
+.sx-s3 .sx-word::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  opacity: 0.7;
+}
+.sx-s3 .sx-word::before {
+  color: #23d4ff;
+  transform: translate(-0.05em, 0.02em);
+}
+.sx-s3 .sx-word::after {
+  color: #ff2f92;
+  transform: translate(0.055em, -0.02em);
+}
+
+/* ----- behind the word: speed lines (heavy, special), starburst and halftone (special) ----- */
+.sx-burst,
+.sx-dots,
+.sx-lines {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  z-index: 1;
+  display: none;
+}
+.sx-lines {
+  width: 150%;
+  height: 1.25em;
+  margin: -0.62em 0 0 -75%;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 0.1em,
+    var(--sx-ink) 0.1em 0.145em,
+    transparent 0.145em 0.27em
+  );
+  mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
+  opacity: 0.75;
+}
+.sx-s2 .sx-lines,
+.sx-s3 .sx-lines {
+  display: block;
+}
+.sx-s3 .sx-lines {
+  width: 190%;
+  margin-left: -95%;
+  height: 1.5em;
+  margin-top: -0.75em;
+}
+.sx-burst {
+  width: 150%;
+  height: 2.3em;
+  margin: -1.15em 0 0 -75%;
+  clip-path: var(--sx-star);
+}
+.sx-burst-ink {
+  background: var(--sx-ink);
+  transform: scale(1.09, 1.14);
+}
+.sx-burst-fill {
+  background: var(--sx-burst);
+}
+.sx-dots {
+  width: 136%;
+  height: 2em;
+  margin: -1em 0 0 -68%;
+  clip-path: var(--sx-star);
+  background-image: radial-gradient(circle, var(--sx-ink) 30%, transparent 33%);
+  background-size: 0.15em 0.15em;
+  opacity: 0.38;
+  mask-image: radial-gradient(ellipse at 28% 30%, transparent 22%, #000 78%);
+  -webkit-mask-image: radial-gradient(ellipse at 28% 30%, transparent 22%, #000 78%);
+}
+.sx-s3 .sx-burst,
+.sx-s3 .sx-dots {
+  display: block;
+}
+/* heavy: the line of the cut, struck through the word as it lands */
+.sx-cleave .sx-inner::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  left: -16%;
+  right: -16%;
+  top: 46%;
+  height: 0.075em;
+  background: var(--sx-fill);
+  box-shadow: 0 0 0 0.035em var(--sx-ink);
+  transform-origin: 0 50%;
+  opacity: 0;
+}
+.sx-cleave.sx-rev .sx-inner::after {
+  transform-origin: 100% 50%;
+}
+
+/* ----- the sword forms ----- */
+.sx-inferno .sx-inner {
+  --sx-fill: #fff1b0;
+  --sx-shade: #ff5a1f;
+  --sx-burst: #e8421a;
+  --sx-ink: #2a0a05;
+}
+.sx-void .sx-inner {
+  --sx-fill: #e9d5ff;
+  --sx-shade: #7a3cff;
+  --sx-burst: #1b0a36;
+  --sx-ink: #0b0314;
+}
+/* the void's burst is dark: it is outlined in its own violet instead of ink */
+.sx-void .sx-burst-ink {
+  background: #b98cff;
+}
+.sx-void .sx-dots {
+  background-image: radial-gradient(circle, #b98cff 30%, transparent 33%);
+  opacity: 0.5;
+}
+.sx-lightning .sx-inner {
+  --sx-fill: #ffffff;
+  --sx-shade: #1f6fd6;
+  --sx-burst: #7ff3ff;
+  --sx-ink: #06142a;
+  --sx-star: polygon(
+    0% 52%,
+    16% 40%,
+    9% 14%,
+    29% 30%,
+    33% 2%,
+    46% 26%,
+    58% 0%,
+    63% 28%,
+    88% 6%,
+    80% 38%,
+    100% 44%,
+    84% 60%,
+    95% 94%,
+    71% 72%,
+    64% 100%,
+    53% 76%,
+    40% 100%,
+    33% 72%,
+    10% 88%,
+    19% 62%
+  );
+}
+.sx-frost .sx-inner {
+  --sx-fill: #ffffff;
+  --sx-shade: #3f8fc4;
+  --sx-burst: #a8e6ff;
+  --sx-ink: #0a1c2a;
+  --sx-star: polygon(
+    0% 50%,
+    14% 38%,
+    10% 12%,
+    30% 26%,
+    50% 0%,
+    70% 26%,
+    90% 12%,
+    86% 38%,
+    100% 50%,
+    86% 62%,
+    90% 88%,
+    70% 74%,
+    50% 100%,
+    30% 74%,
+    10% 88%,
+    14% 62%
+  );
+}
+.sx-celestial .sx-inner {
+  --sx-fill: #fffbe6;
+  --sx-shade: #d99a1e;
+  --sx-burst: #ffd76a;
+  --sx-ink: #2a1c05;
+}
+
+/* ----- treatments ----- */
+.sx-live.sx-swish .sx-inner {
+  animation-name: sx-swish;
+  animation-timing-function: cubic-bezier(0.15, 0.85, 0.3, 1);
+}
+.sx-live.sx-cleave .sx-inner {
+  animation-name: sx-cleave;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.sx-live.sx-cleave .sx-word {
+  animation: sx-wipe var(--sx-life, 0.7s) cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.sx-live.sx-cleave.sx-rev .sx-word {
+  animation-name: sx-wipe-rev;
+}
+.sx-live.sx-cleave .sx-inner::after {
+  animation: sx-strike var(--sx-life, 0.7s) cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.sx-live.sx-cleave .sx-lines,
+.sx-live.sx-slam .sx-lines {
+  animation: sx-lines var(--sx-life, 0.7s) ease-out both;
+}
+.sx-live.sx-slam .sx-inner {
+  animation-name: sx-slam;
+  animation-timing-function: cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+.sx-live.sx-slam .sx-burst,
+.sx-live.sx-slam .sx-dots {
+  animation: sx-pop var(--sx-life, 0.95s) cubic-bezier(0.25, 1.3, 0.5, 1) both;
+}
+.sx-live.sx-out .sx-inner {
+  opacity: 0 !important;
+  transition: opacity 0.12s ease-out;
+}
+
+@keyframes sx-swish {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--sx-rot))
+      translateX(calc(-1.7em * var(--sx-dir, 1) * var(--cx-k))) scaleX(calc(1 + 0.5 * var(--cx-k)));
+  }
+  22% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--sx-rot)) translateX(0) scaleX(1);
+  }
+  68% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--sx-rot))
+      translateX(calc(0.35em * var(--sx-dir, 1) * var(--cx-k))) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--sx-rot))
+      translateX(calc(1.2em * var(--sx-dir, 1) * var(--cx-k))) scaleX(calc(1 + 0.25 * var(--cx-k)));
+  }
+}
+@keyframes sx-cleave {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--sx-rot))
+      translateX(calc(-0.6em * var(--sx-dir, 1) * var(--cx-k))) scale(calc(1 + 0.45 * var(--cx-k)));
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--sx-rot)) translateX(0) scale(calc(1 - 0.06 * var(--cx-k)));
+  }
+  26% {
+    transform: translate(-50%, -50%) rotate(var(--sx-rot)) translateX(0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--sx-rot))
+      translateX(calc(0.14em * var(--sx-dir, 1) * var(--cx-k))) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--sx-rot))
+      translateX(calc(0.6em * var(--sx-dir, 1) * var(--cx-k))) scale(0.97);
+  }
+}
+/* the word is wiped in along the cut */
+@keyframes sx-wipe {
+  0% {
+    clip-path: inset(-30% 100% -30% -15%);
+  }
+  17% {
+    clip-path: inset(-30% -15% -30% -15%);
+  }
+  100% {
+    clip-path: inset(-30% -15% -30% -15%);
+  }
+}
+@keyframes sx-wipe-rev {
+  0% {
+    clip-path: inset(-30% -15% -30% 100%);
+  }
+  17% {
+    clip-path: inset(-30% -15% -30% -15%);
+  }
+  100% {
+    clip-path: inset(-30% -15% -30% -15%);
+  }
+}
+@keyframes sx-strike {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  6% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  46% {
+    opacity: 0;
+    transform: scaleX(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.06);
+  }
+}
+@keyframes sx-lines {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.25);
+  }
+  18% {
+    opacity: 0.75;
+    transform: scaleX(1.1);
+  }
+  70% {
+    opacity: 0.6;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.3);
+  }
+}
+@keyframes sx-slam {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--sx-rot) - 11deg * var(--cx-k)))
+      scale(calc(1 + 1.3 * var(--cx-k)));
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--sx-rot))
+      scale(calc(1 - 0.1 * var(--cx-k)), calc(1 - 0.2 * var(--cx-k)));
+  }
+  22% {
+    transform: translate(-50%, -50%) rotate(var(--sx-rot))
+      scale(calc(1 + 0.06 * var(--cx-k)), calc(1 + 0.04 * var(--cx-k)));
+  }
+  32% {
+    transform: translate(-50%, -50%) rotate(var(--sx-rot)) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--sx-rot)) scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--sx-rot) + 3deg * var(--cx-k))) scale(1.1);
+  }
+}
+@keyframes sx-pop {
+  0% {
+    transform: scale(0.3) rotate(-8deg);
+  }
+  16% {
+    transform: scale(1.12) rotate(2deg);
+  }
+  30% {
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    transform: scale(1.04) rotate(0deg);
+  }
+}
+/* the ink plate under the burst keeps its outline while it pops */
+.sx-live.sx-slam .sx-burst-ink {
+  animation-name: sx-pop-ink;
+}
+@keyframes sx-pop-ink {
+  0% {
+    transform: scale(0.33, 0.34) rotate(-8deg);
+  }
+  16% {
+    transform: scale(1.22, 1.28) rotate(2deg);
+  }
+  30% {
+    transform: scale(1.09, 1.14) rotate(0deg);
+  }
+  100% {
+    transform: scale(1.13, 1.18) rotate(0deg);
+  }
+}
+
+/* ----- Reduce Motion: slash words fade in place, nothing slides, scales or wipes ----- */
+.cx-calm .sx-live .sx-inner,
+.cx-calm .sx-live .sx-word,
+.cx-calm .sx-live .sx-lines,
+.cx-calm .sx-live .sx-burst,
+.cx-calm .sx-live .sx-dots {
+  animation-name: cx-fade !important;
+  animation-timing-function: ease-in-out !important;
+}
+.cx-calm .sx-live .sx-word {
+  clip-path: none;
+}
+.cx-calm .sx-cleave .sx-inner::after {
+  display: none;
 }

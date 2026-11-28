@@ -6,11 +6,12 @@
  *
  * The UI never calls into systems directly; it calls the small set of public methods here.
  */
-import { BreakableView, type BreakInfo } from '../render/BreakableView';
-import { SlashFx, swingHilt } from '../fx/SlashFx';
+import { BreakableView } from '../render/BreakableView';
+import { SlashFx } from '../fx/SlashFx';
+import { FxKit } from '../fx/FxKit';
 import { PowerView } from '../render/PowerView';
 import { POWERS, POWER_KINDS } from '../evolution/powerups';
-import { bladeDir, SLASHES, SwordPhase, windupOf } from '../gameplay/Sword';
+import { SLASHES, SwordPhase } from '../gameplay/Sword';
 import * as THREE from 'three';
 import type { Entity } from '../entities/Entities';
 import { AudioEngine } from '../audio/AudioEngine';
@@ -95,7 +96,6 @@ const _fr = new THREE.Vector3(),
   _fn = new THREE.Vector3(),
   _sn = new THREE.Vector3();
 const _fwdX = new THREE.Vector3(1, 0, 0);
-const _bd: [number, number, number] = [0, 0, 0];
 const MOVE_KINDS: (keyof MoveEvents)[] = [
   'jump',
   'doubleJump',
@@ -111,24 +111,6 @@ const MOVE_KINDS: (keyof MoveEvents)[] = [
   'bump',
   'sprintStart',
 ];
-/** How big an object's destruction is drawn (burst size in metres), by kind. */
-const BURST_SIZE: Partial<Record<string, number>> = {
-  wall: 3.6,
-  pillar: 2.3,
-  container: 2.1,
-  core: 2.1,
-  energy: 2.0,
-  sentinel: 1.8,
-  column: 1.7,
-  relic: 1.8,
-  seal: 1.6,
-  glass: 1.5,
-  crate: 1.3,
-  conduit: 1.4,
-  prism: 1.2,
-  bloom: 1.2,
-  lantern: 1.2,
-};
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();
@@ -136,7 +118,6 @@ const _w = new THREE.Vector3();
 const _p0 = new THREE.Vector3();
 const _vel = new THREE.Vector3();
 const WHITE = new THREE.Color(1, 1, 1);
-const WOOD_CHIP = new THREE.Color(0xd99a5c);
 const DOWN = new THREE.Vector3(0, -1, 0);
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const damp = (a: number, b: number, rate: number, dt: number) => a + (b - a) * (1 - Math.exp(-rate * dt));
@@ -160,6 +141,8 @@ export class Game {
   private body: Body;
   private stickers!: Stickers;
   private sparks = new Sparks(420);
+  /** fx: the effects kit (sprite and particle pools, drawn-effect helpers), shared with fx/CombatFx. */
+  readonly fx!: FxKit;
   private debrisLook: { shape: 'cube' | 'shard' | 'slab'; amount: number; push: number } = {
     shape: 'slab',
     amount: 1,
@@ -243,7 +226,18 @@ export class Game {
     this.rig = new CameraRig(this.renderer.camera, this.renderer.viewCamera);
     this.body = new Body(this.renderer.viewScene, this.renderer.scene);
     this.body.setMotion(this.motion);
-    this.stickers = new Stickers(300);
+    this.stickers = new Stickers(420);
+    this.fx = new FxKit({
+      stickers: this.stickers,
+      sparks: this.sparks,
+      slash: this.slash,
+      camera: this.renderer.camera,
+      post: this.renderer.universeFx,
+      density: () => this.settings.particles * this.renderer.tier.particles,
+      eyeDist: (at) => this.eyeDist(at),
+      dust: this.dust,
+      carry: this.carry,
+    });
     this.pctx = {
       bus: this.bus,
       scene: this.renderer.scene,
@@ -274,7 +268,12 @@ export class Game {
     ] as const)
       this.bus.on(type, () => (this.busCounts[type] = (this.busCounts[type] ?? 0) + 1));
     // order matters: effects read what the character and world layers provide
-    this.layers = [attachCharacter(this.pctx), attachDestruction(this.pctx), attachCombatFx(this.pctx)];
+    this.layers = [
+      attachCharacter(this.pctx),
+      attachDestruction(this.pctx),
+      // fx: the effects layer draws through the kit and letters through the course's comic director
+      attachCombatFx(this.pctx, { kit: this.fx, director: () => this.world.director }),
+    ];
     this.renderer.viewScene.add(this.slash.group);
     this.renderer.scene.add(this.stickers.mesh, this.sparks.points);
     this.ghost = new GhostPlayer(0xffffff);
@@ -537,9 +536,6 @@ export class Game {
   // Evolve mode
   // =====================================================================================
   private evoView: EvoView | null = null;
-  /** A cheap deterministic sequence for effect variation (never Math.random in effects). */
-  private fxSeed = 0.123;
-  private waveFx = 0;
   private powerView: PowerView | null = null;
   private evoHudPrev: EvoHud | null = null;
   private evoHudT = 0;
@@ -632,7 +628,7 @@ export class Game {
       const col = new THREE.Color(
         rank === 0 ? 0x7ff3ff : rank === 1 ? 0x9dff7a : rank === 2 ? 0xffb547 : 0xff5cf0,
       );
-      this.glints(_v, this.count(rank === 0 ? 3 : 8 + rank * 4), 2 + rank, 0.3 + rank * 0.12, col, 1);
+      this.fx.glints(_v, this.fx.count(rank === 0 ? 3 : 8 + rank * 4), 2 + rank, 0.3 + rank * 0.12, col, 1);
       if (rank > 0)
         this.stickers.spawn(_v, col, {
           sprite: Sprite.ring,
@@ -642,7 +638,7 @@ export class Game {
           life: 0.45,
           normal: UP,
         });
-      if (rank >= 1) this.burst(_v, 0.9 + rank * 0.35, col, rank >= 2);
+      if (rank >= 1) this.fx.burst(_v, 0.9 + rank * 0.35, col, rank >= 2);
       if (rank >= 2 && (kind !== 'echo' || it.order === 3))
         store().call('rare', def.name.toUpperCase(), 'Rare find');
     });
@@ -696,44 +692,23 @@ export class Game {
     evo.events.on('reflex', () => store().call('close', 'REFLEX', 'Time slows'));
     evo.events.on('power', ({ kind, index, left, extended }) => {
       const def = POWERS[kind];
-      const col = new THREE.Color(def.color);
       audio.powerUp(POWER_KINDS.indexOf(kind), extended);
       store().call(
         'evolve',
         def.name.toUpperCase(),
         `${def.desc} · ${Math.round(left)} s${extended ? ' (extended)' : ''}`,
       );
-      this.renderer.universeFx.flash = Math.max(this.renderer.universeFx.flash, 0.4);
-      this.rig.shake(0.25);
       const it = index >= 0 ? evo.powerItems[index] : null;
       if (it) _v.set(it.p[0], it.p[1], it.p[2]);
       else _v.set(pl.pos.x, pl.pos.y + 1, pl.pos.z);
-      if (!extended) this.heavyMoment({ stop: 0.05, frame: 0.55 });
+      // (the pickup's effects and camera beat hang off this event: fx/CombatFx.ts)
       this.bus.emit('power', { kind, left, extended, at: _v });
-      this.glints(_v, this.count(14), 5, 0.5, col, 1);
-      // it catches: a ring of flame rises round you (never across your view) and a hexagon opens
-      // on the floor
-      for (let k = 0; k < 9; k++) {
-        const a = (k / 9) * Math.PI * 2 + 0.35;
-        _fq.set(pl.pos.x + Math.cos(a) * 2.6, pl.pos.y + 0.3, pl.pos.z + Math.sin(a) * 2.6);
-        this.flames(_fq, UP, 1, 5.5, 0.6, col, 0.25);
-      }
-      _fp.set(_v.x, pl.pos.y + 0.04, _v.z);
-      this.stickers.spawn(_fp, col, { sprite: Sprite.hex, size: 1.4, grow: 4.2, life: 0.6, normal: UP });
-      this.stickers.spawn(_fp, col, {
-        sprite: Sprite.hex,
-        size: 0.8,
-        grow: 3,
-        life: 0.42,
-        normal: UP,
-        rot: 0.52,
-      });
     });
     evo.events.on('pwave', ({ x, y, z }) => {
       audio.powerWave();
       _v.set(x, y, z);
-      this.glints(_v, this.count(6), 4, 0.3, _pc.set(POWERS.wave.color), 1);
-      this.burst(_v, 1.3, _pc);
+      this.fx.glints(_v, this.fx.count(6), 4, 0.3, _pc.set(POWERS.wave.color), 1);
+      this.fx.burst(_v, 1.3, _pc);
     });
     evo.events.on('effect', ({ id, on }) => {
       if (id === 'overcharge' && on) {
@@ -761,10 +736,10 @@ export class Game {
       });
       if (kind !== 'crescent') {
         // the ground answers: dust rolls out with the ring, and the centre flashes
-        this.shock(_v, Math.min(3, r * 0.45), kind === 'finisher' ? this.accent : this.dust, 2.6);
+        this.fx.shock(_v, Math.min(3, r * 0.45), kind === 'finisher' ? this.accent : this.dust, 2.6);
         if (kind === 'finisher' || kind === 'slam') {
           _fp.set(x, y, z);
-          this.burst(_fp, Math.min(2.6, 1 + r * 0.22), this.accent, r > 5);
+          this.fx.burst(_fp, Math.min(2.6, 1 + r * 0.22), this.accent, r > 5);
         }
       }
     });
@@ -979,7 +954,7 @@ export class Game {
           _vel.set(this.menuSim!.player.vel.x, this.menuSim!.player.vel.y, this.menuSim!.player.vel.z),
           this.menuCam,
         );
-        if (info) this.breakFx(info, false);
+        if (info) this.fx.menuBreak(info);
       });
       this.renderer.scene.add(this.view.group, this.breaks.group, this.menuRunner.group);
       this.menuRunner.group.visible = true;
@@ -1057,7 +1032,7 @@ export class Game {
       this.view = new LevelView(data, this.env, this.sim, owned);
       this.view.setDetailRange(tiers[this.renderer.tierName].detailRange);
       this.breaks = new BreakableView(data.breakables, this.env.palette, this.sim);
-      this.breaks.onCrumble = (at) => this.puffs(at, 5, 1.2, 0.45);
+      this.breaks.onCrumble = (at) => this.fx.puffs(at, 5, 1.2, 0.45);
       this.renderer.scene.add(this.view.group, this.breaks.group);
       this.buildScenery(id, data);
       this.body.setSword(this.sim.sword);
@@ -1238,7 +1213,7 @@ export class Game {
       this.rig.onJump(pl.speed);
       this.body.onJump(pl.speed);
       // take-off: a kick of dust and a quick pen ring where the feet were
-      this.puffs(feet(), 3, 1.5, 0.3);
+      this.fx.puffs(feet(), 3, 1.5, 0.3);
       this.stickers.spawn(feet(), this.dust, {
         sprite: Sprite.ring + 1,
         size: 0.5,
@@ -1263,8 +1238,8 @@ export class Game {
         normal: UP,
       });
       this.impactFx = Math.max(this.impactFx, 0.5);
-      this.glints(_v, 6, 3.5, 0.24, this.accent, -1);
-      this.sparks.emit(_v, DOWN, this.count(8), this.accent, {
+      this.fx.glints(_v, 6, 3.5, 0.24, this.accent, -1);
+      this.sparks.emit(_v, DOWN, this.fx.count(8), this.accent, {
         speed: 3,
         spread: 1.4,
         life: 0.35,
@@ -1321,7 +1296,7 @@ export class Game {
         for (let i = 0; i < 3; i++) {
           this.pickSlideColor(i);
           _w.set(0, 0.9, 0);
-          this.sparks.emit(this.body.contact, _w, this.count(5), this.sparkCol, {
+          this.sparks.emit(this.body.contact, _w, this.fx.count(5), this.sparkCol, {
             speed: 3 + speed * 0.18,
             spread: 2,
             life: this.slideLook.life,
@@ -1332,7 +1307,7 @@ export class Game {
       if (speed > 4) {
         const k = Math.min(1, speed / 22);
         this.impactFx = Math.max(this.impactFx, 0.35 + k * 0.65);
-        this.puffs(feet(), 4 + Math.round(k * 6), 4 + k * 5, 0.4 + k * 0.35);
+        this.fx.puffs(feet(), 4 + Math.round(k * 6), 4 + k * 5, 0.4 + k * 0.35);
         this.stickers.spawn(ahead(0.24), this.dust, {
           sprite: Sprite.ring,
           frames: 2,
@@ -1392,12 +1367,12 @@ export class Game {
       // that throw sparks) a fan of them in the universe's own colours
       const sp = Math.max(1, pl.speed);
       _n.set(pl.vel.x / sp, 0, pl.vel.z / sp);
-      this.puffs(feet(), 4, 2.4, 0.42, _n);
+      this.fx.puffs(feet(), 4, 2.4, 0.42, _n);
       if (this.slideLook.rate > 0) {
         for (let i = 0; i < 3; i++) {
           this.pickSlideColor(i);
           _w.set(_n.x * 0.6, 0.5, _n.z * 0.6);
-          this.sparks.emit(this.body.contact, _w, this.count(boosted ? 6 : 3), this.sparkCol, {
+          this.sparks.emit(this.body.contact, _w, this.fx.count(boosted ? 6 : 3), this.sparkCol, {
             speed: 3.5 + pl.speed * 0.2,
             spread: 1.1,
             life: this.slideLook.life,
@@ -1444,7 +1419,7 @@ export class Game {
         life: 0.36,
         normal: _n,
       });
-      this.puffs(_v, 3, 1.8, 0.32, _n);
+      this.fx.puffs(_v, 3, 1.8, 0.32, _n);
     });
     ev.on('vault', () => {
       this.flowMove();
@@ -1460,7 +1435,7 @@ export class Game {
           pl.pos.y + 1.05,
           pl.pos.z + fz * 0.55 + fx * side * 0.2,
         );
-        this.puffs(_v, 1, 0.8, 0.26);
+        this.fx.puffs(_v, 1, 0.8, 0.26);
       }
     });
     ev.on('bump', () => {
@@ -1472,8 +1447,8 @@ export class Game {
       if (wall) {
         this.wallPoint(0.15);
         _n.set(pl.wallNormal.x, 0.4, pl.wallNormal.z);
-        this.puffs(_v, 1, 1.2, 0.26, _n);
-        this.sparks.emit(_v, _n, this.count(3), this.accent, {
+        this.fx.puffs(_v, 1, 1.2, 0.26, _n);
+        this.sparks.emit(_v, _n, this.fx.count(3), this.accent, {
           speed: 2.5,
           spread: 1.2,
           life: 0.3,
@@ -1482,7 +1457,7 @@ export class Game {
       } else if (speed > 9.5) {
         // sprinting kicks up a little dust behind each footfall
         _n.set(-pl.vel.x / speed, 0.3, -pl.vel.z / speed);
-        this.puffs(feet(), 1, 1.4, 0.2 + Math.min(0.14, (speed - 9.5) * 0.02), _n);
+        this.fx.puffs(feet(), 1, 1.4, 0.2 + Math.min(0.14, (speed - 9.5) * 0.02), _n);
       }
     });
 
@@ -1507,7 +1482,7 @@ export class Game {
         normal: UP,
       });
       _v.y += 1;
-      this.glints(_v, 6, 3, 0.3, this.accent, 1);
+      this.fx.glints(_v, 6, 3, 0.3, this.accent, 1);
     });
     sim.events.on('death', () => {
       audio.death();
@@ -1537,7 +1512,7 @@ export class Game {
         `${rec.collectibles.length} / ${sim.data.collectibles.length} in this level`,
       );
       _v.set(pl.pos.x, pl.pos.y + 1, pl.pos.z);
-      this.sparks.emit(_v, UP, this.count(24), this.accent, {
+      this.sparks.emit(_v, UP, this.fx.count(24), this.accent, {
         speed: 4,
         spread: 2,
         life: 0.7,
@@ -1580,7 +1555,7 @@ export class Game {
         this.flowMove();
         _v.set(entity.p.x, entity.p.y, entity.p.z);
         const dir = (entity.def as { dir: [number, number, number] }).dir;
-        this.sparks.emit(_v, _n.set(dir[0], dir[1], dir[2]).normalize(), this.count(26), this.accent, {
+        this.sparks.emit(_v, _n.set(dir[0], dir[1], dir[2]).normalize(), this.fx.count(26), this.accent, {
           speed: 9,
           spread: 0.6,
           life: 0.5,
@@ -1598,28 +1573,7 @@ export class Game {
       else if (action === 'slash' && kind !== undefined) {
         const sw = sim.sword;
         audio.slash(kind, sw.attacking ? 0.5 + 0.5 * (kind === 1 ? 1 : kind === 3 ? 0.8 : 0.5) : 0.5);
-        // the arc shows the blade's real reach (Reach, Severance, the speed lead)
-        {
-          // the slash is drawn as big as it reaches; a sword power-up colours it
-          const pw = sim.evo?.power;
-          const tint = pw
-            ? pw.blade > 0
-              ? 'blade'
-              : pw.wave > 0
-                ? 'wave'
-                : pw.burst > 0
-                  ? 'burst'
-                  : null
-            : null;
-          this.slash.setAccent(tint ? _pc.set(POWERS[tint].color) : this.accent);
-          this.slash.spawn(
-            sw.pose,
-            sw.serial,
-            pw && pw.blade > 0 ? 1.9 : 1 + Math.min(0.7, sw.reachAdd * 0.22),
-          );
-        }
-        if (fromSheath) this.impactFx = Math.max(this.impactFx, 0.3);
-        this.slashFlames(sim);
+        // (the stroke, the form's trail and the camera kick hang off the slash event: fx/CombatFx.ts)
         // presentation contract: Vertical closes the ground combo; quick-draws and aerial cuts are heavy
         const pwr = sim.evo?.power;
         const special = !!pwr && (pwr.blade > 0 || pwr.wave > 0 || pwr.burst > 0);
@@ -1639,7 +1593,6 @@ export class Game {
     sim.events.on('break', ({ index, by, hit }) => {
       const info = this.breaks?.break(index, by, hit, _vel.set(pl.vel.x, pl.vel.y, pl.vel.z), this.rig.eye);
       if (!info) return;
-      this.breakFx(info, true);
       {
         // presentation contract
         const chain = this.world.chainBreak;
@@ -1679,7 +1632,6 @@ export class Game {
       }
       if (by === 'sword') {
         audio.cut(info.mat, info.power);
-        this.rig.onCut(info.power);
         if (info.bullseye) audio.bullseye();
       } else audio.smash(info.mat);
       ui.getState().fireHit(
@@ -1701,240 +1653,10 @@ export class Game {
       });
       this.stickers.spawn(_v, this.accent, { sprite: Sprite.hex, size: 2, grow: 4, life: 0.9, normal: UP });
       _v.y += 1.2;
-      this.glints(_v, 12, 5, 0.4, this.accent, 1);
-      this.burst(_v, 2.6, this.accent, true);
-      this.flames(_v, UP, 8, 7, 1.1, this.accent, 0.5);
+      this.fx.glints(_v, 12, 5, 0.4, this.accent, 1);
+      this.fx.burst(_v, 2.6, this.accent, true);
+      this.fx.flames(_v, UP, 8, 7, 1.1, this.accent, 0.5);
     });
-  }
-
-  /** Effects for a destroyed object, by material and by how it was destroyed. */
-  private breakFx(info: BreakInfo, near: boolean) {
-    const c = info.centre;
-    const sword = info.by === 'sword';
-    const toCam = _n.copy(this.renderer.camera.position).sub(c).normalize();
-    if (sword && near) {
-      // the cut itself, inked across the object: a white-hot slash mark and an accent echo
-      this.stickers.spawn(c, WHITE, {
-        sprite: Sprite.streak,
-        size: 0.8 + info.power * 0.5,
-        stretch: 3.6,
-        life: 0.16,
-        normal: toCam,
-        along: info.along,
-      });
-      this.stickers.spawn(c, this.accent, {
-        sprite: Sprite.streak,
-        size: 1.1 + info.power * 0.5,
-        stretch: 3,
-        life: 0.24,
-        normal: toCam,
-        along: info.along,
-        alpha: 0.65,
-      });
-      this.impactFx = Math.max(this.impactFx, 0.45 + info.power * 0.3);
-    }
-    this.stickers.spawn(c, sword ? this.accent : this.dust, {
-      sprite: Sprite.star,
-      frames: 4,
-      size: sword ? 0.7 : 0.6,
-      grow: 1.6,
-      life: 0.26,
-      normal: toCam,
-    });
-    const along = info.along;
-    // the impact itself: a cel explosion sized to the object, with what its material throws off
-    const big = BURST_SIZE[info.kind] ?? 0;
-    if (big > 0 && (sword || big >= 2)) {
-      const hot =
-        info.mat === 'stone' || info.mat === 'wood'
-          ? this.accent
-          : info.mat === 'metal'
-            ? WHITE
-            : this.accent;
-      this.burst(c, sword ? big : big * 0.7, hot, big >= 2);
-      if (big >= 2) {
-        // something large came down: dust rolls out along the floor and fire is thrown the way you run
-        _fp.set(c.x, c.y - (info.kind === 'wall' ? 1.5 : info.kind === 'pillar' ? 1.9 : 0.5), c.z);
-        this.shock(_fp, big * 0.9, this.dust);
-        _fq.set(this.carry.x, 0, this.carry.z);
-        if (_fq.lengthSq() < 1) _fq.copy(along);
-        _fq.normalize();
-        this.flames(c, _fq, big >= 3 ? 8 : 5, 5 + big, big * 0.42, this.accent, 0.9);
-      }
-      if (info.kind === 'wall') {
-        // a whole wall: the blast runs the width of the opening
-        _fr.crossVectors(UP, toCam).normalize();
-        for (const k of [-1.35, 1.35]) {
-          _fp
-            .copy(c)
-            .addScaledVector(_fr, k)
-            .addScaledVector(UP, k > 0 ? 0.5 : -0.3);
-          this.burst(_fp, big * 0.62, this.accent);
-        }
-        this.puffs(c, 8, 4, 0.7);
-      }
-    }
-    // the biggest breaks get a held beat, and the largest a print frame (the comic layer letters them)
-    if (near && big >= 2) {
-      const huge = info.kind === 'wall' || info.kind === 'pillar';
-      this.heavyMoment({
-        stop: info.kind === 'wall' ? 0.075 : 0.055,
-        frame: huge ? (info.kind === 'wall' ? 0.9 : 0.6) : 0,
-      });
-    }
-    switch (info.mat) {
-      case 'wood':
-        this.puffs(c, 5, 2.2, 0.4);
-        for (let i = 0; i < 6; i++) {
-          const a = i * 1.7 + this.time;
-          _w.set(along.x * 4 + Math.cos(a) * 2.5, 2.5 + (i % 3), along.z * 4 + Math.sin(a) * 2.5);
-          this.stickers.spawn(c, WOOD_CHIP, {
-            sprite: Sprite.tick,
-            size: 0.3,
-            life: 0.6,
-            vel: _w,
-            drag: 1.5,
-            gravity: 9,
-            rot: a,
-          });
-        }
-        break;
-      case 'stone':
-        this.puffs(c, 5, 2.4, 0.42);
-        this.glints(c, 6, 3, 0.3, this.accent, 1);
-        break;
-      case 'metal':
-        this.sparks.emit(c, along, this.count(18), WHITE, {
-          speed: 7,
-          spread: 1.2,
-          life: 0.4,
-          size: 0.05,
-          gravity: 9,
-        });
-        this.glints(c, 5, 3.5, 0.3, this.accent, 1);
-        break;
-      case 'glass':
-        this.glints(c, 12, 4.5, 0.32, WHITE, 1);
-        this.sparks.emit(c, along, this.count(10), this.accent, {
-          speed: 5,
-          spread: 1.4,
-          life: 0.45,
-          size: 0.04,
-          gravity: 10,
-        });
-        break;
-      case 'energy':
-        // the barrier bursts: a ring of light along the cut and a spray of charge
-        this.stickers.spawn(c, this.accent, {
-          sprite: Sprite.ring,
-          frames: 2,
-          size: 2.4,
-          grow: 2.4,
-          life: 0.4,
-          normal: toCam,
-        });
-        this.sparks.emit(c, along, this.count(30), this.accent, {
-          speed: 8,
-          spread: 2.6,
-          life: 0.5,
-          size: 0.06,
-          gravity: 2,
-        });
-        this.glints(c, 10, 5, 0.4, this.accent, 1);
-        break;
-    }
-    if (info.kind === 'relic') {
-      // the relic answers the blade: a shock ring and a fountain of gold light
-      this.stickers.spawn(c, this.accent, {
-        sprite: Sprite.ring,
-        frames: 2,
-        size: 1.6,
-        grow: 4,
-        life: 0.6,
-        normal: UP,
-      });
-      this.glints(c, 14, 2.2, 0.36, this.accent, 1);
-    }
-    if (info.bullseye) this.glints(c, 10, 3, 0.34, this.accent, 1);
-  }
-
-  /** Dust puffs thrown outward from a point (optionally biased along `dir`). */
-  private puffs(at: THREE.Vector3, n: number, speed: number, size: number, dir?: THREE.Vector3) {
-    n = Math.max(
-      1,
-      Math.round(n * Math.min(1, this.settings.particles * this.renderer.tier.particles + 0.25)),
-    );
-    _p0.copy(at);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + this.time * 7.3 + i * 1.7;
-      _w.set(Math.cos(a) * speed, 0.5 + (i % 3) * 0.35, Math.sin(a) * speed);
-      if (dir) _w.multiplyScalar(0.45).addScaledVector(dir, speed);
-      _w.x += this.carry.x;
-      _w.z += this.carry.z;
-      this.stickers.spawn(_p0, this.dust, {
-        sprite: Sprite.puff,
-        frames: 4,
-        size: size * (0.75 + (i % 3) * 0.2),
-        grow: 2,
-        life: 0.36 + (i % 2) * 0.1,
-        vel: _w,
-        drag: 4,
-        gravity: -0.6,
-        rot: a,
-      });
-    }
-  }
-
-  /** Four-point glints flung from a point (`up` = 1 rising, -1 thrown down). */
-  private glints(at: THREE.Vector3, n: number, speed: number, size: number, color: THREE.Color, up: number) {
-    _p0.copy(at);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + this.time * 3.1;
-      _w.set(Math.cos(a) * speed + this.carry.x, up * (1.5 + (i % 3)), Math.sin(a) * speed + this.carry.z);
-      this.stickers.spawn(_p0, color, {
-        sprite: Sprite.glint,
-        size: size * (0.7 + (i % 3) * 0.25),
-        grow: 0.3,
-        life: 0.4 + (i % 2) * 0.12,
-        vel: _w,
-        drag: 3,
-        gravity: 4,
-        rot: a,
-      });
-    }
-  }
-
-  /**
-   * A sword power-up burns: flame is thrown off the blade's own path (the same curve the cut uses),
-   * in the power-up's colour. Energy Blade's flames reach as far as the blade now does.
-   */
-  private slashFlames(sim: Simulation) {
-    const pw = sim.evo?.power;
-    if (!pw) return;
-    const kind = pw.blade > 0 ? 'blade' : pw.wave > 0 ? 'wave' : pw.burst > 0 ? 'burst' : null;
-    if (!kind) return;
-    const sw = sim.sword;
-    const col = _pc.set(POWERS[kind].color);
-    const cam = this.renderer.camera;
-    const w = windupOf(sw.pose),
-      act = SLASHES[sw.pose.kind].active;
-    const reach = 1.5 + (pw.blade > 0 ? sw.reachAdd * 0.75 : 0.4);
-    const at = (t: number, out: THREE.Vector3) => {
-      bladeDir(sw.pose, w + act * t, _bd);
-      swingHilt(_bd, out);
-      out.x += _bd[0] * reach;
-      out.y += _bd[1] * reach;
-      out.z += _bd[2] * reach - 0.9;
-      return out.applyMatrix4(cam.matrixWorld);
-    };
-    for (let i = 0; i < 5; i++) {
-      const t = 0.12 + i * 0.19;
-      at(t, _fp);
-      at(Math.min(1, t + 0.08), _fq).sub(_fp);
-      if (_fq.lengthSq() < 1e-6) continue;
-      _fq.normalize();
-      this.flames(_fp, _fq, 1, 3.5, pw.blade > 0 ? 0.7 : 0.5, col, 0.2);
-    }
   }
 
   /** Distance from the runner's eye (taken from the simulation, so it is right mid-tick too). */
@@ -1999,13 +1721,12 @@ export class Game {
       _fp.copy(this.renderer.camera.position).sub(o.at).normalize();
       _fp.multiplyScalar(Math.min(1.2, d * 0.3)).add(o.at);
       _fp.y += 0.6;
-      this.fxSeed = (this.fxSeed * 1.618 + 0.37) % 1;
       this.stickers.spawn(_fp, o.color ?? this.accent, {
         sprite: o.word,
         size: Math.min(o.size ?? 2.2, d * 0.32),
         grow: 1.3,
         life: 0.62,
-        rot: (this.fxSeed - 0.5) * 0.3,
+        rot: (this.fx.next() - 0.5) * 0.3,
         vel: _fq.set(0, 0.9, 0),
         drag: 2,
       });
@@ -2056,86 +1777,7 @@ export class Game {
     }
   }
 
-  // ----- cel effects (three-tone sprites: see fx/Fx.ts) -----------------------------------------
-  /** A cel explosion facing the camera: flash, fireball, smoke. `focus` adds a ring of focus lines. */
-  private burst(at: THREE.Vector3, size: number, color: THREE.Color, focus = false) {
-    // never in the runner's face: an explosion is sized to how far away it is (about a third of
-    // the view's height at its largest), and one that would go off against the lens is not drawn
-    const d = this.eyeDist(at);
-    if (d < 1.1) return;
-    size = Math.min(size, d * 0.27);
-    this.fxSeed = (this.fxSeed * 1.618 + 0.37) % 1;
-    this.stickers.spawn(at, color, {
-      sprite: Sprite.burst,
-      frames: 4,
-      size,
-      grow: 1.7,
-      life: 0.44,
-      rot: this.fxSeed * 6.283,
-    });
-    if (focus)
-      this.stickers.spawn(at, color, {
-        sprite: Sprite.spikes,
-        size: size * 1.6,
-        grow: 1.5,
-        life: 0.2,
-        rot: this.fxSeed * 3,
-      });
-  }
-
-  /** Tongues of flame thrown from a point along `dir`, fanned by `spread` (they face the camera). */
-  private flames(
-    at: THREE.Vector3,
-    dir: THREE.Vector3,
-    n: number,
-    speed: number,
-    size: number,
-    color: THREE.Color,
-    spread = 0.6,
-  ) {
-    const cam = this.renderer.camera;
-    _fr.setFromMatrixColumn(cam.matrixWorld, 0);
-    _fu.setFromMatrixColumn(cam.matrixWorld, 1);
-    // flames near the eye are drawn small (they frame the action, they do not hide it)
-    size = Math.min(size, Math.max(0.16, this.eyeDist(at) * 0.19));
-    n = Math.max(
-      1,
-      Math.round(n * Math.min(1, this.settings.particles * this.renderer.tier.particles + 0.3)),
-    );
-    for (let i = 0; i < n; i++) {
-      this.fxSeed = (this.fxSeed * 1.618 + 0.37) % 1;
-      const a = (i / n - 0.5 + (this.fxSeed - 0.5) * 0.3) * 2 * spread;
-      // fan the direction in the screen plane
-      _fv
-        .copy(dir)
-        .multiplyScalar(Math.cos(a))
-        .addScaledVector(_fr, Math.sin(a) * (i % 2 ? 1 : -1) * 0.7)
-        .addScaledVector(_fu, Math.sin(a) * 0.7);
-      const k = speed * (0.7 + this.fxSeed * 0.6);
-      // the sprite's +X follows the motion as seen on screen
-      const rot = Math.atan2(_fv.dot(_fu), _fv.dot(_fr));
-      _fv.multiplyScalar(k);
-      _fv.x += this.carry.x;
-      _fv.z += this.carry.z;
-      this.stickers.spawn(at, color, {
-        sprite: Sprite.flame,
-        frames: 3,
-        size: size * (0.8 + this.fxSeed * 0.5),
-        grow: 1.35,
-        life: 0.3 + this.fxSeed * 0.16,
-        vel: _fv,
-        drag: 2.2,
-        rot,
-      });
-    }
-  }
-
-  /** A ring of dust rolling out across the ground. */
-  private shock(at: THREE.Vector3, size: number, color: THREE.Color, grow = 2.2) {
-    // it rolls out across the floor ahead of you, not under your feet
-    size = Math.min(size, Math.max(0.5, this.eyeDist(at) * 0.5));
-    this.stickers.spawn(at, color, { sprite: Sprite.shock, size, grow, life: 0.46, normal: UP });
-  }
+  // ----- cel effects (three-tone sprites: see fx/Fx.ts) are drawn through the kit: fx/FxKit.ts ----
 
   /** Point on the wall beside the player at `height` above the feet (result in _v). */
   private wallPoint(height: number, lead = 0) {
@@ -2146,10 +1788,6 @@ export class Game {
       pl.pos.z - pl.wallNormal.z * 0.36 + pl.vel.z * lead,
     );
     return _v;
-  }
-
-  private count(n: number) {
-    return Math.max(1, Math.round(n * this.settings.particles * this.renderer.tier.particles));
   }
 
   private showResults() {
@@ -2311,9 +1949,9 @@ export class Game {
       );
       _v.add(_w.set(entity.p.x, entity.p.y, entity.p.z));
       const vol = part.s[0] * part.s[1] * part.s[2];
-      const n = this.count(Math.min(40, 6 + Math.sqrt(vol) * 2) * look.amount);
+      const n = this.fx.count(Math.min(40, 6 + Math.sqrt(vol) * 2) * look.amount);
       this.view.spawnDebris(_v, part.s, n, look.shape, look.push);
-      this.sparks.emit(_v, UP, this.count(10), this.dust, {
+      this.sparks.emit(_v, UP, this.fx.count(10), this.dust, {
         speed: 3,
         spread: 1.2,
         life: 0.9,
@@ -2383,20 +2021,6 @@ export class Game {
     this.breaks?.cull(this.rig.eye);
     this.evoView?.update(this.time);
     this.powerView?.update(this.time);
-    // a Forward Wave in flight drags fire behind it
-    const waves = sim.evo?.waves;
-    if (waves && waves.length && this.mode === 'playing') {
-      this.waveFx += dt;
-      if (this.waveFx > 0.045) {
-        this.waveFx = 0;
-        _pc.set(POWERS.wave.color);
-        for (const w of waves) {
-          _fp.set(w.x, w.y - 0.2, w.z);
-          _fq.set(-w.dx, 0.2, -w.dz);
-          this.flames(_fp, _fq, 2, 4, 1.15, _pc, 1.2);
-        }
-      }
-    }
     this.evoVisuals(dt);
     const sw = sim.sword;
     this.slash.update(dt, sw.serial, sw.phase === SwordPhase.Attack ? sw.t + alpha * SIM_DT : -1);
@@ -2474,7 +2098,7 @@ export class Game {
           if (sl.rate > 0) {
             this.pickSlideColor(0);
             _w.set(-_n.x, 0.5, -_n.z);
-            this.sparks.emit(this.body.contact, _w, this.count(2), this.sparkCol, {
+            this.sparks.emit(this.body.contact, _w, this.fx.count(2), this.sparkCol, {
               speed: 3 + speed * 0.15,
               spread: 0.7,
               life: sl.life,
