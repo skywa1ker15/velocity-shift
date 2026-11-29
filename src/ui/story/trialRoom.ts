@@ -10,7 +10,8 @@ import { trialId } from './trialIds';
 
 /** The courtyard. Deterministic, built from the level kit like every zone. */
 export function buildTrialRoom(chapter: ChapterId): LevelData {
-  const zn = new Zone({ id: trialId(chapter), seed: 7100 + chapter, ground: -0.5 });
+  // the yard is a terrace over the street (ground below), so standing on it is never a fall
+  const zn = new Zone({ id: trialId(chapter), seed: 7100 + chapter, ground: -3 });
   const b = zn.b;
   const z0 = zn.z - 4;
   // the yard: one wide floor with low walls round it, so nothing can fall

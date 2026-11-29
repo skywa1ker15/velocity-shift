@@ -32,7 +32,7 @@ export class Turntable {
   private readonly camera = new THREE.PerspectiveCamera(32, 16 / 9, 0.05, 20);
   private readonly fangs = new THREE.Group();
   private readonly shards: THREE.Group[] = [];
-  private readonly glow: THREE.Mesh;
+  private readonly glow: THREE.Sprite;
   private readonly disposables: { dispose(): void }[] = [];
   private raf = 0;
   private t = 0;
@@ -94,14 +94,26 @@ export class Turntable {
     }
 
     // a steady glow where they meet
-    const glowMat = new THREE.MeshBasicMaterial({
-      color: 0xffe07a,
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g2 = c.getContext('2d');
+    if (g2) {
+      const grad = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grad.addColorStop(0, 'rgba(255,246,208,1)');
+      grad.addColorStop(0.35, 'rgba(255,214,110,0.55)');
+      grad.addColorStop(1, 'rgba(255,201,77,0)');
+      g2.fillStyle = grad;
+      g2.fillRect(0, 0, 128, 128);
+    }
+    const glowTex = new THREE.CanvasTexture(c);
+    const glowMat = new THREE.SpriteMaterial({
+      map: glowTex,
       transparent: true,
       opacity: 0,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    this.glow = new THREE.Mesh(new THREE.SphereGeometry(0.22, 24, 16), glowMat);
+    this.glow = new THREE.Sprite(glowMat);
     this.glow.position.set(0, 0.45, 0);
     this.scene.add(this.glow);
 
@@ -208,8 +220,8 @@ export class Turntable {
     this.fangs.rotation.y = Math.max(0, t - b) * spin;
     this.fangs.position.y = 0.42 + (this.still ? 0 : Math.sin(t * 1.3) * 0.01);
     const swell = smooth((t - a) / (c - a)) * (1 - smooth((t - c) / 1.6) * 0.75);
-    (this.glow.material as THREE.MeshBasicMaterial).opacity = 0.45 * swell;
-    this.glow.scale.setScalar(0.6 + swell * 0.8);
+    this.glow.material.opacity = 0.8 * swell;
+    this.glow.scale.setScalar(0.5 + swell * 0.9);
   }
 
   dispose() {

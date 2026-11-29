@@ -289,11 +289,14 @@ export function WeaponPanel({
   const line =
     a.state === 'assembled'
       ? 'Assembled. It is yours to carry into any level.'
-      : a.state === 'waiting'
-        ? `${final.name} is done, but the Keystone is incomplete. ${a.missing.length === 1 ? 'One shard is' : `${a.missing.length} shards are`} still out there, ${where}.`
-        : a.missing.length
-          ? `Needs all ten shards and ${levelCode(final.id)} · ${final.name} finished. Shards still to find ${where}.`
-          : `All ten shards held. Finish ${levelCode(final.id)} · ${final.name} to assemble it.`;
+      : // story: all ten shards and the final level: the assembly plays next (src/ui/story)
+        a.state === 'ready'
+        ? 'All ten shards held. The Keystone is ready to assemble.'
+        : a.state === 'waiting'
+          ? `${final.name} is done, but the Keystone is incomplete. ${a.missing.length === 1 ? 'One shard is' : `${a.missing.length} shards are`} still out there, ${where}.`
+          : a.missing.length
+            ? `Needs all ten shards and ${levelCode(final.id)} · ${final.name} finished. Shards still to find ${where}.`
+            : `All ten shards held. Finish ${levelCode(final.id)} · ${final.name} to assemble it.`;
   return (
     <section
       className={`wpn w-${a.state}`}
@@ -310,9 +313,11 @@ export function WeaponPanel({
           <b className="wpn-state">
             {a.state === 'assembled'
               ? 'Assembled'
-              : a.state === 'waiting'
-                ? 'Waiting on shards'
-                : 'Not yet assembled'}
+              : a.state === 'ready'
+                ? 'Ready to assemble'
+                : a.state === 'waiting'
+                  ? 'Waiting on shards'
+                  : 'Not yet assembled'}
           </b>
         </span>
         <strong>{w.name}</strong>

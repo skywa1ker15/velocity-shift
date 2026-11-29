@@ -145,7 +145,15 @@ function ChapterCard({ meta, autofocus }: { meta: ChapterMeta; autofocus: boolea
             <WeaponGlyph id={meta.weapon} />
             <span>
               <span className="lbl">
-                {w.state === 'assembled' ? 'Assembled' : w.state === 'waiting' ? 'Shards missing' : 'Weapon'}
+                {w.state === 'assembled'
+                  ? 'Assembled'
+                  : w.state === 'waiting'
+                    ? w.missing.length <= 3
+                      ? `Missing in ${w.missing.map(levelCode).join(', ')}`
+                      : `${w.missing.length} shards missing`
+                    : w.state === 'ready'
+                      ? 'Ready to assemble'
+                      : 'Weapon'}
               </span>
               <b>{weapon.name}</b>
             </span>

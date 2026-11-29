@@ -264,6 +264,7 @@
   z-index: 2;
 }
 .pp-inset .pp-stage {
+  display: block;
   padding: 0;
 }
 .pp-inset .pp-panel {
@@ -345,6 +346,15 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
+}
+.asm-name,
+.arc-h {
+  display: block;
+  padding: 0;
+  color: #eef1f8;
+  background: none;
+  border: 0;
+  transform: none;
 }
 .asm-name {
   margin: 0.15em 0 0.35em;
@@ -661,12 +671,12 @@
 .page-note {
   position: fixed;
   left: 50%;
-  top: 2.2vh;
+  top: 12vh;
   z-index: 30;
   transform: translateX(-50%) skewX(-8deg);
   padding: 0.45em 1.1em;
   font-size: 0.86rem;
-  color: var(--ink, #14171f);
+  color: #14171f;
   background: #fff3d6;
   border: 2.5px solid #000;
   box-shadow: 4px 4px 0 #000;

@@ -88,7 +88,7 @@ export function Assembly({
     if (e.key === 'Escape') {
       e.preventDefault();
       onEnd(false);
-    } else if (e.key === 'Enter' || e.key === ' ') {
+    } else if (e.key === 'Enter') {
       e.preventDefault();
       onEnd(!replay);
     }

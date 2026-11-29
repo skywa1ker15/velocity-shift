@@ -139,7 +139,11 @@ export function Archive({ chapter }: { chapter: ChapterId }) {
                     </button>
                   ) : (
                     <span className="arc-dim">
-                      {lvl ? `Plays in ${levelCode(lvl.id)} ${lvl.name}` : 'Plays later'}
+                      {c.kind === 'assembly'
+                        ? 'Plays when all ten shards are held'
+                        : lvl
+                          ? `Plays in ${levelCode(lvl.id)} ${lvl.name}`
+                          : 'Plays later'}
                     </span>
                   )}
                 </li>
