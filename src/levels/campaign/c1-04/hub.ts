@@ -82,6 +82,8 @@ export function build(): LevelData {
   lightShaft(zn, 0, 0, -13, 9, { w: 1.6, lean: 0.1 });
   b.breakable('barrel', 3.4, 0, 3, {});
   b.breakable('crate', -3.4, 0, 6, {});
+  // length: (the passage is walked from its start, so Evolve's pickups lie along all of it)
+  zn.at(0, 0, -19, undefined, 1.2);
   zn.at(0, 0, -10, undefined, 1.2);
   zn.at(0, 0, 9, undefined, 1.2);
 
@@ -309,8 +311,8 @@ export function build(): LevelData {
     zn.at(6, L[1], HZ + R - 2, undefined, 1.2);
     zn.at(6, L[1], z0 + 3, undefined, 1.2);
     zn.checkpoint(z0 + 6, 9 - zn.x, L[1], [4, 5, 3]);
-    zn.at(7, L[1], z0 + 7, 'x', 1.2);
-    zn.at(8.4, L[1], z0 + 8, undefined, 1.2);
+    zn.at(7, L[1], z0 + 7, undefined, 1.2);
+    zn.at(8.4, L[1], z0 + 8, 'x', 1.2);
     zn.at(8.6, L[1], z0 + 11.8, 'until:' + back, 0.9);
     zn.at(7.6, L[1], z0 + 8.6, undefined, 1.2);
     zn.at(8, L[1], z0 + 7, undefined, 1.2);
