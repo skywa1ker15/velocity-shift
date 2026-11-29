@@ -77,7 +77,6 @@ export function build(): LevelData {
   armCrossing(zn, F0, 7, 0, { phase: 1.1 });
   // the island: scaffold decking on outriggers, the junction cabinet, the climb off it
   ledge(zn, F0, 11.5, 19.5, 0, W, { mat: 'dark' });
-  hut(zn, F0, 13, 0, 1.2);
   junction(zn, F0, 16, 0, J2);
   wp(zn, F0, 14.4, W / 2, 0, 'x', 1);
   wp(zn, F0, 17.4, W / 2, 0, 'nx', 1);
