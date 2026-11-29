@@ -96,7 +96,8 @@ export class StagedMover extends Mover {
     else if (this.dist > goal) this.dist = Math.max(goal, this.dist - step);
     this.locate();
     this.moving = this.p.x !== this.prevP.x || this.p.y !== this.prevP.y || this.p.z !== this.prevP.z;
-    this.warn = this.moving ? 1 : Math.max(0, this.warn - ctx.dt * 2);
+    // (only a mover marked to telegraph glows as it goes: rising water is no danger)
+    this.warn = this.moving && this.def.telegraph ? 1 : Math.max(0, this.warn - ctx.dt * 2);
     if (this.body) phys.moveBody(this.body, this.p, this.q);
   }
 

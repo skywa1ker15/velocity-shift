@@ -34,6 +34,7 @@ describe('campaign mechanisms', () => {
           [8, 3, 0],
         ],
         speed: 3,
+        telegraph: true,
         stages: [
           { on: 'up1', at: 1 },
           { on: 'up2', at: 2 },

@@ -518,8 +518,14 @@ envPresets.halcyonCistern = derive(E.halcyon, 'halcyonCistern', {
     sunGlow: 0.25,
     clouds: 0,
   },
-  fog: { color: 0x2a2620, density: 0.011, base: -40, falloff: 0.018 },
-  light: { sun: 0xffe2a8, sunIntensity: 1.6, skyAmbient: 0x4c7680, groundAmbient: 0x3a2a1e, ambient: 1.05 },
+  fog: { color: 0x1c1915, density: 0.016, base: -40, falloff: 0.018 },
+  light: { sun: 0xffe2a8, sunIntensity: 0.55, skyAmbient: 0x3a5a62, groundAmbient: 0x2a1e16, ambient: 0.72 },
+  post: {
+    ...E.halcyon.post,
+    exposure: E.halcyon.post.exposure * 0.92,
+    bloom: E.halcyon.post.bloom * 1.3,
+    vignette: 0.5,
+  },
   palette: {
     base: 0xb89c74,
     alt: 0x8a4a32,

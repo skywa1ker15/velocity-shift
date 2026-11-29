@@ -52,6 +52,12 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
       load: () => import('./c1-05/rotunda'),
     },
   ],
+  // levels-ch1a: 1-6 Signal Climb (vertical traversal)
+  'c1-06': [
+    { id: 'c1-06-a', title: "The Spire's Foot", env: 'halcyonSpire', load: () => import('./c1-06/foot') },
+    { id: 'c1-06-b', title: 'The Dish Arms', env: 'halcyonSpire', load: () => import('./c1-06/arms') },
+    { id: 'c1-06-c', title: 'The Crown', env: 'halcyonSpire', load: () => import('./c1-06/crown') },
+  ],
 };
 
 export const zonesOf = (levelId: string): ZoneEntry[] => campaignZones[levelId] ?? [];

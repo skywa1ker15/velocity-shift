@@ -83,20 +83,19 @@ export function lightShaft(
   // the grate, bright behind its bars
   b.decor('box', [x, top + 0.1, z], [w + 0.4, 0.12, w + 0.4], 'accent', { glow: 1 });
   for (let k = -1; k <= 1; k++) b.decor('box', [x + k * (w / 3), top, z], [0.1, 0.18, w + 0.5], 'dark');
-  // the light: thin bright veils leaning with the sun, fading toward the floor in three bands
+  // the light: thin bright rays leaning with the sun, fading toward the floor in three bands
   for (let band = 0; band < 3; band++) {
     const hh = h / 3,
       yy = top - hh * (band + 0.5);
     const dx = (top - yy) * lean;
-    for (const e of [-1, 1])
-      b.decor('box', [x + dx + e * (w / 2), yy, z], [0.03, hh, w], 'accent', {
-        glow: 0.5 - band * 0.14,
+    for (let k = 0; k < 5; k++) {
+      const ox = ((k % 3) - 1) * (w * 0.32),
+        oz = (k - 2) * (w * 0.2);
+      b.decor('box', [x + dx + ox, yy, z + oz], [0.05, hh, 0.05], 'accent', {
+        glow: 0.75 - band * 0.2,
         r: [0, 0, lean],
       });
-    b.decor('box', [x + dx, yy, z], [w * 0.5, hh, 0.03], 'accent', {
-      glow: 0.32 - band * 0.09,
-      r: [0, 0, lean],
-    });
+    }
   }
   // the pool of light on the floor, and motes of dust caught in it
   b.decor('box', [x + h * lean, y + 0.03, z], [w * 1.3, 0.03, w * 1.3], 'accent', { glow: 0.35 });
