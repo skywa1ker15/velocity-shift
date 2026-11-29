@@ -19,6 +19,45 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
     { id: 'c1-02-b', title: 'Clock Court', env: 'halcyonCivic', load: () => import('./c1-02/clock') },
     { id: 'c1-02-c', title: 'Orchard Court', env: 'halcyonCivic', load: () => import('./c1-02/orchard') },
   ],
+  // levels-ch1a: 1-3 Aqueduct Run (traversal)
+  'c1-03': [
+    { id: 'c1-03-a', title: 'The Intake', env: 'halcyonAqueduct', load: () => import('./c1-03/intake') },
+    { id: 'c1-03-b', title: 'The Long Span', env: 'halcyonAqueduct', load: () => import('./c1-03/span') },
+    {
+      id: 'c1-03-c',
+      title: 'The Upper Sluice',
+      env: 'halcyonAqueduct',
+      load: () => import('./c1-03/sluice'),
+    },
+  ],
+  // levels-ch1a: 1-4 The Undercroft (exploration and puzzle)
+  'c1-04': [
+    { id: 'c1-04-a', title: 'The Well Stair', env: 'halcyonCistern', load: () => import('./c1-04/well') },
+    {
+      id: 'c1-04-b',
+      title: 'The Flooded Galleries',
+      env: 'halcyonCistern',
+      load: () => import('./c1-04/flooded'),
+    },
+    { id: 'c1-04-c', title: 'The Hub', env: 'halcyonCistern', load: () => import('./c1-04/hub') },
+  ],
+  // levels-ch1a: 1-5 Market of Echoes (combat and destruction)
+  'c1-05': [
+    { id: 'c1-05-a', title: 'The Awning Lanes', env: 'halcyonMarket', load: () => import('./c1-05/lanes') },
+    { id: 'c1-05-b', title: 'The Spice Rows', env: 'halcyonMarket', load: () => import('./c1-05/rows') },
+    {
+      id: 'c1-05-c',
+      title: 'The Lantern Square',
+      env: 'halcyonMarket',
+      load: () => import('./c1-05/rotunda'),
+    },
+  ],
+  // levels-ch1a: 1-6 Signal Climb (vertical traversal)
+  'c1-06': [
+    { id: 'c1-06-a', title: "The Spire's Foot", env: 'halcyonSpire', load: () => import('./c1-06/foot') },
+    { id: 'c1-06-b', title: 'The Dish Arms', env: 'halcyonSpire', load: () => import('./c1-06/arms') },
+    { id: 'c1-06-c', title: 'The Crown', env: 'halcyonSpire', load: () => import('./c1-06/crown') },
+  ],
 };
 
 export const zonesOf = (levelId: string): ZoneEntry[] => campaignZones[levelId] ?? [];

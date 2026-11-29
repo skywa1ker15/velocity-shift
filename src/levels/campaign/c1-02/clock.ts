@@ -16,6 +16,7 @@ import { canyon, descent } from '../../kit/shaft';
 import { Zone, type Pt } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { arcaded, dressCivic, GROUND } from './civic';
+import { densify } from '../../kit/density';
 
 const FIGHT = 'c1-02-clock';
 
@@ -109,6 +110,8 @@ export function build(): LevelData {
   c.doubleGap();
   arcaded(zn, () => lane(zn, 14, 12, { cp: true }));
 
+  // levels-ch1a: the density pass (furniture, clutter and breakables along the line)
+  densify(zn);
   zn.dressing = {
     districts: { colonnade: 1 },
     only: { colonnade: ['arcade', 'obelisk'] },

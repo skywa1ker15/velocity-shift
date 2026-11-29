@@ -13,6 +13,7 @@ import { lane } from '../../kit/joins';
 import { giantSteps, hurdleRun } from '../../kit/traverse';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
+import { densify } from '../../kit/density';
 
 const GROUND = -22;
 
@@ -158,6 +159,8 @@ export function build(): LevelData {
     wallLantern(zn, zn.x + 5.9, zn.y + 3, z0 + 9, -1);
     b.decor('box', [zn.x + 5.9, zn.y + 1.6, z0 + 9], [0.16, 3.2, 0.16], 'dark');
   }
+  // levels-ch1a: the density pass (furniture, clutter and breakables along the line)
+  densify(zn);
   zn.dressing = {
     districts: { colonnade: 1, rooftops: 0.5 },
     only: { colonnade: ['arcade', 'obelisk'], rooftops: ['mast'] },

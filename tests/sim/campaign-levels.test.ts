@@ -20,6 +20,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import type { FightDef, ZoneCampaign } from '../../src/campaign/contract';
 import { buildZone } from '../../src/campaign/runtime';
 import { normaliseFloor } from '../../src/combat/Arena';
+import { campaignLevel } from '../../src/campaign/levels';
 import { MEASURED_PAR } from '../../src/campaign/runtime/par';
 import { TELEGRAPH_TIME } from '../../src/entities/Entities';
 import { envPresets } from '../../src/environment/presets';
@@ -336,7 +337,8 @@ describe.each(LEVELS)('campaign level %s', (id) => {
   });
 
   test('length: the autopilot takes a fair share of the design estimate', () => {
-    const est = DESIGN_MINUTES[id];
+    // levels-ch1a: levels without an entry here take their estimate from the campaign's metadata
+    const est = DESIGN_MINUTES[id] ?? campaignLevel(id)?.minutes;
     if (!est) return;
     const t = runs.get(id)!.main.result!.seconds;
     const perZone = runs

@@ -55,6 +55,8 @@ export interface EntityCtx {
   gravity?(dx: number, dy: number, dz: number, scale: number, priority: number): void;
   /** Another entity by its `id` (fields linked to structures). */
   byId?(id: string): Entity | undefined;
+  // levels-ch1a: fire a level event (a carried key set in its socket). Optional: absent, nothing fires.
+  fire?(name: string): void;
 }
 
 const tmp = v3();
@@ -152,7 +154,8 @@ export abstract class Entity {
 // ---------------------------------------------------------------------------------------
 export class Mover extends Entity {
   declare readonly def: MoverDef;
-  private body!: RAPIER.RigidBody;
+  // levels-ch1a: protected (was private) so the campaign's staged mover can drive its own body.
+  protected body!: RAPIER.RigidBody;
   private h: V3;
   private lens: number[] = [];
   private total = 0;
