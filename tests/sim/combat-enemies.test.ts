@@ -382,15 +382,18 @@ describe('tell and attack', () => {
     expect(e.attack).toBe('');
   });
 
-  it('a runner who sidesteps the lunge is not hit', async () => {
+  it('a runner who sidesteps the lunge once its line is fixed is not hit', async () => {
     const a = await makeArena({ fights: [fightOf('f', [spawnOf('stalker', 0, 9, { yaw: 0 })], {}, 14, 0)] });
     const e = a.first();
     let lunges = 0,
       was = '';
     for (let i = 0; i < 120 * 20 && lunges < 4; i++) {
       const p = a.d.pl.pos;
-      // face it; step sideways from the moment it crouches until its lunge has gone by
-      const dodge = e.phase === 'windup' || e.phase === 'attack';
+      // face it; step sideways from the moment its aim is fixed (the end of the crouch's tracking)
+      // until its lunge has gone by. (Moving off earlier is read: the lunge is aimed where the
+      // runner is going. See 'combat pass' below.)
+      const locked = e.phase === 'windup' && e.phaseT >= e.phaseDur * stalker.attacks.lunge.track;
+      const dodge = locked || e.phase === 'attack';
       a.d.tick({ yaw: yawTo(p.x, p.z, e.pos.x, e.pos.z), moveX: dodge ? 1 : 0, moveZ: 0 });
       if (e.phase === 'recover' && was === 'attack') lunges++;
       was = e.phase;
@@ -528,7 +531,7 @@ describe('attack tokens', () => {
 describe('hit reactions', () => {
   it('a hit staggers a Stalker out of its crouch and frees its token', async () => {
     const a = await makeArena({
-      fights: [fightOf('f', [spawnOf('stalker', 0, 9, { yaw: 0, elite: true })], {}, 12, 0)],
+      fights: [fightOf('f', [spawnOf('stalker', 0, 9, { yaw: 0 })], {}, 12, 0)],
     });
     untouchable(a);
     const e = a.first();
@@ -557,7 +560,8 @@ describe('hit reactions', () => {
     strike(a, e);
     a.d.run(0.3);
     const lightPush = Math.hypot(e.pos.x - light.x, e.pos.z - light.z);
-    a.d.run(1);
+    // (staggers close together get shorter: this one comes well after the first)
+    a.d.run(3);
     const from = { x: e.pos.x, z: e.pos.z },
       d0 = dist(e, a);
     const r = strike(a, e, { heavy: true, damage: 2 });

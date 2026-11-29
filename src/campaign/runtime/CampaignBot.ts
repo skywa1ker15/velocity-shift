@@ -1,43 +1,85 @@
 /**
- * The autopilot for campaign zones: the ordinary waypoint bot (gameplay/Bot.ts, unchanged) plus
- * the few things a zone asks for that a course never does. Extra waypoint actions, which the
- * ordinary bot ignores:
+ * The campaign autopilot: one bot for a whole campaign zone. It traverses with the ordinary
+ * waypoint bot (gameplay/Bot.ts, unchanged) and fights with the combat bot (combat/CombatBot.ts)
+ * whenever a fight blocks progress; then it picks the route up again where the runner stands.
  *
+ * It fights when:
+ *  - a fight is running and the runner is in it (its enemies have not given up on them), or
+ *  - it is holding at a `hold` waypoint while the exit is shut and a fight the zone's required
+ *    goals ask for has not been cleared yet (it then goes looking for that fight).
+ *
+ * Extra waypoint actions, which the ordinary bot ignores:
  *   x      start swinging the blade (again whenever the last swing has ended) — a cracked wall,
  *          a chain, a brace. Keeps swinging until a waypoint says `nx`.
  *   nx     stop swinging.
  *   hold   stand here until the zone's required goals are done (the exit is open).
  *
- * Like the ordinary bot it has no special powers: it plays through the real simulation with
- * ordinary inputs, so a zone it finishes can be finished.
+ * Like its two halves it has no special powers: ordinary inputs through the real simulation, so a
+ * zone it finishes can be finished. `fighter` may be swapped for a combat bot with human limits
+ * (CombatBot's `human` option) to measure how fair a fight is.
  */
-import { Bot } from '../../gameplay/Bot';
+import { CombatBot, type CombatBotOpts } from '../../combat/CombatBot';
+import { Bot, type BotResult } from '../../gameplay/Bot';
 import type { Simulation } from '../../gameplay/Simulation';
 import type { InputFrame } from '../../movement/types';
 import type { ZoneRuntime } from './ZoneRuntime';
 
 export class CampaignBot {
-  readonly bot: Bot;
+  readonly route: Bot;
+  readonly fighter: CombatBot;
+  /** Ticks spent fighting, and how many separate fights it took on. */
+  fightTicks = 0;
+  engagements = 0;
+  private fighting = false;
   private swinging = false;
   private holding = false;
   private deaths = 0;
+  /** Ticks stopped dead on the ground while the route asks to run (see step). */
+  private stall = 0;
+  private jumpHold = 0;
+  private stallX = 0;
+  private stallZ = 0;
 
   constructor(
     private sim: Simulation,
-    private zone: ZoneRuntime | null,
+    private zone: ZoneRuntime | null = null,
+    fighter: CombatBotOpts = {},
   ) {
-    this.bot = new Bot(sim);
+    this.route = new Bot(sim);
+    this.fighter = new CombatBot(sim, fighter);
+    // started from a later checkpoint than the zone's first: pick the route up from there
+    if (sim.checkpoint > 0 && sim.data.bot.length) this.route.resume();
   }
 
+  /** The waypoint being followed. */
   get index() {
-    return this.bot.index;
+    return this.route.index;
   }
   /** Also swing at ordinary breakables in reach (demo and visual tests; never changes the route). */
   set autoSlash(on: boolean) {
-    this.bot.autoSlash = on;
+    this.route.autoSlash = on;
   }
+  /** Ticks without reaching the next waypoint (never counts while fighting). */
   get stuckTicks() {
-    return this.bot.stuckTicks;
+    return this.fighting ? 0 : this.route.stuckTicks;
+  }
+  get isFighting() {
+    return this.fighting;
+  }
+
+  /** Is a fight standing in the way right now? */
+  private blocked(): boolean {
+    const cb = this.sim.combat;
+    if (!cb || this.sim.dead) return false;
+    for (const f of cb.fights) if (f.state === 'active' && !f.disengaged) return true;
+    // holding for the exit: a required `clear` goal whose fight has not started is fought out
+    const zone = this.zone;
+    if (this.holding && zone && !zone.goalsDone)
+      for (const g of zone.goals) {
+        if (g.done || g.def.optional || g.def.kind !== 'clear') continue;
+        if (cb.fightState(g.def.fight) !== 'clear') return true;
+      }
+    return false;
   }
 
   step(): InputFrame {
@@ -49,17 +91,33 @@ export class CampaignBot {
       this.swinging = false;
       this.holding = false;
     }
+
+    if (this.blocked()) {
+      if (!this.fighting) {
+        this.fighting = true;
+        this.engagements++;
+        this.fighter.resume();
+      }
+      this.fightTicks++;
+      this.fighter.seek = this.holding;
+      return this.fighter.step();
+    }
+    if (this.fighting) {
+      this.fighting = false;
+      if (pts.length) this.resumeRoute();
+    }
+
     if (this.holding && this.zone && !this.zone.goalsDone && !sim.dead) {
-      const inp = this.bot.step();
+      const inp = this.route.step();
       inp.moveZ = 0;
       inp.moveX = 0;
       inp.jumpPressed = inp.dashPressed = inp.slidePressed = false;
       return inp;
     }
     this.holding = false;
-    const before = this.bot.index;
-    const inp = this.bot.step();
-    for (let i = before; i < this.bot.index && i < pts.length; i++) {
+    const before = this.route.index;
+    const inp = this.route.step();
+    for (let i = before; i < this.route.index && i < pts.length; i++) {
       const act = pts[i].act;
       if (!act) continue;
       for (const tok of act.split('+')) {
@@ -70,6 +128,79 @@ export class CampaignBot {
     }
     if (this.swinging && !sim.dead && !sim.sword.attacking) inp.attackPressed = true;
     // (the ordinary bot's own swings, when asked for, stand)
+    // something new across the line (a toppled column, a dropped lamp): stopped dead on the ground
+    // while trying to run on, it jumps it, as a player would
+    // (measured over half a second: pressed against it, the body can jitter on the spot)
+    const pl = sim.player;
+    if (sim.dead || (inp.moveZ === 0 && inp.moveX === 0)) this.stall = 0;
+    else if (this.stall++ === 0) {
+      this.stallX = pl.pos.x;
+      this.stallZ = pl.pos.z;
+    } else if (this.stall >= 60) {
+      this.stall = 0;
+      if (Math.hypot(pl.pos.x - this.stallX, pl.pos.z - this.stallZ) < 0.3 && this.jumpHold <= 0) {
+        inp.jumpPressed = true;
+        this.jumpHold = 36;
+      }
+    }
+    if (this.jumpHold > 0) {
+      // (held, for the full height)
+      this.jumpHold--;
+      inp.jumpHeld = true;
+    }
     return inp;
   }
+
+  /**
+   * After a fight: on along the route from where the runner now stands. Never back past the
+   * waypoint it had reached (a court's line can pass near the way in), so the nearest waypoint at
+   * or after the last one reached is taken.
+   */
+  private resumeRoute() {
+    const reached = this.route.index;
+    this.route.resume();
+    if (this.route.index >= reached) return;
+    const pts = this.sim.data.bot,
+      p = this.sim.player.pos;
+    let best = reached,
+      bd = Infinity;
+    for (let i = Math.max(0, reached - 1); i < pts.length; i++) {
+      const d = Math.hypot(pts[i].p[0] - p.x, pts[i].p[2] - p.z) + Math.abs(pts[i].p[1] - p.y) * 2;
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    this.route.index = Math.max(reached, Math.min(pts.length - 1, best + 1));
+  }
+}
+
+/**
+ * Run the campaign autopilot until the zone finishes or `maxSeconds` of simulated time pass. With a
+ * zone runtime it ticks straight after the simulation, as in the game.
+ */
+export function runCampaignBot(
+  sim: Simulation,
+  maxSeconds = 600,
+  onTick?: (tick: number) => void,
+  zone: ZoneRuntime | null = null,
+  fighter: CombatBotOpts = {},
+): BotResult {
+  const bot = new CampaignBot(sim, zone, fighter);
+  const max = Math.round(maxSeconds * 120);
+  let t = 0;
+  for (; t < max && !sim.stats.finished; t++) {
+    sim.tick(bot.step());
+    zone?.tick();
+    onTick?.(t);
+  }
+  const p = sim.player.pos;
+  return {
+    finished: sim.stats.finished,
+    time: sim.runTime,
+    deaths: sim.stats.deaths,
+    ticks: t,
+    lastIndex: bot.route.index,
+    pos: [p.x, p.y, p.z],
+  };
 }

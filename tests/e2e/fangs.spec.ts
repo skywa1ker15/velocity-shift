@@ -33,6 +33,8 @@ async function boot(page: Page) {
   await page.evaluate(() => {
     (window as any).__vs.evoSeed = 1;
     (window as any).__vs.updateSettings({ preset: 'low', unlockAll: true, tutorials: false });
+    // wiring: only levels the save has opened may start; tests may start any built level
+    (window as any).__vs.debugCampaignAny = true;
   });
   await page.click('.title');
   await page.waitForSelector('.menu');

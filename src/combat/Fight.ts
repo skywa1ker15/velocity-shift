@@ -159,6 +159,7 @@ export class Fight {
 
   private rewind() {
     this.w.removeEnemiesOf(this);
+    this.w.rearmTraps(this);
     this.openBarriers();
     this.w.uncount(this.kills);
     this.kills.standard = this.kills.elite = this.kills.env = 0;

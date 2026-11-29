@@ -36,6 +36,16 @@ export interface NavEdge {
   r: number;
 }
 
+/** Cover standing on a floor (an axis-aligned box in XZ, from `y0` to `y1`). */
+export interface Obstacle {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  y0: number;
+  y1: number;
+}
+
 /** Floors this close in height are one level: enemies walk between them where they meet. */
 const LEVEL = 0.6;
 /** Floors that only touch (a shared edge) still connect: each is grown by this much for the test. */
@@ -47,6 +57,10 @@ export class Arena {
   readonly edges: NavEdge[][] = [];
   /** Flyers' box, or null. */
   readonly air: FightDef['air'] | null;
+  /** Cover on the floors that ground enemies walk round (the fight's `obstacles`). */
+  readonly obstacles: Obstacle[] = [];
+  /** obstaclesOf[f]: the obstacles that stand on floor f (they rise through its walking height). */
+  readonly obstaclesOf: Obstacle[][] = [];
   /** next[a * n + b]: index into edges[a] of the first step from floor a toward floor b (-1: none). */
   private next: Int16Array;
 
@@ -55,6 +69,24 @@ export class Arena {
     def.floors.forEach((f, i) => this.floors.push(makeFloor(i, f.id, f.y, f.poly)));
     const n = this.floors.length;
     for (let i = 0; i < n; i++) this.edges.push([]);
+    for (const o of def.obstacles ?? []) {
+      const hx = Math.abs(o.s[0]) / 2,
+        hy = Math.abs(o.s[1]) / 2,
+        hz = Math.abs(o.s[2]) / 2;
+      this.obstacles.push({
+        x0: o.p[0] - hx,
+        z0: o.p[2] - hz,
+        x1: o.p[0] + hx,
+        z1: o.p[2] + hz,
+        y0: o.p[1] - hy,
+        y1: o.p[1] + hy,
+      });
+    }
+    for (let i = 0; i < n; i++) {
+      const y = this.floors[i].y;
+      // in the way of a body walking this floor: from below its knees to above its feet
+      this.obstaclesOf.push(this.obstacles.filter((o) => o.y1 > y + 0.3 && o.y0 < y + 1.5));
+    }
     for (let i = 0; i < n; i++)
       for (let j = 0; j < n; j++) {
         if (i === j) continue;
@@ -228,6 +260,114 @@ export class Arena {
     return f;
   }
 
+  /**
+   * Push a body of radius `r` on floor `f` out of the cover standing there (to the nearest side).
+   * Returns true when it was moved. `out` receives the position.
+   */
+  pushOut(f: number, x: number, z: number, r: number, out: { x: number; z: number }): boolean {
+    out.x = x;
+    out.z = z;
+    if (f < 0) return false;
+    const os = this.obstaclesOf[f];
+    let moved = false;
+    for (let k = 0; k < os.length; k++) {
+      const o = os[k];
+      // nearest point of the box to the centre; inside: out along the shallowest side
+      const cx = Math.max(o.x0, Math.min(o.x1, out.x)),
+        cz = Math.max(o.z0, Math.min(o.z1, out.z));
+      const dx = out.x - cx,
+        dz = out.z - cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      if (d2 > 1e-10) {
+        const d = Math.sqrt(d2);
+        out.x = cx + (dx / d) * r;
+        out.z = cz + (dz / d) * r;
+      } else {
+        const l = out.x - o.x0,
+          rt = o.x1 - out.x,
+          b = out.z - o.z0,
+          t = o.z1 - out.z;
+        const m = Math.min(l, rt, b, t);
+        if (m === l) out.x = o.x0 - r;
+        else if (m === rt) out.x = o.x1 + r;
+        else if (m === b) out.z = o.z0 - r;
+        else out.z = o.z1 + r;
+      }
+      moved = true;
+    }
+    return moved;
+  }
+
+  /**
+   * Steering round cover: the point to head for on the way from (x, z) to (tx, tz) on floor `f`
+   * for a body of radius `r`. Straight there when the way is clear; otherwise the nearer way round
+   * the first box in the way (past one of its corners, kept clear by the radius and a margin).
+   * Returns false (and `out` = the target) when nothing is in the way.
+   */
+  steer(
+    f: number,
+    x: number,
+    z: number,
+    tx: number,
+    tz: number,
+    r: number,
+    out: { x: number; z: number },
+  ): boolean {
+    out.x = tx;
+    out.z = tz;
+    if (f < 0) return false;
+    const os = this.obstaclesOf[f];
+    if (!os.length) return false;
+    const m = r + 0.3;
+    let first: Obstacle | null = null,
+      ft = Infinity;
+    // (a line that only grazes the grown box is clear: the push-out keeps the body off the cover)
+    const g = r - 0.06;
+    for (let k = 0; k < os.length; k++) {
+      const o = os[k];
+      const t = segBox(x, z, tx, tz, o.x0 - g, o.z0 - g, o.x1 + g, o.z1 + g);
+      if (t < ft) {
+        ft = t;
+        first = o;
+      }
+    }
+    if (!first) return false;
+    // the corners of the grown box: of those reachable in a straight line, the one that makes the
+    // shorter way to the target
+    const o = first;
+    let best = Infinity;
+    for (let c = 0; c < 4; c++) {
+      const cx = c & 1 ? o.x1 + m : o.x0 - m,
+        cz = c & 2 ? o.z1 + m : o.z0 - m;
+      // (not the corner it is standing at: from there it goes on to the next)
+      if (Math.hypot(cx - x, cz - z) < 0.35) continue;
+      if (segBox(x, z, cx, cz, o.x0 - g, o.z0 - g, o.x1 + g, o.z1 + g) < Infinity) continue;
+      const len = Math.hypot(cx - x, cz - z) + Math.hypot(tx - cx, tz - cz);
+      if (len < best) {
+        best = len;
+        out.x = cx;
+        out.z = cz;
+      }
+    }
+    if (best === Infinity) {
+      // hemmed in (inside the grown box already): step straight out
+      this.pushOut(f, x, z, m, out);
+    }
+    return true;
+  }
+
+  /** Is the straight way from (x, z) to (tx, tz) on floor `f` free of cover, for a body of radius `r`? */
+  clearLine(f: number, x: number, z: number, tx: number, tz: number, r: number): boolean {
+    if (f < 0) return true;
+    const os = this.obstaclesOf[f];
+    for (let k = 0; k < os.length; k++) {
+      const o = os[k];
+      if (segBox(x, z, tx, tz, o.x0 - r, o.z0 - r, o.x1 + r, o.z1 + r) < Infinity) return false;
+    }
+    return true;
+  }
+
   /** Keep a flyer inside the air box (no-op without one). Returns true when it was held back. */
   confineAir(p: { x: number; y: number; z: number }, margin: number): boolean {
     const a = this.air;
@@ -243,15 +383,86 @@ export class Arena {
   }
 }
 
-function makeFloor(index: number, id: string, y: number, poly: [number, number][]): Floor {
-  // counter-clockwise in XZ (positive shoelace area): accept either winding from authors
+/**
+ * The one place a floor's outline is put in order. Authors may give a floor in either winding (the
+ * contract's "counter-clockwise" is seen from above, which is clockwise in plain (x, z)
+ * coordinates, and a bent or mirrored zone flips it), may repeat the first vertex at the end, and
+ * may leave repeated or collinear vertices. What comes back has none of those and runs with a
+ * positive shoelace area in (x, z): every edge's inward side is its left (-ez, ex).
+ * Fewer than three distinct corners: an empty outline.
+ */
+export function normaliseFloor(poly: readonly (readonly [number, number])[]): [number, number][] {
+  const pts: [number, number][] = [];
+  for (const p of poly) {
+    const q = pts[pts.length - 1];
+    if (!q || Math.abs(q[0] - p[0]) > 1e-6 || Math.abs(q[1] - p[1]) > 1e-6) pts.push([p[0], p[1]]);
+  }
+  while (
+    pts.length > 1 &&
+    Math.abs(pts[0][0] - pts[pts.length - 1][0]) < 1e-6 &&
+    Math.abs(pts[0][1] - pts[pts.length - 1][1]) < 1e-6
+  )
+    pts.pop();
+  // drop corners that are not corners (on the line between their neighbours)
+  for (let i = 0; pts.length >= 3 && i < pts.length;) {
+    const a = pts[(i + pts.length - 1) % pts.length],
+      b = pts[i],
+      c = pts[(i + 1) % pts.length];
+    const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (Math.abs(cross) < 1e-9) pts.splice(i, 1);
+    else i++;
+  }
+  if (pts.length < 3) return [];
   let area = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i],
-      b = poly[(i + 1) % poly.length];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i],
+      b = pts[(i + 1) % pts.length];
     area += a[0] * b[1] - b[0] * a[1];
   }
-  const pts = area < 0 ? poly.slice().reverse() : poly;
+  return area < 0 ? pts.reverse() : pts;
+}
+
+/** Where the segment (x, z) → (tx, tz) first enters the box, as a fraction 0..1; Infinity: it does not. */
+function segBox(
+  x: number,
+  z: number,
+  tx: number,
+  tz: number,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+) {
+  const dx = tx - x,
+    dz = tz - z;
+  let t0 = 0,
+    t1 = 1;
+  for (let k = 0; k < 2; k++) {
+    const p = k ? z : x,
+      d = k ? dz : dx,
+      lo = k ? z0 : x0,
+      hi = k ? z1 : x1;
+    if (Math.abs(d) < 1e-9) {
+      if (p <= lo || p >= hi) return Infinity;
+      continue;
+    }
+    let a = (lo - p) / d,
+      b = (hi - p) / d;
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a);
+    t1 = Math.min(t1, b);
+    if (t0 >= t1) return Infinity;
+  }
+  return t0;
+}
+
+function makeFloor(
+  index: number,
+  id: string,
+  y: number,
+  poly: readonly (readonly [number, number])[],
+): Floor {
+  const pts = normaliseFloor(poly);
   const n = pts.length;
   const F: Floor = {
     index,

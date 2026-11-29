@@ -48,19 +48,22 @@ export interface KindSpec {
  * Standard Wardens wear the guardian statues' slate plate and steel trim with a hostile ember
  * light. Elites are the Curator's finished pieces: pale plate, gilt trim, a cold violet light.
  */
+// wiring: statue stone tuned for Halcyon: the town's own pale limestone (its presets' base is
+// 0xe9cf9e, the civic quarter's 0xeed9b0), a shade cooler and deeper so a sleeping guardian still
+// reads against the walls and paving it stands on.
 const STANDARD: EnemyPalette = {
   plate: 0x5a6790,
   trim: 0xc9d0e4,
   dark: 0x2a2f4a,
   light: 0xff4a26,
-  stone: 0xcdb98f,
+  stone: 0xc9bb9c,
 };
 const ELITE: EnemyPalette = {
   plate: 0xe9e2d0,
   trim: 0xd9a531,
   dark: 0x3a2f55,
   light: 0xb07cff,
-  stone: 0xcdb98f,
+  stone: 0xc9bb9c,
 };
 
 export const KIND_SPECS: Record<ViewKind, KindSpec> = {
@@ -75,9 +78,14 @@ export const KIND_SPECS: Record<ViewKind, KindSpec> = {
     palette: STANDARD,
     elitePalette: ELITE,
     attacks: {
-      // a straight dash: 5.5 m long, a little wider than the figure
-      lunge: { shape: 'lane', range: 5.5, width: 1.3 },
-      // elites add a wide cut in place
+      // wiring: these match what the combat simulation's attacks cover (combat/types.ts
+      // reachOfAttack; tests/sim/campaign-wiring.test.ts keeps them equal). The simulation sends
+      // its own `reach`, so these only serve puppets and anything drawn without a simulation.
+      // the dive: a lane 6.75 m long, as wide as the two bodies and its claws
+      lunge: { shape: 'lane', range: 6.75, width: 2.35 },
+      // the perfected Stalker's second dive
+      relunge: { shape: 'lane', range: 6.15, width: 2.35 },
+      // a wide cut in place (puppets only: no simulated Stalker uses it yet)
       sweep: { shape: 'arc', range: 2.6, width: 2.4 },
     },
     defaultAttack: 'lunge',
@@ -95,8 +103,10 @@ export const KIND_SPECS: Record<ViewKind, KindSpec> = {
     elitePalette: ELITE,
     attacks: {
       // the shield driven forward: a short, wide arc
-      bash: { shape: 'arc', range: 2.8, width: 1.9 },
-      // elites add a stamp that rings outward
+      bash: { shape: 'arc', range: 3.42, width: 2 },
+      // the perfected Bulwark's charge from range
+      charge: { shape: 'lane', range: 9.15, width: 2.55 },
+      // a stamp that rings outward (puppets only: no simulated Bulwark uses it yet)
       slam: { shape: 'ring', range: 3.6, width: 0.9 },
     },
     defaultAttack: 'bash',

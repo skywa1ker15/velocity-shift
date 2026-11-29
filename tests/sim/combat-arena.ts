@@ -58,6 +58,8 @@ export interface ArenaOpts {
   build?: (b: LevelBuilder) => void;
   /** Half-size of the ground slab (default 40). */
   ground?: number;
+  /** An Evolve run, as in the game (default: none). */
+  evolve?: boolean;
 }
 
 export interface Arena {
@@ -85,7 +87,10 @@ export async function makeArena(o: ArenaOpts): Promise<Arena> {
       b.data.campaign = { fights: o.fights };
     },
     o.spawn ?? [0, 0, 0],
-    { campaign: { difficulty: 'standard', weapons: ['edge'], weapon: 'edge', ...o.options } },
+    {
+      campaign: { difficulty: 'standard', weapons: ['edge'], weapon: 'edge', ...o.options },
+      ...(o.evolve ? { evolve: { seed: 7, slots: [] } } : {}),
+    },
   );
   const combat = d.sim.combat!;
   const log: Arena['log'] = { enemy: [], integrity: [], fight: [], weapon: [] };

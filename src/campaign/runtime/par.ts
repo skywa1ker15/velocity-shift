@@ -1,0 +1,25 @@
+/**
+ * Par for each built campaign level (docs/campaign/05: "against a par set per level from an
+ * automated reference run").
+ *
+ * The reference run is the campaign autopilot on the main line at standard difficulty, through
+ * the real simulation with real fights (tests/sim/campaign-levels.test.ts measures it and fails
+ * when a level's run drifts more than a tenth away from the number here, so a changed level must
+ * have its par measured again). Par is that time rounded up to whole seconds: the autopilot never
+ * hesitates, so a player at par has played very well, and the time curve (campaign/scoring.ts) is
+ * gentle beyond it. Levels not listed here fall back to `defaultPar` (campaign/levels.ts).
+ */
+import { campaignLevel, defaultPar } from '../levels';
+
+export const MEASURED_PAR: Readonly<Record<string, number>> = {
+  'c1-01': 184,
+  'c1-02': 125,
+};
+
+/** Par in seconds for a level: measured when it is built, the starting estimate otherwise. */
+export function levelPar(levelId: string): number {
+  const m = MEASURED_PAR[levelId];
+  if (m) return m;
+  const meta = campaignLevel(levelId);
+  return meta ? defaultPar(meta) : 0;
+}

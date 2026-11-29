@@ -3,7 +3,7 @@
  * a blow is. A new enemy type is one file that exports an `EnemyKindDef` and registers it
  * (combat/kinds/index.ts); the framework (combat/Combat.ts) runs everything they share.
  */
-import type { EnemyKind, WeaponId } from '../campaign/contract';
+import type { AttackReach, EnemyKind, WeaponId } from '../campaign/contract';
 import type { CombatSim } from './Combat';
 import type { TokenKind } from './config';
 import type { Enemy } from './Enemy';
@@ -81,11 +81,17 @@ export interface AttackDef {
   arc: number;
   /** How high it reaches above the enemy's feet: a runner whose feet are above this is cleared. */
   high: number;
+  /** During delivery, how fast (rad/s, before difficulty) it still turns toward the runner. */
+  home?: number;
+  /** Turn rate during the wind-up's tracking, as a multiple of the kind's own (default 1). */
+  turnBoost?: number;
   /** Knockback given to the runner (m/s) and lift (m/s up; 0 keeps them on the ground). */
   knock: number;
   lift: number;
   /** No built-in melee check: delivery is entirely `release` / `during` (shots, rings, beams). */
   custom?: boolean;
+  /** The ground it covers, for presentation, when the melee numbers do not say (custom attacks). */
+  shape?: AttackReach;
   /** Called when the active phase begins, and on each of its ticks. */
   release?(e: Enemy, w: CombatSim): void;
   during?(e: Enemy, w: CombatSim, dt: number): void;
@@ -164,4 +170,29 @@ export interface EnemyKindDef {
   onSpawn?(e: Enemy, w: CombatSim): void;
   /** Every tick while alive, after the framework's own update (boss scripts, stage changes). */
   onTick?(e: Enemy, w: CombatSim, dt: number): void;
+}
+
+const REACH = new WeakMap<AttackDef, AttackReach>();
+/** The runner's body radius, as the melee check counts it. */
+const RUNNER_R = 0.35;
+
+/**
+ * The ground an attack covers, measured from the enemy's position along its facing, from the
+ * same numbers the melee check uses (combat/Combat.ts `meleeReaches`): a rush that travels at
+ * least two metres is a lane as long as the travel plus the reach (and as wide as the two bodies
+ * plus the reach), anything shorter is an arc of the attack's own angle. A custom attack gives its
+ * `shape`. Cached: the same object every time for one attack.
+ */
+export function reachOfAttack(def: EnemyKindDef, a: AttackDef): AttackReach {
+  let r = REACH.get(a);
+  if (r) return r;
+  const travel = a.dash * a.active;
+  const far = def.radius + RUNNER_R + a.reach;
+  r =
+    a.shape ??
+    (travel >= 2
+      ? { shape: 'lane', range: travel + far, width: 2 * (def.radius + a.reach) + RUNNER_R }
+      : { shape: 'arc', range: travel + far, width: 2 * a.arc });
+  REACH.set(a, r);
+  return r;
 }

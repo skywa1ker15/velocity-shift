@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand';
 import type { CommsCue, LevelResult } from '../campaign/contract';
+import type { LeaveOutcome, LevelOutcome } from '../campaign/rewards';
 import type { CampaignSnapshot } from '../campaign/runtime/CampaignSession';
 import type { ResultsData } from '../progression/Progression';
 
@@ -141,6 +142,9 @@ export interface CampaignUi extends CampaignSnapshot {
   comms: { serial: number; cue: CommsCue } | null;
   /** Set when the level's last zone is finished. */
   result: LevelResult | null;
+  // wiring: what finishing the level did to the save (score, rank, rewards, unlocks), set with
+  // `result` once the save has been updated. The results screen reads this.
+  outcome: LevelOutcome | null;
 }
 
 export interface UiState {
@@ -164,6 +168,9 @@ export interface UiState {
   lockHint: boolean;
   /** campaign: the running campaign level (null otherwise). */
   campaign: CampaignUi | null;
+  // wiring: what leaving a campaign level unfinished kept (a shard or pages banked), set when the
+  // runner leaves through the menu or restarts; null otherwise. For a toast or the level select.
+  campaignLeft: LeaveOutcome | null;
   set(p: Partial<UiState>): void;
   toast(kind: Toast['kind'], title: string, text: string): void;
   dismissToast(id: number): void;
@@ -211,6 +218,7 @@ export const useUi = create<UiState>((set) => ({
   contextLost: false,
   lockHint: false,
   campaign: null,
+  campaignLeft: null,
   set: (p) => set(p),
   toast: (kind, title, text) =>
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id: nextId++, kind, title, text }] })),
