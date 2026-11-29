@@ -3,7 +3,7 @@
  * Static solids and decoration are merged into two meshes; each dynamic entity gets one mesh
  * whose transform is interpolated from the simulation every frame.
  */
-import { hazardFxOf, isLightRay } from '../fx/hazardKinds'; // ch1-polish:
+import { hazardFxOf, holderFigures, isLightRay } from '../fx/hazardKinds'; // ch1-polish:
 import * as THREE from 'three';
 import type { EnvPreset } from '../environment/presets';
 import {
@@ -284,8 +284,10 @@ export class LevelView {
   }
 
   private buildDecor(b: GeoBuilder, done: Set<number>) {
+    // ch1-polish: a frozen stallholder's figure is drawn by its own view (it moves when freed)
+    const holders = new Set(holderFigures(this.data).flatMap((h) => h.decor));
     for (let i = 0; i < this.data.decor.length; i++) {
-      if (done.has(i)) continue;
+      if (done.has(i) || holders.has(i)) continue;
       const d = this.data.decor[i];
       // ch1-polish: a shaft of light's rods are drawn as one soft beam by fx/HazardFx
       if (isLightRay(this.data, d)) continue;

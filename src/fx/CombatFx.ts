@@ -396,7 +396,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
   kit.debug = () => {
     dbg.strokes = kit.slash.debugLive();
     dbg.sprites = kit.stickers.liveCount;
-    return Object.assign(dbg, { fangs: fangs.dbg }); // fangs:
+    return Object.assign(dbg, { fangs: fangs.dbg, hazards: hazards.dbg, cores: cores.dbg }); // fangs: ch1-polish:
   };
 
   // ===== helpers that read the simulation (presentation only) ================================================

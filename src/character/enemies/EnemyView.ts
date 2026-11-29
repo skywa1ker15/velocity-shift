@@ -48,6 +48,58 @@ const ATTACHED = 0,
   RESTING = 2,
   GONE = 3,
   SETTLING = 4;
+/** ch1-polish: how far beyond its own reach a loose piece keeps from the eye (m). */
+export const EYE_CLEAR = 0.45;
+
+/**
+ * ch1-polish: push point `j` of `ctr` out of the sphere of radius `r` round the eye, along the line
+ * from the eye (straight up when it is on it); with `fly`, its velocity toward the eye is removed.
+ */
+export function keepOut(
+  eye: { x: number; y: number; z: number },
+  ctr: Float32Array | number[],
+  vel: Float32Array | number[],
+  j: number,
+  r: number,
+  fly: boolean,
+) {
+  let dx = ctr[j] - eye.x,
+    dy = ctr[j + 1] - eye.y,
+    dz = ctr[j + 2] - eye.z;
+  const d2 = dx * dx + dy * dy + dz * dz;
+  if (d2 >= r * r) return;
+  // (a piece lying on the floor is only moved along it: it is not lifted toward the eye's level)
+  if (!fly) {
+    const h = Math.sqrt(Math.max(0, r * r - dy * dy));
+    const l = Math.hypot(dx, dz);
+    if (l >= h) return;
+    const ux = l > 1e-4 ? dx / l : 1,
+      uz = l > 1e-4 ? dz / l : 0;
+    ctr[j] = eye.x + ux * h;
+    ctr[j + 2] = eye.z + uz * h;
+    return;
+  }
+  let d = Math.sqrt(d2);
+  if (d < 1e-4) {
+    dx = 0;
+    dy = 1;
+    dz = 0;
+    d = 1;
+  }
+  const nx = dx / d,
+    ny = dy / d,
+    nz = dz / d;
+  ctr[j] = eye.x + nx * r;
+  ctr[j + 1] = eye.y + ny * r;
+  ctr[j + 2] = eye.z + nz * r;
+  const vn = vel[j] * nx + vel[j + 1] * ny + vel[j + 2] * nz;
+  if (vn < 0) {
+    vel[j] -= vn * nx;
+    vel[j + 1] -= vn * ny;
+    vel[j + 2] -= vn * nz;
+  }
+}
+
 /** Seconds a piece takes to tip over onto its flat side once it has stopped bouncing. */
 const SETTLE = 0.22;
 
@@ -602,6 +654,10 @@ export class EnemyView {
     this.paint(0);
   }
 
+  // ch1-polish: the eye (world space, live), when the presentation gives it: loose pieces keep out
+  // of it, so a kill made from inside a figure (a Crossfall) does not leave the lens in its plates
+  eye: THREE.Vector3 | null = null;
+
   /** Move the loose pieces. */
   private simulate(dt: number) {
     if (!this.loose || dt <= 0) return;
@@ -668,6 +724,9 @@ export class EnemyView {
           this.ctr[j + 1] = low;
         }
       }
+      // ch1-polish: a piece about to pass through the eye is pushed aside (out to its keep-out
+      // radius, its motion toward the eye taken away)
+      if (this.eye) keepOut(this.eye, this.ctr, this.vel, j, this.model.radii[b] + EYE_CLEAR, st === FLYING);
       // each piece shrinks away at the end of its life
       bone.scale.setScalar(this.life[b] < 0.4 ? this.life[b] / 0.4 : 1);
       const c = this.model.centres[b],

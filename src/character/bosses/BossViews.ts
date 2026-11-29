@@ -152,6 +152,9 @@ const smooth = (x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** ch1-polish: the strength of Sable's silhouette light. */
+export const SABLE_RIM = 0.5;
+
 export class SableView {
   readonly group = new THREE.Group();
   readonly mesh: THREE.SkinnedMesh;
@@ -171,6 +174,8 @@ export class SableView {
     const m = sableModel();
     this.mat = createEnemyMaterial();
     applyPalette(this.mat, SABLE_PALETTE);
+    // ch1-polish: a violet light round her silhouette, so her shape reads against the stone
+    this.mat.userData.rim.value.set(0.78, 0.6, 1, SABLE_RIM);
     const { bones, inv } = bonesOf(m.bones);
     for (const bn of bones) {
       bn.rotation.order = 'YXZ';

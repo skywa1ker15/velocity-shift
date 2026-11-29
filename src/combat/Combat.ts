@@ -146,6 +146,12 @@ export class CombatSim implements CombatView {
   private offEvent: () => void;
   /** ch1b: defended targets, patrols and sparking panels (combat/defence.ts). */
   readonly defence: Defence;
+  /** ch1-polish: traps whose event several fights share (a hall's waves), by event. */
+  private readonly trapShared = new Map<
+    string,
+    { def: TrapDef; fight: Fight; at: number; done: boolean }[]
+  >();
+  private offFight: () => void;
   /** The fights' traps: when each is due to land (-1: not set off) and whether it has this attempt. */
   private readonly traps: { def: TrapDef; fight: Fight; at: number; done: boolean }[] = [];
 
@@ -183,8 +189,25 @@ export class CombatSim implements CombatView {
       for (const def of f.def.traps ?? []) this.traps.push({ def, fight: f, at: -1, done: false });
     this.offEvent = this.traps.length
       ? sim.events.on('event', ({ name }) => {
+          // ch1-polish: a trap shared by several fights (a hall's waves) is sprung for the fight that
+          // is running (or, before any runs, for the first that has it), not once for each
+          const shared = this.trapShared.get(name);
+          const pick = shared
+            ? (shared.find((t) => t.fight.state === 'active' && !t.done) ?? shared.find((t) => !t.done))
+            : null;
           for (const t of this.traps)
-            if (t.def.event === name && !t.done && t.at < 0) t.at = this.time + Math.max(0, t.def.delay);
+            if (t.def.event === name && !t.done && t.at < 0 && (!pick || t === pick))
+              t.at = this.time + Math.max(0, t.def.delay);
+        })
+      : () => {};
+    // ch1-polish: traps shared by several fights are set again for each one as it starts
+    for (const t of this.traps) {
+      const n = this.traps.filter((q) => q.def.event === t.def.event);
+      if (n.length > 1) this.trapShared.set(t.def.event, n);
+    }
+    this.offFight = this.trapShared.size
+      ? sim.events.on('fight', (e) => {
+          if (e.type === 'start') this.rearmShared(e.id);
         })
       : () => {};
   }
@@ -192,6 +215,7 @@ export class CombatSim implements CombatView {
   dispose() {
     this.offDeath();
     this.offEvent();
+    this.offFight(); // ch1-polish:
     this.defence.dispose(); // ch1b:
     for (const f of this.fights) f.openBarriers();
   }
@@ -458,6 +482,28 @@ export class CombatSim implements CombatView {
       n++;
     }
     return n;
+  }
+
+  /**
+   * ch1-polish: fight `id` has started. A trap it shares with other fights (the same chain or drum,
+   * one wave after another) that was used up by an earlier one is set again for it: its trigger is
+   * put back and its mechanism reset (Simulation.rearmEvent), so each wave has the hall's traps.
+   */
+  private rearmShared(id: string) {
+    for (const [event, list] of this.trapShared) {
+      const mine = list.find((t) => t.fight.id === id);
+      if (!mine) continue;
+      const used = list.some((t) => t.done || t.at >= 0);
+      if (!used) continue;
+      // an earlier fight's trap still on its fuse lands as it would; the rest wait for this fight
+      if (list.some((t) => t.at >= 0)) continue;
+      for (const t of list) {
+        t.done = t !== mine;
+        t.at = -1;
+      }
+      mine.done = false;
+      this.sim.rearmEvent(event);
+    }
   }
 
   /** A fight starts over: its traps can be set off again (if the level puts them back). */

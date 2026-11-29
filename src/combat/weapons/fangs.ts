@@ -582,7 +582,7 @@ export class FangsWeapon implements Weapon {
       h.ty = ty;
       h.tz = tz;
       h.power = power;
-      sim.cutObject(i, 'sword', h);
+      sim.cutObject(i, 'sword', h, 'fangs'); // ch1-polish: counted as the Fangs', not the sword's
       return;
     }
     const tg = sim.targetOf(i);

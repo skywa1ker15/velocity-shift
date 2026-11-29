@@ -102,3 +102,56 @@ export function lightShafts(data: Pick<LevelData, 'campaign' | 'decor'>): LightS
   }
   return out;
 }
+
+/** A stallholder frozen in a stasis shell (1-5): the shell's breakable and the figure's own parts. */
+export interface HolderFigure {
+  /** The shell (a breakable): cutting it frees them. */
+  index: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** The decoration that drew the frozen figure (the view draws it instead, so it can move). */
+  decor: number[];
+}
+
+// the frozen figure's parts as the level kit lays them (bazaar.ts frozenHolder): sizes are its own
+const HOLDER_PARTS: [string, number, number, number][] = [
+  ['box', 0.22, 0.9, 0.22],
+  ['box', 0.55, 0.75, 0.32],
+  ['box', 0.5, 0.6, 0.05],
+  ['box', 0.6, 0.12, 0.5],
+  ['orb', 0.32, 0.36, 0.32],
+  ['orb', 0.3, 0.38, 0.3],
+];
+
+/** The zone's frozen stallholders (shells whose id names a holder), each with its figure's parts. */
+export function holderFigures(data: Pick<LevelData, 'campaign' | 'decor' | 'breakables'>): HolderFigure[] {
+  if (!data.campaign) return [];
+  const out: HolderFigure[] = [];
+  const decor = data.decor ?? [];
+  (data.breakables ?? []).forEach((b, index) => {
+    if (b.kind !== 'prism' || !/-holder-\d+$/.test(b.id)) return;
+    const x = b.p[0],
+      z = b.p[2],
+      y = b.ground ?? b.p[1] + 0.6;
+    const parts: number[] = [];
+    let yaw = 0;
+    decor.forEach((d, i) => {
+      if (Math.abs(d.p[0] - x) > 1.05 || Math.abs(d.p[2] - z) > 1.05) return;
+      if (d.p[1] < y - 0.05 || d.p[1] > y + 2.2) return;
+      const hit = HOLDER_PARTS.some(
+        ([shape, sx, sy, sz]) =>
+          d.shape === shape &&
+          Math.abs(d.s[0] - sx) < 1e-6 &&
+          Math.abs(d.s[1] - sy) < 1e-6 &&
+          Math.abs(d.s[2] - sz) < 1e-6,
+      );
+      if (!hit) return;
+      parts.push(i);
+      if (d.shape === 'box' && d.r) yaw = d.r[1];
+    });
+    if (parts.length >= 6) out.push({ index, x, y, z, yaw, decor: parts });
+  });
+  return out;
+}

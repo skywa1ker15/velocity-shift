@@ -74,7 +74,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyTuning> = {
   },
   hard: {
     tell: 0.8,
-    cooldown: 0.75,
+    cooldown: 0.7,
     light: 1,
     heavy: 3,
     regenDelay: 5,
