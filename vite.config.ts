@@ -32,5 +32,7 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/unit/**/*.test.ts', 'tests/sim/**/*.test.ts'],
     testTimeout: 120000,
+    // setup hooks build and compose whole courses; on a busy machine that outlasts the 10 s default
+    hookTimeout: 60000,
   },
 });
