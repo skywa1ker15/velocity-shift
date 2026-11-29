@@ -169,7 +169,9 @@ export class CombatSim implements CombatView {
           if (!this.present(sp)) continue; // ch1b: not on this difficulty
           if (!enemyKind(sp.kind)) {
             if (!this.unbuilt.includes(sp.kind)) this.unbuilt.push(sp.kind);
-          } else if (this.eliteOf(sp)) this.enemyTotal.elite++;
+          } else if (sp.tally === false)
+            continue; // bosses: an escape, not an enemy to beat
+          else if (this.eliteOf(sp)) this.enemyTotal.elite++;
           else this.enemyTotal.standard++;
         }
     // a fall out of the world costs no pip, but it is counted
@@ -627,6 +629,11 @@ export class CombatSim implements CombatView {
     for (const z of e.zones) if (z.slot >= 0) this.targets[z.slot] = null;
     const f = e.owner;
     f.alive--;
+    // bosses: one that leaves (Sable at the end of a chase) is not a defeat
+    if (e.spawn.tally === false) {
+      this.emitEnemy('death', e, { by, dir: { x: dx, y: 0, z: dz }, damage });
+      return;
+    }
     if (e.elite) {
       f.kills.elite++;
       this.defeated.elite++;

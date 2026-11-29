@@ -1,0 +1,218 @@
+/* The boss bar and name card (BossBar.tsx). Quiet: one eased change, nothing blinks. */
+.boss-bar {
+  position: absolute;
+  /* under the timer and the call-out line (Hud.tsx .callout) */
+  top: calc(2.2vh + 122px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(34em, 60vw);
+  text-align: center;
+  pointer-events: none;
+  animation: boss-in 0.45s ease-out both;
+  --boss: #ff8a3d;
+}
+.boss-bar.boss-sable {
+  --boss: #c39bff;
+}
+.boss-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.8em;
+  margin-bottom: 0.3em;
+}
+.boss-name {
+  font-family: var(--display);
+  font-size: 1.05em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
+}
+.boss-phases {
+  display: inline-flex;
+  gap: 0.3em;
+}
+.boss-phases i {
+  width: 0.62em;
+  height: 0.62em;
+  transform: rotate(45deg);
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: rgba(7, 9, 15, 0.5);
+  transition:
+    background 0.4s ease,
+    border-color 0.4s ease;
+}
+.boss-phases i.now {
+  border-color: var(--boss);
+}
+.boss-phases i.past {
+  border-color: var(--boss);
+  background: var(--boss);
+}
+.boss-meter {
+  position: relative;
+  height: 0.5em;
+  background: rgba(7, 9, 15, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  transform: skewX(-12deg);
+  overflow: hidden;
+}
+.boss-meter i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  background: var(--boss);
+  transition: transform 0.35s ease-out;
+}
+.boss-meter.chase {
+  height: 0.9em;
+}
+.boss-meter.chase i {
+  background: linear-gradient(90deg, rgba(195, 155, 255, 0.85), #ffb35c);
+}
+.boss-meter.chase.warn {
+  border-color: #ff5a3c;
+}
+.boss-meter.chase.warn i {
+  background: linear-gradient(90deg, #ffb35c, #ff5a3c);
+}
+.boss-meter span {
+  position: absolute;
+  right: 0.5em;
+  top: 50%;
+  transform: translateY(-50%) skewX(12deg);
+  font-size: 0.7em;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
+}
+.boss-next {
+  margin-top: 0.4em;
+  font-size: 0.78em;
+  letter-spacing: 0.08em;
+  opacity: 0.92;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.boss-bar.done {
+  animation: boss-out 1.6s ease-in 1.2s both;
+}
+
+/* the name card: a thin letterbox and the name low in the frame */
+.boss-card {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.boss-letter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 7vh;
+  background: #05060a;
+  animation: boss-letter 3.2s ease-in-out both;
+}
+.boss-letter.top {
+  top: 0;
+  transform-origin: top;
+}
+.boss-letter.bottom {
+  bottom: 0;
+  transform-origin: bottom;
+}
+.boss-card-text {
+  position: absolute;
+  left: 50%;
+  bottom: 16vh;
+  transform: translateX(-50%);
+  text-align: center;
+  animation: boss-card 3.2s ease-out both;
+}
+.boss-card-text small {
+  display: block;
+  font-size: 0.85em;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.boss-card-text b {
+  display: block;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-size: 3.2em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.75),
+    0 0 18px rgba(0, 0, 0, 0.5);
+}
+@keyframes boss-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -0.4em);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@keyframes boss-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes boss-letter {
+  0% {
+    transform: scaleY(0);
+  }
+  14%,
+  84% {
+    transform: scaleY(1);
+  }
+  100% {
+    transform: scaleY(0);
+  }
+}
+@keyframes boss-card {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0.6em);
+  }
+  16%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+/* Reduce Motion: nothing slides or grows; things fade in and out where they are */
+.boss-bar.calm,
+.boss-card.calm .boss-card-text,
+.boss-card.calm .boss-letter {
+  animation-name: boss-fade;
+}
+.boss-bar.calm.done {
+  animation: boss-out 1.6s linear 1.2s both;
+}
+.boss-bar.calm {
+  transform: translateX(-50%);
+}
+@keyframes boss-fade {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boss-bar,
+  .boss-card-text,
+  .boss-letter {
+    animation-name: boss-fade;
+  }
+}

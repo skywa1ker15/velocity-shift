@@ -356,6 +356,9 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
     shard?.dispose();
     shard = new ShardView(chapter);
     shard.place(x, y, z);
+    shardAt[0] = x; // bosses: where it was placed (a boss may carry it, see frameShard)
+    shardAt[1] = y; // bosses:
+    shardAt[2] = z; // bosses:
     attach();
     root.add(shard.group, shard.line);
   };
@@ -378,8 +381,15 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
     ctx.cameraFx.beat({ stop: 0.07 });
     return true;
   };
+  const shardAt = [0, 0, 0]; // bosses:
   const frameShard = (dt: number, calm: boolean) => {
     if (!shard) return;
+    // bosses: a boss may carry the zone's shard (the Gatekeeper's left shoulder seal): follow it
+    const at = !harnessShard && shard.state === 'idle' ? sim?.data?.campaign?.shard?.p : undefined; // bosses:
+    const moved = at
+      ? Math.abs(at[0] - shardAt[0]) + Math.abs(at[1] - shardAt[1]) + Math.abs(at[2] - shardAt[2])
+      : 0; // bosses:
+    if (at && moved > 0.02) shard.place((shardAt[0] = at[0]), (shardAt[1] = at[1]), (shardAt[2] = at[2])); // bosses:
     const was = shard.state;
     const r = shard.update(dt, ctx.camera, calm, shardHud.x, shardHud.y);
     if (r === 'arrived') fx.arrive(shardHud.x, shardHud.y, shard.light);

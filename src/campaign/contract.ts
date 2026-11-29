@@ -98,6 +98,10 @@ export interface ZoneCampaign {
   // ch1b: floor panels that spark on a cycle: live while the entity `entity` (a mover) stands at the
   // top of its travel. A live panel costs a runner on it a pip and stings an enemy on it.
   sparks?: SparkDef[];
+  // bosses: optional. A boss drawn standing still in this zone, with no enemy and no collision: the
+  // Gatekeeper as the statue over the crown stair, or frozen mid-fall once the Stall has taken it.
+  // `p` is where its feet stand, `yaw` its facing (0 = -Z); presentation only.
+  still?: { kind: EnemyKind; p: Vec3Tuple; yaw: number; pose: 'statue' | 'fallen'; turn?: number }[];
 }
 
 // ch1b: a defended object (1-8's junction core). Enemies whose spawn has `siege` set to its id go for
@@ -154,6 +158,9 @@ export type GoalDef = { id: string; label: string; optional?: boolean } & (
   | { kind: 'unseen'; fights: string[]; p: Vec3Tuple; s: Vec3Tuple }
   // ch1b: done once every listed story page is held (found in this zone or carried in).
   | { kind: 'pages'; ids: string[] }
+  // bosses: a level-wide rule, judged by the campaign session when the level's last zone is done
+  // (always optional): no falls in any zone, no deaths, or the level finished under `seconds`.
+  | { kind: 'level'; rule: 'no-falls' | 'no-deaths' | 'under'; seconds?: number }
 );
 
 // ----- fights and enemies ---------------------------------------------------------------------
@@ -199,6 +206,18 @@ export interface EnemySpawn {
   hardElite?: boolean;
   // ch1b: only there on this difficulty and harder (a fight that is fuller on hard).
   from?: Difficulty;
+  // bosses: optional. A scripted part for a boss or mini-boss in this fight, read by its kind
+  // ('chase': Sable runs her line ahead of the runner; 'duel': she fights). Ordinary kinds ignore it.
+  role?: string;
+  // bosses: optional. The route a scripted runner takes (Sable's chase line), absolute points with
+  // an optional move tag per point: 'j' a jump to the next point, 'w' a wall-run to it, 's' a slide,
+  // 'cp' a section start (a restart after falling behind begins at the section of the runner's
+  // checkpoint), 'wait' a short pause, 'end' where she waits for the runner. A tag 'fire:<event>'
+  // fires a level event as she passes (a bridge she cuts behind her).
+  line?: [number, number, number, string?][];
+  // bosses: optional. `false`: not counted among the zone's enemies or its defeats (Sable leaving
+  // a chase is an escape, not a kill).
+  tally?: false;
 }
 
 /** An enemy encounter, as a level author writes it. The combat simulation runs it. */
@@ -306,6 +325,41 @@ export interface EnemyState {
   // otherwise). When absent, presentation falls back to its own table per kind and attack id
   // (character/enemies/spec.ts), which is only right if the simulation uses the same numbers.
   readonly reach?: AttackReach | null;
+  // bosses: optional. What a boss or mini-boss shows (the boss bar, seal markers, its view); absent
+  // or null on ordinary enemies.
+  readonly boss?: BossState | null;
+}
+
+// bosses: a boss's published state. Written only by the combat simulation (the boss's kind).
+export interface BossState {
+  /** The name on the bar ('The Gatekeeper', 'Sable'). */
+  readonly name: string;
+  /** What it is doing, for its view and the HUD: 'intro', 'fight', 'chase', 'rest', 'stagger', 'roar', 'leaving', 'fallen'. */
+  readonly mode: string;
+  /** Seconds in this mode. */
+  readonly modeT: number;
+  /** The fight's phase (0-based) and how many it has. */
+  readonly phase: number;
+  readonly phases: number;
+  /** 0..1 through the current phase (the bar), and over the whole fight. */
+  readonly progress: number;
+  readonly total: number;
+  /** What to do next, in a few words ('Cut the ankle seals'). */
+  readonly next: string;
+  /** What can be struck now and what has been: seals, ropes, the crown (world positions). */
+  readonly targets: readonly {
+    readonly tag: string;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly open: boolean;
+    readonly done: boolean;
+  }[];
+  /** A chase: metres behind, the most allowed, and whether the meter is running out. */
+  readonly chase?: { readonly gap: number; readonly max: number; readonly warn: number } | null;
+  /** The body's pose this tick and the last (a boss whose parts are terrain: joint values, see its rig). */
+  readonly joints?: ArrayLike<number>;
+  readonly prevJoints?: ArrayLike<number>;
 }
 
 /** Simulation events the combat layer emits (merged into SimEvents). */

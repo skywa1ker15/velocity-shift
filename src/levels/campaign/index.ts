@@ -5,6 +5,8 @@
  * shown as not yet available. Metadata for all sixty levels lives in campaign/levels.ts.
  */
 import type { ZoneEntry } from '../../campaign/contract';
+// bosses: Halcyon at dusk and stalled (1-7, 1-10)
+import '../../environment/presets-bosses';
 
 export const campaignZones: Record<string, ZoneEntry[]> = {
   // 1-1 Last Delivery (traversal)
@@ -75,6 +77,18 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
       load: () => import('./c1-09/buttress'),
     },
     { id: 'c1-09-d', title: 'The Crown Stair', env: 'halcyonArchive', load: () => import('./c1-09/crown') },
+  ],
+  // bosses: 1-7 Sable (chase and duel)
+  'c1-07': [
+    { id: 'c1-07-a', title: 'Bell Roofs', env: 'halcyonDusk', load: () => import('./c1-07/roofs') },
+    { id: 'c1-07-b', title: 'The Cathedral Roof', env: 'halcyonDusk', load: () => import('./c1-07/chase') },
+    { id: 'c1-07-c', title: 'The Glasshouse', env: 'halcyonDusk', load: () => import('./c1-07/glasshouse') },
+  ],
+  // bosses: 1-10 Gatekeeper (boss)
+  'c1-10': [
+    { id: 'c1-10-a', title: 'The Crown Stair', env: 'halcyonDusk', load: () => import('./c1-10/stair') },
+    { id: 'c1-10-b', title: 'The Crown', env: 'halcyonDusk', load: () => import('./c1-10/crown') },
+    { id: 'c1-10-c', title: 'The Stall', env: 'halcyonStall', load: () => import('./c1-10/stall') },
   ],
 };
 

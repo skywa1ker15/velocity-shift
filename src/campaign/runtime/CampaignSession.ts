@@ -15,7 +15,7 @@ import type { CombatSim } from '../../combat/Combat';
 import type { EvoCarry } from '../../evolution/Evolution';
 import type { Simulation } from '../../gameplay/Simulation';
 import type { LevelData, LevelMeta } from '../../levels/types';
-import type { CampaignSimOptions, Difficulty, LevelResult, WeaponId, ZoneEntry } from '../contract';
+import type { CampaignSimOptions, Difficulty, GoalDef, LevelResult, WeaponId, ZoneEntry } from '../contract';
 import { ZoneRuntime, type Objective } from './ZoneRuntime';
 
 export interface CampaignStart {
@@ -180,6 +180,8 @@ export class CampaignSession {
   readonly comms: string[] = [];
 
   private totals = newTotals();
+  // bosses: the level-wide optional rules met in the zones played so far
+  private readonly levelRules: GoalDef[] = [];
   /** Pages each zone holds, by zone index, as the zones are built (for CompleteContext.pagesTotal). */
   private readonly zonePages = new Map<number, number>();
   private sim: Simulation | null = null;
@@ -308,6 +310,17 @@ export class CampaignSession {
       return 'next';
     }
     const t = this.totals;
+    // bosses: level-wide optional rules (no falls, no deaths, under a time), judged on the totals
+    for (const g of this.levelRules) {
+      if (g.kind !== 'level') continue;
+      const ok =
+        g.rule === 'no-falls'
+          ? t.falls === 0
+          : g.rule === 'no-deaths'
+            ? t.deaths === 0
+            : t.seconds < (g.seconds ?? Infinity);
+      if (ok) t.optional.add(g.id);
+    }
     this.result = {
       levelId: this.levelId,
       difficulty: this.difficulty,
@@ -363,6 +376,9 @@ export class CampaignSession {
     t.broken += st.cuts + st.smashes;
     t.objects += data.breakables.length;
     for (const id of rt.optionalDone) t.optional.add(id);
+    // bosses: the zone's level-wide rules are judged when the level is done
+    for (const g of data.campaign?.goals ?? [])
+      if (g.kind === 'level' && !this.levelRules.some((o) => o.id === g.id)) this.levelRules.push(g);
     this.shard = this.shard || rt.shard;
     for (const id of rt.secrets) if (!this.secrets.includes(id)) this.secrets.push(id);
     for (const id of rt.pages) if (!this.pages.includes(id)) this.pages.push(id);

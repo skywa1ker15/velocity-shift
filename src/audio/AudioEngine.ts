@@ -12,6 +12,25 @@ type Bus = 'sfx' | 'ambience' | 'music' | 'ui';
 // enemy-view: where a presentation layer that Game.ts does not hand the engine to finds it.
 // The engine registers itself when built (every method is a no-op until `init()` has run).
 export const audioHub: { engine: AudioEngine | null } = { engine: null };
+// bosses: the bosses' sound ids (AudioEngine.bossSound)
+export type BossSound =
+  | 'gkWake'
+  | 'gkTellStomp'
+  | 'gkTellSweep'
+  | 'gkTellSlam'
+  | 'gkSweep'
+  | 'gkQuake'
+  | 'gkSeal'
+  | 'gkRoar'
+  | 'gkBell'
+  | 'gkFall'
+  | 'gkStall'
+  | 'sableTell'
+  | 'sableCut'
+  | 'sableParry'
+  | 'sableShift'
+  | 'sableDrop'
+  | 'bridgeCut';
 
 export class AudioEngine {
   constructor() {
@@ -749,6 +768,91 @@ export class AudioEngine {
    * A Keystone shard taken: the fold (air drawn in), then a glassy figure that climbs as the line
    * of light flies to the counter. Each chapter's shard has its own root note.
    */
+  // bosses: the Gatekeeper's and Sable's sounds (synthesised like everything here; no files).
+  /** One of the bosses' sounds, `near` 0..1 by distance, `pan` -1..1. */
+  bossSound(id: BossSound, near = 1, pan = 0) {
+    const v = Math.max(0.25, near);
+    const d = this.placed(pan);
+    switch (id) {
+      case 'gkWake': // stone grinding awake under a long, low horn of a note
+        this.burst('sfx', 'lowpass', 220, 700, 2.6, 0.32 * v, 0.9, 0, d);
+        this.tone('sfx', 'sawtooth', 41, 55, 2.8, 0.16 * v, 0.2, d);
+        this.tone('sfx', 'sine', 55, 62, 3.0, 0.3 * v, 0.3, d);
+        this.tone('sfx', 'triangle', 110, 123, 2.2, 0.06 * v, 1.0, d);
+        break;
+      case 'gkTellStomp': // a leg hauled up: a rising groan
+        this.tone('sfx', 'sawtooth', 38, 70, 1.2, 0.18 * v, 0, d);
+        this.burst('sfx', 'lowpass', 260, 900, 1.1, 0.22 * v, 1, 0, d);
+        break;
+      case 'gkTellSweep': // the arm drawn back across: a long scrape
+        this.burst('sfx', 'bandpass', 380, 1600, 1.3, 0.24 * v, 1.6, 0, d);
+        this.tone('sfx', 'triangle', 92, 140, 1.3, 0.08 * v, 0, d);
+        break;
+      case 'gkTellSlam': // raised high: two deep swells
+        this.tone('sfx', 'sine', 46, 60, 0.7, 0.3 * v, 0, d);
+        this.tone('sfx', 'sine', 52, 74, 0.8, 0.3 * v, 0.7, d);
+        this.burst('sfx', 'lowpass', 300, 800, 1.4, 0.16 * v, 1, 0, d);
+        break;
+      case 'gkSweep': // the arm going through the air
+        this.burst('sfx', 'bandpass', 600, 260, 0.9, 0.34 * v, 1.2, 0, d);
+        break;
+      case 'gkQuake': // a foot or a hand comes down: the terrace jumps
+        this.tone('sfx', 'sine', 70, 28, 0.9, 0.62 * v, 0, d);
+        this.burst('sfx', 'lowpass', 1400, 90, 0.8, 0.5 * v, 0.7, 0, d);
+        this.burst('sfx', 'highpass', 2600, 1200, 0.25, 0.16 * v, 1, 0.03, d);
+        break;
+      case 'gkSeal': // a seal cut through: a cracked bell of a note and its light going out
+        this.tone('sfx', 'triangle', 392, 196, 0.9, 0.16 * v, 0, d);
+        this.tone('sfx', 'sine', 784, 392, 0.7, 0.08 * v, 0.02, d);
+        this.burst('sfx', 'bandpass', 2400, 600, 0.4, 0.26 * v, 1.4, 0, d);
+        break;
+      case 'gkRoar': // a phase ends: it straightens and bellows
+        this.tone('sfx', 'sawtooth', 50, 36, 2.4, 0.22 * v, 0, d);
+        this.tone('sfx', 'square', 75, 52, 2.0, 0.06 * v, 0.1, d);
+        this.burst('sfx', 'lowpass', 500, 160, 2.4, 0.3 * v, 0.8, 0, d);
+        break;
+      case 'gkBell': // a great bell hits the stone: the clang that staggers it
+        [220, 277, 330, 440, 523].forEach((f, i) =>
+          this.tone('sfx', 'triangle', f, f * 0.995, 3.2 - i * 0.4, (0.16 - i * 0.02) * v, 0, d),
+        );
+        this.tone('sfx', 'sine', 110, 108, 3.4, 0.24 * v, 0, d);
+        this.burst('sfx', 'lowpass', 1800, 200, 0.5, 0.3 * v, 0.8, 0, d);
+        break;
+      case 'gkFall': // the crown cut: it rears back, stone giving way
+        this.burst('sfx', 'lowpass', 900, 70, 2.6, 0.5 * v, 0.7, 0, d);
+        this.tone('sfx', 'sine', 62, 30, 2.6, 0.5 * v, 0, d);
+        break;
+      case 'gkStall': // the Stall takes it: everything hangs on one chord, then nothing
+        [196, 247, 294, 392].forEach((f) => this.tone('ui', 'sine', f, f, 2.4, 0.07, 0));
+        this.tone('ui', 'triangle', 784, 770, 2.0, 0.025, 0.1);
+        break;
+      case 'sableTell': // her stance shifts: a blade drawn a hand's width, a thin bright note
+        this.burst('sfx', 'highpass', 6200, 3200, 0.16, 0.18 * v, 1, 0, d);
+        this.tone('sfx', 'sine', 1318, 1760, 0.3, 0.06 * v, 0, d);
+        break;
+      case 'sableCut': // the sabre goes through: a clean swish
+        this.burst('sfx', 'bandpass', 3800 * this.vary(0.08), 1400, 0.16, 0.3 * v, 2.2, 0, d);
+        break;
+      case 'sableParry': // steel on steel, ringing
+        this.tone('sfx', 'square', 1046 * this.vary(0.03), 1020, 0.16, 0.08 * v, 0, d);
+        this.tone('sfx', 'triangle', 1568, 1540, 0.5, 0.08 * v, 0, d);
+        this.burst('sfx', 'highpass', 6000, 3000, 0.08, 0.2 * v, 1, 0, d);
+        break;
+      case 'sableShift': // she shifts away: air drawn in, a violet chord
+        this.burst('sfx', 'bandpass', 900, 7000, 0.4, 0.18 * v, 2, 0, d);
+        [466, 587, 698].forEach((f, i) => this.tone('sfx', 'sine', f, f * 1.5, 0.5, 0.06 * v, i * 0.04, d));
+        break;
+      case 'sableDrop': // crates knocked down behind her
+        this.burst('sfx', 'lowpass', 1200, 180, 0.5, 0.36 * v, 0.8, 0.35, d);
+        this.tone('sfx', 'sine', 120, 50, 0.3, 0.3 * v, 0.4, d);
+        break;
+      case 'bridgeCut': // a plank's lashings cut
+        this.burst('sfx', 'highpass', 4200, 1800, 0.12, 0.22 * v, 1, 0, d);
+        this.burst('sfx', 'lowpass', 700, 160, 0.6, 0.3 * v, 0.8, 0.5, d);
+        break;
+    }
+  }
+
   shardCollect(chapter = 1) {
     const root = [587, 587, 523, 494, 659, 784, 440][chapter] ?? 587;
     this.burst('ui', 'bandpass', 2400, 9000, 0.26, 0.1, 2.2);

@@ -38,6 +38,9 @@ const DESIGN_MINUTES: Record<string, [number, number]> = {
   // ch1b:
   'c1-08': [7, 9],
   'c1-09': [10, 12],
+  // bosses:
+  'c1-07': [6, 8],
+  'c1-10': [8, 10],
 };
 
 const LEVELS = Object.keys(campaignZones);
@@ -273,8 +276,14 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       for (const e of d.entities)
         if (e.on && /^(goal:|goals-done|fight:|shard)/.test(e.on))
           expect(moments.has(e.on), `${zid} ${e.on}`).toBe(true);
+      // bosses: entities waiting on a boss's moment wait on a fight of this zone
+      for (const e of d.entities)
+        if (e.on && /^boss:/.test(e.on)) expect(fights.has(e.on.split(':')[1]), `${zid} ${e.on}`).toBe(true);
+      // bosses: a boss's own moments ('boss:<fight>:<what>', fired by its kind) count for its fights
+      const bossMoment = (on: string) => /^boss:/.test(on) && fights.has(on.split(':')[1]);
       for (const cue of c.comms ?? [])
-        if (cue.on && cue.on !== 'zone:start') expect(moments.has(cue.on), cue.id).toBe(true);
+        if (cue.on && cue.on !== 'zone:start')
+          expect(moments.has(cue.on) || bossMoment(cue.on), cue.id).toBe(true);
     });
     expect(shards, 'one Keystone shard per level').toBe(1);
   });
@@ -289,7 +298,12 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       // real fights: every one was fought out (not skipped), cleared, every enemy beaten
       for (const f of z.fights) expect(f.state, `${z.id} ${f.id}`).toBe('clear');
       expect(z.defeated, z.id).toBe(z.enemies);
-      if (z.fights.length) expect(z.fightSeconds, z.id).toBeGreaterThan(1);
+      // (bosses: a chase is run, not fought: a zone whose only fights are chases has no fighting)
+      const zd = built.get(id)![r.zones.indexOf(z)];
+      const chase = zd?.campaign?.fights?.every((f) =>
+        f.waves.every((w) => w.spawns.every((s) => s.role === 'chase')),
+      );
+      if (z.fights.length && !chase) expect(z.fightSeconds, z.id).toBeGreaterThan(1);
     }
     expect(r.zones).toHaveLength(entries.length);
     const res = r.result!;

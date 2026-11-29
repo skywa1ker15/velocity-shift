@@ -6,7 +6,14 @@
  * Ground enemies walk their fight's floors; flyers steer inside its air box. Everything here is
  * allocation-free per tick.
  */
-import type { AttackReach, EnemyKind, EnemyPhase, EnemySpawn, EnemyState } from '../campaign/contract';
+import type {
+  AttackReach,
+  BossState,
+  EnemyKind,
+  EnemyPhase,
+  EnemySpawn,
+  EnemyState,
+} from '../campaign/contract';
 import { angleDelta } from '../core/math';
 import type { Arena } from './Arena';
 import type { TokenKind } from './config';
@@ -39,6 +46,8 @@ export class Enemy implements EnemyState {
   hop = 0;
   age = 0;
   stage = 0;
+  // bosses: a boss's published state (null on ordinary enemies).
+  boss: BossState | null = null;
   /** The ground the attack being wound up or delivered covers (null otherwise): the real numbers. */
   get reach(): AttackReach | null {
     if (!this.attack) return null;

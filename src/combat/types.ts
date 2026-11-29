@@ -170,6 +170,9 @@ export interface EnemyKindDef {
   onSpawn?(e: Enemy, w: CombatSim): void;
   /** Every tick while alive, after the framework's own update (boss scripts, stage changes). */
   onTick?(e: Enemy, w: CombatSim, dt: number): void;
+  // bosses: optional. True while this enemy is not something to fight (Sable running her chase
+  // line, a boss in a scripted moment): an autopilot follows its route instead of engaging.
+  passive?(e: Enemy, w: CombatSim): boolean;
 }
 
 const REACH = new WeakMap<AttackDef, AttackReach>();

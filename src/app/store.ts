@@ -197,6 +197,25 @@ export interface CampaignUi extends CampaignSnapshot {
   outcome: LevelOutcome | null;
 }
 
+// bosses: what the boss bar (src/ui/campaign/BossBar.tsx) shows; written by the boss presentation
+// layer (character/bosses/BossPresentation) from the boss's published state, null with no boss up
+export interface BossUi {
+  kind: string;
+  name: string;
+  title: string;
+  mode: string;
+  phase: number;
+  phases: number;
+  progress: number;
+  total: number;
+  next: string;
+  chase: { gap: number; max: number; warn: number } | null;
+  /** Changes each time the name card should show. */
+  intro: number;
+  /** Beaten, or leaving: the bar shows that and goes. */
+  done: boolean;
+}
+
 export interface UiState {
   screen: Screen;
   overlay: Overlay;
@@ -224,6 +243,8 @@ export interface UiState {
   // wiring: what leaving a campaign level unfinished kept (a shard or pages banked), set when the
   // runner leaves through the menu or restarts; null otherwise. For a toast or the level select.
   campaignLeft: LeaveOutcome | null;
+  /** bosses: the boss bar's slice (null with no boss up). */
+  boss: BossUi | null;
   set(p: Partial<UiState>): void;
   toast(kind: Toast['kind'], title: string, text: string): void;
   dismissToast(id: number): void;
@@ -275,6 +296,7 @@ export const useUi = create<UiState>((set) => ({
   campaignHud: null,
   campaign: null,
   campaignLeft: null,
+  boss: null, // bosses:
   set: (p) => set(p),
   toast: (kind, title, text) =>
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id: nextId++, kind, title, text }] })),

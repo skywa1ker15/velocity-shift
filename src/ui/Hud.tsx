@@ -14,6 +14,8 @@ import { levelById } from '../levels/registry';
 import { useGame } from './App';
 // ui: the campaign's HUD additions (src/ui/campaign); they draw nothing on a course
 import { CampaignCaption, CampaignVitals, CampaignWhere } from './campaign/CampaignHud';
+// bosses: the boss bar and name card (src/ui/campaign/BossBar.tsx); nothing is drawn without a boss up
+import { BossBar } from './campaign/BossBar';
 
 // --- icons (inline, currentColor) -------------------------------------------------------
 const IconJump = () => (
@@ -542,6 +544,8 @@ export function Hud({ frozen }: { frozen?: boolean }) {
       {!frozen && <HitMarker />}
       {!frozen && <CalloutLine />}
       {!frozen && <RestartRing />}
+      {/* bosses: */}
+      {!frozen && <BossBar />}
 
       {s.showFps && <div className="fps mono-num">{hud.fps} FPS</div>}
       {!frozen && <Prompt />}
