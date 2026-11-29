@@ -184,7 +184,9 @@ let nextSerial = 1;
 
 export function CampaignResults() {
   const o = useUi((s) => s.campaignUi.outcome);
-  if (!o) return null;
+  const finished = useUi((s) => s.campaign?.result?.levelId ?? null);
+  // never an earlier level's outcome over the level that has just finished
+  if (!o || (finished !== null && finished !== o.level.id)) return null;
   if (!serials.has(o)) serials.set(o, nextSerial++);
   return <ResultsCard key={serials.get(o)} o={o} />;
 }

@@ -22,7 +22,9 @@ beforeAll(async () => {
     const data = await loadCourse(l);
     loaded.push({ meta: l.meta, data, world: worldOf(data)! });
   }
-});
+  // building and composing all nine courses is setup, not the thing under test: on a loaded
+  // machine it can take longer than vitest's 10 s default for hooks
+}, 60_000);
 
 describe('new destructibles on the courses', () => {
   it('every new kind stands somewhere, in prop groups beside the line', () => {

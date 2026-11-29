@@ -4,8 +4,9 @@
  */
 import { create } from 'zustand';
 // ui: types for the campaign interface's own state (see the `// ui:` blocks below)
-import type { ChapterId, CommsCue, WeaponId } from '../campaign/contract';
+import type { ChapterId, CommsCue, LevelResult, WeaponId } from '../campaign/contract';
 import type { LevelOutcome } from '../campaign/rewards';
+import type { CampaignSnapshot } from '../campaign/runtime/CampaignSession';
 import type { ResultsData } from '../progression/Progression';
 
 export type Screen =
@@ -20,12 +21,13 @@ export type Screen =
   | 'playing'
   | 'paused'
   | 'results'
+  // campaign: a campaign level is finished (`campaign.result` is set); the campaign UI draws it
+  | 'campaignResults'
   | 'unsupported'
   | 'touch'
   // ui: the campaign interface's screens (src/ui/campaign)
   | 'chapters' // chapter select
-  | 'chapter' // level select inside one chapter
-  | 'outcome'; // results of a campaign level
+  | 'chapter'; // level select inside one chapter (results: the runtime's 'campaignResults' above)
 
 export type Overlay = null | 'settings' | 'controls';
 
@@ -155,7 +157,7 @@ export interface CampaignHudState {
   integrityFx: { serial: number; kind: 'damage' | 'heal' | 'down'; from: number } | null;
   /** The objective line: the zone's current goal, with progress when it counts something. */
   objective: { id: string; label: string; done: number; of: number; unit: 'count' | 'seconds' } | null;
-  /** Every required goal of the zone is done: the way out is open. */
+  /** The zone had required goals and every one is done: the way out is open. */
   exitOpen: boolean;
   /** The level's Keystone shard: not found, found on this run, or held from an earlier one. */
   shard: 'none' | 'found' | 'held';
@@ -177,6 +179,20 @@ export interface CampaignUiState {
   outcome: LevelOutcome | null;
 }
 // ui: ----- end ---------------------------------------------------------------------------------
+
+/**
+ * campaign: what the campaign HUD and screens read while a campaign level is up (null on the
+ * courses and in the menus). Written by the game at HUD rate from the campaign session; additive,
+ * nothing here is read by the existing HUD.
+ */
+export interface CampaignUi extends CampaignSnapshot {
+  /** A zone shift is under way (the veil is up, input is held). */
+  shifting: boolean;
+  /** The latest story cue, with a serial that changes each time one fires (show it once). */
+  comms: { serial: number; cue: CommsCue } | null;
+  /** Set when the level's last zone is finished. */
+  result: LevelResult | null;
+}
 
 export interface UiState {
   screen: Screen;
@@ -200,6 +216,8 @@ export interface UiState {
   // ui: the campaign interface's two fields (types above)
   campaignUi: CampaignUiState;
   campaignHud: CampaignHudState | null;
+  /** campaign: the running campaign level (null otherwise). */
+  campaign: CampaignUi | null;
   set(p: Partial<UiState>): void;
   toast(kind: Toast['kind'], title: string, text: string): void;
   dismissToast(id: number): void;
@@ -249,6 +267,7 @@ export const useUi = create<UiState>((set) => ({
   // ui: the campaign interface's two fields
   campaignUi: { chapter: 1, level: null, outcome: null },
   campaignHud: null,
+  campaign: null,
   set: (p) => set(p),
   toast: (kind, title, text) =>
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id: nextId++, kind, title, text }] })),

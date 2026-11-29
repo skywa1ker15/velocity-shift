@@ -889,3 +889,52 @@ test('the campaign level cards: loading names the chapter and level; the intro c
   await expect(page.locator('.c-ready')).toHaveCount(0);
   await expect(page.locator('.ready-card .targets')).toBeVisible();
 });
+
+test('the real level: Start in level select runs 1-1, the HUD follows the runtime, and finishing it scores the save and shows its results', async ({
+  page,
+}) => {
+  test.setTimeout(600_000);
+  await boot(page);
+  await page.evaluate(() => (window as any).__vsUi.chapter(1, 'c1-01'));
+  await expect(page.locator('.lvd')).toHaveAttribute('data-level', 'c1-01');
+  await page.click('.lvd-start');
+  await page.waitForSelector('.c-ready .ready-card', { timeout: 90_000 });
+  await expect(page.locator('.c-ready .ready-card')).toContainText('Last Delivery');
+  await page.click('.c-ready .ready-card .primary');
+  await page.waitForSelector('.hud');
+
+  // the HUD additions read what the runtime writes to ui.campaign
+  const where = page.locator('.c-where');
+  await expect(where).toContainText('Last Delivery');
+  const zones: number = await page.evaluate(() => (window as any).__vs.debugCampaign().zones);
+  await expect(page.locator('.c-zone')).toContainText(`ZONE 1/${zones}`);
+  await expect(page.locator('[data-vs-shard-counter]')).toHaveCount(1);
+  await expect(page.locator('.c-weapon')).toContainText('Shift Edge');
+  await expect(page.locator('.c-pips i')).toHaveCount(5);
+  await expect(page.locator('.c-obj')).toBeVisible();
+
+  // the end of the level, as Game does it after the last zone: the results screen, then
+  // `onCampaignResult` (which connectCampaign installed). The zone autopilot cannot finish 1-1 on
+  // this build (campaign-levels.spec.ts's own finishing test fails the same way), so the result
+  // is a sample run of 1-1 handed over exactly as Game hands over a real one.
+  await page.evaluate(() => (window as any).__vsUi.endLevel('c1-01', 'good'));
+
+  // Game shows 'campaignResults'; connectCampaign scored the run into the save and fills it
+  const card = page.locator('.cr-card');
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(card).toHaveAttribute('data-level', 'c1-01');
+  const saved = await page.evaluate(() => {
+    const d = (window as any).__vs.save.data;
+    return { done: d.campaign.levels['c1-01']?.done, credits: d.wallet.credits };
+  });
+  expect(saved.done).toBe(true);
+  expect(saved.credits).toBeGreaterThan(0);
+  await page.keyboard.press('Shift'); // finish the reveal
+  await expect(card).toHaveClass(/is-done/);
+  await expect(card.locator('.cr-sum .balance')).toContainText(saved.credits.toLocaleString('en-US'));
+  // and back to the chapter, where 1-1 is done
+  await card.locator('.cr-chapter').dispatchEvent('click'); // the level still renders behind: no waiting for a still frame
+  await expect(page.locator('.cs-levels')).toBeVisible();
+  await expect(page.locator('.lvr[data-level="c1-01"]')).toHaveAttribute('data-state', 'done');
+  expect(await page.evaluate(() => (window as any).__vs.debugCampaign())).toBeNull();
+});

@@ -59,6 +59,8 @@ export interface ZoneEntry {
   /** Environment preset and music for this zone (default: the chapter's). */
   env?: string;
   music?: string;
+  // levels: the zone's name for the HUD and the loading line ("Laundry Terraces").
+  title?: string;
 }
 
 /** The campaign block of a zone's LevelData. Everything is optional: a zone can be a plain run. */
@@ -71,7 +73,13 @@ export interface ZoneCampaign {
    */
   goals?: GoalDef[];
   /** The level's Keystone shard, if it is in this zone. */
-  shard?: { p: Vec3Tuple };
+  shard?: {
+    p: Vec3Tuple;
+    // enemy-view: optional. True when this shard is already owned (found on an earlier run, or
+    // earlier in this run before the zone was rebuilt): the view then draws nothing. Set by
+    // whoever builds the zone's LevelData for play; absent means "still there".
+    taken?: boolean;
+  };
   /** Secret areas (entering the box finds it) and collectible story pages. */
   secrets?: { id: string; p: Vec3Tuple; s: Vec3Tuple }[];
   pages?: { id: string; p: Vec3Tuple }[];
@@ -79,6 +87,11 @@ export interface ZoneCampaign {
   comms?: CommsCue[];
   /** A second bot route that collects the shard and rejoins the main line (for the completion tests). */
   shardRoute?: LevelData['bot'];
+  // levels: the height of the zone's ground (streets, water, the pit floor). Everything that
+  // stands must reach it, directly or through what it stands on (the completion tests check).
+  ground?: number;
+  // levels: falling below this height is a fall (default: `ground` + 1.5, else the lowest solid - 25).
+  killY?: number;
 }
 
 export interface CommsCue {
@@ -93,8 +106,10 @@ export interface CommsCue {
 
 // ----- goals ----------------------------------------------------------------------------------
 /** A step the zone asks for. `label` is the HUD objective line. The zone runtime owns these. */
+// levels: `untouched` on a `clear` goal — it only counts if no Integrity was lost between the fight's
+// start and its clear.
 export type GoalDef = { id: string; label: string; optional?: boolean } & (
-  | { kind: 'clear'; fight: string }
+  | { kind: 'clear'; fight: string; untouched?: boolean }
   | { kind: 'destroy'; tag: string; count: number }
   | { kind: 'reach'; p: Vec3Tuple; s: Vec3Tuple }
   | { kind: 'survive'; seconds: number; fight?: string }
@@ -160,10 +175,40 @@ export interface FightDef {
   }[];
   /** Barriers that close while the fight runs and open when it is cleared (boxes: centre, size). */
   barriers?: { p: Vec3Tuple; s: Vec3Tuple }[];
+  // levels: the scenery as a weapon (docs/campaign/03): things in this fight's space that can be
+  // dropped or toppled on enemies.
+  traps?: TrapDef[];
+  // levels: solid things standing on this fight's floors (cover, plinths, a fountain), as boxes
+  // (centre, size). A hint: enemies should steer round them (floors are convex and have no holes).
+  obstacles?: { p: Vec3Tuple; s: Vec3Tuple }[];
+}
+
+// levels: an environment trap. The level builds the moving parts as ordinary entities that start
+// on the level event `event` (cutting a chain or a brace fires it; see BreakableDef.fires). The
+// combat simulation should hurt every enemy inside `area` `delay` seconds after `event` fires
+// (`by: 'env'`), once per attempt. `damage` defaults to a defeat for standard enemies.
+export interface TrapDef {
+  id: string;
+  kind: 'drop' | 'topple';
+  event: string;
+  delay: number;
+  area: { p: Vec3Tuple; s: Vec3Tuple };
+  damage?: number;
 }
 
 export type EnemyPhase =
   'asleep' | 'idle' | 'alert' | 'pursue' | 'circle' | 'windup' | 'attack' | 'recover' | 'stagger' | 'dead';
+
+// enemy-view: the area an attack covers on the ground, measured from the enemy's position along
+// its facing. Presentation draws the wind-up's ground marker from it.
+//  - 'lane': a straight strip `range` metres long and `width` metres wide (a lunge, a charge)
+//  - 'arc':  a sector of radius `range`, `width` radians wide in total, centred on the facing
+//  - 'ring': a circle of radius `range` round the enemy; `width` is the band's thickness in metres
+export interface AttackReach {
+  shape: 'lane' | 'arc' | 'ring';
+  range: number;
+  width: number;
+}
 
 /** What presentation may read about an enemy. Written only by the combat simulation. */
 export interface EnemyState {
@@ -180,12 +225,31 @@ export interface EnemyState {
   readonly phaseT: number;
   readonly phaseDur: number;
   /** The attack being wound up or delivered ('lunge', 'bash', …); '' otherwise. */
+  // combat: it stays set through the recovery that follows the attack (phase 'recover').
   readonly attack: string;
   readonly health: number;
   readonly maxHealth: number;
   /** 0..1 shield or armour remaining (1 when the kind has none). */
   readonly guard: number;
   readonly alive: boolean;
+  // combat: what a view also needs to animate. The combat simulation always sets these; they are
+  // optional only so that hand-written states (tests, previews) written before them still compile.
+  /** Velocity in m/s (gait, lean). */
+  readonly vel?: { x: number; y: number; z: number };
+  /** A shield or parry guard is raised right now: light blows from the front are stopped. */
+  readonly guardUp?: boolean;
+  /** 0 on the ground; 0..1 through a jump across a link or a drop-in. */
+  readonly hop?: number;
+  /** Seconds since it spawned (arrival animation). */
+  readonly age?: number;
+  /** Where the attack being wound up or delivered is aimed (valid while `attack` is set). */
+  readonly aim?: { x: number; y: number; z: number };
+  /** Boss stage, counted from 0 (always 0 for ordinary enemies). */
+  readonly stage?: number;
+  // enemy-view: optional. The reach of the attack being wound up or delivered (null / absent
+  // otherwise). When absent, presentation falls back to its own table per kind and attack id
+  // (character/enemies/spec.ts), which is only right if the simulation uses the same numbers.
+  readonly reach?: AttackReach | null;
 }
 
 /** Simulation events the combat layer emits (merged into SimEvents). */
@@ -199,8 +263,16 @@ export interface CombatSimEvents {
     by?: WeaponId | 'env' | 'body';
     dir?: { x: number; y: number; z: number };
     damage?: number;
+    // enemy-view: optional, for 'hit': true when the shield or armour took the blow (guard was
+    // spent, not health). Presentation shows a blocked hit differently from a landed one. When
+    // absent, a hit with `damage` of 0 is read as blocked.
+    blocked?: boolean;
     /** For 'tell' and 'attack': the attack id. */
     attack?: string;
+    // combat: for 'hit': the blow was heavy.
+    heavy?: boolean;
+    // combat: for 'tell': how long the wind-up lasts, in seconds (always at least 0.4).
+    seconds?: number;
   };
   integrity: {
     type: 'damage' | 'heal' | 'down';
@@ -208,9 +280,26 @@ export interface CombatSimEvents {
     max: number;
     /** Where the blow came from (for the direction marker). */
     from?: { x: number; y: number; z: number };
+    // combat: pips lost or returned by this event, and whether the hit was a heavy one.
+    amount?: number;
+    heavy?: boolean;
   };
   fight: { type: 'start' | 'wave' | 'clear' | 'reset'; id: string; wave?: number };
   weapon: { type: 'switch'; from: WeaponId; to: WeaponId };
+  // fangs: a weapon other than the sword began an attack, and which move it was ('cut', 'flurry',
+  // 'crossfall', …). For statistics: `weaponsUsed` and move variety (LevelResult.moveKinds).
+  weaponUse: { weapon: WeaponId; move: string; air: boolean };
+  // fangs: a weapon's blow glanced off what it cannot cut: a raised shield, armour, or a stone or
+  // metal object. `enemy` is the enemy's id (0 for an object), `index` the breakable's (-1 for an
+  // enemy). Presentation shows a glance (spark, ring) instead of a hit.
+  glance: {
+    weapon: WeaponId;
+    on: 'shield' | 'armour' | 'stone' | 'metal';
+    at: { x: number; y: number; z: number };
+    dir: { x: number; y: number; z: number };
+    enemy: number;
+    index: number;
+  };
 }
 
 /** Simulation events the zone runtime emits (merged into SimEvents). */
@@ -220,7 +309,9 @@ export interface CampaignSimEvents {
     | { type: 'secret' | 'page'; id: string }
     | { type: 'goal'; id: string; done: number; of: number }
     | { type: 'goals-done' }
-    | { type: 'comms'; cue: CommsCue };
+    | { type: 'comms'; cue: CommsCue }
+    // levels: a `defend` goal was lost (the zone restarts from its first checkpoint).
+    | { type: 'goal-failed'; id: string };
 }
 
 /** Passed to the Simulation for a campaign zone (SimOptions.campaign). Absent for courses. */
@@ -245,6 +336,16 @@ export interface CombatView {
   readonly defeated: { standard: number; elite: number };
   /** Pips lost in this zone. */
   readonly damageTaken: number;
+  // combat: the rest of what a level result needs. The combat simulation always sets these; they
+  // are optional only so that stand-in views written before them still compile.
+  /** Falls out of the world in this zone (they cost no pip but count against the rank). */
+  readonly falls?: number;
+  /** Enemies defeated by the environment (dropped or exploding objects, traps). */
+  readonly envKills?: number;
+  /** Weapons that have struck an enemy in this zone. */
+  readonly weaponsUsed?: readonly WeaponId[];
+  /** Enemies this zone holds in all its fights and waves (standard, elite). */
+  readonly enemyTotal?: { standard: number; elite: number };
 }
 
 // ----- a run through a level ------------------------------------------------------------------

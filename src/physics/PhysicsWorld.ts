@@ -124,6 +124,14 @@ export class PhysicsWorld implements CollisionWorld {
     return c.handle;
   }
 
+  // combat: a fight's barriers are real colliders that come and go with the fight.
+  /** Remove a box added with addBox. Queries see the change after the next step(). */
+  removeBox(handle: number) {
+    const c = this.world.getCollider(handle);
+    if (c) this.world.removeCollider(c, false);
+    this.meta.delete(handle);
+  }
+
   /** Creates a kinematic body; attach boxes to it with addBoxToBody. */
   addKinematicBody(p: V3, q: Quat = IDENTITY): RAPIER.RigidBody {
     const desc = RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y, p.z).setRotation(q);

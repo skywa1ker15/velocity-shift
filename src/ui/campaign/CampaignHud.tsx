@@ -1,6 +1,6 @@
 /**
  * The campaign's additions to the in-level HUD. Everything here reads one store slice,
- * `campaignHud`, which hudBridge.bridgeCampaignHud fills from the simulation; nothing here touches
+ * `campaignHud`, which hudBridge.connectCampaignHud keeps in step with the runtime; nothing here touches
  * the simulation. On a course the slice is null and none of this is drawn.
  *
  * Where things sit (the bottom-centre belongs to the first-person hands, as in Hud.tsx):

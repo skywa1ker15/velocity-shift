@@ -2,21 +2,22 @@
  * Every point where the campaign interface touches the game. One small file, so wiring the
  * campaign into the game means reading this and nothing else in src/ui/campaign.
  *
- * WHAT THE INTEGRATOR CONNECTS
+ * HOW IT IS CONNECTED
  *   1. The flag.    CAMPAIGN_RELEASED (below) is the one switch that shows the campaign to players.
  *                   It is false. `?campaign=1` and tests turn it on; `?campaign=0` forces it off.
- *   2. Starting.    The menus and the results screen call `game.startCampaignLevel(id)` through
- *                   `startCampaignLevel(game, id)`. Until Game has that method, the call shows a
- *                   note and does nothing.
- *   3. The HUD.     Call `bridgeCampaignHud(sim, info)` (hudBridge.ts, re-exported here) each time
- *                   a zone's Simulation is created, call the `dispose()` it returns when that zone
- *                   is torn down, and call `clearCampaignHud()` when the level is left.
- *   4. Results.     When a level ends, call `showCampaignResults(outcome)` with what
- *                   `completeLevel(save, levelId, result, ctx)` returned (campaign/rewards.ts).
- *                   `reportLevelResult(game, result, ctx)` does both steps and writes the save.
+ *   2. Wiring.      App calls `connectCampaign(game)` once. It keeps the HUD slice in step with the
+ *                   runtime's `ui.campaign` (hudBridge.ts), and sets `game.onCampaignResult` so a
+ *                   finished level is scored into the save (campaign/rewards `completeLevel`) and
+ *                   shown on the results screen. Nothing else needs calling.
+ *   3. Starting.    Level select, the results screen and the chapter's Continue call
+ *                   `game.startCampaignLevel(id, start)`, with `start` read from the save
+ *                   (campaign/progress `campaignSimOptions`: difficulty, weapons, weapon in hand).
  *
- * GAME FUNCTIONS CALLED FROM THE CAMPAIGN INTERFACE (all of them are in this file)
- *   game.startCampaignLevel(id)         startCampaignLevel()
+ * GAME FUNCTIONS AND STATE USED BY THE CAMPAIGN INTERFACE (all of them are in this file)
+ *   game.startCampaignLevel(id, start)  startCampaignLevel()
+ *   game.onCampaignResult = …           connectCampaign()   (Game sets screen 'campaignResults' first)
+ *   ui.campaign (read)                  connectCampaign() → hudBridge.connectCampaignHud
+ *   game.sim.events 'fight' (read)      hudBridge: a fight's first seconds hold story captions back
  *   game.begin()                        beginCampaignLevel(): the intro card's Start, as on a course
  *   game.quitToMenu()                   leaveToChapter(), leaveToChapters()
  *   game.save.data                      campaignData()
@@ -34,13 +35,13 @@ import type { Game } from '../../app/Game';
 import { ui } from '../../app/store';
 import type { ChapterId, Difficulty, LevelResult } from '../../campaign/contract';
 import { campaignLevel } from '../../campaign/levels';
-import { setDifficulty, type Built } from '../../campaign/progress';
+import { campaignSimOptions, setDifficulty, type Built } from '../../campaign/progress';
 import { completeLevel, type CompleteContext, type LevelOutcome } from '../../campaign/rewards';
 import type { CampaignBlocks } from '../../campaign/saveBlocks';
 import { isBuilt } from '../../levels/campaign';
 import type { ResetScope } from '../../save/SaveSystem';
 
-export { bridgeCampaignHud, clearCampaignHud } from './hudBridge';
+import { connectCampaignHud } from './hudBridge';
 
 // ----- 1. the flag ------------------------------------------------------------------------------
 /** The one switch: is the campaign shown to players. Off until Chapter 1 is ready to be played. */
@@ -108,21 +109,38 @@ export function selectLevel(level: string | null) {
   if (s.campaignUi.level !== level) s.set({ campaignUi: { ...s.campaignUi, level } });
 }
 
-// ----- 2. starting a level -----------------------------------------------------------------------
-/** What the level runtime adds to Game. */
-interface CampaignGame {
-  startCampaignLevel(id: string): unknown;
+// ----- 2. wiring --------------------------------------------------------------------------------
+/**
+ * Connect the campaign interface to the game: the HUD follows `ui.campaign`, and a finished level
+ * is scored into the save and shown. Called once by App; returns the disconnect.
+ */
+export function connectCampaign(game: Game): () => void {
+  const offHud = connectCampaignHud(game);
+  const before = game.onCampaignResult;
+  const onResult = (r: LevelResult) => {
+    before?.(r);
+    reportLevelResult(game, r);
+  };
+  game.onCampaignResult = onResult;
+  return () => {
+    offHud();
+    if (game.onCampaignResult === onResult) game.onCampaignResult = before;
+  };
 }
 
-/** Start (or replay) a campaign level: `game.startCampaignLevel(id)`. */
-export function startCampaignLevel(game: Game, id: string): boolean {
-  const g = game as unknown as Partial<CampaignGame>;
-  if (typeof g.startCampaignLevel !== 'function') {
-    ui.getState().toast('info', 'Not in this build', 'Campaign levels cannot be started yet.');
-    return false;
-  }
-  void g.startCampaignLevel(id);
-  return true;
+// ----- 3. starting a level -----------------------------------------------------------------------
+/**
+ * Start (or replay) a campaign level: `game.startCampaignLevel(id, start)`, with the difficulty and
+ * weapons from the player's save. A level with no zones in this build says so and does nothing.
+ */
+export function startCampaignLevel(game: Game, id: string): void {
+  const notBuilt = () =>
+    ui.getState().toast('info', 'Not in this build', 'This level cannot be played in this build yet.');
+  if (typeof game.startCampaignLevel !== 'function') return notBuilt();
+  const started: unknown = game.startCampaignLevel(id, campaignSimOptions(game.save.data));
+  void Promise.resolve(started).then((ok) => {
+    if (ok === false) notBuilt();
+  });
 }
 
 /**
@@ -148,11 +166,11 @@ export function leaveToChapters(game: Game) {
 }
 
 // ----- 4. results --------------------------------------------------------------------------------
-/** Show the campaign results screen for a finished level. */
+/** Show the campaign results screen for a finished level (the runtime's 'campaignResults' screen). */
 export function showCampaignResults(outcome: LevelOutcome) {
   const s = ui.getState();
   s.set({
-    screen: 'outcome',
+    screen: 'campaignResults',
     overlay: null,
     prompt: null,
     campaignUi: { chapter: outcome.level.chapter, level: outcome.level.id, outcome },

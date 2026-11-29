@@ -30,6 +30,7 @@ import { ControlsPanel, SettingsPanel } from './Settings';
 import { CampaignResults } from './campaign/CampaignResults';
 import { ChapterLevels } from './campaign/ChapterLevels';
 import { ChapterSelect } from './campaign/ChapterSelect';
+import { connectCampaign } from './campaign/connect';
 import { installUiDebug } from './campaign/debug';
 
 const GameCtx = createContext<Game | null>(null);
@@ -220,7 +221,7 @@ function Toasts() {
       {toasts.map((t) => (
         // the results card lists everything new (achievements, unlocks, shards) itself, so no
         // toast is ever drawn over its statistics
-        <ToastItem key={t.id} t={t} hidden={screen === 'results' || screen === 'outcome'} />
+        <ToastItem key={t.id} t={t} hidden={screen === 'results' || screen === 'campaignResults'} />
       ))}
     </div>
   );
@@ -235,6 +236,8 @@ export function App({ game }: { game: Game | null }) {
   const closeOverlay = () => set({ overlay: null });
   // ui: the `__vsUi` debug hook (sample progress and outcomes for tests and captures)
   useEffect(() => (game ? installUiDebug(game) : undefined), [game]);
+  // ui: the campaign HUD follows the level runtime, and a finished level is scored and shown
+  useEffect(() => (game ? connectCampaign(game) : undefined), [game]);
 
   let body: ReactNode;
   switch (screen) {
@@ -280,7 +283,7 @@ export function App({ game }: { game: Game | null }) {
     case 'chapter':
       body = <ChapterLevels />;
       break;
-    case 'outcome':
+    case 'campaignResults':
       body = <CampaignResults />;
       break;
     case 'unsupported':

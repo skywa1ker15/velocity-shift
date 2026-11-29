@@ -1,15 +1,15 @@
 /**
  * The campaign interface's logic (src/ui/campaign), without a browser:
  *  - the flag that hides the campaign is off by default and can be forced for tests
- *  - the HUD bridge fills its store slice from simulation events, copes with no combat layer,
- *    and keeps story captions to document 01's limits
+ *  - the HUD bridge keeps its store slice in step with the level runtime's `campaign` slice, copes
+ *    with no combat layer, and keeps story captions to document 01's limits
  *  - "still to earn" agrees with what completeLevel then pays
  *  - the sample saves and outcomes the debug hook serves are states the rules really produce
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { ui } from '../../src/app/store';
-import type { CombatView, GoalDef, LevelResult, WeaponId } from '../../src/campaign/contract';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ui, type CampaignUi } from '../../src/app/store';
+import type { GoalDef, LevelResult } from '../../src/campaign/contract';
 import { CAMPAIGN_LEVELS, campaignLevel, chapterLevels } from '../../src/campaign/levels';
 import {
   campaignProgress,
@@ -25,16 +25,17 @@ import {
   CAMPAIGN_RELEASED,
   campaignAvailable,
   campaignBuilt,
+  connectCampaign,
   setCampaignAvailable,
   setCampaignPreview,
 } from '../../src/ui/campaign/connect';
 import { earnTotal, stillToEarn } from '../../src/ui/campaign/earn';
+import { defaultCampaignBlocks } from '../../src/campaign/saveBlocks';
 import {
-  bridgeCampaignHud,
   CAPTION_LIMIT,
   captionMs,
   clampWords,
-  clearCampaignHud,
+  connectCampaignHud,
   FIGHT_QUIET_MS,
   mmss,
   popCaption,
@@ -50,23 +51,43 @@ import {
 
 const hud = () => ui.getState().campaignHud!;
 
-function fakeSim(
-  combat: Partial<{ integrity: number; maxIntegrity: number; weapon: WeaponId }> | null = null,
-) {
-  const view =
-    combat === null
-      ? null
-      : ({
-          integrity: combat.integrity ?? 5,
-          maxIntegrity: combat.maxIntegrity ?? 5,
-          weapon: combat.weapon ?? 'edge',
-          enemies: [],
-          fightState: () => 'idle',
-          defeated: { standard: 0, elite: 0 },
-          damageTaken: 0,
-        } as CombatView & { integrity: number; weapon: WeaponId });
-  return { events: new Emitter<SimEvents>(), combat: view };
+/** A stand-in for the game the bridge reads: the running simulation (fights, goal kinds) and the save. */
+function fakeGame(goals: readonly GoalDef[] = []) {
+  return {
+    sim: { events: new Emitter<SimEvents>(), data: { campaign: { goals } } },
+    save: { data: defaultCampaignBlocks() },
+  };
 }
+
+/** A runtime snapshot (what Game writes to `ui.campaign`), with sensible defaults. */
+function snap(over: Partial<CampaignUi> = {}): CampaignUi {
+  return {
+    levelId: 'c1-02',
+    zone: 0,
+    zones: 4,
+    zoneId: 'z1',
+    zoneTitle: 'Zone 1',
+    seconds: 0,
+    objective: null,
+    goals: [],
+    exitOpen: false,
+    shard: false,
+    secrets: [],
+    pages: [],
+    integrity: 5,
+    maxIntegrity: 5,
+    weapon: 'edge',
+    deaths: 0,
+    falls: 0,
+    shifting: false,
+    comms: null,
+    result: null,
+    ...over,
+  };
+}
+/** The runtime writes a new snapshot: only the fields given change. */
+const write = (over: Partial<CampaignUi>) =>
+  ui.getState().set({ campaign: { ...ui.getState().campaign!, ...over } });
 
 const GOALS: GoalDef[] = [
   { id: 'anchors', label: 'Destroy five stasis anchors', kind: 'destroy', tag: 'anchor', count: 5 },
@@ -101,11 +122,21 @@ describe('the campaign flag', () => {
 });
 
 describe('the HUD bridge', () => {
-  beforeEach(() => clearCampaignHud());
+  let off: (() => void) | null = null;
+  const connect = (game = fakeGame(), now?: () => number) => {
+    off = connectCampaignHud(game, now);
+    return game;
+  };
+  beforeEach(() => ui.getState().set({ campaign: null, campaignHud: null }));
+  afterEach(() => {
+    off?.();
+    off = null;
+  });
 
-  it('with no combat layer: full Integrity, the sword, and the level objective as the line', () => {
-    const sim = fakeSim(null);
-    bridgeCampaignHud(sim, { levelId: 'c1-01', zone: 1, zones: 3 });
+  it('is null on a course (no runtime slice), and follows the runtime once a level is up', () => {
+    connect();
+    expect(ui.getState().campaignHud).toBeNull();
+    ui.getState().set({ campaign: snap({ levelId: 'c1-01', zone: 0, zones: 3, exitOpen: true }) });
     expect(hud()).toMatchObject({
       levelId: 'c1-01',
       zone: 1,
@@ -114,132 +145,114 @@ describe('the HUD bridge', () => {
       maxIntegrity: 5,
       weapon: 'edge',
       shard: 'none',
-      exitOpen: true,
+      // a zone with no goals of its own has nothing to announce: the way on is simply open
+      exitOpen: false,
     });
-    expect(hud().objective?.label).toBe(campaignLevel('c1-01')!.objective);
-    // events still work without a combat view
-    sim.events.emit('integrity', { type: 'damage', pips: 4, max: 5 });
-    expect(hud().integrity).toBe(4);
+    // no goal: the level's own objective line
+    expect(hud().objective).toMatchObject({ id: '', label: campaignLevel('c1-01')!.objective });
+    // the level is left: the HUD goes
+    ui.getState().set({ campaign: null });
+    expect(ui.getState().campaignHud).toBeNull();
   });
 
-  it('with no combat layer, Integrity and the weapon carried in are used', () => {
-    bridgeCampaignHud(fakeSim(null), { levelId: 'c2-03', zone: 2, zones: 4, integrity: 2, weapon: 'fangs' });
-    expect(hud()).toMatchObject({ integrity: 2, weapon: 'fangs', zone: 2, zones: 4 });
+  it('with no combat layer (Integrity null): a full row, or what the level last showed', () => {
+    connect();
+    ui.getState().set({ campaign: snap({ integrity: null, maxIntegrity: null }) });
+    expect(hud()).toMatchObject({ integrity: 5, maxIntegrity: 5 });
+    write({ integrity: 2, maxIntegrity: 5 });
+    write({ integrity: null, maxIntegrity: null, zone: 1 });
+    expect(hud()).toMatchObject({ integrity: 2, zone: 2 });
   });
 
-  it('reads Integrity and the weapon from sim.combat when it is there', () => {
-    bridgeCampaignHud(fakeSim({ integrity: 3, maxIntegrity: 5, weapon: 'caster' }), {
-      levelId: 'c2-01',
-      zone: 1,
-      zones: 3,
-    });
-    expect(hud()).toMatchObject({ integrity: 3, maxIntegrity: 5, weapon: 'caster' });
-  });
-
-  it('integrity events move the pips and record each change once', () => {
-    const sim = fakeSim({});
-    bridgeCampaignHud(sim, { levelId: 'c1-02', zone: 1, zones: 4 });
+  it('Integrity changes move the pips and are recorded once each', () => {
+    connect();
+    ui.getState().set({ campaign: snap() });
     expect(hud().integrityFx).toBeNull();
-    sim.events.emit('integrity', { type: 'damage', pips: 3, max: 5 });
+    write({ integrity: 3 });
     const first = hud().integrityFx!;
     expect(hud().integrity).toBe(3);
     expect(first).toMatchObject({ kind: 'damage', from: 5 });
-    sim.events.emit('integrity', { type: 'heal', pips: 4, max: 5 });
-    expect(hud().integrity).toBe(4);
+    write({ integrity: 4 });
     expect(hud().integrityFx).toMatchObject({ kind: 'heal', from: 3 });
     expect(hud().integrityFx!.serial).toBeGreaterThan(first.serial);
-    // the same value again is not a change: nothing re-animates
+    // a new snapshot with the same value is not a change: nothing re-animates
     const serial = hud().integrityFx!.serial;
-    sim.events.emit('integrity', { type: 'heal', pips: 4, max: 5 });
+    write({ integrity: 4, seconds: 12 });
     expect(hud().integrityFx!.serial).toBe(serial);
-    sim.events.emit('integrity', { type: 'down', pips: 0, max: 5 });
+    write({ integrity: 0 });
     expect(hud()).toMatchObject({ integrity: 0, integrityFx: { kind: 'down', from: 4 } });
     // out-of-range values are held to the row
-    sim.events.emit('integrity', { type: 'heal', pips: 9, max: 5 });
+    write({ integrity: 9 });
     expect(hud().integrity).toBe(5);
   });
 
-  it('a respawn re-reads Integrity and the weapon from sim.combat', () => {
-    const sim = fakeSim({ integrity: 5 });
-    const bridge = bridgeCampaignHud(sim, { levelId: 'c1-02', zone: 1, zones: 4 });
-    sim.events.emit('integrity', { type: 'damage', pips: 1, max: 5 });
-    sim.combat!.integrity = 5;
-    sim.combat!.weapon = 'breaker';
-    sim.events.emit('respawn', { index: 0 });
-    expect(hud()).toMatchObject({ integrity: 5, weapon: 'breaker' });
-    sim.combat!.integrity = 2;
-    bridge.sync();
-    expect(hud().integrity).toBe(2);
-  });
-
-  it('the objective line follows the goals in order, with progress, then the exit opens', () => {
-    const sim = fakeSim(null);
-    bridgeCampaignHud(sim, { levelId: 'c1-05', zone: 1, zones: 3, goals: GOALS });
-    expect(hud().exitOpen).toBe(false);
-    expect(hud().objective).toMatchObject({
-      id: 'anchors',
-      label: 'Destroy five stasis anchors',
-      done: 0,
-      of: 5,
+  it('the objective line is the runtime objective, with progress, then the exit opens', () => {
+    connect(fakeGame(GOALS));
+    ui.getState().set({
+      campaign: snap({
+        levelId: 'c1-05',
+        objective: { id: 'anchors', label: 'Destroy five stasis anchors', done: 0, of: 5 },
+      }),
     });
-    sim.events.emit('campaign', { type: 'goal', id: 'anchors', done: 3, of: 5 });
-    expect(hud().objective).toMatchObject({ id: 'anchors', done: 3, of: 5, unit: 'count' });
-    // an optional goal is not the objective line
-    sim.events.emit('campaign', { type: 'goal', id: 'loft', done: 1, of: 1 });
-    expect(hud().objective?.id).toBe('anchors');
-    sim.events.emit('campaign', { type: 'goal', id: 'anchors', done: 5, of: 5 });
-    expect(hud().objective).toMatchObject({ id: 'gate', label: 'Open the gate', done: 0, of: 2 });
-    sim.events.emit('campaign', { type: 'goals-done' });
+    expect(hud().exitOpen).toBe(false);
+    expect(hud().objective).toMatchObject({ id: 'anchors', done: 0, of: 5, unit: 'count' });
+    write({ objective: { id: 'anchors', label: 'Destroy five stasis anchors', done: 3, of: 5 } });
+    expect(hud().objective).toMatchObject({ done: 3, of: 5 });
+    write({ objective: { id: 'gate', label: 'Open the gate', done: 0, of: 2 } });
+    expect(hud().objective).toMatchObject({ id: 'gate', label: 'Open the gate' });
+    write({
+      objective: null,
+      exitOpen: true,
+      goals: [{ id: 'anchors', label: 'x', optional: false, done: true, progress: 5, of: 5 }],
+    });
     expect(hud().exitOpen).toBe(true);
     expect(hud().objective?.label).toBe(campaignLevel('c1-05')!.objective);
   });
 
   it('a survive goal counts in seconds', () => {
-    const sim = fakeSim(null);
-    bridgeCampaignHud(sim, {
-      levelId: 'c1-08',
-      zone: 1,
-      zones: 3,
-      goals: [{ id: 'hold', label: 'Hold the plaza', kind: 'survive', seconds: 90 }],
+    connect(fakeGame([{ id: 'hold', label: 'Hold the plaza', kind: 'survive', seconds: 90 }]));
+    ui.getState().set({
+      campaign: snap({
+        levelId: 'c1-08',
+        objective: { id: 'hold', label: 'Hold the plaza', done: 30.5, of: 90 },
+      }),
     });
-    expect(hud().objective).toMatchObject({ of: 90, unit: 'seconds' });
-    sim.events.emit('campaign', { type: 'goal', id: 'hold', done: 30.5, of: 90 });
-    expect(hud().objective?.done).toBe(30.5);
+    expect(hud().objective).toMatchObject({ of: 90, done: 30.5, unit: 'seconds' });
     expect(mmss(90 - 30.5)).toBe('1:00');
     expect(mmss(59.2)).toBe('1:00');
     expect(mmss(5)).toBe('0:05');
     expect(mmss(-3)).toBe('0:00');
   });
 
-  it('the shard indicator: found on this run, held from before, and kept across zones', () => {
-    const z1 = fakeSim(null);
-    const b1 = bridgeCampaignHud(z1, { levelId: 'c1-03', zone: 1, zones: 3 });
+  it('the shard indicator: found on this run, held from an earlier run, or not yet', () => {
+    const game = connect();
+    ui.getState().set({ campaign: snap({ levelId: 'c1-03' }) });
     expect(hud().shard).toBe('none');
-    z1.events.emit('campaign', { type: 'shard' });
+    write({ shard: true });
     expect(hud().shard).toBe('found');
-    z1.events.emit('integrity', { type: 'damage', pips: 2, max: 5 });
-    b1.dispose();
-    // the next zone of the same level: found stays found, Integrity carries when nothing says otherwise
-    bridgeCampaignHud(fakeSim(null), { levelId: 'c1-03', zone: 2, zones: 3 });
-    expect(hud()).toMatchObject({ shard: 'found', zone: 2, integrity: 2 });
-    // another level starts clean
-    bridgeCampaignHud(fakeSim(null), { levelId: 'c1-04', zone: 1, zones: 4, shardHeld: true });
-    expect(hud()).toMatchObject({ shard: 'held', integrity: 5 });
+    game.save.data.campaign.levels['c1-04'] = {
+      ...(game.save.data.campaign.levels['c1-04'] ?? ({} as never)),
+      shard: true,
+    };
+    ui.getState().set({ campaign: snap({ levelId: 'c1-04' }) });
+    expect(hud().shard).toBe('held');
   });
 
-  it('the weapon in hand follows weapon events', () => {
-    const sim = fakeSim({});
-    bridgeCampaignHud(sim, { levelId: 'c2-01', zone: 1, zones: 3 });
-    sim.events.emit('weapon', { type: 'switch', from: 'edge', to: 'fangs' });
+  it('the weapon in hand follows the runtime', () => {
+    connect();
+    ui.getState().set({ campaign: snap() });
+    write({ weapon: 'fangs' });
     expect(hud().weapon).toBe('fangs');
   });
 
   it('captions queue one behind another, are cut at twenty words, and stop at eight a level', () => {
-    const sim = fakeSim(null);
-    bridgeCampaignHud(sim, { levelId: 'c1-02', zone: 1, zones: 4 });
+    connect();
+    ui.getState().set({ campaign: snap() });
     const long = Array.from({ length: 27 }, (_, i) => `w${i}`).join(' ');
-    sim.events.emit('campaign', { type: 'comms', cue: { id: 'a', who: 'dess', text: 'First line.' } });
-    sim.events.emit('campaign', { type: 'comms', cue: { id: 'b', who: 'sable', text: long } });
+    write({ comms: { serial: 1, cue: { id: 'a', who: 'dess', text: 'First line.' } } });
+    write({ comms: { serial: 2, cue: { id: 'b', who: 'sable', text: long } } });
+    // the same cue in a later snapshot is not a new caption
+    write({ seconds: 3 });
     expect(hud().captions.map((c) => c.who)).toEqual(['dess', 'sable']);
     expect(hud().captions[1].text.split(' ')).toHaveLength(20);
     expect(hud().captions[1].text.endsWith('…')).toBe(true);
@@ -249,34 +262,57 @@ describe('the HUD bridge', () => {
     popCaption(-1); // not the head: ignored
     expect(hud().captions).toHaveLength(1);
     for (let i = 0; i < 12; i++)
-      sim.events.emit('campaign', { type: 'comms', cue: { id: `x${i}`, who: 'dess', text: `line ${i}` } });
+      write({ comms: { serial: 3 + i, cue: { id: `x${i}`, who: 'dess', text: `line ${i}` } } });
     expect(hud().captionCount).toBe(CAPTION_LIMIT);
     expect(hud().captions).toHaveLength(CAPTION_LIMIT - 1); // one was already shown
+    // a new level starts a new budget
+    ui.getState().set({ campaign: snap({ levelId: 'c1-03' }) });
+    expect(hud()).toMatchObject({ captionCount: 0, captions: [] });
   });
 
-  it('a fight starting holds captions back for its first seconds', () => {
-    const sim = fakeSim(null);
+  it('a fight starting in the running simulation holds captions back for its first seconds', () => {
     let now = 10_000;
-    bridgeCampaignHud(sim, { levelId: 'c1-02', zone: 1, zones: 4 }, () => now);
+    const game = connect(fakeGame(), () => now);
+    ui.getState().set({ campaign: snap() });
     expect(hud().captionHoldUntil).toBe(0);
-    sim.events.emit('fight', { type: 'start', id: 'court-1' });
+    game.sim.events.emit('fight', { type: 'start', id: 'court-1' });
     expect(hud().captionHoldUntil).toBe(10_000 + FIGHT_QUIET_MS);
     now = 20_000;
-    sim.events.emit('fight', { type: 'clear', id: 'court-1' });
+    game.sim.events.emit('fight', { type: 'clear', id: 'court-1' });
     expect(hud().captionHoldUntil).toBe(10_000 + FIGHT_QUIET_MS); // only a start holds
   });
 
-  it('dispose stops listening and clear removes the HUD; events after that change nothing', () => {
-    const sim = fakeSim({});
-    const bridge = bridgeCampaignHud(sim, { levelId: 'c1-02', zone: 1, zones: 4 });
-    bridge.dispose();
-    sim.events.emit('integrity', { type: 'damage', pips: 1, max: 5 });
-    sim.events.emit('campaign', { type: 'shard' });
+  it('disconnecting stops following the runtime', () => {
+    connect();
+    ui.getState().set({ campaign: snap() });
+    off!();
+    off = null;
+    write({ integrity: 1, shard: true });
     expect(hud()).toMatchObject({ integrity: 5, shard: 'none' });
-    clearCampaignHud();
-    expect(ui.getState().campaignHud).toBeNull();
-    sim.events.emit('weapon', { type: 'switch', from: 'edge', to: 'fangs' });
-    expect(ui.getState().campaignHud).toBeNull();
+  });
+
+  it('connectCampaign: a finished level is scored into the save and shown on the results screen', () => {
+    const save = defaultCampaignBlocks();
+    let flushed = 0;
+    const game = {
+      sim: null,
+      save: { data: save, flush: () => flushed++ },
+      onCampaignResult: null as ((r: LevelResult) => void) | null,
+    };
+    const disconnect = connectCampaign(game as never);
+    expect(typeof game.onCampaignResult).toBe('function');
+    const level = campaignLevel('c1-01')!;
+    // what Game does at the end of the last zone: the screen first, then the handler
+    ui.getState().set({ screen: 'campaignResults' });
+    game.onCampaignResult!(sampleResult(level, 'good'));
+    const st = ui.getState();
+    expect(st.screen).toBe('campaignResults');
+    expect(st.campaignUi.outcome?.level.id).toBe('c1-01');
+    expect(save.campaign.levels['c1-01'].done).toBe(true);
+    expect(save.wallet.credits).toBe(st.campaignUi.outcome!.balance);
+    expect(flushed).toBe(1);
+    disconnect();
+    expect(game.onCampaignResult).toBeNull();
   });
 
   it('caption helpers: word limit and reading time', () => {

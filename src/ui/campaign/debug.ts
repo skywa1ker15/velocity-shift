@@ -13,22 +13,24 @@
  *   chapters() / chapter(n, id?) open chapter select, or one chapter's level select
  *   outcome(name, difficulty?)   show the results screen with a sample outcome (see samples.ts)
  *   finish(id, quality, over?)   finish a level on the previewed progress and show its results
+ *   endLevel(id, quality)        end the running level as Game does after its last zone: screen
+ *                                'campaignResults', then `game.onCampaignResult` with a sample run
  *   states(chapter)              the ten level states of a chapter, as the screens see them
- *   hud(info?, combat?)          start the campaign HUD over whatever is running, through the real
- *                                bridge and a stand-in simulation; hud(null) removes it
- *   emit(type, payload)          send a simulation event to that stand-in ('integrity', 'campaign',
- *                                'weapon', 'fight', 'respawn')
+ *   hud(info?, combat?)          start the campaign HUD over whatever is running: a stand-in for the
+ *                                level runtime's `campaign` slice, read by the real bridge;
+ *                                hud(null) removes it (combat null: a zone without a combat layer)
+ *   emit(type, payload)          apply a simulation event to that stand-in as the runtime would
+ *                                ('integrity', 'campaign', 'weapon'; 'fight' start holds captions)
  *   show(screen, levelId?)       put the interface on a screen as it stands (for capturing the
  *                                campaign loading and intro cards without a level runtime)
  *   lists                        the sample names
  */
 import type { Game } from '../../app/Game';
-import { ui, type Screen } from '../../app/store';
-import type { ChapterId, CombatView, Difficulty, LevelResult, WeaponId } from '../../campaign/contract';
-import { chapterLevels } from '../../campaign/levels';
+import { ui, type CampaignUi, type Screen } from '../../app/store';
+import type { ChapterId, Difficulty, GoalDef, LevelResult, WeaponId } from '../../campaign/contract';
+import { campaignLevel, chapterLevels } from '../../campaign/levels';
 import { levelState } from '../../campaign/progress';
 import type { LevelOutcome } from '../../campaign/rewards';
-import { Emitter } from '../../core/events';
 import type { SimEvents } from '../../gameplay/Simulation';
 import { setHudPreviewOnCourse } from './CampaignHud';
 import {
@@ -40,13 +42,14 @@ import {
   setCampaignPreview,
   showCampaignResults,
 } from './connect';
-import { bridgeCampaignHud, clearCampaignHud, type HudBridge, type HudZoneInfo } from './hudBridge';
+import { FIGHT_QUIET_MS, holdCaptions } from './hudBridge';
 import {
   BUILT_SAMPLES,
   finishOn,
   OUTCOME_SAMPLES,
   sampleBuilt,
   sampleOutcome,
+  sampleResult,
   sampleSave,
   SAVE_SAMPLES,
   type BuiltSample,
@@ -55,9 +58,13 @@ import {
   type SaveSample,
 } from './samples';
 
-interface StandIn {
-  events: Emitter<SimEvents>;
-  combat: (CombatView & { integrity: number; weapon: WeaponId }) | null;
+/** The debug HUD's stand-in for the level runtime's slice: the zone it pretends to be in. */
+export interface DebugHudInfo {
+  levelId: string;
+  /** This zone (from 1) of how many. */
+  zone: number;
+  zones: number;
+  goals: readonly GoalDef[];
 }
 
 export interface UiDebug {
@@ -67,9 +74,10 @@ export interface UiDebug {
   chapter(chapter: ChapterId, level?: string): void;
   outcome(name: OutcomeSample, difficulty?: Difficulty): LevelOutcome;
   finish(id: string, quality?: RunQuality, over?: Partial<LevelResult>): LevelOutcome;
+  endLevel(id: string, quality?: RunQuality): void;
   states(chapter: ChapterId): Record<string, string>;
   hud(
-    info?: Partial<HudZoneInfo> | null,
+    info?: Partial<DebugHudInfo> | null,
     combat?: { integrity?: number; max?: number; weapon?: WeaponId } | null,
   ): void;
   emit<K extends keyof SimEvents>(type: K, payload: SimEvents[K]): void;
@@ -78,8 +86,15 @@ export interface UiDebug {
 }
 
 export function installUiDebug(game: Game): () => void {
-  let sim: StandIn | null = null;
-  let bridge: HudBridge | null = null;
+  let snap: CampaignUi | null = null;
+  let commsSerial = 0;
+  /** Write the stand-in snapshot as the runtime would, with the current goal as the objective. */
+  const push = () => {
+    if (!snap) return;
+    const g = snap.goals.find((x) => !x.optional && !x.done);
+    snap = { ...snap, objective: g ? { id: g.id, label: g.label, done: g.progress, of: g.of } : null };
+    ui.getState().set({ campaign: snap });
+  };
 
   const api: UiDebug = {
     campaign: (on) => setCampaignAvailable(on),
@@ -103,45 +118,96 @@ export function installUiDebug(game: Game): () => void {
       showCampaignResults(outcome);
       return outcome;
     },
+    endLevel(id, quality = 'good') {
+      const level = campaignLevel(id);
+      if (!level) return;
+      ui.getState().set({ screen: 'campaignResults', prompt: null });
+      game.onCampaignResult?.(sampleResult(level, quality));
+    },
     states: (chapter) =>
       Object.fromEntries(
         chapterLevels(chapter).map((l) => [l.id, levelState(campaignData(game), l.id, campaignBuilt())]),
       ),
     hud(info, combat) {
-      bridge?.dispose();
-      bridge = null;
       if (info === null) {
-        sim = null;
+        snap = null;
         setHudPreviewOnCourse(false);
-        clearCampaignHud();
+        ui.getState().set({ campaign: null });
         return;
       }
+      const i: DebugHudInfo = { levelId: 'c1-02', zone: 1, zones: 4, goals: [], ...info };
+      const required = i.goals.filter((g) => !g.optional);
       const max = combat?.max ?? 5;
-      sim = {
-        events: new Emitter<SimEvents>(),
-        combat:
-          combat === null
-            ? null
-            : {
-                integrity: combat?.integrity ?? max,
-                maxIntegrity: max,
-                enemies: [],
-                weapon: combat?.weapon ?? 'edge',
-                fightState: () => 'idle',
-                defeated: { standard: 0, elite: 0 },
-                damageTaken: 0,
-              },
+      snap = {
+        levelId: i.levelId,
+        zone: i.zone - 1,
+        zones: i.zones,
+        zoneId: `${i.levelId}-z${i.zone}`,
+        zoneTitle: `Zone ${i.zone}`,
+        seconds: 0,
+        objective: null,
+        goals: i.goals.map((g) => ({
+          id: g.id,
+          label: g.label,
+          optional: !!g.optional,
+          done: false,
+          progress: 0,
+          of:
+            g.kind === 'destroy'
+              ? g.count
+              : g.kind === 'switches'
+                ? g.ids.length
+                : g.kind === 'survive'
+                  ? g.seconds
+                  : 1,
+        })),
+        exitOpen: required.length === 0,
+        shard: false,
+        secrets: [],
+        pages: [],
+        // null: a zone without a combat layer
+        integrity: combat === null ? null : (combat?.integrity ?? max),
+        maxIntegrity: combat === null ? null : max,
+        weapon: combat?.weapon ?? 'edge',
+        deaths: 0,
+        falls: 0,
+        shifting: false,
+        comms: null,
+        result: null,
       };
       setHudPreviewOnCourse(true);
-      if (!info?.zone || info.zone <= 1) clearCampaignHud();
-      bridge = bridgeCampaignHud(sim, { levelId: 'c1-02', zone: 1, zones: 4, ...info });
+      if (i.zone <= 1) ui.getState().set({ campaign: null }); // a fresh level: no caption carried over
+      push();
     },
     emit(type, payload) {
-      if (!sim) return;
-      // the stand-in's combat view follows the events, as the real one would
-      if (sim.combat && type === 'integrity') sim.combat.integrity = (payload as SimEvents['integrity']).pips;
-      if (sim.combat && type === 'weapon') sim.combat.weapon = (payload as SimEvents['weapon']).to;
-      sim.events.emit(type, payload);
+      if (!snap) return;
+      const p = payload as never;
+      if (type === 'integrity') {
+        const e = p as SimEvents['integrity'];
+        snap = { ...snap, integrity: e.pips, maxIntegrity: e.max };
+      } else if (type === 'weapon') snap = { ...snap, weapon: (p as SimEvents['weapon']).to };
+      else if (type === 'fight') {
+        if ((p as SimEvents['fight']).type === 'start') holdCaptions(FIGHT_QUIET_MS);
+        return;
+      } else if (type === 'campaign') {
+        const e = p as SimEvents['campaign'];
+        if (e.type === 'shard') snap = { ...snap, shard: true };
+        else if (e.type === 'goal')
+          snap = {
+            ...snap,
+            goals: snap.goals.map((g) =>
+              g.id === e.id ? { ...g, progress: e.done, of: e.of, done: e.done >= e.of } : g,
+            ),
+          };
+        else if (e.type === 'goals-done')
+          snap = {
+            ...snap,
+            goals: snap.goals.map((g) => ({ ...g, done: true, progress: g.of })),
+            exitOpen: true,
+          };
+        else if (e.type === 'comms') snap = { ...snap, comms: { serial: ++commsSerial, cue: e.cue } };
+      }
+      push();
     },
     show(screen, levelId) {
       ui.getState().set(levelId === undefined ? { screen } : { screen, levelId });
@@ -151,11 +217,10 @@ export function installUiDebug(game: Game): () => void {
 
   (window as unknown as { __vsUi?: UiDebug }).__vsUi = api;
   return () => {
-    bridge?.dispose();
     const w = window as unknown as { __vsUi?: UiDebug };
     if (w.__vsUi === api) delete w.__vsUi;
     // leave no sample behind
     setCampaignPreview({ save: null, built: null });
-    if (ui.getState().campaignHud) clearCampaignHud();
+    if (snap) ui.getState().set({ campaign: null });
   };
 }

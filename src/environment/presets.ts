@@ -417,4 +417,64 @@ envPresets.shiftpoint = derive(E.momentum, 'shiftpoint', {
     hazard: 0xff3d6e,
   },
 });
+// ----- campaign: Halcyon, the relay city (Chapter 1; docs/campaign/02) ---------------------------
+// Sunlit sandstone and terracotta under a clear morning sky; warm gold light, teal in the shade.
+// Material roles: base = sandstone, alt = terracotta, dark = umber stone and timber,
+// glass = teal (shutters, awnings, domes, water), accent = gold.
+// `halcyon`: early morning, a low sun and long shadows (1-1). `halcyonCivic`: mid-morning in the
+// civic quarter, the sun higher and the stone paler (1-2).
+envPresets.halcyon = derive(E.awakening, 'halcyon', {
+  look: {
+    shade: 0x4f9296,
+    shadeAmt: 0.4,
+    structure: 0xf3ddb5,
+    motif: 1,
+    motifAmt: 0.75,
+    lip: 0.5,
+    glow: 0.85,
+    skyline: { far: 0xe6c096, near: 0xc99670, height: 0.08, spires: 1, windows: 0 },
+  },
+  hands: { sleeve: 0x2a6f8f, glove: 0x4a3c36, trim: 0xffd27a },
+  sky: {
+    ...E.awakening.sky,
+    top: 0x3f86c4,
+    horizon: 0xffe3b3,
+    bottom: 0xf1c890,
+    sun: 0xfff2d2,
+    sunDir: [-0.62, 0.34, 0.71],
+    sunGlow: 0.9,
+    clouds: 0.32,
+    cloudColor: 0xfff1df,
+    stars: 0,
+    aurora: 0,
+  },
+  fog: { color: 0xf4d6aa, density: 0.0033, base: -22, falloff: 0.04 },
+  light: { sun: 0xffe3b8, sunIntensity: 2.7, skyAmbient: 0xbfe7ea, groundAmbient: 0x8a6a48, ambient: 1.45 },
+  palette: {
+    base: 0xe9cf9e,
+    alt: 0xc9643c,
+    dark: 0x5a4136,
+    accent: 0xffbf3f,
+    glass: 0x2fa89c,
+    hazard: 0xff3b30,
+  },
+  motes: { color: 0xfff1c9, count: 180, rise: 0.2, size: 0.06 },
+  streak: 0xfff0d0,
+});
+envPresets.halcyonCivic = derive(E.halcyon, 'halcyonCivic', {
+  look: { ...E.halcyon.look, shade: 0x5a9aa2, shadeAmt: 0.36, structure: 0xf6e4c2 },
+  sky: {
+    ...E.halcyon.sky,
+    top: 0x3a8fd6,
+    horizon: 0xfbe9c6,
+    bottom: 0xeccf9f,
+    sunDir: [-0.5, 0.62, 0.6],
+    sunGlow: 0.7,
+    clouds: 0.26,
+  },
+  fog: { color: 0xf3dcb6, density: 0.003, base: -22, falloff: 0.04 },
+  light: { sun: 0xfff0cf, sunIntensity: 2.85, skyAmbient: 0xc6ecf0, groundAmbient: 0x94744e, ambient: 1.5 },
+  palette: { ...E.halcyon.palette, base: 0xeed9b0, alt: 0xbf5c3a },
+});
+
 export const getEnv = (id: string): EnvPreset => envPresets[id] ?? envPresets.training;
