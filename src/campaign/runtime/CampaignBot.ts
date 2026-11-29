@@ -37,6 +37,13 @@ export class CampaignBot {
   /** Ticks stopped dead on the ground while the route asks to run (see step). */
   private stall = 0;
   private jumpHold = 0;
+  // ch1b: the level event an `until:` waypoint waits for ('' when none), and level events seen so far
+  private until = '';
+  private untilAt = -1;
+  private phaseWait: { id: string; a: number; b: number } | null = null;
+  // ch1b: went down since the route was last picked up (it is then picked up from the checkpoint)
+  private respawned = false;
+  private readonly firedEvents = new Set<string>();
   private stallX = 0;
   private stallZ = 0;
 
@@ -47,6 +54,7 @@ export class CampaignBot {
   ) {
     this.route = new Bot(sim);
     this.fighter = new CombatBot(sim, fighter);
+    sim.events.on('event', ({ name }) => this.firedEvents.add(name)); // ch1b:
     // started from a later checkpoint than the zone's first: pick the route up from there
     if (sim.checkpoint > 0 && sim.data.bot.length) this.route.resume();
   }
@@ -90,6 +98,8 @@ export class CampaignBot {
       this.deaths = sim.stats.deaths;
       this.swinging = false;
       this.holding = false;
+      this.respawned = true; // ch1b:
+      this.phaseWait = null; // ch1b:
     }
 
     if (this.blocked()) {
@@ -102,11 +112,43 @@ export class CampaignBot {
       this.fighter.seek = this.holding;
       return this.fighter.step();
     }
-    if (this.fighting) {
+    // ch1b: (not while down: the route is picked up from the checkpoint once the runner is back)
+    if (this.fighting && !sim.dead) {
       this.fighting = false;
       if (pts.length) this.resumeRoute();
     }
+    // ch1b: (back from going down outside a fight: the waypoint bot has picked the route up itself)
+    else if (!this.fighting && !sim.dead) this.respawned = false;
 
+    // ch1b: waiting for a moving stack's moment
+    if (this.phaseWait && !sim.dead) {
+      const w = this.phaseWait;
+      const e = sim.entities.find((q) => q.def.id === w.id);
+      const cyc = e && e.def.type === 'structure' ? e.def.steps.reduce((t, st) => t + st.t, 0) : 0;
+      const prog = e ? (e as unknown as { progress: number }).progress : 0;
+      const at = cyc > 0 ? ((prog % cyc) + cyc) % cyc : 0;
+      if (!e || cyc <= 0 || (at >= w.a && at <= w.b)) this.phaseWait = null;
+      else {
+        const inp = this.route.step();
+        inp.moveZ = 0;
+        inp.moveX = 0;
+        inp.jumpPressed = inp.dashPressed = inp.slidePressed = false;
+        return inp;
+      }
+    }
+    // ch1b: waiting for a level event (fights still get fought: see blocked())
+    if (this.until && !sim.dead) {
+      if (this.zone?.signalled.includes(this.until) || this.firedEvents.has(this.until)) {
+        this.until = '';
+        this.untilAt = -1;
+      } else {
+        const inp = this.route.step();
+        inp.moveZ = 0;
+        inp.moveX = 0;
+        inp.jumpPressed = inp.dashPressed = inp.slidePressed = false;
+        return inp;
+      }
+    }
     if (this.holding && this.zone && !this.zone.goalsDone && !sim.dead) {
       const inp = this.route.step();
       inp.moveZ = 0;
@@ -124,6 +166,16 @@ export class CampaignBot {
         if (tok === 'x') this.swinging = true;
         else if (tok === 'nx') this.swinging = false;
         else if (tok === 'hold') this.holding = true;
+        // ch1b: `until:<event>`: stand here until that level event has fired (a vent opening)
+        // ch1b: `phase:<entity>:<from>:<to>`: stand here until that looping structure (a sliding
+        // stack) is between those seconds of its cycle, as a player watches the rhythm and goes
+        else if (tok.startsWith('phase:')) {
+          const [, id, a, b] = tok.split(':');
+          this.phaseWait = { id, a: Number(a), b: Number(b) };
+        } else if (tok.startsWith('until:')) {
+          this.until = tok.slice(6);
+          this.untilAt = i;
+        }
       }
     }
     if (this.swinging && !sim.dead && !sim.sword.attacking) inp.attackPressed = true;
@@ -159,7 +211,20 @@ export class CampaignBot {
   private resumeRoute() {
     const reached = this.route.index;
     this.route.resume();
-    if (this.route.index >= reached) return;
+    // ch1b: back from going down: the route goes on from the checkpoint, even if that is behind
+    if (this.respawned) {
+      this.respawned = false;
+      return;
+    }
+    // ch1b: still waiting for a level event: the route stays where that wait was
+    if (this.untilAt >= 0) {
+      this.route.index = this.untilAt + 1;
+      return;
+    }
+    if (this.route.index >= reached) {
+      this.keepWaits(reached);
+      return;
+    }
     const pts = this.sim.data.bot,
       p = this.sim.player.pos;
     let best = reached,
@@ -172,6 +237,22 @@ export class CampaignBot {
       }
     }
     this.route.index = Math.max(reached, Math.min(pts.length - 1, best + 1));
+    this.keepWaits(reached);
+  }
+
+  /**
+   * ch1b: picking the route up never skips a waypoint that says to wait (`hold`, `until:`, `phase:`) that was
+   * not reached yet: a fight that broke out on the way to it is fought, then the wait is kept.
+   */
+  private keepWaits(reached: number) {
+    const pts = this.sim.data.bot;
+    for (let i = reached; i < this.route.index && i < pts.length; i++) {
+      const act = pts[i].act ?? '';
+      if (act.split('+').some((t) => t === 'hold' || t.startsWith('until:') || t.startsWith('phase:'))) {
+        this.route.index = i;
+        return;
+      }
+    }
   }
 }
 

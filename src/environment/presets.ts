@@ -577,4 +577,61 @@ envPresets.halcyonSpire = derive(E.halcyon, 'halcyonSpire', {
   streak: 0xffe0c0,
 });
 
+// ch1b: `halcyonLockdown` (1-8): late afternoon over the pump quarter, the sun low and orange; in
+// the junction hall the core's teal glow and amber lamps carry the light. Roles: base = weathered
+// stone, alt = brass and copper, dark = iron, accent = amber lamp light, glass = the core's teal.
+// `halcyonArchive` (1-9): the Tower's archive at the end of the day: dim umber stone and old timber,
+// gold shafts of light through the slit windows. Roles: base = dark sandstone, alt = ledger
+// leather and timber, dark = shelving and iron, accent = lamp gold, glass = the light shafts.
+envPresets.halcyonLockdown = derive(E.halcyon, 'halcyonLockdown', {
+  look: { ...E.halcyon.look, shade: 0x3c6a78, shadeAmt: 0.46, structure: 0xd9b48a, glow: 1 },
+  sky: {
+    ...E.halcyon.sky,
+    top: 0x2f5f9a,
+    horizon: 0xffb877,
+    bottom: 0xd98a5a,
+    sun: 0xffc27a,
+    sunDir: [-0.72, 0.2, 0.66],
+    sunGlow: 1,
+    clouds: 0.4,
+    cloudColor: 0xffd2a8,
+  },
+  fog: { color: 0xd9a27a, density: 0.0042, base: -22, falloff: 0.04 },
+  light: { sun: 0xffc690, sunIntensity: 2.3, skyAmbient: 0x9cc8d2, groundAmbient: 0x6a4a36, ambient: 1.3 },
+  palette: {
+    base: 0xc9b496,
+    alt: 0xc08a4a,
+    dark: 0x3a3a42,
+    accent: 0xffb347,
+    glass: 0x3fe0cf,
+    hazard: 0xff4a2a,
+  },
+  motes: { color: 0xffd9a0, count: 160, rise: 0.25, size: 0.06 },
+});
+envPresets.halcyonArchive = derive(E.halcyon, 'halcyonArchive', {
+  look: { ...E.halcyon.look, shade: 0x3a4a5c, shadeAmt: 0.52, structure: 0xc49a6c, glow: 1 },
+  sky: {
+    ...E.halcyon.sky,
+    top: 0x253c6a,
+    horizon: 0xf2a066,
+    bottom: 0xb86a48,
+    sun: 0xffd08a,
+    sunDir: [-0.8, 0.16, 0.58],
+    sunGlow: 1,
+    clouds: 0.3,
+    cloudColor: 0xf6c49a,
+  },
+  fog: { color: 0x8a6a5a, density: 0.006, base: -22, falloff: 0.03 },
+  light: { sun: 0xffd2a0, sunIntensity: 2.0, skyAmbient: 0x8aa0b8, groundAmbient: 0x4a3426, ambient: 1.15 },
+  palette: {
+    base: 0xb89670,
+    alt: 0x8a4a32,
+    dark: 0x3e2c22,
+    accent: 0xffc65a,
+    glass: 0xffe2a6,
+    hazard: 0xff4a30,
+  },
+  motes: { color: 0xffe6b0, count: 260, rise: 0.06, size: 0.05 },
+});
+
 export const getEnv = (id: string): EnvPreset => envPresets[id] ?? envPresets.training;

@@ -297,7 +297,10 @@ function bendBox<T extends Box>(v: T, map: BendMap): T {
 function bendSpawn(s: EnemySpawn, map: BendMap): EnemySpawn {
   const f = map.frame(s.p[2]);
   if (f.id) return s;
-  return { ...s, p: f.pt(s.p), yaw: (s.yaw ?? Math.PI) + f.a };
+  const out: EnemySpawn = { ...s, p: f.pt(s.p), yaw: (s.yaw ?? Math.PI) + f.a };
+  // ch1b: a patrol's round, point by point
+  if (s.patrol) out.patrol = s.patrol.map((q) => map.frame(q[2]).pt(q));
+  return out;
 }
 
 /** Map a zone's campaign block (authored unrolled) onto the bent path, in place. */
@@ -308,7 +311,13 @@ export function bendCampaign(c: ZoneCampaign, map: BendMap) {
   if (c.pages) c.pages = c.pages.map((p) => ({ ...p, p: pt(p.p) }));
   if (c.comms) c.comms = c.comms.map((cue) => (cue.at ? { ...cue, at: bendBox(cue.at, map) } : cue));
   if (c.goals)
-    c.goals = c.goals.map((g) => (g.kind === 'reach' ? { ...g, ...bendBox({ p: g.p, s: g.s }, map) } : g));
+    c.goals = c.goals.map((g) =>
+      // ch1b: an `unseen` goal's box bends like a `reach` goal's
+      g.kind === 'reach' || g.kind === 'unseen' ? { ...g, ...bendBox({ p: g.p, s: g.s }, map) } : g,
+    );
+  // ch1b: defended targets and sparking panels
+  if (c.targets) c.targets = c.targets.map((t) => ({ ...t, p: pt(t.p) }));
+  if (c.sparks) c.sparks = c.sparks.map((sp) => bendBox(sp, map));
   if (c.fights)
     c.fights = c.fights.map((f) => {
       const out: FightDef = { ...f };

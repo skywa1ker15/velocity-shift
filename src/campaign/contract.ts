@@ -92,6 +92,39 @@ export interface ZoneCampaign {
   ground?: number;
   // levels: falling below this height is a fall (default: `ground` + 1.5, else the lowest solid - 25).
   killY?: number;
+  // ch1b: objects the zone's enemies attack, which the runner defends (a `defend` goal names one by
+  // id). The combat simulation keeps their health; see DefendTargetDef.
+  targets?: DefendTargetDef[];
+  // ch1b: floor panels that spark on a cycle: live while the entity `entity` (a mover) stands at the
+  // top of its travel. A live panel costs a runner on it a pip and stings an enemy on it.
+  sparks?: SparkDef[];
+}
+
+// ch1b: a defended object (1-8's junction core). Enemies whose spawn has `siege` set to its id go for
+// it instead of the runner until the runner comes close or strikes them. When its health reaches 0
+// the runner goes down (the current wave starts over, the target back at its health when that wave
+// began). Level events in `repair` give health back (cutting a coolant line).
+export interface DefendTargetDef {
+  id: string;
+  /** Centre of its foot, its radius (where enemies strike it) and height. */
+  p: Vec3Tuple;
+  r: number;
+  h: number;
+  health: number;
+  repair?: { event: string; amount: number }[];
+  /**
+   * Fired as a level event once every fight in `fights` is clear, if the target never fell below
+   * `frac` of its health while they ran (an optional goal can wait on it: `done:<goal id>`).
+   */
+  held?: { frac: number; event: string; fights: string[] };
+}
+
+// ch1b: a sparking floor panel (see ZoneCampaign.sparks). `p`/`s`: the box it covers.
+export interface SparkDef {
+  id: string;
+  entity: string;
+  p: Vec3Tuple;
+  s: Vec3Tuple;
 }
 
 export interface CommsCue {
@@ -116,6 +149,11 @@ export type GoalDef = { id: string; label: string; optional?: boolean } & (
   | { kind: 'defend'; target: string }
   | { kind: 'switches'; ids: string[] }
   | { kind: 'custom' }
+  // ch1b: done when the runner enters the box while every listed fight is still idle (nobody has
+  // noticed them); spoiled for the attempt as soon as one starts.
+  | { kind: 'unseen'; fights: string[]; p: Vec3Tuple; s: Vec3Tuple }
+  // ch1b: done once every listed story page is held (found in this zone or carried in).
+  | { kind: 'pages'; ids: string[] }
 );
 
 // ----- fights and enemies ---------------------------------------------------------------------
@@ -151,6 +189,16 @@ export interface EnemySpawn {
   /** Stands as a statue until the runner comes within `wake` metres (default 9) or the fight starts. */
   asleep?: boolean;
   wake?: number;
+  // ch1b: goes for this defended target (ZoneCampaign.targets id) instead of the runner, until the
+  // runner comes within arm's reach of it or strikes it.
+  siege?: string;
+  // ch1b: a patrol. While unaware it walks these points in a loop (on its fight's floors), and goes
+  // back to walking them when the runner gets away.
+  patrol?: Vec3Tuple[];
+  // ch1b: on hard it comes as its perfected (elite) variant.
+  hardElite?: boolean;
+  // ch1b: only there on this difficulty and harder (a fight that is fuller on hard).
+  from?: Difficulty;
 }
 
 /** An enemy encounter, as a level author writes it. The combat simulation runs it. */
@@ -177,6 +225,10 @@ export interface FightDef {
   }[];
   /** Barriers that close while the fight runs and open when it is cleared (boxes: centre, size). */
   barriers?: { p: Vec3Tuple; s: Vec3Tuple }[];
+  // ch1b: a wave of a sequence: the fight starts `delay` seconds after fight `fight` is cleared (and,
+  // when the runner goes down while it runs, `delay` seconds after they are back). Its enemies are not
+  // there before: its first wave arrives when it starts.
+  after?: { fight: string; delay: number };
   // levels: the scenery as a weapon (docs/campaign/03): things in this fight's space that can be
   // dropped or toppled on enemies.
   traps?: TrapDef[];
@@ -191,7 +243,9 @@ export interface FightDef {
 // (`by: 'env'`), once per attempt. `damage` defaults to a defeat for standard enemies.
 export interface TrapDef {
   id: string;
-  kind: 'drop' | 'topple';
+  // ch1b: 'blast' (a fuel drum that blows: the drum itself is the moving part), 'steam' (a floor
+  // grate that vents), 'crane' (a hoist's load let go).
+  kind: 'drop' | 'topple' | 'blast' | 'steam' | 'crane';
   event: string;
   delay: number;
   area: { p: Vec3Tuple; s: Vec3Tuple };
@@ -288,6 +342,14 @@ export interface CombatSimEvents {
   };
   fight: { type: 'start' | 'wave' | 'clear' | 'reset'; id: string; wave?: number };
   weapon: { type: 'switch'; from: WeaponId; to: WeaponId };
+  // ch1b: a defended target was struck, repaired, put back (its wave started over) or lost.
+  target: {
+    type: 'hit' | 'repair' | 'restore' | 'lost';
+    id: string;
+    health: number;
+    max: number;
+    at?: { x: number; y: number; z: number };
+  };
   // fangs: a weapon other than the sword began an attack, and which move it was ('cut', 'flurry',
   // 'crossfall', …). For statistics: `weaponsUsed` and move variety (LevelResult.moveKinds).
   weaponUse: { weapon: WeaponId; move: string; air: boolean };
@@ -352,6 +414,13 @@ export interface CombatView {
   readonly enemyTotal?: { standard: number; elite: number };
   // wiring: ranged shots fired in this zone and how many struck an enemy (LevelResult.shots).
   readonly shots?: { readonly fired: number; readonly hit: number };
+  // ch1b: the zone's defended targets (health now, its maximum, the lowest it has been this attempt).
+  readonly defended?: readonly {
+    readonly id: string;
+    readonly health: number;
+    readonly max: number;
+    readonly lowest: number;
+  }[];
 }
 
 // ----- a run through a level ------------------------------------------------------------------

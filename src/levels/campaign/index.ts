@@ -58,6 +58,24 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
     { id: 'c1-06-b', title: 'The Dish Arms', env: 'halcyonSpire', load: () => import('./c1-06/arms') },
     { id: 'c1-06-c', title: 'The Crown', env: 'halcyonSpire', load: () => import('./c1-06/crown') },
   ],
+  // ch1b: 1-8 Lockdown (survival)
+  'c1-08': [
+    { id: 'c1-08-a', title: 'Pump Quarter', env: 'halcyonLockdown', load: () => import('./c1-08/pumps') },
+    { id: 'c1-08-b', title: 'Junction Hall', env: 'halcyonLockdown', load: () => import('./c1-08/hall') },
+    { id: 'c1-08-c', title: 'Feeder Line', env: 'halcyonLockdown', load: () => import('./c1-08/feeder') },
+  ],
+  // ch1b: 1-9 The Long Stair (mixed)
+  'c1-09': [
+    { id: 'c1-09-a', title: 'Archive Foot', env: 'halcyonArchive', load: () => import('./c1-09/foot') },
+    { id: 'c1-09-b', title: 'The Stacks', env: 'halcyonArchive', load: () => import('./c1-09/stacks') },
+    {
+      id: 'c1-09-c',
+      title: 'The Buttress Walk',
+      env: 'halcyonArchive',
+      load: () => import('./c1-09/buttress'),
+    },
+    { id: 'c1-09-d', title: 'The Crown Stair', env: 'halcyonArchive', load: () => import('./c1-09/crown') },
+  ],
 };
 
 export const zonesOf = (levelId: string): ZoneEntry[] => campaignZones[levelId] ?? [];

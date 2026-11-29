@@ -82,7 +82,8 @@ async function playFights(
   sim.restartFromCheckpoint();
   const seen: Record<string, number> = {};
   const offE = sim.events.on('enemy', (e) => (seen[e.type] = (seen[e.type] ?? 0) + 1));
-  const r = driveZone(sim, zone, () => zone.tick(), 150, false, fighter);
+  // ch1b: (a survival's four waves, with the pauses between them, take longer than one court)
+  const r = driveZone(sim, zone, () => zone.tick(), 300, false, fighter);
   offE();
   if (process.env.FIGHT_LOG) console.log(`${fz.levelId}/${fz.zone} enemy events ${JSON.stringify(seen)}`);
   if (process.env.FIGHT_LOG) console.log(`${fz.levelId}/${fz.zone} cp ${best}\n` + r.log.join('\n'));
