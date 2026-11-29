@@ -211,6 +211,24 @@ export class Defence {
     }
   }
 
+  /**
+   * ch1-polish: is (x, z) on a panel that is live or rising to it (glowing: its warning), within
+   * `margin` m of its edge? What a player sees as ground not to stand on.
+   */
+  sparkDanger(x: number, z: number, margin = 0.4): boolean {
+    for (let i = 0; i < this.sparks.length; i++) {
+      const s = this.sparks[i],
+        e = s.entity;
+      if (!e || !e.present) continue;
+      // (a panel more than a hand's width below its live height is sunk and safe)
+      if (e.p.y < s.top - 0.2) continue;
+      const b = s.def;
+      if (Math.abs(x - b.p[0]) < b.s[0] / 2 + margin && Math.abs(z - b.p[2]) < b.s[2] / 2 + margin)
+        return true;
+    }
+    return false;
+  }
+
   /** Is spark panel `id` live right now? (Tests and the debug overlay.) */
   sparkLive(id: string): boolean {
     return this.sparks.find((s) => s.def.id === id)?.live ?? false;

@@ -35,6 +35,8 @@ const TURN = 0.2;
 const TRAP_REACH = 12;
 /** Keep this far inside a floor's edge. */
 const EDGE = 0.9;
+/** ch1-polish: how far a dash carries the runner (m): the floor must still be there. */
+const DASH_ROOM = 4.5;
 
 /** A player's limits for the combat bot (all optional; the defaults are a typical player's). */
 export interface HumanLimits {
@@ -218,8 +220,22 @@ export class CombatBot {
       }
       const ex = this.ex,
         ez = this.ez;
+      // ch1-polish: no floor to dash onto (a narrow gantry, a ledge): a low rush is jumped instead
+      // (the runner stays on the walkway); otherwise it is run off as well as can be
+      const room = this.inside(f, p.x + ex * DASH_ROOM, p.z + ez * DASH_ROOM);
       if (
         threat.urgent &&
+        !room &&
+        pl.grounded &&
+        this.jumpT === 0 &&
+        threat.e.def.attacks[threat.e.attack].high < 1.5
+      ) {
+        inp.jumpPressed = true;
+        this.jumpT = 50;
+      }
+      if (
+        threat.urgent &&
+        room &&
         pl.grounded &&
         pl.dashCharges >= 1 &&
         this.dashT === 0 &&
@@ -594,6 +610,8 @@ export class CombatBot {
 
   /** Is the point on the fight's floors, away from their edges? (A fight without floors has no edges.) */
   private inside(f: Fight, x: number, z: number): boolean {
+    // ch1-polish: a sparking panel that is live or glowing toward it is not ground to stand on
+    if (this.sim.combat?.defence.sparkDanger(x, z)) return false;
     const ar = f.arena;
     if (!ar.floors.length) return true;
     const y = this.sim.player.pos.y;
@@ -684,7 +702,9 @@ export class CombatBot {
       // a player notices a wind-up only after their reaction time
       if (e.phase === 'windup' && e.phaseT * 120 < this.reactTicks) continue;
       const left = e.phase === 'windup' ? e.phaseDur - e.phaseT : 0;
-      const travel = e.phase === 'windup' ? a.dash * a.active : a.dash * (e.phaseDur - e.phaseT);
+      // ch1-polish: (the rush as it is delivered on this difficulty: what a player sees it do)
+      const dash = cb.dashOf(e, a);
+      const travel = e.phase === 'windup' ? a.dash * a.active : dash * (e.phaseDur - e.phaseT);
       const reach = travel + a.reach + e.def.radius + 0.35;
       // in the path: ahead of it, within what it will cover, and near its line. Attacks are aimed
       // ahead of a moving runner, so where the runner will be when it arrives counts as well as
@@ -695,14 +715,14 @@ export class CombatBot {
       for (let k = 0; k < 2; k++) {
         const ox0 = p.x - e.pos.x,
           oz0 = p.z - e.pos.z;
-        const t0 = left + Math.max(0, ox0 * e.fx + oz0 * e.fz - e.def.radius) / Math.max(1, a.dash);
+        const t0 = left + Math.max(0, ox0 * e.fx + oz0 * e.fz - e.def.radius) / Math.max(1, dash);
         const ox = ox0 + (k ? v.x * t0 : 0),
           oz = oz0 + (k ? v.z * t0 : 0);
         const along = ox * e.fx + oz * e.fz,
           across = Math.abs(ox * -e.fz + oz * e.fx);
         if (along < -1 || along > reach + 1.5 || across > lane + along * Math.tan(Math.min(0.5, a.arc * 0.3)))
           continue;
-        when = Math.min(when, left + Math.max(0, along - e.def.radius) / Math.max(1, a.dash));
+        when = Math.min(when, left + Math.max(0, along - e.def.radius) / Math.max(1, dash));
       }
       if (when === Infinity) continue;
       if (when < bt) {

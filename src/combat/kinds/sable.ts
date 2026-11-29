@@ -69,7 +69,7 @@ export const GUARD_ARC = 0.95;
 export const onGuard = (e: Enemy) => e.phase === 'pursue' || e.phase === 'circle' || e.phase === 'windup';
 /** Blows she takes in one opening before she is out of it (difficulty). */
 const OPENING: Record<Difficulty, number> = { story: 3, standard: 2, hard: 1 };
-const DODGE: Record<Difficulty, number> = { story: 0.08, standard: 0.28, hard: 0.45 };
+const DODGE: Record<Difficulty, number> = { story: 0.08, standard: 0.28, hard: 0.38 };
 
 const melee = (id: string, o: Partial<AttackDef>): AttackDef => ({
   id,
@@ -94,7 +94,7 @@ const dash = melee('dash', {
   track: 0.82,
   active: 0.24,
   dash: 24,
-  reach: 0.8,
+  reach: 1.1,
   arc: 0.9,
   high: 1.3,
   recover: 0.9,
@@ -108,7 +108,7 @@ const flurry = melee('flurry', {
   tell: 0.46,
   active: 0.16,
   dash: 5,
-  reach: 1.3,
+  reach: 1.6,
   arc: 1.1,
   recover: 0.1,
   cooldown: 1.8,
@@ -119,7 +119,7 @@ const flurry2 = melee('flurry2', {
   tell: 0.4,
   active: 0.16,
   dash: 5,
-  reach: 1.3,
+  reach: 1.6,
   arc: 1.1,
   recover: 0.1,
   cooldown: 1.8,
@@ -130,7 +130,7 @@ const flurry3 = melee('flurry3', {
   tell: 0.5,
   active: 0.2,
   dash: 6,
-  reach: 1.5,
+  reach: 1.8,
   arc: 1.3,
   recover: 1.05,
   cooldown: 1.8,

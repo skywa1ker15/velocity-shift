@@ -33,7 +33,8 @@ const lunge: AttackDef = {
   heavy: false,
   dash: 15,
   // (its claws: what the dive reaches beyond the two bodies)
-  reach: 0.6,
+  // ch1-polish: 0.6 → 0.9: a dive dodged by a hair still rakes (the ground marker shows it)
+  reach: 0.9,
   arc: 1.2,
   // a low dive: a jump clears it
   high: 1.0,
@@ -107,7 +108,7 @@ export const stalker: EnemyKindDef = {
             def.turn,
             dt,
           );
-        if (e.attackCd <= 0 && e.n0 === 0) e.attackCd = 0.25 + e.rng() * 0.4;
+        if (e.attackCd <= 0 && e.n0 === 0) e.attackCd = (0.25 + e.rng() * 0.4) * w.tune.engage;
         e.n0 = 1;
         tryLunge();
         return;
@@ -125,7 +126,7 @@ export const stalker: EnemyKindDef = {
         e.t0 = 1 + e.rng() * 2;
         e.n0 = 0;
         // it circles before it commits
-        e.attackCd = Math.max(e.attackCd, 0.5 + e.rng() * 0.7);
+        e.attackCd = Math.max(e.attackCd, (0.5 + e.rng() * 0.7) * w.tune.engage);
       }
       return;
     }

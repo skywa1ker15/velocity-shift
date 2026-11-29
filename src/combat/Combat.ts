@@ -699,7 +699,9 @@ export class CombatSim implements CombatView {
     if (e.wantSince < 0 || e.wantTick < this.tickN - 1 || e.wantKind !== kind) e.wantSince = this.time;
     e.wantKind = kind;
     e.wantTick = this.tickN;
-    if (this.held[kind] >= TOKENS[kind] || this.tokenGap > 0) return false;
+    // ch1-polish: the difficulty may allow fewer melee attackers at once (never more)
+    const cap = kind === 'melee' ? Math.min(TOKENS.melee, this.tune.melee) : TOKENS[kind];
+    if (this.held[kind] >= cap || this.tokenGap > 0) return false;
     const es = this.enemies;
     for (let i = 0; i < es.length; i++) {
       const o = es[i];
@@ -785,10 +787,16 @@ export class CombatSim implements CombatView {
    * where they would be then (or, when it would not, where they will be at the end of `within`).
    * The runner's velocity is counted at the difficulty's `lead` (0 on a standing target).
    */
-  intercept(e: Enemy, a: AttackDef, delay: number, out: { x: number; z: number }, within = a.active): number {
+  intercept(
+    e: Enemy,
+    a: AttackDef,
+    delay: number,
+    out: { x: number; z: number },
+    within = this.activeOf(e, a),
+  ): number {
     const k = this.tune.lead;
     const reach = e.def.radius + RUNNER_R + a.reach;
-    const s = a.dash;
+    const s = this.dashOf(e, a);
     for (let t = 0; t <= within + 1e-9; t += 1 / 60) {
       this.predictRunner(delay + t, k, out);
       if (Math.hypot(out.x - e.pos.x, out.z - e.pos.z) <= s * t + reach) return t;
@@ -801,7 +809,21 @@ export class CombatSim implements CombatView {
   canReach(e: Enemy, a: AttackDef): boolean {
     if (a.dash <= 0) return true;
     const tell = Math.max(MIN_TELL, a.tell * this.tune.tell);
-    return this.intercept(e, a, tell, _lead, a.active * 1.05) >= 0;
+    return this.intercept(e, a, tell, _lead, this.activeOf(e, a) * 1.05) >= 0;
+  }
+
+  /**
+   * ch1-polish: a rush's speed and its time as delivered on this difficulty (`rush`: the same ground
+   * covered, sooner). Custom attacks and bosses keep their own numbers.
+   */
+  rushOf(e: Enemy, a: AttackDef): number {
+    return a.custom || a.dash <= 0 || e.boss ? 1 : this.tune.rush;
+  }
+  dashOf(e: Enemy, a: AttackDef): number {
+    return a.dash * this.rushOf(e, a);
+  }
+  activeOf(e: Enemy, a: AttackDef): number {
+    return a.active / this.rushOf(e, a);
   }
 
   /**
@@ -821,7 +843,7 @@ export class CombatSim implements CombatView {
       out.z = p.z;
       return;
     }
-    this.intercept(e, a, Math.max(0, e.phaseDur - e.phaseT), out, Math.max(a.active, 0.2));
+    this.intercept(e, a, Math.max(0, e.phaseDur - e.phaseT), out, Math.max(this.activeOf(e, a), 0.2));
     let lx = out.x - p.x,
       lz = out.z - p.z;
     const ll = Math.hypot(lx, lz);
@@ -858,7 +880,7 @@ export class CombatSim implements CombatView {
       this.aim(e, a);
     }
     if (e.phaseT < e.phaseDur) return;
-    this.setPhase(e, 'attack', a.active);
+    this.setPhase(e, 'attack', this.activeOf(e, a));
     this.emitEnemy('attack', e, { attack: e.attack });
     a.release?.(e, this);
   }
@@ -873,12 +895,14 @@ export class CombatSim implements CombatView {
       // themself would drag the line in behind them)
       const p = this.player.pos;
       const d = Math.hypot(p.x - e.pos.x, p.z - e.pos.z);
-      this.predictRunner(a.dash > 0 ? d / a.dash : 0, this.tune.lead, _lead);
+      const dash = this.dashOf(e, a);
+      this.predictRunner(dash > 0 ? d / dash : 0, this.tune.lead, _lead);
       e.face(_lead.x, _lead.z, a.home * this.tune.home, dt);
     }
     if (a.dash > 0) {
-      e.vel.x = e.fx * a.dash;
-      e.vel.z = e.fz * a.dash;
+      const dash = this.dashOf(e, a);
+      e.vel.x = e.fx * dash;
+      e.vel.z = e.fz * dash;
       e.wish(e.vel.x, e.vel.z);
     }
     a.during?.(e, this, dt);
@@ -896,7 +920,8 @@ export class CombatSim implements CombatView {
     e.attackCd = a.cooldown * this.tune.cooldown * (0.85 + 0.3 * e.rng());
     // the rush ends where the attack ends
     e.vel.x = e.vel.z = 0;
-    this.setPhase(e, 'recover', a.recover);
+    // ch1-polish: the difficulty scales the opening after an attack
+    this.setPhase(e, 'recover', a.recover * this.tune.recover);
   }
 
   /** Is the runner inside this melee attack right now? */

@@ -28,6 +28,17 @@ export interface DifficultyTuning {
   // they will be if they keep going), and how hard a rush still bends toward them (rad/s).
   lead: number;
   home: number;
+  // ch1-polish: how hard a group presses. `melee`: how many enemies may attack in melee at once
+  // (never more than TOKENS.melee). `engage`: multiplies the wait between an enemy closing in and
+  // its first attack. `recover`: multiplies the pause after each attack (the runner's opening).
+  melee: number;
+  engage: number;
+  recover: number;
+  /**
+   * ch1-polish: how fast a rush is delivered (its speed times this, its time divided by it: the
+   * same ground covered, sooner). The wind-up, the warning, is not touched. Bosses keep their own.
+   */
+  rush: number;
 }
 
 export const DIFFICULTY: Record<Difficulty, DifficultyTuning> = {
@@ -41,28 +52,40 @@ export const DIFFICULTY: Record<Difficulty, DifficultyTuning> = {
     tokenGap: 0.7,
     lead: 0.5,
     home: 0.4,
+    melee: 1,
+    engage: 1.4,
+    recover: 1.2,
+    rush: 0.85,
   },
   standard: {
     tell: 1,
-    cooldown: 1,
+    cooldown: 0.7,
     light: 1,
     heavy: 2,
     regenDelay: 5,
     invuln: 0.8,
-    tokenGap: 0.4,
+    tokenGap: 0.2,
     lead: 1,
     home: 0.9,
+    melee: 2,
+    engage: 0.4,
+    recover: 1,
+    rush: 1.8,
   },
   hard: {
     tell: 0.8,
-    cooldown: 0.7,
+    cooldown: 0.75,
     light: 1,
     heavy: 3,
     regenDelay: 5,
     invuln: 0.6,
-    tokenGap: 0.25,
+    tokenGap: 0.2,
     lead: 1,
     home: 1.3,
+    melee: 2,
+    engage: 0.3,
+    recover: 0.85,
+    rush: 1.75,
   },
 };
 
