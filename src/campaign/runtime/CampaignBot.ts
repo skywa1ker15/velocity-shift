@@ -184,6 +184,8 @@ export class CampaignBot {
         inp.moveZ = 0;
         inp.moveX = 0;
         inp.jumpPressed = inp.dashPressed = inp.slidePressed = false;
+        // length: waiting at something to cut (`x+until:<event>`): keep swinging at it until it gives
+        if (this.swinging && !sim.sword.attacking) inp.attackPressed = true;
         return inp;
       }
     }

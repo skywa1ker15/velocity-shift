@@ -17,6 +17,7 @@ import { Zone, type Pt } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { arcaded, dressCivic, GROUND } from './civic';
 import { densify } from '../../kit/density';
+import { clockworks } from './setpieces';
 
 const FIGHT = 'c1-02-clock';
 
@@ -107,6 +108,7 @@ export function build(): LevelData {
 
   // ===== D. Past the clock tower ====================================================================
   clockTower(zn);
+  clockworks(zn); // length:
   c.doubleGap();
   arcaded(zn, () => lane(zn, 14, 12, { cp: true }));
 

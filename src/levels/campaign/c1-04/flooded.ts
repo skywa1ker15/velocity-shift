@@ -85,6 +85,15 @@ export function build(): LevelData {
         ],
       },
       { when: 1, delay: 1.5, spawns: [{ kind: 'stalker', x: -9, z: 11, on: 'cistern-step' }] },
+      {
+        // length: two more come down from the cistern's step as the guard falls
+        when: 0,
+        delay: 2,
+        spawns: [
+          { kind: 'stalker', x: -11, z: 12, on: 'cistern-step' },
+          { kind: 'stalker', x: -7, z: 12.5, on: 'cistern-step' },
+        ],
+      },
     ],
     line: [
       [-3, -11],
@@ -182,6 +191,15 @@ export function build(): LevelData {
           spawns: [
             { kind: 'stalker', p: [g.x - 5.8, g.y, g.z0 + 18], yaw: 0, asleep: true, wake: 9 },
             { kind: 'stalker', p: [g.x + 5.8, g.y, g.z0 + 24], yaw: 0, asleep: true, wake: 9 },
+          ],
+        },
+        {
+          // length: the sump's keeper, a shield, and the statue behind it, from the far end of the hall
+          when: 0,
+          delay: 2,
+          spawns: [
+            { kind: 'bulwark', p: [g.x, g.y, g.z0 + 31], yaw: 0 },
+            { kind: 'stalker', p: [g.x - 5.8, g.y, g.z0 + 31], yaw: 0 },
           ],
         },
       ],

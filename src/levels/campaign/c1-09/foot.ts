@@ -12,7 +12,6 @@
 import {
   landing,
   ledgerBlock,
-  lectern,
   readingDesk,
   slidingStack,
   stairFlight,
@@ -23,6 +22,7 @@ import { lane } from '../../kit/joins';
 import { hurdleRun } from '../../kit/traverse';
 import { Zone, type Pt } from '../../kit/zone';
 import type { LevelData } from '../../types';
+import { annex, type Annex } from './annex';
 import { dressTower, GROUND, LEVEL, PAGES } from './common';
 
 const SEAL = `${LEVEL}-seal-1`;
@@ -163,23 +163,30 @@ export function build(): LevelData {
   const RX = T.x - 10 - T.t - 3.4,
     RZ = T.z + 8.2,
     RY = T.y + 7;
+  let ann: Annex | undefined;
   {
     const rw = 6.8,
       rd = 6.4,
       rt = 0.5,
       rh = 3.8;
     b.plat(RX, RY, RZ, rw, rd, { h: 0.5, mat: 'base' });
-    b.solid({ p: [RX - rw / 2 - rt / 2, RY + rh / 2, RZ], s: [rt, rh, rd + 2 * rt], mat: 'base' });
+    // length: the back wall is cracked through to the strongroom, where the seal-key is now kept
+    ann = annex(zn, {
+      id: `${LEVEL}-strong-1`,
+      back: RX - rw / 2,
+      z: RZ,
+      y: RY,
+      wall: { t: rt, h: rh, d: rd },
+      seal: SEAL,
+    });
     for (const sz of [-1, 1])
       b.solid({ p: [RX, RY + rh / 2, RZ + sz * (rd / 2 + rt / 2)], s: [rw, rh, rt], mat: 'base' });
     zn.noSupport.add(
       b.solid({ p: [RX - 0.25, RY + rh + 0.2, RZ], s: [rw + 0.5, 0.4, rd + 2 * rt], mat: 'dark' }),
     );
-    ledgerBlock(zn, RX - rw / 2 + 0.5, RY, RZ, 0.9, 3.2, 4.4);
+    for (const e of [-1, 1]) ledgerBlock(zn, RX - rw / 2 + 0.5, RY, RZ + e * 2.65, 0.9, 3.2, 1);
     readingDesk(zn, RX + 1, RY, RZ - 2, 'x');
     readingDesk(zn, RX + 1, RY, RZ + 2.1, 'x', false);
-    lectern(zn, RX - 1.6, RY, RZ);
-    b.breakable('seal', RX - 1.6, RY, RZ, { id: SEAL });
     zn.page(PAGES[0], RX + 2.6, RY + 1.1, RZ + 2.4);
   }
 
@@ -271,10 +278,10 @@ export function build(): LevelData {
   go(-L + 0.6, L - 0.2, 7, undefined, 1);
   // into the reading room, cut the seal over the lectern, out again
   zn.at(T.x - 10 - T.t / 2, RY, RZ + 0.4, undefined, 0.9);
-  zn.at(RX + 0.6, RY, RZ + 0.2, 'x', 0.8);
-  zn.at(RX - 0.4, RY, RZ, undefined, 0.7);
+  zn.at(RX + 0.6, RY, RZ + 0.2, undefined, 0.8);
   zn.detour([RX + 2.2, RY, RZ + 2.0, undefined, 0.8], [RX + 0.6, RY, RZ + 0.2, undefined, 0.8]);
-  zn.at(T.x - 10 - T.t / 2 + 0.2, RY, RZ, 'nx', 0.9);
+  for (const p of ann!.line) zn.at(p[0], p[1], p[2], p[3], p[4]);
+  zn.at(T.x - 10 - T.t / 2 + 0.2, RY, RZ, undefined, 0.9);
   go(-L, E - 0.4, 7, undefined, 1);
   // F3 and its gap
   go(-L, 3.2, f3(3.2), 'j', 0.6);

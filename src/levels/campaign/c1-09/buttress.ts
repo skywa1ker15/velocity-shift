@@ -100,7 +100,7 @@ export function build(): LevelData {
 
   // ===== D. Over the rotten walkway, round the crown's buttresses ======================================
   c.collapseRun(4);
-  c.wallChain();
+  buttressWalls(zn);
   lane(zn, 10, 8, { cp: true });
 
   zn.dressing = {
@@ -111,4 +111,32 @@ export function build(): LevelData {
   };
   dressTower(zn, 50);
   return zn.close({ w: 6 });
+}
+
+/**
+ * length: round the crown's buttresses on their walls: the section library's wall chain (the same
+ * three walls, the same line), its landing walk carried back under the last wall, so a runner who
+ * comes off the last wall early (high and fast by this point of the level) still lands on it.
+ */
+function buttressWalls(zn: Zone) {
+  const b = zn.b,
+    x = zn.x,
+    y = zn.y,
+    E = zn.z + 12;
+  b.plat(x, y, zn.z + 6, 10, 12);
+  zn.checkpoint(zn.z + 3);
+  b.wall(x + 3, y - 2, E + 4, 0.8, 9, 16);
+  b.wall(x - 3, y - 2, E + 18, 0.8, 9, 16);
+  b.wall(x + 3, y - 2, E + 32, 0.8, 9, 16);
+  b.plat(x, y, E + 48, 10, 32);
+  zn.pt(1.7, 0, E - 4);
+  zn.pt(1.7, 0, E - 1.1, 'j', 0.8);
+  zn.pt(2.2, 1, E + 3);
+  zn.pt(2.2, 1, E + 9, 'wj');
+  zn.pt(-2.2, 1, E + 17);
+  zn.pt(-2.2, 1, E + 23, 'wj');
+  zn.pt(2.2, 1, E + 31);
+  zn.pt(2.2, 1, E + 37, 'wj');
+  zn.pt(0, 0, E + 54);
+  zn.z = E + 64;
 }

@@ -16,6 +16,7 @@ import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { arcaded, dressCivic, GROUND } from './civic';
 import { densify } from '../../kit/density';
+import { nymphaeum, processional } from './setpieces';
 
 const FIGHT = 'c1-02-fountain';
 
@@ -99,6 +100,7 @@ export function build(): LevelData {
   c.gaps(3);
   c.wallChain();
   c.chute(6, 26);
+  processional(zn); // length:
   arcaded(zn, () => lane(zn, 12, 12));
 
   // ===== C. The Fountain Court ====================================================================
@@ -161,8 +163,10 @@ export function build(): LevelData {
     text: 'Good. The gate is lifting. Breathe. There are more ahead.',
   });
 
-  // ===== D. Out by the far arcade =================================================================
-  arcaded(zn, () => lane(zn, 16, 12, { cp: true }));
+  // ===== D. Out by the far arcade, up the nymphaeum that feeds the fountain ==========================
+  arcaded(zn, () => lane(zn, 10, 12, { cp: true }));
+  nymphaeum(zn); // length:
+  arcaded(zn, () => lane(zn, 12, 12, { cp: true }));
 
   // levels-ch1a: the density pass (furniture, clutter and breakables along the line)
   densify(zn);

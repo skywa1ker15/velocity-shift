@@ -67,6 +67,19 @@ export function build(): LevelData {
     wallLantern(zn, zn.x + 6.1, y + 2.4, z0 + 18, -1);
   }
 
+  // ===== E2. length: more of her tricks ===============================================================
+  // the drying lofts: she drops the shutter of the loft's arcade behind her; it jams at slide height
+  shutterArcade(zn, line);
+  // the chimney row: she knocks two chimney pots down into the way, one after the other
+  chimneyRow(zn, line);
+  // the bell scaffold: up its lifts of planking after her
+  follow(zn, line, () => giantSteps(zn, 2, { w: 10 }));
+  // the old roof: she stamps its rotten middle in as she crosses; the gable wall is the way
+  rottenRoof(zn, line);
+  // the transept's broken roofs: gap after gap, and the slates of the last give way
+  follow(zn, line, () => c.gaps(4, 3.4));
+  follow(zn, line, () => c.collapseRun(3));
+
   // ===== F. Between the chapter houses: the wall chain ================================================
   follow(zn, line, () => c.wallChain());
 
@@ -179,6 +192,113 @@ function bridgeGap(zn: Zone, line: LinePt[]) {
     [x - 1.6, y, z0 + 2],
     [x - 1.6, y, E - 0.5],
     [x - 1.6, y, E + gap + 1.5, 'fire:boss:' + CHASE + ':bridge'],
+    [x, y, E + gap + far - 2],
+  );
+  zn.z = E + gap + far;
+}
+
+/**
+ * length: the drying lofts' arcade. She runs in under it and pulls its shutter down behind her; it
+ * jams a metre off the floor, so the way on is a slide under it.
+ */
+function shutterArcade(zn: Zone, line: LinePt[]) {
+  const b = zn.b,
+    y = zn.y,
+    x = zn.x,
+    z0 = zn.z;
+  const L = 30;
+  b.plat(x, y, z0 + L / 2, 10, L);
+  zn.checkpoint(z0 + 3);
+  const a0 = z0 + 8,
+    a1 = z0 + 26;
+  for (const sx of [-1, 1])
+    b.solid({ p: [x + sx * 3.4, y + 2, (a0 + a1) / 2], s: [0.8, 4, a1 - a0], mat: 'base' });
+  zn.noSupport.add(b.solid({ p: [x, y + 4.2, (a0 + a1) / 2], s: [7.6, 0.4, a1 - a0], mat: 'alt' }));
+  for (let z = a0 + 2; z < a1; z += 4) b.decor('box', [x, y + 3.6, z], [6, 0.12, 0.12], 'dark');
+  // hides and cloth hung to dry under the arcade
+  for (let z = a0 + 4; z < a1 - 2; z += 5)
+    for (const sx of [-1, 1])
+      b.decor('box', [x + sx * 2.2, y + 2.6, z], [0.05, 1.4, 1.2], sx > 0 ? 'alt' : 'base');
+  // the shutter: raised in its slot over the arcade's mouth, it drops to a metre off the floor
+  const ev = `boss:${CHASE}:shutter`;
+  b.entity({
+    type: 'structure',
+    p: [x, y + 3.8, a0 + 1.2],
+    parts: [
+      { p: [0, 0, 0], s: [6, 1.4, 0.3], mat: 'dark' },
+      { p: [0, -0.68, -0.18], s: [6, 0.08, 0.08], mat: 'accent' },
+    ],
+    steps: [{ t: 0.4, move: [0, -2.05, 0], ease: 'in' }],
+    on: ev,
+    warn: 0.8,
+  });
+  zn.pt(0, 0, a0 - 2.6, 's');
+  zn.pt(0, 0, a0 + 4, 'u');
+  zn.pt(0, 0, z0 + L - 1);
+  line.push([x, y, z0 + 1], [x, y, a0 + 3, 'fire:' + ev], [x, y, z0 + L - 1]);
+  zn.z = z0 + L;
+}
+
+/** length: a row of chimney stacks along a roof; she knocks two pots down behind her. */
+function chimneyRow(zn: Zone, line: LinePt[]) {
+  const b = zn.b,
+    y = zn.y,
+    x = zn.x,
+    z0 = zn.z;
+  const L = 44;
+  b.plat(x, y, z0 + L / 2, 11, L);
+  zn.checkpoint(z0 + 3);
+  for (let k = 0; k < 5; k++) {
+    const sx = k % 2 ? -1 : 1;
+    b.solid({ p: [x + sx * 4.2, y + 1.4, z0 + 6 + k * 8], s: [1.6, 2.8, 1.6], mat: 'base' });
+    b.decor('box', [x + sx * 4.2, y + 3, z0 + 6 + k * 8], [1.9, 0.3, 1.9], 'dark');
+  }
+  line.push([x, y, z0 + 1], [x, y, z0 + 9, 'drop'], [x, y, z0 + 24, 'drop'], [x, y, z0 + L - 1]);
+  line.push([x, y, z0 + 18, 'obstacle:5:0.9:1.2'], [x, y, z0 + 33, 'obstacle:5:0.9:1.2']);
+  zn.pt(0, 0, z0 + 16.2, 'j', 0.7);
+  zn.pt(0, 0, z0 + 31.2, 'j', 0.7);
+  zn.pt(0, 0, z0 + L - 1);
+  zn.z = z0 + L;
+}
+
+/**
+ * length: the old roof, rotten in its middle. She runs straight over and stamps it in behind her;
+ * the gable wall along its left is the way.
+ */
+function rottenRoof(zn: Zone, line: LinePt[]) {
+  const b = zn.b,
+    y = zn.y,
+    x = zn.x,
+    z0 = zn.z;
+  const run = 12,
+    gap = 14,
+    far = 14;
+  b.plat(x, y, z0 + run / 2, 10, run);
+  zn.checkpoint(z0 + 3);
+  const E = z0 + run;
+  b.plat(x, y, E + gap + far / 2, 10, far);
+  b.wall(x + 3.2, y - 2.5, E + gap / 2, 0.8, 9, gap + 6);
+  b.strip([x + 2.75, y + 6.4, E + gap / 2], [0.06, 0.07, gap + 5], 0.9);
+  const ev = `boss:${CHASE}:roof`;
+  for (let k = 0; k < 4; k++)
+    b.entity({
+      type: 'collapse',
+      p: [x - 1.6, y - 0.2, E + 1.75 + k * 3.5],
+      s: [5.6, 0.4, 3.4],
+      delay: 0.8,
+      on: ev,
+      mat: 'alt',
+    });
+  zn.pt(1.7, 0, E - 4);
+  zn.pt(1.7, 0, E - 1.1, 'j', 0.8);
+  zn.pt(2.2, 1, E + 3);
+  zn.pt(2.2, 0.8, E + 9.5);
+  zn.pt(0.5, 0, E + gap + 4, undefined, 1.4);
+  zn.pt(0, 0, E + gap + far - 2);
+  line.push(
+    [x - 1.6, y, z0 + 2],
+    [x - 1.6, y, E + 6, 'fire:' + ev],
+    [x - 1.6, y, E + gap + 1.5],
     [x, y, E + gap + far - 2],
   );
   zn.z = E + gap + far;

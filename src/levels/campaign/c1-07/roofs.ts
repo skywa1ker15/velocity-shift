@@ -3,12 +3,13 @@
  *
  * Dusk over the upper town. Dess has seen something moving on the cathedral roofs that moves
  * like a runner. Kite crosses the bell roofs toward it: a terrace, roof gaps, a slide down a tiled
- * roof under the bell ropes, a wall-run between two belfries, the steps up to the cathedral
+ * roof under the bell ropes, a wall-run between two belfries, the slates that slide, the chimney
+ * forest, the scaffold round St. Rook's dome, the clothiers' lines, the steps up to the cathedral
  * quarter. The exit is a shift gate at the foot of the cathedral's roofs.
  */
 import { awning, bellTower, planter, wallLantern, washing } from '../../kit/halcyon';
 import { lane } from '../../kit/joins';
-import { hurdleRun } from '../../kit/traverse';
+import { giantSteps, hurdleRun, roofRun } from '../../kit/traverse';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { dressDusk, GROUND } from './dusk';
@@ -58,6 +59,39 @@ export function build(): LevelData {
     bellTower(zn, zn.x + 9, z0 - 30, GROUND, 40, 5.5);
     bellTower(zn, zn.x - 9, z0 - 48, GROUND, 36, 5.5);
   }
+
+  // ===== C2. length: the slate roofs toward the cathedral, the dome's scaffold ============================
+  // the slates slide away under a runner who stops on them
+  c.collapseRun(4);
+  // the chimney forest: along the tops of the stacks over a roof too steep to stand on
+  {
+    const tops = roofRun(zn, 4, { w: 2.4, h: 2.4, len: 6.5, gap: 2.4, floorW: 10 });
+    for (const tz of tops) {
+      b.decor('box', [zn.x, zn.y + 2.55, tz - 2.2], [1.4, 0.3, 1.4], 'dark');
+      b.decor('box', [zn.x + 0.7, zn.y + 3.1, tz - 2.2], [0.4, 0.8, 0.4], 'base');
+    }
+  }
+  // the scaffold round the dome of St. Rook's: up its lifts, along its top walk, down the dome's lead
+  {
+    const z0 = zn.z;
+    giantSteps(zn, 3, { w: 9 });
+    lane(zn, 14, 6, { cp: true });
+    for (let k = 0; k < 4; k++)
+      for (const sx of [-1, 1])
+        b.decor('box', [zn.x + sx * 3.2, zn.y - 4, z0 + 10 + k * 6], [0.16, 8, 0.16], 'dark');
+    b.decor('orb', [zn.x - 16, zn.y - 2, zn.z - 8], [22, 14, 22], 'base');
+    b.decor('box', [zn.x - 16, zn.y + 6, zn.z - 8], [1.2, 4, 1.2], 'accent', { glow: 0.6 });
+    c.chute(6, 26);
+  }
+  // the clothiers' lines strung between the houses: under the sheets, over the baskets
+  hurdleRun(zn, {
+    pattern: 'jsjs',
+    w: 10,
+    dress: (kind, z, y) => {
+      if (kind === 's') b.decor('box', [zn.x, y + 1.9, z + 0.4], [9.6, 1.2, 0.05], 'alt');
+      else b.decor('box', [zn.x, y + 0.84, z], [9.6, 0.08, 0.8], 'dark');
+    },
+  });
 
   // ===== D. Down a tiled roof, then the steps up ===========================================================
   c.chute(5, 24);

@@ -7,10 +7,12 @@
  * its way in: go in by the water's edge, through the branch and up, and cut the chain at its door;
  * the weight drops, the water rises a level, and the next branch's door is at your feet.
  *
- *   1. West: the pump room (two statues in the dark). Water to the first gallery.
- *   2. North: the old filter beds. Water to the second.
- *   3. East: the keeper's hall (a Bulwark and two statues), where the valve wheel is. Water to the
- *      third gallery.
+ *   1. West: the pump room (two statues in the dark). Its sluice board blocks the gallery step:
+ *      cut its chain at the broken pump. Water to the first gallery.
+ *   2. North: the old filter beds. The backwash gate is shut across the walk: round the troughs to
+ *      its chain by the outfall, back through the clogged screens. Water to the second.
+ *   3. East: the keeper's hall (a Bulwark and two statues), where the valve wheel is, behind a
+ *      grille worked by the keeper's floor latch. Water to the third gallery.
  *   4. South: the gate niche. Carry the wheel to its socket, the gate lifts, cut the last chain: the
  *      water carries the float, and you, up to the surface door.
  *
@@ -80,6 +82,8 @@ export function build(): LevelData {
   lightShaft(zn, 0, 0, -13, 9, { w: 1.6, lean: 0.1 });
   b.breakable('barrel', 3.4, 0, 3, {});
   b.breakable('crate', -3.4, 0, 6, {});
+  // length: (the passage is walked from its start, so Evolve's pickups lie along all of it)
+  zn.at(0, 0, -19, undefined, 1.2);
   zn.at(0, 0, -10, undefined, 1.2);
   zn.at(0, 0, 9, undefined, 1.2);
 
@@ -200,8 +204,8 @@ export function build(): LevelData {
           poly: [
             [x0 + 0.4, HZ - 14.6],
             [x0 + 13.6, HZ - 14.6],
-            [x0 + 13.6, HZ + 2.6],
-            [x0 + 0.4, HZ + 2.6],
+            [x0 + 13.6, HZ + 1.3],
+            [x0 + 0.4, HZ + 1.3],
           ],
         },
       ],
@@ -210,7 +214,7 @@ export function build(): LevelData {
         {
           spawns: [
             { kind: 'stalker', p: [x0 + 11.5, 0, HZ - 4], yaw: Math.PI / 2, asleep: true, wake: 9 },
-            { kind: 'stalker', p: [x0 + 7, 0, HZ + 1.5], yaw: Math.PI / 2, asleep: true, wake: 9 },
+            { kind: 'stalker', p: [x0 + 7, 0, HZ + 0.6], yaw: Math.PI / 2, asleep: true, wake: 9 },
           ],
         },
       ],
@@ -221,10 +225,34 @@ export function build(): LevelData {
         { p: [x0 + 9.5, 3, HZ - 1], s: [1, 6, 1] },
       ],
     });
-    // the line: across the water to the west door, in, along, up, to the chain at the gallery door
+    // length: the puzzle step: the pump's sluice board stands in front of the gallery step; its
+    // chain is on the broken pump in the far corner. Cut it and the board drops into its slot.
+    const sluice = 'c1-04-pump-sluice';
+    b.entity({
+      type: 'mover',
+      on: sluice,
+      s: [13.4, 2.6, 0.3],
+      path: [
+        [x0 + 7, L[0] + 1.3, HZ + 1.75],
+        [x0 + 7, L[0] - 1.4, HZ + 1.75],
+      ],
+      speed: 3,
+      mode: 'once',
+      mat: 'dark',
+    });
+    for (let k = 0; k < 6; k++)
+      b.decor('box', [x0 + 1.6 + k * 2.2, L[0] + 2.8, HZ + 1.75], [0.2, 0.4, 0.5], 'dark');
+    b.decor('box', [x0 + 12.9, 1.9, HZ - 10.6], [0.4, 3.8, 0.4], 'dark');
+    b.breakable('chain', x0 + 12.5, 1.6, HZ - 10, { id: `${sluice}-chain`, fires: sluice });
+    b.decor('box', [x0 + 12.5, 0.02, HZ - 10], [1.6, 0.04, 1.6], 'accent', { glow: 0.7 });
+    // the line: across the water to the west door, in, along, to the pump's chain, back, up, to the
+    // chain at the gallery door
     zn.at(4, 0, HZ - 7, undefined, 1.4);
     zn.at(R + 2.2, 0, HZ - 7, undefined, 1.2);
     zn.checkpoint(HZ - 7, R + 4 - zn.x, 0, [3, 5, 4]);
+    zn.at(x0 + 9.5, 0, HZ - 8.6, undefined, 1);
+    zn.at(x0 + 11.7, 0, HZ - 10.2, 'x+until:' + sluice, 0.8);
+    zn.at(x0 + 9, 0, HZ - 7.4, 'nx', 1);
     zn.at(x0 + 7, 0, HZ - 4, undefined, 1.4);
     climb(zn, x0 + 7, L[0], 'z', 1, HZ + 2, HZ + 7);
     zn.at(x0 + 6, L[1], HZ + 11.5, undefined, 1.2);
@@ -260,9 +288,33 @@ export function build(): LevelData {
     ] as const)
       b.breakable(k, x, x < -6 ? L[2] : L[1], z, {});
     lightShaft(zn, 4, L[1], z0 + 7, L[1] + 8, { w: 1.6 });
+    // length: the puzzle step: the beds' backwash gate is shut across the walk, and the screens
+    // before it are clogged solid. Its wheel-chain is at the far end of the beds, by the outfall:
+    // round the troughs to it, cut it, and back through the screens to the step.
+    const back = 'c1-04-backwash';
+    b.entity({
+      type: 'mover',
+      on: back,
+      s: [0.3, 2.6, 13.4],
+      path: [
+        [0.4, L[1] + 1.3, z0 + 7],
+        [0.4, L[1] - 1.4, z0 + 7],
+      ],
+      speed: 3,
+      mode: 'once',
+      mat: 'dark',
+    });
+    b.decor('box', [9.3, L[1] + 1.9, z0 + 13.3], [0.4, 3.8, 0.4], 'dark');
+    b.breakable('chain', 9, L[1] + 1.6, z0 + 12.8, { id: `${back}-chain`, fires: back });
+    b.decor('box', [9, L[1] + 0.02, z0 + 12.8], [1.6, 0.04, 1.6], 'accent', { glow: 0.7 });
+    for (const zz of [z0 + 4, z0 + 10]) b.breakable('barrier', 2.6, L[1], zz, { yaw: Math.PI / 2 });
     zn.at(6, L[1], HZ + R - 2, undefined, 1.2);
     zn.at(6, L[1], z0 + 3, undefined, 1.2);
     zn.checkpoint(z0 + 6, 9 - zn.x, L[1], [4, 5, 3]);
+    zn.at(7, L[1], z0 + 7, undefined, 1.2);
+    zn.at(8.4, L[1], z0 + 8, 'x', 1.2);
+    zn.at(8.6, L[1], z0 + 11.8, 'until:' + back, 0.9);
+    zn.at(7.6, L[1], z0 + 8.6, undefined, 1.2);
     zn.at(8, L[1], z0 + 7, undefined, 1.2);
     climb(zn, z0 + 7, L[1], 'x', -1, -1, -6);
     zn.at(-8.8, L[2], z0 + 6, undefined, 1.2);
@@ -341,9 +393,29 @@ export function build(): LevelData {
     });
     // the valve wheel on the keeper's desk in the gallery; its socket by the south gate niche
     carryKey(zn, [x1 - 7, L[3], HZ - 14], [7, L[3] + 1.4, HZ - R + 0.6], EV.key);
+    // length: the puzzle step: a grille is down across the gallery, before the keeper's desk. It is
+    // counterweighted to his floor latch, the worn plate in the corner behind his old stove: step on
+    // it and the grille lifts.
+    const latch = 'c1-04-latch';
+    b.trigger([x1 - 12.4, y + 1, HZ + 9.4], [1.8, 2, 1.8], latch);
+    b.decor('box', [x1 - 12.4, y + 0.03, HZ + 9.4], [1.6, 0.06, 1.6], 'accent', { glow: 0.5 });
+    b.entity({
+      type: 'mover',
+      on: latch,
+      s: [13.4, 3.4, 0.3],
+      path: [
+        [x1 - 7, L[3] + 1.7, HZ - 10.5],
+        [x1 - 7, L[3] + 5.3, HZ - 10.5],
+      ],
+      speed: 3,
+      mode: 'once',
+      mat: 'dark',
+    });
     zn.at(-R + 2.5, y, HZ + 7, undefined, 1.2);
     zn.at(x1 - 3, y, HZ + 7, undefined, 1.2);
     zn.checkpoint(HZ + 7, x1 - 3 - zn.x, y, [3, 5, 4]);
+    zn.at(x1 - 10.6, y, HZ + 6, undefined, 1.2);
+    zn.at(x1 - 12.2, y, HZ + 9.2, 'until:' + latch, 1);
     zn.at(x1 - 7, y, HZ + 6, undefined, 1.4);
     climb(zn, x1 - 7, y, 'z', -1, HZ - 1, HZ - 6);
     zn.at(x1 - 7, L[3], HZ - 14, undefined, 1);

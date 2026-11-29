@@ -152,10 +152,12 @@ describe('1-8 Lockdown', () => {
 
 describe('1-9 The Long Stair', () => {
   const zs = () => built.get('c1-09')!;
-  test('four zones up the tower', () => {
+  test('five zones up the tower', () => {
+    // length: the reading rooms stand between the stacks and the buttress walk
     expect(zonesOf('c1-09').map((z) => z.title)).toEqual([
       'Archive Foot',
       'The Stacks',
+      'The Reading Rooms',
       'The Buttress Walk',
       'The Crown Stair',
     ]);
@@ -169,7 +171,7 @@ describe('1-9 The Long Stair', () => {
         expect(d.campaign!.goals!.some((g) => g.kind === 'destroy' && g.tag === s.id && !g.optional)).toBe(
           true,
         );
-    const crown = zs()[3];
+    const crown = zs()[4];
     expect(crown.entities.some((e) => e.type === 'mover' && e.on === 'goals-done')).toBe(true);
     // a Bulwark guards it
     expect([...kinds(crown)]).toContain('bulwark');
@@ -205,7 +207,7 @@ describe('1-9 The Long Stair', () => {
   });
 
   test('the shard is in the lift car stuck in its shaft, reached from above; its gate gives from inside', () => {
-    const d = zs()[3];
+    const d = zs()[4];
     const sh = d.campaign!.shard!.p;
     expect(sh[1]).toBeGreaterThan(d.checkpoints[0].p[1] + 1);
     expect(d.entities.some((e) => e.type === 'mover' && e.on === 'shard')).toBe(true);

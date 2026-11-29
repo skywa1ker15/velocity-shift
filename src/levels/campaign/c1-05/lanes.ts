@@ -9,7 +9,7 @@
  * gallery, guarded by a Bulwark, with reinforcements if Kite lingers.
  */
 import { arena } from '../../kit/arena';
-import { anchor, bazaarLane, blastBarrel, propGroups, SHOP } from '../../kit/bazaar';
+import { anchor, bazaarLane, blastBarrel, prop, propGroups, SHOP } from '../../kit/bazaar';
 import { awning, pergola, planter, stall, wallLantern, washing } from '../../kit/halcyon';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
@@ -71,6 +71,15 @@ export function build(): LevelData {
         spawns: [
           { kind: 'stalker', x: -10, z: 11 },
           { kind: 'stalker', x: 10, z: 11 },
+        ],
+      },
+      {
+        // length: and the weighers' own guard, off the scale house steps
+        when: 0,
+        delay: 2.5,
+        spawns: [
+          { kind: 'stalker', x: 0, z: 12 },
+          { kind: 'bulwark', x: -6, z: 12, from: 'standard' },
         ],
       },
     ],
@@ -203,6 +212,9 @@ export function build(): LevelData {
     ],
     washing: [12],
   });
+  // length: the Potters' Yard, where the lane comes out among the kilns
+  pottersYard(zn);
+  bazaarLane(zn, 14, { cp: true, stalls: [[6, 1]], washing: [8] });
   zn.goal({
     id: 'c1-05-a-anchors',
     kind: 'destroy',
@@ -215,6 +227,68 @@ export function build(): LevelData {
   const d = zn.close({ w: 5 });
   propGroups(zn, d);
   return d;
+}
+
+/**
+ * length: the Potters' Yard: kilns, drying racks and stacks of pots between the lanes, held by a
+ * shield and its statues. Everything in it breaks; the fuel barrels by the kilns take statues with
+ * them when they go.
+ */
+function pottersYard(zn: Zone) {
+  const b = zn.b;
+  const a = arena(zn, {
+    fight: 'c1-05-potters',
+    w: 24,
+    d: 24,
+    wallH: 5,
+    exitW: 3.4,
+    cover: [
+      // two kilns, round-shouldered, and a drying rack
+      { x: -6, z: 3, w: 3.4, d: 3.4, h: 3, mat: 'base' },
+      { x: 6.5, z: -3, w: 3.4, d: 3.4, h: 3, mat: 'base' },
+      { x: 1, z: 7, w: 5, d: 1, h: 1.6, mat: 'dark' },
+    ],
+    waves: [
+      {
+        spawns: [
+          { kind: 'bulwark', x: 0, z: 3, asleep: true, wake: 10 },
+          { kind: 'stalker', x: -8, z: -4, asleep: true, wake: 9 },
+          { kind: 'stalker', x: 8, z: 6, asleep: true, wake: 9 },
+        ],
+      },
+      {
+        when: 1,
+        delay: 2.5,
+        spawns: [
+          { kind: 'stalker', x: -9, z: 9 },
+          { kind: 'stalker', x: 9, z: 9 },
+        ],
+      },
+    ],
+    line: [
+      [-2, -8],
+      [-2.5, 0, undefined, 1.2],
+      [-1, 9, undefined, 1],
+      [0, 10.8, undefined, 0.6],
+    ],
+  });
+  (a.fight.traps ??= []).push(
+    blastBarrel(zn, a.x - 3.5, a.y, a.z + 5.5),
+    blastBarrel(zn, a.x + 8.5, a.y, a.z + 1),
+  );
+  marketWalls(zn, a.x, a.y, a.z, 24, 24);
+  for (const [kx, kz] of [
+    [-6, 3],
+    [6.5, -3],
+  ]) {
+    b.decor('orb', [a.x + kx, a.y + 3, a.z + kz], [3.6, 1.6, 3.6], 'base');
+    b.decor('box', [a.x + kx, a.y + 1, a.z + kz - 1.75], [1.2, 1, 0.1], 'accent', { glow: 0.5 });
+    b.decor('box', [a.x + kx, a.y + 4.4, a.z + kz], [0.6, 1.4, 0.6], 'dark');
+  }
+  // stacks of pots along the walls (they all break)
+  for (let k = 0; k < 10; k++)
+    prop(zn, k % 3 ? 'urn' : 'crate', a.x + (k % 2 ? 10.6 : -10.6), a.y, a.z - 9 + k * 2, { scale: 0.8 });
+  for (let k = 0; k < 4; k++) prop(zn, 'urn', a.x + 1 - 2 + k * 1.3, a.y + 1.6, a.z + 7, { scale: 0.5 });
 }
 
 /**

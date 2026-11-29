@@ -12,7 +12,6 @@ import {
   holedWall,
   landing,
   ledgerBlock,
-  lectern,
   liftCar,
   readingDesk,
   stairFlight,
@@ -23,6 +22,7 @@ import { gate } from '../../kit/parts';
 import { giantSteps, roofRun } from '../../kit/traverse';
 import { Zone, type Pt } from '../../kit/zone';
 import type { LevelData } from '../../types';
+import { annex, type Annex } from './annex';
 import { dressTower, GROUND, LEVEL, OPT_LEDGERS, PAGES } from './common';
 
 const SEAL = `${LEVEL}-seal-3`;
@@ -99,22 +99,29 @@ export function build(): LevelData {
   const RX = T.x - 10 - T.t - 3,
     RZ = T.z - 4.4,
     RY = T.y;
+  let ann: Annex | undefined;
   {
     const rw = 6,
       rd = 6,
       rt = 0.5,
       rh = 3.8;
     b.plat(RX, RY, RZ, rw, rd, { h: 1, mat: 'base' });
-    b.solid({ p: [RX - rw / 2 - rt / 2, RY + rh / 2, RZ], s: [rt, rh, rd + 2 * rt], mat: 'base' });
+    // length: the back wall is cracked through to the strongroom, where the seal-key is now kept
+    ann = annex(zn, {
+      id: `${LEVEL}-strong-3`,
+      back: RX - rw / 2,
+      z: RZ,
+      y: RY,
+      wall: { t: rt, h: rh, d: rd },
+      seal: SEAL,
+    });
     for (const sz of [-1, 1])
       b.solid({ p: [RX, RY + rh / 2, RZ + sz * (rd / 2 + rt / 2)], s: [rw, rh, rt], mat: 'base' });
     zn.noSupport.add(
       b.solid({ p: [RX - 0.25, RY + rh + 0.2, RZ], s: [rw + rt, 0.4, rd + 2 * rt], mat: 'dark' }),
     );
-    ledgerBlock(zn, RX - 2.3, RY, RZ, 0.9, 3.2, 4.4);
+    for (const e of [-1, 1]) ledgerBlock(zn, RX - 2.3, RY, RZ + e * 2.5, 0.9, 3.2, 0.9);
     readingDesk(zn, RX + 0.8, RY, RZ + 1.8, 'x');
-    lectern(zn, RX - 0.9, RY, RZ - 1.2);
-    b.breakable('seal', RX - 0.9, RY, RZ - 1.2, { id: SEAL });
   }
 
   // ----- the guard on the crown door ----------------------------------------------------------------
@@ -218,9 +225,9 @@ export function build(): LevelData {
   // the reading room, then the guard
   go(-5.5, -6.5, 0, undefined, 1.2);
   go(-9.6, RZ - T.z, 0, undefined, 0.9);
-  zn.at(T.x - 10 - T.t - 0.6, RY, RZ - 0.6, 'x', 0.8);
-  zn.at(RX - 0.1, RY, RZ - 1.0, undefined, 0.7);
-  zn.at(T.x - 10 - T.t / 2, RY, RZ, 'nx', 0.9);
+  zn.at(T.x - 10 - T.t - 0.6, RY, RZ - 0.6, undefined, 0.8);
+  for (const p of ann!.line) zn.at(p[0], p[1], p[2], p[3], p[4]);
+  zn.at(T.x - 10 - T.t / 2, RY, RZ, undefined, 0.9);
   go(-3, -3, 0, undefined, 1.2);
   go(4, 0, 0, 'hold', 1.4);
   go(4, 9.2, 0, undefined, 1);
@@ -234,15 +241,16 @@ export function build(): LevelData {
   giantSteps(zn, 3, { w: 6, depth: 5 });
   // along the bell frames on the crown's shoulder, then the last steps to the relay platform
   {
-    const tops = roofRun(zn, 3, { w: 2.6, h: 2, len: 7, gap: 2.4, floorW: 7 });
+    // length: (the shoulder's leads are wide: a runner carrying a lot of speed by now lands on them)
+    const tops = roofRun(zn, 3, { w: 2.6, h: 2, len: 7, gap: 2.4, floorW: 14 });
     for (const z of tops) {
       for (const sx of [-1, 1]) b.decor('box', [zn.x + sx * 1.6, zn.y + 3.4, z], [0.3, 3, 0.3], 'dark');
       b.decor('box', [zn.x, zn.y + 4.9, z], [3.6, 0.3, 0.4], 'dark');
       b.decor('orb', [zn.x, zn.y + 3.7, z], [1.3, 1.5, 1.3], 'accent', { glow: 0.3 });
     }
   }
-  giantSteps(zn, 2, { w: 7, depth: 5 });
-  lane(zn, 10, 8);
+  giantSteps(zn, 2, { w: 14, depth: 5 });
+  lane(zn, 10, 14);
   zn.dressing = {
     districts: { colonnade: 1 },
     only: { colonnade: ['arcade', 'obelisk'] },

@@ -35,18 +35,29 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
   // levels-ch1a: 1-4 The Undercroft (exploration and puzzle)
   'c1-04': [
     { id: 'c1-04-a', title: 'The Well Stair', env: 'halcyonCistern', load: () => import('./c1-04/well') },
+    // length: the painted galleries, between the well stair and the flooded galleries
+    {
+      id: 'c1-04-e',
+      title: 'The Painted Galleries',
+      env: 'halcyonCistern',
+      load: () => import('./c1-04/painted'),
+    },
     {
       id: 'c1-04-b',
       title: 'The Flooded Galleries',
       env: 'halcyonCistern',
       load: () => import('./c1-04/flooded'),
     },
+    // length: the sluice locks, between the galleries and the hub
+    { id: 'c1-04-d', title: 'The Sluice Locks', env: 'halcyonCistern', load: () => import('./c1-04/locks') },
     { id: 'c1-04-c', title: 'The Hub', env: 'halcyonCistern', load: () => import('./c1-04/hub') },
   ],
   // levels-ch1a: 1-5 Market of Echoes (combat and destruction)
   'c1-05': [
     { id: 'c1-05-a', title: 'The Awning Lanes', env: 'halcyonMarket', load: () => import('./c1-05/lanes') },
     { id: 'c1-05-b', title: 'The Spice Rows', env: 'halcyonMarket', load: () => import('./c1-05/rows') },
+    // length: the dovecote roofs, between the rows and the Lantern Square
+    { id: 'c1-05-d', title: 'The Dovecote Roofs', env: 'halcyonMarket', load: () => import('./c1-05/roofs') },
     {
       id: 'c1-05-c',
       title: 'The Lantern Square',
@@ -58,6 +69,8 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
   'c1-06': [
     { id: 'c1-06-a', title: "The Spire's Foot", env: 'halcyonSpire', load: () => import('./c1-06/foot') },
     { id: 'c1-06-b', title: 'The Dish Arms', env: 'halcyonSpire', load: () => import('./c1-06/arms') },
+    // length: the array ring, between the arms and the crown
+    { id: 'c1-06-d', title: 'The Array Ring', env: 'halcyonSpire', load: () => import('./c1-06/array') },
     { id: 'c1-06-c', title: 'The Crown', env: 'halcyonSpire', load: () => import('./c1-06/crown') },
   ],
   // ch1b: 1-8 Lockdown (survival)
@@ -70,6 +83,13 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
   'c1-09': [
     { id: 'c1-09-a', title: 'Archive Foot', env: 'halcyonArchive', load: () => import('./c1-09/foot') },
     { id: 'c1-09-b', title: 'The Stacks', env: 'halcyonArchive', load: () => import('./c1-09/stacks') },
+    // length: the reading rooms, between the stacks and the buttress walk
+    {
+      id: 'c1-09-e',
+      title: 'The Reading Rooms',
+      env: 'halcyonArchive',
+      load: () => import('./c1-09/reading'),
+    },
     {
       id: 'c1-09-c',
       title: 'The Buttress Walk',
