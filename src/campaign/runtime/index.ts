@@ -1,0 +1,13 @@
+/** The campaign's run-time layer: sessions (a run through a level's zones) and the zone runtime. */
+export { ZoneRuntime, type GoalState, type Objective, type ZoneCarry } from './ZoneRuntime';
+export {
+  CampaignSession,
+  buildZone,
+  chapterUniverse,
+  zoneMeta,
+  zoneSimId,
+  type CampaignSnapshot,
+  type CampaignStart,
+} from './CampaignSession';
+export { CampaignBot } from './CampaignBot';
+export { ShiftVeil } from './ShiftVeil';
