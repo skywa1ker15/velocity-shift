@@ -354,8 +354,10 @@
 
 /* progression: the wrong-way warning */
 .c-wrongway {
-  position: absolute;
-  top: 15vh;
+  position: fixed;
+  z-index: 3;
+  top: 17vh;
+  white-space: nowrap;
   left: 50%;
   display: flex;
   align-items: center;

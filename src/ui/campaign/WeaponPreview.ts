@@ -97,9 +97,9 @@ export class WeaponPreview {
       const l = new THREE.Mesh(left, this.mat);
       r.rotation.z = -0.62;
       l.rotation.z = 0.62;
-      r.position.set(0.12, -0.18, 0.014);
-      l.position.set(-0.12, -0.18, -0.014);
-      for (const m of [r, l]) m.scale.setScalar(1.8);
+      r.position.set(0.1, -0.26, 0.014);
+      l.position.set(-0.1, -0.26, -0.014);
+      for (const m of [r, l]) m.scale.setScalar(1.5);
       this.turn.add(r, l);
       this.meshes.push(r, l);
       for (const m of [r, l]) {

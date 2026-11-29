@@ -263,7 +263,11 @@ export function Collection() {
   return (
     <Panel
       title="Achievements & Collection"
-      kicker={`${got} / ${achievements.length} achievements`}
+      kicker={
+        campaign
+          ? `${got + campaignAchievementCount(save)} / ${achievements.length + campaignAchievements().length} achievements`
+          : `${got} / ${achievements.length} achievements`
+      }
       wide
       onBack={back}
     >

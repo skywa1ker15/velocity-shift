@@ -32,6 +32,8 @@ import type { ChapterId, Difficulty, GoalDef, LevelResult, WeaponId } from '../.
 import { campaignLevel, chapterLevels } from '../../campaign/levels';
 import { levelState } from '../../campaign/progress';
 import { completeLevel, type LevelOutcome } from '../../campaign/rewards';
+import { checkCampaignAchievements, recordRunStats } from '../../campaign/achievements-all';
+import { withAchievements } from '../../campaign/achievementOutcome';
 import type { SimEvents } from '../../gameplay/Simulation';
 import { setHudPreviewOnCourse } from './CampaignHud';
 import {
@@ -128,7 +130,13 @@ export function installUiDebug(game: Game): () => void {
       if (!level || !cur || cur.levelId !== id) return;
       const result = sampleResult(level, quality);
       // story: as Game does, the chapter's weapon waits for its assembly
-      const outcome = completeLevel(game.save.data, id, result, { holdWeapon: true });
+      const scored = completeLevel(game.save.data, id, result, { holdWeapon: true });
+      // progression: as Game does, the run's counters and the achievements it earned
+      recordRunStats(game.save.data, result);
+      const outcome = withAchievements(
+        scored,
+        checkCampaignAchievements(game.save.data, { level, result, outcome: scored }),
+      );
       writeSave(game);
       ui.getState().set({
         campaign: { ...cur, result, outcome },
