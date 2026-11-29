@@ -55,8 +55,8 @@ test('a campaign level starts, shifts between zones carrying the run, restarts a
   page,
 }) => {
   await boot(page);
-  // the campaign stays invisible: nothing in the menus leads to it
-  expect(await page.locator('.menu').innerText()).not.toMatch(/campaign/i);
+  // Chapter 1 is released: the main menu leads to the campaign
+  expect(await page.locator('.menu').innerText()).toMatch(/campaign/i);
   expect(await campaign(page)).toBeNull();
 
   // only a level the save has opened may start: 1-2 waits for 1-1

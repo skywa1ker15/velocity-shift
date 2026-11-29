@@ -47,7 +47,7 @@ test('boots to the title, then every menu screen opens and returns', async ({ pa
   await boot(page);
   await expect(page.locator('.logo').first()).toBeVisible();
 
-  await page.click('text=Level Select');
+  await page.click('[data-menu="trials"]'); // the nine courses are the Trials now
   await expect(page.locator('.lv-card')).toHaveCount(10);
   await expect(page.locator('.lv-card.locked')).toHaveCount(8); // only training and level 1 start open
   await page.keyboard.press('Escape');

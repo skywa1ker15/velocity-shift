@@ -259,7 +259,7 @@ test('level select: locked cards say what unlocks them; arrows move focus; Escap
   page,
 }) => {
   await boot(page);
-  await page.click('text=Level Select');
+  await page.click('[data-menu="trials"]'); // the nine courses are the Trials now
   await expect(page.locator('.lv-card')).toHaveCount(10);
   const locked = page.locator('.lv-card.locked');
   await expect(locked).toHaveCount(8);
@@ -296,7 +296,7 @@ for (const vp of [
     expect(col.x + col.w).toBeLessThanOrEqual(vp.width + 0.5);
     // every menu entry is reachable on screen (the column fits, or it scrolls as a page, never clips)
     await expect(page.locator('.menu-list .btn').last()).toBeVisible();
-    await page.click('text=Level Select');
+    await page.click('[data-menu="trials"]'); // the nine courses are the Trials now
     await expect(page.locator('.lv-card').first()).toBeVisible();
     expect(await noOverflow()).toBe(true);
     await page.keyboard.press('Escape');
