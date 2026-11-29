@@ -13,7 +13,16 @@ export type Action =
   | 'sword'
   | 'surge'
   | 'restart'
-  | 'pause';
+  | 'pause'
+  // combat: the campaign's weapon keys (see campaignActions below)
+  | 'alt'
+  | 'weapon1'
+  | 'weapon2'
+  | 'weapon3'
+  | 'weapon4'
+  | 'weapon5'
+  | 'weapon6'
+  | 'weapon7';
 
 export type Bindings = Record<Action, string[]>;
 
@@ -31,6 +40,15 @@ export const actionLabels: Record<Action, string> = {
   surge: 'Surge: slow the world (Evolve, needs Timeslip)',
   restart: 'Restart checkpoint (hold: level)',
   pause: 'Pause',
+  // combat:
+  alt: "Alternate attack (the weapon's special)",
+  weapon1: 'Weapon 1: Shift Edge',
+  weapon2: 'Weapon 2: Twin Fangs',
+  weapon3: 'Weapon 3: Arc Caster',
+  weapon4: 'Weapon 4: Breaker',
+  weapon5: 'Weapon 5: Tether Lash',
+  weapon6: 'Weapon 6: Rift Gauntlets',
+  weapon7: 'Weapon 7: The First Line',
 };
 
 export const actionOrder: Action[] = [
@@ -49,6 +67,22 @@ export const actionOrder: Action[] = [
   'pause',
 ];
 
+// combat: the campaign's actions. They are bound and saved like any other, but are kept out of
+// `actionOrder` so the controls page of the existing game is unchanged until the campaign's
+// interface lists them.
+export const campaignActions: Action[] = [
+  'alt',
+  'weapon1',
+  'weapon2',
+  'weapon3',
+  'weapon4',
+  'weapon5',
+  'weapon6',
+  'weapon7',
+];
+/** The weapon slot (1..7) an action selects, or 0. */
+export const weaponSlotOf = (a: Action): number => (a.startsWith('weapon') ? Number(a.slice(6)) : 0);
+
 // Slide defaults to C: Ctrl+W closes the browser tab, which would happen constantly while sliding forward.
 export const defaultBindings: Bindings = {
   forward: ['KeyW', 'ArrowUp'],
@@ -64,11 +98,21 @@ export const defaultBindings: Bindings = {
   surge: ['KeyV', 'KeyG'],
   restart: ['KeyR'],
   pause: ['KeyP'],
+  // combat:
+  alt: ['KeyZ', 'Mouse2'],
+  weapon1: ['Digit1'],
+  weapon2: ['Digit2'],
+  weapon3: ['Digit3'],
+  weapon4: ['Digit4'],
+  weapon5: ['Digit5'],
+  weapon6: ['Digit6'],
+  weapon7: ['Digit7'],
 };
 
 export function sanitizeBindings(raw: unknown): Bindings {
   const out: any = {};
-  for (const a of actionOrder) {
+  // combat: the campaign's actions are filled in too (older saves do not have them)
+  for (const a of [...actionOrder, ...campaignActions]) {
     const v = raw && typeof raw === 'object' ? (raw as any)[a] : undefined;
     out[a] =
       Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.slice(0, 2) : [...defaultBindings[a]];

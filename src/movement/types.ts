@@ -20,6 +20,13 @@ export interface InputFrame {
   swordPressed: boolean;
   /** Evolve: Surge (Timeslip). Ignored by the base simulation. */
   surgePressed: boolean;
+  // combat: campaign zones only (optional, so every existing input stream is still valid; the
+  // base simulation never reads them). Attack held, the weapon's alternate attack, and a weapon
+  // slot chosen this tick (1..7, 0 or absent for none).
+  attackHeld?: boolean;
+  altPressed?: boolean;
+  altHeld?: boolean;
+  weaponSlot?: number;
 }
 
 export const emptyInput = (): InputFrame => ({

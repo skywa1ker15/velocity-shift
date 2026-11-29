@@ -59,6 +59,14 @@ export class Bot {
     this.gating = false;
   }
 
+  // combat: the campaign bot hands control back here after a fight.
+  /** Pick the route up again from wherever the runner now stands, looking the way they look. */
+  resume() {
+    this.resync();
+    this.inp.yaw = this.sim.player.yaw;
+    this.deaths = this.sim.stats.deaths;
+  }
+
   step(): InputFrame {
     const out = this.stepMove();
     out.attackPressed = this.autoSlash && this.wantsSlash();

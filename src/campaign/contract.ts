@@ -180,12 +180,27 @@ export interface EnemyState {
   readonly phaseT: number;
   readonly phaseDur: number;
   /** The attack being wound up or delivered ('lunge', 'bash', …); '' otherwise. */
+  // combat: it stays set through the recovery that follows the attack (phase 'recover').
   readonly attack: string;
   readonly health: number;
   readonly maxHealth: number;
   /** 0..1 shield or armour remaining (1 when the kind has none). */
   readonly guard: number;
   readonly alive: boolean;
+  // combat: what a view also needs to animate. The combat simulation always sets these; they are
+  // optional only so that hand-written states (tests, previews) written before them still compile.
+  /** Velocity in m/s (gait, lean). */
+  readonly vel?: { x: number; y: number; z: number };
+  /** A shield or parry guard is raised right now: light blows from the front are stopped. */
+  readonly guardUp?: boolean;
+  /** 0 on the ground; 0..1 through a jump across a link or a drop-in. */
+  readonly hop?: number;
+  /** Seconds since it spawned (arrival animation). */
+  readonly age?: number;
+  /** Where the attack being wound up or delivered is aimed (valid while `attack` is set). */
+  readonly aim?: { x: number; y: number; z: number };
+  /** Boss stage, counted from 0 (always 0 for ordinary enemies). */
+  readonly stage?: number;
 }
 
 /** Simulation events the combat layer emits (merged into SimEvents). */
@@ -201,6 +216,11 @@ export interface CombatSimEvents {
     damage?: number;
     /** For 'tell' and 'attack': the attack id. */
     attack?: string;
+    // combat: for 'hit': the blow was heavy; a raised guard stopped it (then `damage` is 0).
+    heavy?: boolean;
+    blocked?: boolean;
+    // combat: for 'tell': how long the wind-up lasts, in seconds (always at least 0.4).
+    seconds?: number;
   };
   integrity: {
     type: 'damage' | 'heal' | 'down';
@@ -208,6 +228,9 @@ export interface CombatSimEvents {
     max: number;
     /** Where the blow came from (for the direction marker). */
     from?: { x: number; y: number; z: number };
+    // combat: pips lost or returned by this event, and whether the hit was a heavy one.
+    amount?: number;
+    heavy?: boolean;
   };
   fight: { type: 'start' | 'wave' | 'clear' | 'reset'; id: string; wave?: number };
   weapon: { type: 'switch'; from: WeaponId; to: WeaponId };
@@ -245,6 +268,16 @@ export interface CombatView {
   readonly defeated: { standard: number; elite: number };
   /** Pips lost in this zone. */
   readonly damageTaken: number;
+  // combat: the rest of what a level result needs. The combat simulation always sets these; they
+  // are optional only so that stand-in views written before them still compile.
+  /** Falls out of the world in this zone (they cost no pip but count against the rank). */
+  readonly falls?: number;
+  /** Enemies defeated by the environment (dropped or exploding objects, traps). */
+  readonly envKills?: number;
+  /** Weapons that have struck an enemy in this zone. */
+  readonly weaponsUsed?: readonly WeaponId[];
+  /** Enemies this zone holds in all its fights and waves (standard, elite). */
+  readonly enemyTotal?: { standard: number; elite: number };
 }
 
 // ----- a run through a level ------------------------------------------------------------------
