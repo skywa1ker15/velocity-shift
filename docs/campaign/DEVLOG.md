@@ -25,3 +25,9 @@ Newest first. One entry per milestone or significant decision.
 - First merged build (`integrate/m1` @ `58908a2`): a campaign level starts and real enemies fight and are drawn; one browser test fails because the traversal autopilot does not fight. Wiring and a first combat pass are assigned (`campaign/m1-wiring`), and the Twin Fangs with the weapon view pattern (`campaign/fangs`). The campaign interface (`campaign/ui`) is still in progress.
 - Review of the level captures: Halcyon reads as its own place (sandstone, tiled roofs, teal shutters, arcades, bell towers), but the play surfaces are wide, flat and bare. Level authors from here on must build denser play spaces: narrower streets, height changes, stalls, steps, clutter and breakables along the line, landmarks close to the path. Levels 1-1 and 1-2 need the same pass.
 - Decisions for the wiring pass: campaign zones keep one fixed look per chapter (no random world shifts mid-level); the Evolve layer stays on in zones with its state carried between them.
+
+## 2026-11-29 05:40 UTC · Specialists interrupted and restarted
+
+- All three running specialists (wiring, Twin Fangs, interface) stopped at the same moment on a model usage limit (the limit resets 2026-12-01 10:00 UTC). Wiring and Fangs had produced nothing; the interface specialist left about 7,700 uncommitted lines in `cw-ui`.
+- All three restarted on the other available model, continuing in the same worktrees (`cw-wiring`, `cw-fangs`, `cw-ui`). The interface specialist continues from the existing work.
+- Lesson for the rest of the project: specialists should commit work in progress on their own branch at sensible points, so an interruption loses as little as possible.
