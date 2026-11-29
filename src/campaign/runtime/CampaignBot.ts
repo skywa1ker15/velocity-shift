@@ -40,6 +40,7 @@ export class CampaignBot {
   // ch1b: the level event an `until:` waypoint waits for ('' when none), and level events seen so far
   private until = '';
   private untilAt = -1;
+  private phaseWait: { id: string; a: number; b: number } | null = null;
   // ch1b: went down since the route was last picked up (it is then picked up from the checkpoint)
   private respawned = false;
   private readonly firedEvents = new Set<string>();
@@ -98,6 +99,7 @@ export class CampaignBot {
       this.swinging = false;
       this.holding = false;
       this.respawned = true; // ch1b:
+      this.phaseWait = null; // ch1b:
     }
 
     if (this.blocked()) {
@@ -118,6 +120,22 @@ export class CampaignBot {
     // ch1b: (back from going down outside a fight: the waypoint bot has picked the route up itself)
     else if (!this.fighting && !sim.dead) this.respawned = false;
 
+    // ch1b: waiting for a moving stack's moment
+    if (this.phaseWait && !sim.dead) {
+      const w = this.phaseWait;
+      const e = sim.entities.find((q) => q.def.id === w.id);
+      const cyc = e && e.def.type === 'structure' ? e.def.steps.reduce((t, st) => t + st.t, 0) : 0;
+      const prog = e ? (e as unknown as { progress: number }).progress : 0;
+      const at = cyc > 0 ? ((prog % cyc) + cyc) % cyc : 0;
+      if (!e || cyc <= 0 || (at >= w.a && at <= w.b)) this.phaseWait = null;
+      else {
+        const inp = this.route.step();
+        inp.moveZ = 0;
+        inp.moveX = 0;
+        inp.jumpPressed = inp.dashPressed = inp.slidePressed = false;
+        return inp;
+      }
+    }
     // ch1b: waiting for a level event (fights still get fought: see blocked())
     if (this.until && !sim.dead) {
       if (this.zone?.signalled.includes(this.until) || this.firedEvents.has(this.until)) {
@@ -149,7 +167,12 @@ export class CampaignBot {
         else if (tok === 'nx') this.swinging = false;
         else if (tok === 'hold') this.holding = true;
         // ch1b: `until:<event>`: stand here until that level event has fired (a vent opening)
-        else if (tok.startsWith('until:')) {
+        // ch1b: `phase:<entity>:<from>:<to>`: stand here until that looping structure (a sliding
+        // stack) is between those seconds of its cycle, as a player watches the rhythm and goes
+        else if (tok.startsWith('phase:')) {
+          const [, id, a, b] = tok.split(':');
+          this.phaseWait = { id, a: Number(a), b: Number(b) };
+        } else if (tok.startsWith('until:')) {
           this.until = tok.slice(6);
           this.untilAt = i;
         }
