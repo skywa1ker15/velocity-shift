@@ -491,6 +491,8 @@ export function gantry(zn: Zone, o: GantryOpts) {
   for (let k = 0; k < Math.floor(len / 1.6); k++)
     b.decor('box', [cx, y + 0.02, o.z0 + 0.8 + k * 1.6], [w - 0.2, 0.04, 0.12], 'dark');
   const outer = inner + o.side * w;
+  // an unseen guard behind the outer rail, too high to vault: a fight up here is not lost to a dodge
+  zn.b.entity({ type: 'mover', s: [0.2, 2.6, len], path: [[outer - o.side * 0.1, y + 1.3, cz]], speed: 1, visible: false });
   b.decor('box', [outer - o.side * 0.1, y + 1.05, cz], [0.1, 0.1, len], 'dark');
   b.decor('box', [outer - o.side * 0.1, y + 0.55, cz], [0.06, 0.06, len], 'dark');
   for (let k = 0; k <= Math.floor(len / 4); k++) {

@@ -80,8 +80,8 @@ export function build(): LevelData {
     const fl: [number, number][] = [
       [S - 0.3, S + 0.3],
       [S - 0.3, S + W + 0.3],
-      [-S - W + 0.3, S + W + 0.3],
-      [-S - W + 0.3, S + 0.3],
+      [S - 12 + 0.3, S + W + 0.3],
+      [S - 12 + 0.3, S + 0.3],
     ];
     zn.fight({
       id: FIGHT,
@@ -91,7 +91,7 @@ export function build(): LevelData {
         {
           spawns: [
             { kind: 'stalker', p: [2, 16, S + 1.8], yaw: -Math.PI / 2, asleep: true, wake: 8 },
-            { kind: 'stalker', p: [-6, 16, S + 1.8], yaw: -Math.PI / 2, asleep: true, wake: 10 },
+            { kind: 'stalker', p: [-1, 16, S + 1.8], yaw: -Math.PI / 2, asleep: true, wake: 10 },
           ],
         },
       ],
