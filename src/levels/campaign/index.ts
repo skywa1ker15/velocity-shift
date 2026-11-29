@@ -47,6 +47,8 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
   'c1-05': [
     { id: 'c1-05-a', title: 'The Awning Lanes', env: 'halcyonMarket', load: () => import('./c1-05/lanes') },
     { id: 'c1-05-b', title: 'The Spice Rows', env: 'halcyonMarket', load: () => import('./c1-05/rows') },
+    // length: the dovecote roofs, between the rows and the Lantern Square
+    { id: 'c1-05-d', title: 'The Dovecote Roofs', env: 'halcyonMarket', load: () => import('./c1-05/roofs') },
     {
       id: 'c1-05-c',
       title: 'The Lantern Square',

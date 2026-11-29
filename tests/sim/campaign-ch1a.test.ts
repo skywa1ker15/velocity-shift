@@ -89,7 +89,8 @@ describe('Chapter 1, levels 1-3 to 1-6', () => {
       goals('c1-05')
         .filter((g) => g.kind === 'destroy' && g.tag === 'c1-05-anchor' && !g.optional)
         .map((g) => g.kind === 'destroy' && g.count),
-    ).toEqual([2, 2, 1]);
+      // length: the fourth anchor moved up onto the dovecote roofs (its own zone, third of four)
+    ).toEqual([2, 1, 1, 1]);
     const pockets = entities('c1-05').filter((x) => x.type === 'gravity' && x.slow !== undefined);
     for (const a of anchors)
       expect(
@@ -99,7 +100,9 @@ describe('Chapter 1, levels 1-3 to 1-6', () => {
     expect(entities('c1-05').filter((x) => x.type === 'jumppad').length).toBeGreaterThanOrEqual(3);
     // every anchor fight brings reinforcements, and mixes Stalkers with Bulwarks after the first
     const fights = all('c1-05').flatMap((d) => d.campaign!.fights ?? []);
-    expect(fights.length).toBe(5);
+    // length: five anchor fights, and the ones on the way (the Potters' Yard, the ridge, the
+    // Clothiers' Hall, the Lantern Makers' Row)
+    expect(fights.length).toBe(10);
     for (const f of fights) expect(f.waves.length, f.id).toBeGreaterThanOrEqual(2);
     expect(
       fights.filter((f) => f.waves.some((w) => w.spawns.some((s) => s.kind === 'bulwark'))).length,

@@ -5,12 +5,15 @@
  * lane, and three stallholders are frozen mid-step in their shells (free them: an optional
  * objective). Over the awnings is the faster way, across the roofs to the Spice Hall, where the third
  * anchor stands among the columns, guarded by a Bulwark and its statues. Then up again onto the
- * Tanners' terrace, where the fourth anchor is held on two levels at once, the lane and the roofs.
+ * Tanners' terrace, held on two levels at once, the lane and the roofs (the fourth anchor is beyond
+ * it, up on the dovecote roofs: roofs.ts).
  * Everything in these rows breaks: break a hundred and fifty things (the other optional objective).
  */
 import { arena } from '../../kit/arena';
 import { anchor, bazaarLane, blastBarrel, frozenHolder, prop, propGroups } from '../../kit/bazaar';
 import { pergola, washing } from '../../kit/halcyon';
+import { lane } from '../../kit/joins';
+import { giantSteps, roofRun } from '../../kit/traverse';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { GROUND, marketWalls } from './lanes';
@@ -20,7 +23,8 @@ const TERRACE = 'c1-05-tanners';
 
 export function build(): LevelData {
   const zn = new Zone({ id: 'c1-05-b', seed: 1502, ground: GROUND });
-  const b = zn.b;
+  const b = zn.b,
+    c = zn.course;
 
   zn.comms({
     id: 'c1-05-rows',
@@ -137,6 +141,15 @@ export function build(): LevelData {
           { kind: 'stalker', x: 10, z: 12 },
         ],
       },
+      {
+        // length: linger, and the spice merchants' guard comes down from the loading bays
+        when: 0,
+        delay: 3,
+        spawns: [
+          { kind: 'bulwark', x: 0, z: 13 },
+          { kind: 'stalker', x: -9, z: -6 },
+        ],
+      },
     ],
     line: [
       [-3, -12],
@@ -207,6 +220,16 @@ export function build(): LevelData {
           { kind: 'bulwark', x: 9, z: 8, on: 'tan-roof-r' },
         ],
       },
+      {
+        // length: the tanners' yard men, stopped at the vats, the last to wake
+        when: 0,
+        delay: 2.5,
+        spawns: [
+          { kind: 'stalker', x: 10, z: -8 },
+          { kind: 'stalker', x: -2, z: 12 },
+          { kind: 'stalker', x: -8, z: 6, on: 'tan-roof-l', from: 'hard' },
+        ],
+      },
     ],
     line: [
       [2, -12],
@@ -215,8 +238,8 @@ export function build(): LevelData {
       [0, 13.8, undefined, 0.6],
     ],
   });
-  // the anchor stands in the mouth of the way out, its pocket of still air reaching back into the square
-  anchor(zn, 'c1-05-anchor-4', tr.x, tr.y, tr.z + 30 / 2 + 1 + 2.6, [12, 4, 12]);
+  // length: the fourth anchor now stands up on the dovecote roofs (roofs.ts), reached over the roofs;
+  // the Tanners hold their terrace all the same
   (tr.fight.traps ??= []).push(
     blastBarrel(zn, tr.x - 8, tr.y + 3, tr.z - 6),
     blastBarrel(zn, tr.x + 12, tr.y, tr.z - 2),
@@ -236,6 +259,26 @@ export function build(): LevelData {
         k % 2 ? 'alt' : 'base',
       );
 
+  // length: up the tannery's drying racks to its roof and over the hides, toward the dovecote roofs
+  {
+    lane(zn, 6, 8, { cp: true });
+    const z0 = zn.z;
+    giantSteps(zn, 2, { w: 8, depth: 5 });
+    const tops = roofRun(zn, 3, { w: 2.4, h: 2, len: 7, gap: 2.4, floorW: 8 });
+    for (const tz of tops)
+      for (let k = 0; k < 3; k++)
+        b.decor(
+          'box',
+          [zn.x + (k - 1) * 0.8, zn.y + 3.2, tz + (k - 1) * 2],
+          [0.7, 1.6, 0.05],
+          k % 2 ? 'alt' : 'base',
+        );
+    for (let k = 0; k < 4; k++) {
+      b.decor('box', [zn.x + 4.6, zn.y + 0.6, z0 + 22 + k * 5], [2.2, 1.2, 2.2], 'dark');
+      b.decor('box', [zn.x + 4.6, zn.y + 1.22, z0 + 22 + k * 5], [1.9, 0.05, 1.9], k % 2 ? 'alt' : 'glass');
+    }
+    c.chute(4, 18);
+  }
   bazaarLane(zn, 22, {
     cp: true,
     stalls: [
@@ -248,7 +291,7 @@ export function build(): LevelData {
     id: 'c1-05-b-anchors',
     kind: 'destroy',
     tag: 'c1-05-anchor',
-    count: 2,
+    count: 1,
     label: 'Destroy the stasis anchors',
   });
   zn.goal({

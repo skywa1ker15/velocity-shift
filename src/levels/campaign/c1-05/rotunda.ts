@@ -7,8 +7,19 @@
  * the rotunda's lantern: up an awning onto the rotunda's roof, up its tiers to the lantern.
  */
 import { arena } from '../../kit/arena';
-import { anchor, bazaarLane, blastBarrel, bounceAwning, prop, propGroups } from '../../kit/bazaar';
+import {
+  anchor,
+  bazaarLane,
+  blastBarrel,
+  bounceAwning,
+  frozenHolder,
+  prop,
+  propGroups,
+} from '../../kit/bazaar';
 import { arcadeFront, tileRoof } from '../../kit/halcyon';
+import { lane } from '../../kit/joins';
+import { descent } from '../../kit/shaft';
+import { giantSteps } from '../../kit/traverse';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { GROUND, marketWalls } from './lanes';
@@ -26,6 +37,7 @@ export function build(): LevelData {
     text: 'One anchor left, in the Lantern Square. Then this whole hill can breathe again.',
   });
   zn.z -= 6;
+  lanternRow(zn); // length:
   {
     // up over the awnings first: the Lantern Square is walled; the roofs are the way round to its gate
     const z0 = zn.z;
@@ -111,6 +123,16 @@ export function build(): LevelData {
           { kind: 'stalker', x: 14, z: -2 },
         ],
       },
+      {
+        // length: and still they come, off the colonnade's roof
+        when: 0,
+        delay: 3,
+        spawns: [
+          { kind: 'bulwark', x: -8, z: -14 },
+          { kind: 'stalker', x: 9, z: -14 },
+          { kind: 'stalker', x: 0, z: 17 },
+        ],
+      },
     ],
     line: [
       [-9, -15],
@@ -186,14 +208,29 @@ export function build(): LevelData {
     prop(zn, k % 3 ? 'urn' : 'barrel', a.x + (k % 2 ? 18.6 : -18.6), a.y, a.z - 16 + k * 3.6, { scale: 0.9 });
 
   // ===== out of the square: the gate to the upper market ================================================
-  bazaarLane(zn, 26, {
+  bazaarLane(zn, 18, {
     cp: true,
     stalls: [
       [8, -1],
-      [17, 1],
+      [14, 1],
     ],
-    washing: [13],
+    washing: [11],
   });
+  // length: the gate to the upper market is still shut: up the gatehouse's buttress steps, along the
+  // top of the gate (the whole market below, breathing again), and down the far tower
+  giantSteps(zn, 3, { w: 8, depth: 5 });
+  {
+    const z0 = zn.z;
+    lane(zn, 16, 6, { mat: 'alt' });
+    for (const sx of [-1, 1]) {
+      b.decor('box', [zn.x + sx * 2.8, zn.y + 0.55, z0 + 8], [0.4, 1.1, 16], 'base');
+      for (let k = 0; k < 4; k++)
+        b.decor('box', [zn.x + sx * 2.8, zn.y + 1.4, z0 + 2 + k * 4], [0.5, 0.6, 1.2], 'base');
+    }
+    b.decor('box', [zn.x, zn.y - 3.4, z0 + 8], [5.6, 6, 0.4], 'dark');
+  }
+  descent(zn, { ledges: 2, w: 10 });
+  bazaarLane(zn, 10, { stalls: [[5, 1]] });
   zn.goal({
     id: 'c1-05-c-anchors',
     kind: 'destroy',
@@ -206,4 +243,78 @@ export function build(): LevelData {
   const d = zn.close({ w: 5 });
   propGroups(zn, d);
   return d;
+}
+
+/**
+ * length: the Lantern Makers' Row, the way into the square: the last street the anchor holds. Its
+ * air is stopped in pockets, its lantern makers frozen at their benches (free them if you like),
+ * and the Still posted in it wake as Kite comes through, more of them dropping from the roofs.
+ */
+function lanternRow(zn: Zone) {
+  const b = zn.b;
+  const z0 = zn.z;
+  const lane = bazaarLane(zn, 40, {
+    cp: true,
+    stalls: [
+      [6, 1],
+      [17, -1],
+      [29, 1],
+    ],
+    washing: [10, 24, 35],
+  });
+  const y = lane.y;
+  for (const dz of [12, 30])
+    b.entity({
+      type: 'gravity',
+      p: [zn.x, y + 2, z0 + dz],
+      s: [6, 4, 6],
+      scale: 0.75,
+      slow: 3.6,
+      until: 'c1-05-anchor-5',
+    });
+  frozenHolder(zn, 'c1-05-c-frozen-1', zn.x + 1.8, y, z0 + 13, 1.2);
+  frozenHolder(zn, 'c1-05-c-frozen-2', zn.x - 1.9, y, z0 + 31, -2.1);
+  // lanterns hung in rows over the lane, unlit, stopped mid-swing
+  for (let k = 0; k < 6; k++) {
+    const zz = z0 + 5 + k * 6;
+    b.decor('box', [zn.x, y + 4.9, zz], [6, 0.05, 0.05], 'dark');
+    for (const dx of [-1.5, 0, 1.5])
+      b.decor('orb', [zn.x + dx, y + 4.3, zz + 0.2], [0.5, 0.7, 0.5], 'glass', {
+        glow: 0.15,
+        r: [0.3, 0, 0.2],
+      });
+  }
+  zn.fight({
+    id: 'c1-05-row',
+    floors: [
+      {
+        id: 'row',
+        y,
+        poly: [
+          [zn.x - 2.6, z0 + 1],
+          [zn.x + 2.6, z0 + 1],
+          [zn.x + 2.6, z0 + 39],
+          [zn.x - 2.6, z0 + 39],
+        ],
+      },
+    ],
+    trigger: { p: [zn.x, y + 2, z0 + 15], s: [6, 4, 3] },
+    waves: [
+      {
+        spawns: [
+          { kind: 'stalker', p: [zn.x - 1, y, z0 + 21], yaw: 0, asleep: true, wake: 8 },
+          { kind: 'bulwark', p: [zn.x + 1, y, z0 + 26], yaw: 0, asleep: true, wake: 9 },
+        ],
+      },
+      {
+        when: 1,
+        delay: 2.5,
+        spawns: [
+          { kind: 'stalker', p: [zn.x - 1.5, y, z0 + 34], yaw: 0 },
+          { kind: 'stalker', p: [zn.x + 1.5, y, z0 + 36], yaw: 0 },
+          { kind: 'stalker', p: [zn.x, y, z0 + 8], yaw: Math.PI, from: 'hard' },
+        ],
+      },
+    ],
+  });
 }
