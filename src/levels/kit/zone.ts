@@ -25,7 +25,7 @@ import { makeRng, type Vec3Tuple } from '../../core/math';
 import { applyBends, BendMap, mark, type Frame, type Marks } from '../bend';
 import { LevelBuilder, type PlatOpts } from '../LevelBuilder';
 import { Course } from '../sections';
-import type { BotPoint, LevelData } from '../types';
+import type { BotPoint, LevelData, PowerKind } from '../types';
 import { dressZone, type DressOpts } from './dressing';
 import { addSupports } from './supports';
 
@@ -183,6 +183,10 @@ export class Zone {
   shard(x: number, y: number, z: number) {
     this.campaign.shard = { p: [x, y, z] };
   }
+  /** wiring: a timed power-up pickup (Evolve's; it is bent onto the path with everything else). */
+  powerup(kind: PowerKind, x: number, y: number, z: number) {
+    (this.b.data.powerups ??= []).push({ kind, p: [x, y, z] });
+  }
   secret(id: string, p: Vec3Tuple, s: Vec3Tuple) {
     (this.campaign.secrets ??= []).push({ id, p, s });
   }
@@ -299,7 +303,7 @@ function bendSpawn(s: EnemySpawn, map: BendMap): EnemySpawn {
 /** Map a zone's campaign block (authored unrolled) onto the bent path, in place. */
 export function bendCampaign(c: ZoneCampaign, map: BendMap) {
   const pt = (p: Vec3Tuple) => map.frame(p[2]).pt(p);
-  if (c.shard) c.shard = { p: pt(c.shard.p) };
+  if (c.shard) c.shard = { ...c.shard, p: pt(c.shard.p) };
   if (c.secrets) c.secrets = c.secrets.map((s) => bendBox(s, map));
   if (c.pages) c.pages = c.pages.map((p) => ({ ...p, p: pt(p.p) }));
   if (c.comms) c.comms = c.comms.map((cue) => (cue.at ? { ...cue, at: bendBox(cue.at, map) } : cue));

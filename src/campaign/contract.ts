@@ -160,6 +160,8 @@ export interface FightDef {
    * Where ground enemies may walk: convex polygons in XZ (counter-clockwise) at height `y`.
    * Enemies never leave their fight's floors.
    */
+  // wiring: either winding is accepted, and a repeated closing vertex or collinear points are
+  // dropped: combat/Arena.ts `normaliseFloor` is the one place outlines are put in order.
   floors: { id: string; y: number; poly: [number, number][] }[];
   /** Jump links between floors (enemies hop from `a` to `b`). */
   links?: { from: string; to: string; a: Vec3Tuple; b: Vec3Tuple }[];
@@ -311,6 +313,8 @@ export interface CampaignSimEvents {
     | { type: 'goals-done' }
     | { type: 'comms'; cue: CommsCue }
     // levels: a `defend` goal was lost (the zone restarts from its first checkpoint).
+    // wiring: also sent when an optional `untouched` clear goal is spoiled by a hit during its
+    // fight (nothing restarts; the goal can be taken again on the fight's next attempt).
     | { type: 'goal-failed'; id: string };
 }
 
@@ -346,6 +350,8 @@ export interface CombatView {
   readonly weaponsUsed?: readonly WeaponId[];
   /** Enemies this zone holds in all its fights and waves (standard, elite). */
   readonly enemyTotal?: { standard: number; elite: number };
+  // wiring: ranged shots fired in this zone and how many struck an enemy (LevelResult.shots).
+  readonly shots?: { readonly fired: number; readonly hit: number };
 }
 
 // ----- a run through a level ------------------------------------------------------------------

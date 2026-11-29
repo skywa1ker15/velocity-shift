@@ -13,8 +13,9 @@
  *   chapters() / chapter(n, id?) open chapter select, or one chapter's level select
  *   outcome(name, difficulty?)   show the results screen with a sample outcome (see samples.ts)
  *   finish(id, quality, over?)   finish a level on the previewed progress and show its results
- *   endLevel(id, quality)        end the running level as Game does after its last zone: screen
- *                                'campaignResults', then `game.onCampaignResult` with a sample run
+ *   endLevel(id, quality)        end the running campaign level as Game does after its last zone,
+ *                                with a sample run: scored into the save, `campaign.outcome` set,
+ *                                screen 'campaignResults' (the autopilot cannot finish every level)
  *   states(chapter)              the ten level states of a chapter, as the screens see them
  *   hud(info?, combat?)          start the campaign HUD over whatever is running: a stand-in for the
  *                                level runtime's `campaign` slice, read by the real bridge;
@@ -30,7 +31,7 @@ import { ui, type CampaignUi, type Screen } from '../../app/store';
 import type { ChapterId, Difficulty, GoalDef, LevelResult, WeaponId } from '../../campaign/contract';
 import { campaignLevel, chapterLevels } from '../../campaign/levels';
 import { levelState } from '../../campaign/progress';
-import type { LevelOutcome } from '../../campaign/rewards';
+import { completeLevel, type LevelOutcome } from '../../campaign/rewards';
 import type { SimEvents } from '../../gameplay/Simulation';
 import { setHudPreviewOnCourse } from './CampaignHud';
 import {
@@ -41,6 +42,7 @@ import {
   setCampaignAvailable,
   setCampaignPreview,
   showCampaignResults,
+  writeSave,
 } from './connect';
 import { FIGHT_QUIET_MS, holdCaptions } from './hudBridge';
 import {
@@ -119,10 +121,20 @@ export function installUiDebug(game: Game): () => void {
       return outcome;
     },
     endLevel(id, quality = 'good') {
+      // what Game does after a level's last zone: score the run into the save, put the outcome
+      // on the runtime's slice, show 'campaignResults'
       const level = campaignLevel(id);
-      if (!level) return;
-      ui.getState().set({ screen: 'campaignResults', prompt: null });
-      game.onCampaignResult?.(sampleResult(level, quality));
+      const cur = ui.getState().campaign;
+      if (!level || !cur || cur.levelId !== id) return;
+      const result = sampleResult(level, quality);
+      const outcome = completeLevel(game.save.data, id, result);
+      writeSave(game);
+      ui.getState().set({
+        campaign: { ...cur, result, outcome },
+        screen: 'campaignResults',
+        prompt: null,
+        saveRev: ui.getState().saveRev + 1,
+      });
     },
     states: (chapter) =>
       Object.fromEntries(
@@ -151,6 +163,7 @@ export function installUiDebug(game: Game): () => void {
           label: g.label,
           optional: !!g.optional,
           done: false,
+          failed: false,
           progress: 0,
           of:
             g.kind === 'destroy'
@@ -171,9 +184,11 @@ export function installUiDebug(game: Game): () => void {
         weapon: combat?.weapon ?? 'edge',
         deaths: 0,
         falls: 0,
+        damageTaken: 0,
         shifting: false,
         comms: null,
         result: null,
+        outcome: null,
       };
       setHudPreviewOnCourse(true);
       if (i.zone <= 1) ui.getState().set({ campaign: null }); // a fresh level: no caption carried over

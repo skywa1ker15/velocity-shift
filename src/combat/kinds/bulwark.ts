@@ -33,6 +33,9 @@ const bash: AttackDef = {
   reach: 0.55,
   arc: 1.0,
   high: 1.7,
+  // it brings the shield round quicker while it draws back than it turns when it walks
+  turnBoost: 2.2,
+  home: 0.8,
   knock: 9,
   lift: 3.5,
 };
@@ -50,6 +53,7 @@ const charge: AttackDef = {
   reach: 0.5,
   arc: 0.9,
   high: 1.7,
+  home: 0.5,
   knock: 10,
   lift: 4,
 };

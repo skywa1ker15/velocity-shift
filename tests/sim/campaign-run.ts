@@ -4,14 +4,28 @@
  * after it, and reports what happened.
  */
 import { CampaignBot, CampaignSession, buildZone, zoneMeta, ZoneRuntime } from '../../src/campaign/runtime';
-import type { LevelResult, ZoneEntry } from '../../src/campaign/contract';
+import type { Difficulty, LevelResult, ZoneEntry } from '../../src/campaign/contract';
+import type { CombatBotOpts } from '../../src/combat/CombatBot';
 import { Simulation } from '../../src/gameplay/Simulation';
 import type { LevelData, LevelMeta } from '../../src/levels/types';
 import { moveStateNames } from '../../src/movement/types';
 import { initPhysics } from '../../src/physics/PhysicsWorld';
 
+/** One fight as the autopilot played it. */
+export interface FightRun {
+  id: string;
+  state: 'idle' | 'active' | 'clear';
+  /** Pips lost while it ran, seconds it took (start to clear), times the runner went down in it. */
+  pips: number;
+  seconds: number;
+  downs: number;
+}
+
 export interface ZoneRun {
   finished: boolean;
+  /** Seconds the autopilot spent fighting, and each fight's outcome. */
+  fightSeconds: number;
+  fights: FightRun[];
   time: number;
   deaths: number;
   stuck: boolean;
@@ -40,8 +54,13 @@ export function driveZone(
   tick: () => void,
   maxSeconds = 240,
   verbose = false,
+  fighter: CombatBotOpts = {},
 ): ZoneRun {
-  const bot = new CampaignBot(sim, zone);
+  const bot = new CampaignBot(sim, zone, fighter);
+  const cb = sim.combat;
+  const fights = new Map<string, FightRun & { t0: number; lost0: number }>();
+  for (const f of cb?.fights ?? [])
+    fights.set(f.id, { id: f.id, state: 'idle', pips: 0, seconds: 0, downs: 0, t0: -1, lost0: 0 });
   const log: string[] = [];
   const pl = sim.player;
   const offs = [
@@ -54,6 +73,24 @@ export function driveZone(
     sim.events.on('campaign', (e) =>
       log.push(`campaign ${JSON.stringify(e).slice(0, 110)} t=${sim.runTime.toFixed(2)}`),
     ),
+    sim.events.on('fight', (e) => {
+      const f = fights.get(e.id);
+      if (!f || !cb) return;
+      log.push(`fight ${e.type} ${e.id} t=${sim.runTime.toFixed(2)} pips=${cb.integrity}`);
+      if (e.type === 'start') {
+        f.t0 = sim.runTime;
+        f.lost0 = cb.damageTaken;
+      } else if (e.type === 'clear') {
+        f.seconds += sim.runTime - f.t0;
+        f.pips += cb.damageTaken - f.lost0;
+      } else if (e.type === 'reset' && f.t0 >= 0) {
+        // the runner went down: the lost attempt's pips and time still count against the fight
+        f.downs++;
+        f.seconds += sim.runTime - f.t0;
+        f.pips += cb.damageTaken - f.lost0;
+        f.t0 = -1;
+      }
+    }),
   ];
   const max = Math.round(maxSeconds * 120);
   let stuck = false,
@@ -81,8 +118,17 @@ export function driveZone(
   log.push(
     `RESULT finished=${st.finished} time=${sim.runTime.toFixed(2)} deaths=${st.deaths} wp=${bot.index}/${sim.data.bot.length} goalsDone=${zone.goalsDone} shard=${zone.shard}`,
   );
+  for (const f of fights.values()) f.state = cb?.fightState(f.id) ?? 'idle';
   return {
     finished: st.finished,
+    fightSeconds: bot.fightTicks / 120,
+    fights: [...fights.values()].map(({ id, state, pips, seconds, downs }) => ({
+      id,
+      state,
+      pips,
+      seconds,
+      downs,
+    })),
     time: sim.runTime,
     deaths: st.deaths,
     stuck,
@@ -123,8 +169,19 @@ export interface LevelRun {
     goalsDone: boolean;
     shard: boolean;
     wallRuns: number;
+    fightSeconds: number;
+    fights: FightRun[];
+    /** Enemies the zone holds, and how many the run defeated. */
+    enemies: number;
+    defeated: number;
   }[];
   session: CampaignSession;
+}
+
+export interface LevelRunOpts {
+  difficulty?: Difficulty;
+  /** The fighter's limits (default: the perfect combat bot). */
+  fighter?: CombatBotOpts;
 }
 
 /** Play a whole level through a session: every zone in order, carrying the run's state. */
@@ -133,9 +190,10 @@ export async function runLevel(
   zones: readonly ZoneEntry[],
   route: 'main' | 'shard' = 'main',
   maxSeconds = 300,
+  o: LevelRunOpts = {},
 ): Promise<LevelRun> {
   await initPhysics();
-  const session = new CampaignSession(levelId, zones);
+  const session = new CampaignSession(levelId, zones, { difficulty: o.difficulty ?? 'standard' });
   const out: LevelRun = { result: null, zones: [], session };
   for (;;) {
     const entry = session.entry;
@@ -147,8 +205,13 @@ export async function runLevel(
       campaign: session.simOptions(),
     });
     const zone = session.enter(sim, data);
-    const r = driveZone(sim, zone, () => session.tick(), maxSeconds);
+    const r = driveZone(sim, zone, () => session.tick(), maxSeconds, false, o.fighter);
+    const cb = sim.combat!;
     out.zones.push({
+      fightSeconds: r.fightSeconds,
+      fights: r.fights,
+      enemies: cb.enemyTotal.standard + cb.enemyTotal.elite,
+      defeated: cb.defeated.standard + cb.defeated.elite,
       id: entry.id,
       finished: r.finished,
       time: r.time,

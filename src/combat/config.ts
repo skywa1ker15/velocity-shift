@@ -24,12 +24,46 @@ export interface DifficultyTuning {
   invuln: number;
   /** Seconds between two enemies being allowed to start an attack. */
   tokenGap: number;
+  // wiring: how far ahead an attack is aimed at a moving runner (0: at where they are; 1: at where
+  // they will be if they keep going), and how hard a rush still bends toward them (rad/s).
+  lead: number;
+  home: number;
 }
 
 export const DIFFICULTY: Record<Difficulty, DifficultyTuning> = {
-  story: { tell: 1.4, cooldown: 1.5, light: 1, heavy: 1, regenDelay: 3, invuln: 1.2, tokenGap: 0.7 },
-  standard: { tell: 1, cooldown: 1, light: 1, heavy: 2, regenDelay: 5, invuln: 0.8, tokenGap: 0.4 },
-  hard: { tell: 0.8, cooldown: 0.7, light: 1, heavy: 3, regenDelay: 5, invuln: 0.6, tokenGap: 0.25 },
+  story: {
+    tell: 1.4,
+    cooldown: 1.5,
+    light: 1,
+    heavy: 1,
+    regenDelay: 3,
+    invuln: 1.2,
+    tokenGap: 0.7,
+    lead: 0.5,
+    home: 0.4,
+  },
+  standard: {
+    tell: 1,
+    cooldown: 1,
+    light: 1,
+    heavy: 2,
+    regenDelay: 5,
+    invuln: 0.8,
+    tokenGap: 0.4,
+    lead: 1,
+    home: 0.9,
+  },
+  hard: {
+    tell: 0.8,
+    cooldown: 0.7,
+    light: 1,
+    heavy: 3,
+    regenDelay: 5,
+    invuln: 0.6,
+    tokenGap: 0.25,
+    lead: 1,
+    home: 1.3,
+  },
 };
 
 /** Fairness: how many enemies may be winding up or delivering an attack at once. */
@@ -54,6 +88,14 @@ export const NOISE_SPEED = 4;
 
 /** Blow weights against poise, and knockback speeds (m/s, divided by the kind's mass). */
 export const IMPACT = { light: 1, heavy: 2 } as const;
+// wiring: poise. After a stagger an enemy cannot be staggered again for STAGGER_GUARD seconds
+// (blows still hurt it), and staggers that come close together get shorter, so a fast blade
+// cannot hold an enemy in place for ever.
+export const STAGGER_GUARD = 0.85;
+export const STAGGER_FADE = 0.6;
+/** The lead an attack may take on a moving runner: at most this far ahead, this far off the direct line. */
+export const LEAD_MAX = 5;
+export const LEAD_ANGLE = 1.0;
 export const KNOCK = { light: 1.5, heavy: 6 } as const;
 export const POISE_DECAY = 1;
 

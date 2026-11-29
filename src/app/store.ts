@@ -3,9 +3,9 @@
  * happen); React reads from it. React never runs inside the game loop.
  */
 import { create } from 'zustand';
-// ui: types for the campaign interface's own state (see the `// ui:` blocks below)
+// ui: ChapterId and WeaponId are for the campaign interface's own state (the `// ui:` blocks below)
 import type { ChapterId, CommsCue, LevelResult, WeaponId } from '../campaign/contract';
-import type { LevelOutcome } from '../campaign/rewards';
+import type { LeaveOutcome, LevelOutcome } from '../campaign/rewards';
 import type { CampaignSnapshot } from '../campaign/runtime/CampaignSession';
 import type { ResultsData } from '../progression/Progression';
 
@@ -192,6 +192,9 @@ export interface CampaignUi extends CampaignSnapshot {
   comms: { serial: number; cue: CommsCue } | null;
   /** Set when the level's last zone is finished. */
   result: LevelResult | null;
+  // wiring: what finishing the level did to the save (score, rank, rewards, unlocks), set with
+  // `result` once the save has been updated. The results screen reads this.
+  outcome: LevelOutcome | null;
 }
 
 export interface UiState {
@@ -218,6 +221,9 @@ export interface UiState {
   campaignHud: CampaignHudState | null;
   /** campaign: the running campaign level (null otherwise). */
   campaign: CampaignUi | null;
+  // wiring: what leaving a campaign level unfinished kept (a shard or pages banked), set when the
+  // runner leaves through the menu or restarts; null otherwise. For a toast or the level select.
+  campaignLeft: LeaveOutcome | null;
   set(p: Partial<UiState>): void;
   toast(kind: Toast['kind'], title: string, text: string): void;
   dismissToast(id: number): void;
@@ -268,6 +274,7 @@ export const useUi = create<UiState>((set) => ({
   campaignUi: { chapter: 1, level: null, outcome: null },
   campaignHud: null,
   campaign: null,
+  campaignLeft: null,
   set: (p) => set(p),
   toast: (kind, title, text) =>
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id: nextId++, kind, title, text }] })),

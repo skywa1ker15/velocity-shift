@@ -9,5 +9,5 @@ export {
   type CampaignSnapshot,
   type CampaignStart,
 } from './CampaignSession';
-export { CampaignBot } from './CampaignBot';
+export { CampaignBot, runCampaignBot } from './CampaignBot';
 export { ShiftVeil } from './ShiftVeil';

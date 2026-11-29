@@ -10,11 +10,16 @@
  * a raised shield it attacks from the air (an aerial cut is heavy and gets through), and it backs
  * out of a bash and returns while the shield hangs low.
  *
- * `CampaignBot` joins it to the waypoint Bot: it follows the level's route, fights when a fight is
- * running, then picks the route up again.
+ * The campaign autopilot (campaign/runtime/CampaignBot.ts) joins it to the waypoint Bot: it follows
+ * the level's route, fights when a fight blocks the way, then picks the route up again.
+ *
+ * `human` gives it a player's limits instead of a machine's: it sees a wind-up only after a
+ * reaction time, misjudges some dodges (late, the wrong way, or not at all), turns its view more
+ * slowly and swings a little late. It measures how fair a fight is; the perfect bot proves a fight
+ * can be won.
  */
 import { angleDelta } from '../core/math';
-import { Bot, type BotResult } from '../gameplay/Bot';
+import { makeRng } from '../core/math';
 import type { Simulation } from '../gameplay/Simulation';
 import { SLASHES, SwordPhase, windupOf } from '../gameplay/Sword';
 import { emptyInput, MoveState, type InputFrame } from '../movement/types';
@@ -24,21 +29,71 @@ import type { Fight } from './Fight';
 
 /** How far it turns its view per tick (a quick but human hand), except for the flick into a dash. */
 const TURN = 0.2;
+/** How far it will go to cut a trap's prop or chain (m). */
+const TRAP_REACH = 12;
 /** Keep this far inside a floor's edge. */
 const EDGE = 0.9;
+
+/** A player's limits for the combat bot (all optional; the defaults are a typical player's). */
+export interface HumanLimits {
+  /** Seconds before a wind-up is noticed (default 0.25). */
+  reaction?: number;
+  /** Chance that a dodge is misjudged: late, the wrong way, or not taken at all (default 0.3). */
+  slip?: number;
+  /** View turn per tick (radians; default 0.1, about 12 rad/s). */
+  turn?: number;
+  /** Seed for the misjudgements (default 1). */
+  seed?: number;
+}
+
+export interface CombatBotOpts {
+  /** Play with a player's limits instead of perfectly. */
+  human?: HumanLimits | boolean;
+}
 
 export class CombatBot {
   readonly inp: InputFrame = emptyInput();
   /** The enemy it is fighting now. */
   target: Enemy | null = null;
+  /** Dodges taken and dodges misjudged (human limits only). */
+  dodges = 0;
+  slips = 0;
   private strafe = 1;
   private dashT = 0;
   private jumpT = 0;
   private swingT = 0;
+  // human limits (reaction in ticks; 0 for the perfect bot)
+  private readonly reactTicks: number;
+  private readonly slip: number;
+  private readonly turn: number;
+  private readonly rng: () => number;
+  /** The attack last judged (enemy id and the tick its wind-up began), and how it was judged. */
+  private judgedId = -1;
+  private judgedAt = -1;
+  private judged: 'clean' | 'late' | 'wrong' | 'freeze' = 'clean';
+  private tickN = 0;
+  /** Ticks the target has been in reach (human limits). */
+  private reachFor = 0;
+  /** The aim's error now (human limits: a hand that is never quite on target), and its drift. */
+  private aimErr = 0;
+  private aimDrift = 0;
 
-  constructor(private sim: Simulation) {
+  constructor(
+    private sim: Simulation,
+    opts: CombatBotOpts = {},
+  ) {
     this.inp.yaw = sim.player.yaw;
     this.inp.sprint = true;
+    const h = opts.human === true ? {} : opts.human || null;
+    this.reactTicks = h ? Math.round((h.reaction ?? 0.25) * 120) : 0;
+    this.slip = h ? (h.slip ?? 0.3) : 0;
+    this.turn = h ? (h.turn ?? 0.1) : TURN;
+    this.rng = makeRng(h ? (h.seed ?? 1) : 1);
+  }
+
+  /** Plays with a player's limits. */
+  get human() {
+    return this.reactTicks > 0;
   }
 
   private get combat(): CombatSim | null {
@@ -59,6 +114,7 @@ export class CombatBot {
     this.inp.pitch = 0;
     this.target = null;
     this.dashT = this.jumpT = this.swingT = 0;
+    this.reachFor = 0;
   }
 
   step(): InputFrame {
@@ -71,6 +127,7 @@ export class CombatBot {
     inp.moveX = inp.moveZ = 0;
     inp.sprint = true;
     if (!cb || sim.dead) return inp;
+    this.tickN++;
     if (this.dashT > 0) this.dashT--;
     if (this.jumpT > 0) this.jumpT--;
     if (this.swingT > 0) this.swingT--;
@@ -106,9 +163,27 @@ export class CombatBot {
     const aimPitch = Math.atan2(z.y - eyeY, dist);
 
     // ----- an attack coming through here? -------------------------------------------------------
+    let threatless = false;
     const threat = this.threat(cb);
-    if (threat) {
+    if (threat && this.human) {
+      const verdict = this.judge(threat.e);
+      if (verdict === 'freeze') {
+        // caught flat-footed: carries on as if nothing were coming
+        threatless = true;
+      } else if (
+        verdict === 'late' &&
+        threat.e.phase === 'windup' &&
+        threat.e.phaseDur - threat.e.phaseT > 0.03
+      )
+        threatless = true;
+    }
+    if (threat && !threatless) {
       this.escape(f, threat.e, threat.wide);
+      if (this.human && this.judged === 'wrong') {
+        // the wrong way: along the line instead of off it
+        this.ex = threat.e.fx;
+        this.ez = threat.e.fz;
+      }
       const ex = this.ex,
         ez = this.ez;
       if (
@@ -140,6 +215,9 @@ export class CombatBot {
       inp.moveZ = 1;
       return inp;
     }
+
+    // ----- the scenery as a weapon: enemies under a trap, its prop or chain in reach: cut it ------
+    if (this.trapPlay(f)) return inp;
 
     // ----- approach, circle and cut ---------------------------------------------------------------
     this.look(aimYaw, aimPitch);
@@ -217,8 +295,23 @@ export class CombatBot {
     const sw = this.sim.sword,
       inp = this.inp;
     if (this.swingT > 0) return;
-    if (eyeDist > 2.75 + t.zones[0].r - 0.2) return;
-    if (Math.abs(angleDelta(inp.yaw, aimYaw)) > 0.4 || Math.abs(inp.pitch - aimPitch) > 0.5) return;
+    const inReach =
+      eyeDist <= 2.75 + t.zones[0].r - 0.2 &&
+      Math.abs(angleDelta(inp.yaw, aimYaw)) <= 0.4 &&
+      Math.abs(inp.pitch - aimPitch) <= 0.5;
+    if (this.human) {
+      // a player sees the target come into reach a moment after it does, and now and then swings
+      // early, at nothing
+      if (inReach) this.reachFor++;
+      else this.reachFor = 0;
+      if (!inReach && eyeDist < 4.2 && this.rng() < 0.004) {
+        inp.attackPressed = true;
+        this.swingT = 30;
+        return;
+      }
+      if (this.reachFor < this.reactTicks) return;
+    }
+    if (!inReach) return;
     if (sw.phase === SwordPhase.Attack) {
       // buffer the next cut once this one is cutting
       const w = windupOf(sw.pose);
@@ -228,12 +321,110 @@ export class CombatBot {
     this.swingT = 6;
   }
 
+  /** The breakable that sets off a trap the bot is going for (-1: none), and how long it has tried. */
+  private trapAt = -1;
+  private trapFor = 0;
+
+  /**
+   * When enemies stand where one of the fight's traps would land and its prop or chain is close,
+   * go and cut that instead of an enemy (once; it gives up after a few seconds). True while it is
+   * doing so.
+   */
+  private trapPlay(f: Fight): boolean {
+    const sim = this.sim,
+      cb = this.combat!,
+      p = sim.player.pos;
+    const traps = f.def.traps;
+    if (!traps?.length) return false;
+    if (this.trapAt >= 0 && (sim.broken[this.trapAt] || ++this.trapFor > 120 * 4)) this.trapAt = -1;
+    if (this.trapAt < 0 && this.tickN % 15 === 0) {
+      const bs = sim.data.breakables;
+      for (const t of traps) {
+        let under = 0;
+        for (const e of cb.enemies)
+          if (
+            e.alive &&
+            e.owner === f &&
+            Math.abs(e.pos.x - t.area.p[0]) < t.area.s[0] / 2 + e.def.radius &&
+            Math.abs(e.pos.z - t.area.p[2]) < t.area.s[2] / 2 + e.def.radius
+          )
+            under++;
+        if (!under) continue;
+        for (let i = 0; i < bs.length; i++) {
+          if (bs[i].fires !== t.event || sim.broken[i] || this.triedTraps.includes(i)) continue;
+          const tg = sim.targetOf(i);
+          if (tg && Math.hypot(tg.x - p.x, tg.z - p.z) < TRAP_REACH) {
+            this.trapAt = i;
+            this.trapFor = 0;
+            this.triedTraps.push(i);
+          }
+        }
+      }
+    }
+    if (this.trapAt < 0) return false;
+    const tg = sim.targetOf(this.trapAt);
+    if (!tg) {
+      this.trapAt = -1;
+      return false;
+    }
+    const pl = sim.player;
+    const dx = tg.x - p.x,
+      dz = tg.z - p.z;
+    const d = Math.hypot(dx, dz) || 1e-3;
+    const eyeY = p.y + pl.height - 0.16;
+    const yaw = Math.atan2(-dx, -dz),
+      pitch = Math.atan2(tg.y - eyeY, d);
+    this.look(yaw, pitch);
+    if (d > 1.6) this.move(dx, dz);
+    if (
+      d < 2.6 &&
+      Math.abs(angleDelta(this.inp.yaw, yaw)) < 0.35 &&
+      !sim.sword.attacking &&
+      this.swingT === 0
+    ) {
+      this.inp.attackPressed = true;
+      this.swingT = 10;
+    }
+    return true;
+  }
+  private readonly triedTraps: number[] = [];
+
+  /**
+   * Human limits: how this attack is judged, once per wind-up. Most are read cleanly; some are
+   * seen late (the dodge comes in the last instant), some send the runner the wrong way, and a few
+   * are missed altogether.
+   */
+  private judge(e: Enemy): 'clean' | 'late' | 'wrong' | 'freeze' {
+    // (one verdict per wind-up: keyed by the enemy and the tick its wind-up began)
+    const at = e.phase === 'windup' ? this.tickN - Math.round(e.phaseT * 120) : this.judgedAt;
+    if (e.id !== this.judgedId || Math.abs(at - this.judgedAt) > 12) {
+      this.judgedId = e.id;
+      this.judgedAt = at;
+      this.dodges++;
+      const r = this.rng();
+      this.judged = 'clean';
+      if (r < this.slip) {
+        this.slips++;
+        const k = r / this.slip;
+        this.judged = k < 0.45 ? 'late' : k < 0.8 ? 'wrong' : 'freeze';
+      }
+    }
+    return this.judged;
+  }
+
   /** Turn the view toward a yaw and pitch at a hand's pace. */
   private look(yaw: number, pitch: number) {
-    const inp = this.inp;
+    const inp = this.inp,
+      T = this.turn;
+    if (this.human) {
+      // a hand that wanders a little off the mark, and comes back
+      if (this.tickN % 24 === 0) this.aimDrift = (this.rng() - 0.5) * 0.5;
+      this.aimErr += (this.aimDrift - this.aimErr) * 0.05;
+      yaw += this.aimErr;
+    }
     const d = angleDelta(inp.yaw, yaw);
-    inp.yaw += Math.max(-TURN, Math.min(TURN, d));
-    inp.pitch += Math.max(-TURN, Math.min(TURN, pitch - inp.pitch));
+    inp.yaw += Math.max(-T, Math.min(T, d));
+    inp.pitch += Math.max(-T, Math.min(T, pitch - inp.pitch));
   }
 
   /** Move along a world direction (the keys that give it for the current view). */
@@ -334,18 +525,30 @@ export class CombatBot {
       if (!e.alive || !e.attack || (e.phase !== 'windup' && e.phase !== 'attack')) continue;
       const a = e.def.attacks[e.attack];
       if (a.custom) continue;
-      const ox = p.x - e.pos.x,
-        oz = p.z - e.pos.z;
-      const along = ox * e.fx + oz * e.fz,
-        across = Math.abs(ox * -e.fz + oz * e.fx);
+      // a player notices a wind-up only after their reaction time
+      if (e.phase === 'windup' && e.phaseT * 120 < this.reactTicks) continue;
       const left = e.phase === 'windup' ? e.phaseDur - e.phaseT : 0;
       const travel = e.phase === 'windup' ? a.dash * a.active : a.dash * (e.phaseDur - e.phaseT);
       const reach = travel + a.reach + e.def.radius + 0.35;
-      // in the path: ahead of it, within what it will cover, and near its line
+      // in the path: ahead of it, within what it will cover, and near its line. Attacks are aimed
+      // ahead of a moving runner, so where the runner will be when it arrives counts as well as
+      // where they are now.
       const lane = e.def.radius + 0.35 + a.reach + 0.9;
-      if (along < -1 || along > reach + 1.5 || across > lane + along * Math.tan(Math.min(0.5, a.arc * 0.3)))
-        continue;
-      const when = left + Math.max(0, along - e.def.radius) / Math.max(1, a.dash);
+      const v = this.sim.player.vel;
+      let when = Infinity;
+      for (let k = 0; k < 2; k++) {
+        const ox0 = p.x - e.pos.x,
+          oz0 = p.z - e.pos.z;
+        const t0 = left + Math.max(0, ox0 * e.fx + oz0 * e.fz - e.def.radius) / Math.max(1, a.dash);
+        const ox = ox0 + (k ? v.x * t0 : 0),
+          oz = oz0 + (k ? v.z * t0 : 0);
+        const along = ox * e.fx + oz * e.fz,
+          across = Math.abs(ox * -e.fz + oz * e.fx);
+        if (along < -1 || along > reach + 1.5 || across > lane + along * Math.tan(Math.min(0.5, a.arc * 0.3)))
+          continue;
+        when = Math.min(when, left + Math.max(0, along - e.def.radius) / Math.max(1, a.dash));
+      }
+      if (when === Infinity) continue;
       if (when < bt) {
         bt = when;
         best = e;
@@ -355,60 +558,6 @@ export class CombatBot {
     if (!best) return null;
     return { e: best, urgent: bt < 0.3, wide };
   }
-}
-
-/**
- * The campaign's test bot: follows the level's waypoints, fights whenever a fight is running, and
- * picks the route up again afterwards.
- */
-export class CampaignBot {
-  readonly route: Bot;
-  readonly fighter: CombatBot;
-  private fighting = false;
-
-  constructor(private sim: Simulation) {
-    this.route = new Bot(sim);
-    this.fighter = new CombatBot(sim);
-  }
-
-  step(): InputFrame {
-    if (this.fighter.engaged) {
-      if (!this.fighting) {
-        this.fighting = true;
-        this.fighter.resume();
-      }
-      return this.fighter.step();
-    }
-    if (this.fighting) {
-      this.fighting = false;
-      if (this.sim.data.bot.length) this.route.resume();
-    }
-    return this.route.step();
-  }
-}
-
-/** Run the campaign bot until the level finishes or `maxSeconds` of simulated time pass. */
-export function runCampaignBot(
-  sim: Simulation,
-  maxSeconds = 600,
-  onTick?: (tick: number) => void,
-): BotResult {
-  const bot = new CampaignBot(sim);
-  const max = Math.round(maxSeconds * 120);
-  let t = 0;
-  for (; t < max && !sim.stats.finished; t++) {
-    sim.tick(bot.step());
-    onTick?.(t);
-  }
-  const p = sim.player.pos;
-  return {
-    finished: sim.stats.finished,
-    time: sim.runTime,
-    deaths: sim.stats.deaths,
-    ticks: t,
-    lastIndex: bot.route.index,
-    pos: [p.x, p.y, p.z],
-  };
 }
 
 /** Run the combat bot alone until every fight is clear (or time runs out). Returns the seconds taken, or -1. */

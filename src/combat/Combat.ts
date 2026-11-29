@@ -21,6 +21,7 @@ import type {
   EnemyKind,
   EnemyPhase,
   EnemySpawn,
+  TrapDef,
   WeaponId,
   ZoneCampaign,
 } from '../campaign/contract';
@@ -37,10 +38,14 @@ import {
   IMPACT,
   INTEGRITY_MAX,
   KNOCK,
+  LEAD_ANGLE,
+  LEAD_MAX,
   MIN_TELL,
   NOISE_SPEED,
   POISE_DECAY,
   SENSE_EVERY,
+  STAGGER_FADE,
+  STAGGER_GUARD,
   THINK_BUDGET,
   TOKENS,
   type DifficultyTuning,
@@ -57,6 +62,14 @@ import './weapons';
 /** The runner's body radius (movementConfig.radius), and how hard a raised shield pushes them back. */
 const RUNNER_R = 0.35;
 const SHOVE = 6;
+const _lead = { x: 0, z: 0 };
+/** A statue that wakes stays in 'alert' at least this long (seconds) before it acts. */
+const WAKE_HOLD = 0.7;
+/** Cut points for a blade cut that lands on an enemy, and for the one that defeats it. */
+const ENEMY_POINTS = { cut: 40, defeat: 80 } as const;
+/** The soft body: below this speed (m/s) a runner overlapping an enemy is eased off it, at most this hard (m/s). */
+const SOFT_SLOW = 3.5;
+const SOFT_PUSH = 1.6;
 /** How far an enemy in the runner's way is moved aside per tick (m). */
 const SHOULDER = 0.08;
 
@@ -75,6 +88,8 @@ export interface AreaOpts {
   guardDamage?: number;
   /** Also hurts the runner if they stand in it. */
   runner?: 'light' | 'heavy';
+  /** Only enemies this accepts (a moving cut that strikes each enemy once, a cone). */
+  only?: (e: Enemy) => boolean;
 }
 
 type EnemyEvent = CombatSimEvents['enemy'];
@@ -98,10 +113,15 @@ export class CombatSim implements CombatView {
   readonly unbuilt: EnemyKind[] = [];
   falls = 0;
   envKills = 0;
+  /** Ranged shots fired in this zone, and how many struck an enemy (weapons count them: `shot`). */
+  readonly shots = { fired: 0, hit: 0 };
   /** Times the runner went down to zero Integrity in this zone. */
   downs = 0;
   /** Combat clock (world time: it slows with the world). */
   time = 0;
+  /** How fast the runner's heading is turning (rad/s, smoothed): enemies read circling from it. */
+  runnerTurn = 0;
+  private runnerHeading = NaN;
   /** Enemies that may think at once. */
   budget = THINK_BUDGET;
 
@@ -122,6 +142,9 @@ export class CombatSim implements CombatView {
   private readonly blow: Blow = newBlow();
   private readonly ray = {} as RayHit;
   private offDeath: () => void;
+  private offEvent: () => void;
+  /** The fights' traps: when each is due to land (-1: not set off) and whether it has this attempt. */
+  private readonly traps: { def: TrapDef; fight: Fight; at: number; done: boolean }[] = [];
 
   constructor(
     readonly sim: Simulation,
@@ -148,10 +171,20 @@ export class CombatSim implements CombatView {
     this.offDeath = sim.events.on('death', ({ reason }) => {
       if (reason === 'void') this.falls++;
     });
+    // the scenery as a weapon: a trap lands `delay` seconds after the level event that sets it off
+    for (const f of this.fights)
+      for (const def of f.def.traps ?? []) this.traps.push({ def, fight: f, at: -1, done: false });
+    this.offEvent = this.traps.length
+      ? sim.events.on('event', ({ name }) => {
+          for (const t of this.traps)
+            if (t.def.event === name && !t.done && t.at < 0) t.at = this.time + Math.max(0, t.def.delay);
+        })
+      : () => {};
   }
 
   dispose() {
     this.offDeath();
+    this.offEvent();
     for (const f of this.fights) f.openBarriers();
   }
 
@@ -186,6 +219,9 @@ export class CombatSim implements CombatView {
   restart() {
     this.runner.restart();
     this.falls = 0;
+    this.runnerTurn = 0;
+    this.runnerHeading = NaN;
+    this.shots.fired = this.shots.hit = 0;
     this.downs = 0;
     this.time = 0;
     this.tickN = 0;
@@ -215,7 +251,15 @@ export class CombatSim implements CombatView {
     this.time += dt;
     this.tickN++;
     if (this.tokenGap > 0) this.tokenGap -= dt;
+    this.readRunner(dt);
     for (let i = 0; i < this.fights.length; i++) this.fights[i].update(dt);
+    for (let i = 0; i < this.traps.length; i++) {
+      const t = this.traps[i];
+      if (t.at < 0 || this.time < t.at) continue;
+      t.at = -1;
+      t.done = true;
+      this.springTrap(t.def);
+    }
 
     const es = this.enemies;
     // the thinking budget: the earliest engaged enemies act, the rest hold and wait their turn
@@ -242,6 +286,26 @@ export class CombatSim implements CombatView {
   }
 
   // ----- the runner -----------------------------------------------------------------------------
+  /** Follow the runner's turning (what a watching enemy reads: a runner going round and round). */
+  private readRunner(dt: number) {
+    const v = this.player.vel;
+    const sp = Math.hypot(v.x, v.z);
+    if (sp < 3 || dt <= 0) {
+      this.runnerHeading = NaN;
+      this.runnerTurn *= 0.9;
+      return;
+    }
+    const h = Math.atan2(v.z, v.x);
+    if (!Number.isNaN(this.runnerHeading)) {
+      let d = h - this.runnerHeading;
+      if (d > Math.PI) d -= 2 * Math.PI;
+      else if (d < -Math.PI) d += 2 * Math.PI;
+      const w = Math.max(-4, Math.min(4, d / dt));
+      this.runnerTurn += (w - this.runnerTurn) * Math.min(1, dt * 6);
+    }
+    this.runnerHeading = h;
+  }
+
   /**
    * Hurt the runner (an enemy's attack, or a level hazard). `fx..fz` is where the blow came from;
    * `knock` pushes them away from it and `lift` throws them into the air. Returns true if a pip
@@ -284,6 +348,12 @@ export class CombatSim implements CombatView {
     return true;
   }
 
+  /** A ranged weapon let a shot go (`hit` false), or one of its shots struck an enemy (`hit` true). */
+  shot(hit: boolean) {
+    if (hit) this.shots.hit++;
+    else this.shots.fired++;
+  }
+
   /** Give the runner pips back (pickups, scripts). */
   healRunner(n: number) {
     const got = this.runner.heal(n);
@@ -320,6 +390,7 @@ export class CombatSim implements CombatView {
         dz = e.pos.z - z;
       const d = Math.hypot(dx, dy, dz);
       if (d > radius + e.def.radius) continue;
+      if (o.only && !o.only(e)) continue;
       const l = d || 1;
       b.dx = dx / l;
       b.dy = dy / l;
@@ -333,6 +404,55 @@ export class CombatSim implements CombatView {
       if (d <= radius + RUNNER_R) this.hurtRunner(o.runner === 'heavy', x, y, z, 5, 0);
     }
     return n;
+  }
+
+  /**
+   * A trap lands: every enemy inside its area takes the blow, counted as the environment's. With
+   * no `damage` given it defeats any standard enemy (an elite of the kind survives, badly hurt).
+   */
+  springTrap(def: TrapDef): number {
+    const a = def.area;
+    const b = newBlow();
+    b.by = 'env';
+    b.heavy = true;
+    b.pierce = true;
+    b.knock = 4;
+    b.fx = a.p[0];
+    b.fy = a.p[1] + a.s[1] / 2;
+    b.fz = a.p[2];
+    let n = 0;
+    const es = this.enemies.slice();
+    for (const e of es) {
+      if (!e.alive) continue;
+      const r = e.def.radius;
+      if (
+        Math.abs(e.pos.x - a.p[0]) > a.s[0] / 2 + r ||
+        Math.abs(e.pos.z - a.p[2]) > a.s[2] / 2 + r ||
+        e.pos.y > a.p[1] + a.s[1] / 2 ||
+        e.pos.y + e.def.height < a.p[1] - a.s[1] / 2
+      )
+        continue;
+      b.damage = def.damage ?? e.def.health;
+      // down and away from the middle of what fell
+      const dx = e.pos.x - a.p[0],
+        dz = e.pos.z - a.p[2];
+      const l = Math.hypot(dx, dz) || 1;
+      b.dx = (dx / l) * 0.4;
+      b.dy = -0.9;
+      b.dz = (dz / l) * 0.4;
+      this.strike(e, b);
+      n++;
+    }
+    return n;
+  }
+
+  /** A fight starts over: its traps can be set off again (if the level puts them back). */
+  rearmTraps(f: Fight) {
+    for (const t of this.traps)
+      if (t.fight === f) {
+        t.done = false;
+        t.at = -1;
+      }
   }
 
   /** Start a fight from a script (as if its trigger had been entered). */
@@ -363,7 +483,10 @@ export class CombatSim implements CombatView {
     b.dx = h.tx;
     b.dy = h.ty;
     b.dz = h.tz;
-    this.strike(e, b);
+    const r = this.strike(e, b);
+    // a cut that lands (not one a shield stops) is part of the sword's chain, as a cut object is
+    if (r.hit && !r.blocked && r.damage > 0)
+      this.sim.landCut(r.killed ? ENEMY_POINTS.defeat : ENEMY_POINTS.cut);
   };
 
   /**
@@ -407,6 +530,7 @@ export class CombatSim implements CombatView {
 
     // being struck is being found: the fight is on
     const unaware = !e.aware;
+    const statue = e.phase === 'asleep';
     e.aware = true;
     if (e.owner.state === 'idle') e.owner.start();
     if (damage > 0) e.health -= damage;
@@ -414,9 +538,19 @@ export class CombatSim implements CombatView {
     let stagger = 0;
     if (!killed) {
       if (guardBroke && g) stagger = g.breakStagger;
-      if (!guarded) {
+      // poise: an elite gathering itself for an attack shrugs off light blows; one just recovered
+      // from a stagger cannot be staggered again yet (heavy blows and a broken guard still can)
+      const steady = (e.elite && e.phase === 'windup' && !heavy) || (e.staggerGuard > 0 && !heavy);
+      // struck while steady, it answers: its next attack comes at once (mashing the blade is
+      // punished, not rewarded)
+      if (steady && !guarded && e.phase !== 'windup') e.attackCd = Math.min(e.attackCd, 0.15);
+      if (!guarded && !steady) {
         e.poise += heavy ? IMPACT.heavy : IMPACT.light;
-        if (e.poise >= def.poise) stagger = Math.max(stagger, heavy ? def.heavyStagger : def.staggerTime);
+        if (e.poise >= def.poise) {
+          // staggers close together get shorter
+          const fade = e.staggerChain > 0 ? Math.pow(STAGGER_FADE, e.staggerChain) : 1;
+          stagger = Math.max(stagger, (heavy ? def.heavyStagger : def.staggerTime) * fade);
+        }
         // knocked away from where the blow came from
         const dx = e.pos.x - fx,
           dz = e.pos.z - fz;
@@ -435,11 +569,14 @@ export class CombatSim implements CombatView {
       heavy,
       blocked,
     });
-    if (killed) this.kill(e, b.by, b.dx, b.dy, b.dz, damage);
+    if (killed) this.kill(e, b.by, b.dx, b.dy, b.dz, damage, fx, fz);
     else {
       if (guardBroke) this.emitEnemy('guardBreak', e);
-      if (stagger > 0) this.stagger(e, stagger);
-      else if (unaware && (e.phase === 'asleep' || e.phase === 'idle')) this.alert(e, 0);
+      // a statue struck awake comes to its senses first (the wake, then the held alert): it is
+      // not knocked straight from stone into a stagger
+      if (statue) this.alert(e, 0);
+      else if (stagger > 0) this.stagger(e, stagger);
+      else if (unaware && e.phase === 'idle') this.alert(e, 0);
     }
     r.hit = true;
     r.damage = damage;
@@ -455,7 +592,16 @@ export class CombatSim implements CombatView {
     return e.angleTo(x, z) <= arc;
   }
 
-  private kill(e: Enemy, by: Blow['by'], dx: number, dy: number, dz: number, damage: number) {
+  private kill(
+    e: Enemy,
+    by: Blow['by'],
+    dx: number,
+    dy: number,
+    dz: number,
+    damage: number,
+    fx = e.pos.x - dx,
+    fz = e.pos.z - dz,
+  ) {
     if (!e.alive) return;
     e.alive = false;
     e.health = 0;
@@ -477,7 +623,28 @@ export class CombatSim implements CombatView {
       f.kills.env++;
       this.envKills++;
     }
-    this.emitEnemy('death', e, { by, dir: { x: dx, y: dy, z: dz }, damage });
+    // it falls away from where the blow came from, carried a little along the blow's travel
+    let ax = e.pos.x - fx,
+      az = e.pos.z - fz;
+    const al = Math.hypot(ax, az);
+    if (al > 1e-3) {
+      ax /= al;
+      az /= al;
+    } else {
+      ax = dx;
+      az = dz;
+    }
+    let ux = ax + dx * 0.5,
+      uz = az + dz * 0.5;
+    const ul = Math.hypot(ux, uz);
+    if (ul > 1e-4) {
+      ux /= ul;
+      uz /= ul;
+    } else {
+      ux = -e.fx;
+      uz = -e.fz;
+    }
+    this.emitEnemy('death', e, { by, dir: { x: ux, y: Math.max(-1, Math.min(1, dy)) * 0.3, z: uz }, damage });
   }
 
   /** Put an enemy into a stagger (interrupts whatever it was doing, attack included). */
@@ -487,6 +654,8 @@ export class CombatSim implements CombatView {
     e.attack = '';
     e.hitDone = false;
     e.poise = 0;
+    e.staggerChain++;
+    e.staggerFade = STAGGER_GUARD * 3;
     this.setPhase(e, 'stagger', seconds);
     this.emitEnemy('stagger', e);
   }
@@ -558,11 +727,110 @@ export class CombatSim implements CombatView {
     e.aim.z = e.pos.z + e.fz * reach;
   }
 
+  /**
+   * Where the runner will be in `t` seconds if they keep going as they are: their speed and their
+   * turning (a runner running in circles is expected to keep circling), with the velocity counted
+   * at `k`.
+   */
+  predictRunner(t: number, k: number, out: { x: number; z: number }) {
+    const pl = this.player;
+    let x = pl.pos.x,
+      z = pl.pos.z,
+      vx = pl.vel.x * k,
+      vz = pl.vel.z * k;
+    const steps = 4,
+      h = t / steps;
+    const turn = this.runnerTurn * h;
+    const c = Math.cos(turn),
+      sn = Math.sin(turn);
+    for (let i = 0; i < steps; i++) {
+      // half a turn, a step, half a turn (keeps the arc even)
+      x += vx * h;
+      z += vz * h;
+      const nx = vx * c - vz * sn,
+        nz = vx * sn + vz * c;
+      vx = nx;
+      vz = nz;
+    }
+    out.x = x;
+    out.z = z;
+  }
+
+  /**
+   * When an attack let go `delay` seconds from now would meet the runner if they keep going (seconds
+   * after it is let go, up to `within`; -1: it would not: the runner outruns its rush). `out` gets
+   * where they would be then (or, when it would not, where they will be at the end of `within`).
+   * The runner's velocity is counted at the difficulty's `lead` (0 on a standing target).
+   */
+  intercept(e: Enemy, a: AttackDef, delay: number, out: { x: number; z: number }, within = a.active): number {
+    const k = this.tune.lead;
+    const reach = e.def.radius + RUNNER_R + a.reach;
+    const s = a.dash;
+    for (let t = 0; t <= within + 1e-9; t += 1 / 60) {
+      this.predictRunner(delay + t, k, out);
+      if (Math.hypot(out.x - e.pos.x, out.z - e.pos.z) <= s * t + reach) return t;
+    }
+    this.predictRunner(delay + within, k, out);
+    return -1;
+  }
+
+  /** Would this attack, begun now, reach a runner who keeps going? (Kinds ask before they commit.) */
+  canReach(e: Enemy, a: AttackDef): boolean {
+    if (a.dash <= 0) return true;
+    const tell = Math.max(MIN_TELL, a.tell * this.tune.tell);
+    return this.intercept(e, a, tell, _lead, a.active * 1.05) >= 0;
+  }
+
+  /**
+   * Where to aim at the runner: where they will be when the attack meets them if they keep going
+   * (the wind-up still to run, then the rush's way to them), held within limits (LEAD_MAX metres
+   * ahead of where they are, LEAD_ANGLE off the direct line). So a runner who only keeps moving is
+   * caught; one who changes course after the aim is fixed (a dodge, a slide, a jump at the right
+   * moment) is not.
+   */
+  leadPoint(e: Enemy, a: AttackDef, out: { x: number; z: number }) {
+    const p = this.player.pos;
+    const dx = p.x - e.pos.x,
+      dz = p.z - e.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (this.tune.lead <= 0 || d < 0.3) {
+      out.x = p.x;
+      out.z = p.z;
+      return;
+    }
+    this.intercept(e, a, Math.max(0, e.phaseDur - e.phaseT), out, Math.max(a.active, 0.2));
+    let lx = out.x - p.x,
+      lz = out.z - p.z;
+    const ll = Math.hypot(lx, lz);
+    if (ll > LEAD_MAX) {
+      lx *= LEAD_MAX / ll;
+      lz *= LEAD_MAX / ll;
+    }
+    let tx = p.x + lx,
+      tz = p.z + lz;
+    // never further off the direct line than LEAD_ANGLE
+    const ang = Math.atan2(
+      dx * (tz - e.pos.z) - dz * (tx - e.pos.x),
+      dx * (tx - e.pos.x) + dz * (tz - e.pos.z),
+    );
+    if (Math.abs(ang) > LEAD_ANGLE) {
+      const c = Math.cos(LEAD_ANGLE),
+        sn = Math.sin(LEAD_ANGLE) * Math.sign(ang);
+      const r = Math.hypot(tx - e.pos.x, tz - e.pos.z);
+      tx = e.pos.x + ((dx * c - dz * sn) / d) * r;
+      tz = e.pos.z + ((dx * sn + dz * c) / d) * r;
+    }
+    out.x = tx;
+    out.z = tz;
+  }
+
   private tickWindup(e: Enemy, dt: number) {
     const a = e.def.attacks[e.attack];
     if (e.phaseT < e.phaseDur * a.track) {
-      const p = this.player.pos;
-      e.face(p.x, p.z, e.def.turn, dt);
+      this.leadPoint(e, a, _lead);
+      // (a quick enemy turns on the spot to bring its line round; it may turn a little faster
+      // while it gathers itself than when it walks)
+      e.face(_lead.x, _lead.z, e.def.turn * (a.turnBoost ?? 1), dt);
       this.aim(e, a);
     }
     if (e.phaseT < e.phaseDur) return;
@@ -573,6 +841,16 @@ export class CombatSim implements CombatView {
 
   private tickAttack(e: Enemy, dt: number) {
     const a = e.def.attacks[e.attack];
+    // a rush still bends a little toward the runner (difficulty sets how hard), never enough to
+    // follow a dodge made after the line was fixed
+    if (a.home && !e.hitDone) {
+      // (toward where they will be when it gets there, not where they are: bending at the runner
+      // themself would drag the line in behind them)
+      const p = this.player.pos;
+      const d = Math.hypot(p.x - e.pos.x, p.z - e.pos.z);
+      this.predictRunner(a.dash > 0 ? d / a.dash : 0, this.tune.lead, _lead);
+      e.face(_lead.x, _lead.z, a.home * this.tune.home, dt);
+    }
     if (a.dash > 0) {
       e.vel.x = e.fx * a.dash;
       e.vel.z = e.fz * a.dash;
@@ -615,7 +893,8 @@ export class CombatSim implements CombatView {
     if (!e.alive) return;
     if (e.phase === 'asleep') {
       e.aware = true;
-      this.setPhase(e, 'alert', e.def.wakeTime + delay);
+      // the wake, then a held alert of at least WAKE_HOLD while the figure takes the runner in
+      this.setPhase(e, 'alert', Math.max(WAKE_HOLD, e.def.wakeTime) + delay);
       this.emitEnemy('wake', e);
     } else if (e.phase === 'idle') {
       e.aware = true;
@@ -670,6 +949,11 @@ export class CombatSim implements CombatView {
     e.age += dt;
     if (e.attackCd > 0) e.attackCd -= dt;
     if (e.shoveCd > 0) e.shoveCd -= dt;
+    if (e.staggerGuard > 0) e.staggerGuard -= dt;
+    if (e.staggerFade > 0) {
+      e.staggerFade -= dt;
+      if (e.staggerFade <= 0) e.staggerChain = 0;
+    }
     if (e.poise > 0) e.poise = Math.max(0, e.poise - POISE_DECAY * dt);
     e.wishX = e.wishY = e.wishZ = 0;
     const def = e.def,
@@ -729,7 +1013,11 @@ export class CombatSim implements CombatView {
         }
         break;
       case 'stagger':
-        if (e.phaseT >= e.phaseDur) this.setPhase(e, 'pursue');
+        if (e.phaseT >= e.phaseDur) {
+          // back on its feet, and steady for a moment
+          e.staggerGuard = STAGGER_GUARD;
+          this.setPhase(e, 'pursue');
+        }
         break;
     }
     if (!e.alive) return;
@@ -840,6 +1128,13 @@ export class CombatSim implements CombatView {
             const step = Math.min(min - d, SHOULDER);
             e.pos.x += px * step;
             e.pos.z += pz * step;
+            // a soft body both ways: a runner standing or walking into it is eased back off it,
+            // gently, and only then; one on the move keeps every bit of their momentum
+            if (sp < SOFT_SLOW && d > 1e-3) {
+              const k = Math.min(SOFT_PUSH, (min - d) * 10) * (1 - sp / SOFT_SLOW);
+              pl.vel.x -= (dx / d) * k * SIM_DT * 10;
+              pl.vel.z -= (dz / d) * k * SIM_DT * 10;
+            }
           }
         }
       }

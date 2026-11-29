@@ -70,8 +70,6 @@ export class ZoneRuntime {
 
   private readonly c: ZoneCampaign;
   private readonly fights = new Map<string, FightDef>();
-  /** Stand-in for combat: fights whose trigger the runner has entered (see fightState). */
-  private readonly entered = new Set<string>();
   /** What each fight's state was last tick, to announce changes once. */
   private readonly fightSeen = new Map<string, 'idle' | 'active' | 'clear'>();
   /** Integrity lost when each fight started (for `untouched`). */
@@ -135,18 +133,11 @@ export class ZoneRuntime {
   }
 
   /**
-   * The state of a fight. The combat simulation is the authority when it is there.
+   * The state of a fight, as the combat simulation runs it (`sim.combat`, which every campaign zone
+   * has). A zone simulated without one (a broken build) has no fights that can start.
    */
   fightState(id: string): 'idle' | 'active' | 'clear' {
-    const combat = this.sim.combat;
-    if (combat) return combat.fightState(id);
-    // ============================================================================================
-    // INTEGRATOR: stand-in while `sim.combat` is null (no combat layer in this worktree). A fight
-    // counts as cleared as soon as the runner has entered its trigger (at once when it has none),
-    // so `clear` goals complete and every level stays completable. With the combat layer merged
-    // this branch is never taken.
-    // ============================================================================================
-    return this.entered.has(id) ? 'clear' : 'idle';
+    return this.sim.combat?.fightState(id) ?? 'idle';
   }
 
   /** Advance one simulation tick. Call straight after `sim.tick()`. */
@@ -161,25 +152,34 @@ export class ZoneRuntime {
     if (sim.dead) return;
     const pl = sim.player;
 
-    // fights: the stand-in's triggers, then state changes (story cues hang off them)
+    // fights: state changes (story cues and level entities hang off them)
+    const lost = sim.combat?.damageTaken ?? 0;
     for (const f of this.fights.values()) {
-      if (
-        !sim.combat &&
-        !this.entered.has(f.id) &&
-        (!f.trigger || playerInVolume(pl, f.trigger.p, f.trigger.s))
-      )
-        this.entered.add(f.id);
       const st = this.fightState(f.id);
       const was = this.fightSeen.get(f.id) ?? 'idle';
-      if (st === was) continue;
-      this.fightSeen.set(f.id, st);
-      if (was === 'idle') {
-        this.damageAt.set(f.id, sim.combat?.damageTaken ?? 0);
-        this.signal(`fight:${f.id}:start`);
+      if (st !== was) {
+        this.fightSeen.set(f.id, st);
+        if (was === 'idle') {
+          this.damageAt.set(f.id, lost);
+          this.signal(`fight:${f.id}:start`);
+        }
+        if (st === 'clear') this.signal(`fight:${f.id}:clear`);
+        if (st === 'idle') {
+          // the encounter reset (the runner went down): a fresh attempt, with a clean slate
+          this.damageAt.delete(f.id);
+          for (const g of this.goals)
+            if (g.failed && g.def.kind === 'clear' && g.def.untouched && g.def.fight === f.id)
+              g.failed = false;
+        }
       }
-      if (st === 'clear') this.signal(`fight:${f.id}:clear`);
-      // the encounter reset (the runner went down): its clock starts again
-      if (st === 'idle') this.damageAt.delete(f.id);
+      // `untouched`: Integrity lost while the fight runs spoils this attempt (said once)
+      if (st === 'active' && lost > (this.damageAt.get(f.id) ?? lost))
+        for (const g of this.goals) {
+          const d = g.def;
+          if (g.done || g.failed || d.kind !== 'clear' || !d.untouched || d.fight !== f.id) continue;
+          g.failed = true;
+          sim.events.emit('campaign', { type: 'goal-failed', id: d.id });
+        }
     }
 
     // (a defence is watched for as long as the zone lasts, even once everything else is done)
@@ -191,7 +191,8 @@ export class ZoneRuntime {
       cy = pl.pos.y + pl.height / 2,
       cz = pl.pos.z;
     const sh = this.c.shard;
-    if (sh && !this.shard) {
+    // (a shard marked `taken` is owned already: nothing is there to pick up)
+    if (sh && !sh.taken && !this.shard) {
       const dx = cx - sh.p[0],
         dy = cy - sh.p[1],
         dz = cz - sh.p[2];
@@ -231,8 +232,13 @@ export class ZoneRuntime {
     switch (d.kind) {
       case 'clear': {
         if (this.fightState(d.fight) !== 'clear') break;
-        // `untouched`: no Integrity lost since the fight began (the attempt that cleared it)
-        if (d.untouched && (sim.combat?.damageTaken ?? 0) > (this.damageAt.get(d.fight) ?? 0)) break;
+        // `untouched`: no Integrity lost between the start of the attempt that cleared it and the
+        // clear (a spoiled attempt has already failed the goal and is not ticked)
+        if (d.untouched && (sim.combat?.damageTaken ?? 0) > (this.damageAt.get(d.fight) ?? 0)) {
+          g.failed = true;
+          sim.events.emit('campaign', { type: 'goal-failed', id: d.id });
+          break;
+        }
         this.finishGoal(g);
         break;
       }
@@ -310,7 +316,8 @@ export class ZoneRuntime {
 
   private refreshDone() {
     if (this.goalsDone) return;
-    if (this.goals.some((g) => g.failed)) return;
+    // (a spoiled optional goal never holds the exit; a lost defence does)
+    if (this.goals.some((g) => g.failed && !g.def.optional)) return;
     if (!this.goals.every((g) => g.def.optional || g.done)) return;
     this.goalsDone = true;
     // (a zone without goals is simply open: nothing to announce)

@@ -183,10 +183,12 @@ const serials = new WeakMap<LevelOutcome, number>();
 let nextSerial = 1;
 
 export function CampaignResults() {
-  const o = useUi((s) => s.campaignUi.outcome);
-  const finished = useUi((s) => s.campaign?.result?.levelId ?? null);
-  // never an earlier level's outcome over the level that has just finished
-  if (!o || (finished !== null && finished !== o.level.id)) return null;
+  // a finished level: what Game's completeLevel returned (`campaign.outcome`); otherwise the
+  // outcome shown over the menus (the debug hook's samples)
+  const fromRun = useUi((s) => (s.campaign ? s.campaign.outcome : undefined));
+  const shown = useUi((s) => s.campaignUi.outcome);
+  const o = fromRun !== undefined ? fromRun : shown;
+  if (!o) return null;
   if (!serials.has(o)) serials.set(o, nextSerial++);
   return <ResultsCard key={serials.get(o)} o={o} />;
 }

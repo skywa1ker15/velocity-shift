@@ -1,11 +1,12 @@
 /**
  * The combat bot: it fights through the real simulation with ordinary inputs and clears fights on
- * standard difficulty, reliably and identically every time. `CampaignBot` joins it to the waypoint
- * bot so a level with a fight in it can be finished.
+ * standard difficulty, reliably and identically every time. The campaign autopilot (`CampaignBot`,
+ * campaign/runtime) joins it to the waypoint bot so a level with a fight in it can be finished.
  */
 import { describe, expect, it } from 'vitest';
 import type { EnemySpawn, FightDef } from '../../src/campaign/contract';
-import { CampaignBot, CombatBot, runCampaignBot, runCombatBot } from '../../src/combat/CombatBot';
+import { CampaignBot, runCampaignBot } from '../../src/campaign/runtime/CampaignBot';
+import { CombatBot, runCombatBot } from '../../src/combat/CombatBot';
 import { fightOf, makeArena, spawnOf, square, type Arena } from './combat-arena';
 
 const ring = (kind: 'stalker' | 'bulwark', n: number, r: number, phase = 0, more: Partial<EnemySpawn> = {}) =>

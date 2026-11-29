@@ -25,7 +25,6 @@ import {
   CAMPAIGN_RELEASED,
   campaignAvailable,
   campaignBuilt,
-  connectCampaign,
   setCampaignAvailable,
   setCampaignPreview,
 } from '../../src/ui/campaign/connect';
@@ -79,9 +78,11 @@ function snap(over: Partial<CampaignUi> = {}): CampaignUi {
     weapon: 'edge',
     deaths: 0,
     falls: 0,
+    damageTaken: 0,
     shifting: false,
     comms: null,
     result: null,
+    outcome: null,
     ...over,
   };
 }
@@ -203,7 +204,7 @@ describe('the HUD bridge', () => {
     write({
       objective: null,
       exitOpen: true,
-      goals: [{ id: 'anchors', label: 'x', optional: false, done: true, progress: 5, of: 5 }],
+      goals: [{ id: 'anchors', label: 'x', optional: false, done: true, failed: false, progress: 5, of: 5 }],
     });
     expect(hud().exitOpen).toBe(true);
     expect(hud().objective?.label).toBe(campaignLevel('c1-05')!.objective);
@@ -289,30 +290,6 @@ describe('the HUD bridge', () => {
     off = null;
     write({ integrity: 1, shard: true });
     expect(hud()).toMatchObject({ integrity: 5, shard: 'none' });
-  });
-
-  it('connectCampaign: a finished level is scored into the save and shown on the results screen', () => {
-    const save = defaultCampaignBlocks();
-    let flushed = 0;
-    const game = {
-      sim: null,
-      save: { data: save, flush: () => flushed++ },
-      onCampaignResult: null as ((r: LevelResult) => void) | null,
-    };
-    const disconnect = connectCampaign(game as never);
-    expect(typeof game.onCampaignResult).toBe('function');
-    const level = campaignLevel('c1-01')!;
-    // what Game does at the end of the last zone: the screen first, then the handler
-    ui.getState().set({ screen: 'campaignResults' });
-    game.onCampaignResult!(sampleResult(level, 'good'));
-    const st = ui.getState();
-    expect(st.screen).toBe('campaignResults');
-    expect(st.campaignUi.outcome?.level.id).toBe('c1-01');
-    expect(save.campaign.levels['c1-01'].done).toBe(true);
-    expect(save.wallet.credits).toBe(st.campaignUi.outcome!.balance);
-    expect(flushed).toBe(1);
-    disconnect();
-    expect(game.onCampaignResult).toBeNull();
   });
 
   it('caption helpers: word limit and reading time', () => {
