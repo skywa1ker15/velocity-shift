@@ -385,7 +385,7 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
   const frameShard = (dt: number, calm: boolean) => {
     if (!shard) return;
     // bosses: a boss may carry the zone's shard (the Gatekeeper's left shoulder seal): follow it
-    const at = !harnessShard && shard.state === 'idle' ? sim?.data.campaign?.shard?.p : undefined; // bosses:
+    const at = !harnessShard && shard.state === 'idle' ? sim?.data?.campaign?.shard?.p : undefined; // bosses:
     const moved = at
       ? Math.abs(at[0] - shardAt[0]) + Math.abs(at[1] - shardAt[1]) + Math.abs(at[2] - shardAt[2])
       : 0; // bosses:
