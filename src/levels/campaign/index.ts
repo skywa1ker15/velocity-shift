@@ -27,6 +27,12 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
     { id: 'c1-07-b', title: 'The Cathedral Roof', env: 'halcyonDusk', load: () => import('./c1-07/chase') },
     { id: 'c1-07-c', title: 'The Glasshouse', env: 'halcyonDusk', load: () => import('./c1-07/glasshouse') },
   ],
+  // bosses: 1-10 Gatekeeper (boss)
+  'c1-10': [
+    { id: 'c1-10-a', title: 'The Crown Stair', env: 'halcyonDusk', load: () => import('./c1-10/stair') },
+    { id: 'c1-10-b', title: 'The Crown', env: 'halcyonDusk', load: () => import('./c1-10/crown') },
+    { id: 'c1-10-c', title: 'The Stall', env: 'halcyonStall', load: () => import('./c1-10/stall') },
+  ],
 };
 
 export const zonesOf = (levelId: string): ZoneEntry[] => campaignZones[levelId] ?? [];

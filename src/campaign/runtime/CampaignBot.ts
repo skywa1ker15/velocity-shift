@@ -53,7 +53,10 @@ export class CampaignBot {
   ) {
     this.route = new Bot(sim);
     this.fighter = new CombatBot(sim, fighter);
-    this.bossOpts = fighter;
+    // bosses: a route that says 'left' anywhere baits the Gatekeeper's left arm (the shard route)
+    this.bossOpts = sim.data.bot.some((p) => p.act?.split('+').includes('left'))
+      ? { ...fighter, left: true }
+      : fighter;
     // started from a later checkpoint than the zone's first: pick the route up from there
     if (sim.checkpoint > 0 && sim.data.bot.length) this.route.resume();
   }
@@ -106,7 +109,8 @@ export class CampaignBot {
   private bossFight(): boolean {
     const cb = this.sim.combat;
     if (!cb) return false;
-    for (const e of cb.enemies) if (e.alive && e.kind === 'gatekeeper' && e.owner.state === 'active') return true;
+    for (const e of cb.enemies)
+      if (e.alive && e.kind === 'gatekeeper' && e.owner.state === 'active') return true;
     return false;
   }
 

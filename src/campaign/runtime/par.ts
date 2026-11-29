@@ -14,6 +14,9 @@ import { campaignLevel, defaultPar } from '../levels';
 export const MEASURED_PAR: Readonly<Record<string, number>> = {
   'c1-01': 184,
   'c1-02': 125,
+  // bosses:
+  'c1-07': 93,
+  'c1-10': 137,
 };
 
 /** Par in seconds for a level: measured when it is built, the starting estimate otherwise. */

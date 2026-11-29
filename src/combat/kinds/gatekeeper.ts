@@ -76,6 +76,8 @@ export const GK_REACH = {
   /** The sweep's height: feet above this over the terrace clear it. */
   sweepClear: 1.05,
 } as const;
+/** How far out (m) a slam may land (the arm laid out straight; the crown terrace is 28 m to its edge). */
+const MAX_SLAM = 21.6;
 /** Mode timings (s). */
 const T = {
   intro: 3.4,
@@ -901,7 +903,8 @@ function fitRest(st: GkState) {
     if (d < L) lo = r;
     else hi = r;
   }
-  const r = (lo + hi) / 2;
+  // (never further out than the terrace allows a runner to come at the hand from beyond it)
+  const r = Math.min((lo + hi) / 2, MAX_SLAM);
   st.aimX = dirX(a) * r;
   st.aimZ = dirZ(a) * r;
   st.restPy = r;
@@ -1122,8 +1125,9 @@ function colliders(e: Enemy, st: GkState, w: CombatSim) {
       return;
     case 'stagger': {
       const t = st.modeT;
-      if (t >= T.down - 0.15 && t < st.modeDur) {
-        // kneeling, and while it rises (it lifts whoever is on it): its back, rear leg and arms
+      if (t >= T.down - 0.15 && t < st.modeDur - T.rise) {
+        // kneeling, until it begins to rise (then whoever is on it drops off, not flung): its back,
+        // rear leg and arms
         all(true);
       } else legs(true);
       return;
@@ -1143,8 +1147,10 @@ function colliders(e: Enemy, st: GkState, w: CombatSim) {
       }
       if (e.attack === 'slam' && e.phase === 'recover') {
         // the arm on the terrace is a way up, and so is the leaning body (until it is fully up again)
+        // (it does not carry anyone up as it pushes itself upright: once it starts to lift, whoever
+        // is still on the arm drops to the terrace rather than being flung off the Tower)
         const rest = restFor(st, w.difficulty);
-        if (e.phaseT > 0.6 && e.phaseT < rest + T.liftTell + T.lift) {
+        if (e.phaseT > 0.6 && e.phaseT < rest + T.liftTell) {
           arm(st.side, true);
           trunk(true);
         }

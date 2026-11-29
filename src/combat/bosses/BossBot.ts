@@ -15,6 +15,7 @@
  * aim, and climbs a little less cleanly. It measures fairness; the perfect bot proves it can be won.
  */
 import { angleDelta, clamp, makeRng, type V3 } from '../../core/math';
+import { Structure } from '../../entities/Entities';
 import type { Simulation } from '../../gameplay/Simulation';
 import { emptyInput, type InputFrame, type RayHit } from '../../movement/types';
 import { CombatBot, type HumanLimits } from '../CombatBot';
@@ -130,6 +131,11 @@ export class BossBot {
     const r = Math.hypot(_m.x, _m.z);
     const up = p.y - g.pos.y;
 
+    // ----- ground giving way (the terrace breaking away): off it, toward the middle -------------
+    if (this.onFalling()) {
+      this.runModel(g, -_m.x, -_m.z);
+      return inp;
+    }
     // ----- danger first ----------------------------------------------------------------------
     if (this.dodge(g, st, r, up)) {
       this.climb.length = 0;
@@ -169,6 +175,21 @@ export class BossBot {
     else if (st.phase === 1) this.shoulder(g, st, r, up);
     else this.crown(g, st, r, up);
     return inp;
+  }
+
+  /** Is the runner over a structure that is about to fall, or falling (what a player sees glow)? */
+  private onFalling(): boolean {
+    const p = this.sim.player.pos;
+    for (const e of this.sim.entities) {
+      if (!(e instanceof Structure) || !e.def.fall || (e.stage !== 1 && e.stage !== 2 && e.stage !== 3))
+        continue;
+      for (const part of e.def.parts) {
+        const cx = e.def.p[0] + part.p[0],
+          cz = e.def.p[2] + part.p[2];
+        if (Math.abs(p.x - cx) < part.s[0] / 2 + 1.5 && Math.abs(p.z - cz) < part.s[2] / 2 + 1.5) return true;
+      }
+    }
+    return false;
   }
 
   private copy(o: InputFrame) {
@@ -382,8 +403,8 @@ export class BossBot {
       return;
     }
     // stand in front at slamming distance, on the chosen side
-    const side = this.left ? -1 : 1;
-    this.hold(g, st, 13.5, side * 0.45);
+    // (to its left, the side its left arm slams: + is round to its left)
+    this.hold(g, st, 13.5, this.left ? 0.45 : -0.45);
   }
 
   /** Phase three: cut a bell rope, then up the rear thigh and the spine to the crown. */
@@ -473,7 +494,17 @@ export class BossBot {
     const dx = tip.x - wrist.x,
       dz = tip.z - wrist.z;
     const dl = Math.hypot(dx, dz) || 1;
-    const pts: V3[] = [{ x: tip.x + (dx / dl) * 3, y: floor, z: tip.z + (dz / dl) * 3 }];
+    // (a run-up in front of the fingertips, kept on the terrace)
+    const f = st.body ? this.boss()?.owner : null;
+    let rx = tip.x + (dx / dl) * 3,
+      rz = tip.z + (dz / dl) * 3;
+    if (f && f.arena.floors.length) {
+      const c = { x: 0, z: 0 };
+      f.arena.clamp(0, rx, rz, 1.2, c);
+      rx = c.x;
+      rz = c.z;
+    }
+    const pts: V3[] = [{ x: rx, y: floor, z: rz }];
     pts.push(...this.along(st, [tip, wrist, elbow, shoulder], 1.4, floor));
     this.climb = pts;
     this.climbIx = 0;

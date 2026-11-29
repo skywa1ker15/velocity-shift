@@ -92,6 +92,10 @@ export interface ZoneCampaign {
   ground?: number;
   // levels: falling below this height is a fall (default: `ground` + 1.5, else the lowest solid - 25).
   killY?: number;
+  // bosses: optional. A boss drawn standing still in this zone, with no enemy and no collision: the
+  // Gatekeeper as the statue over the crown stair, or frozen mid-fall once the Stall has taken it.
+  // `p` is where its feet stand, `yaw` its facing (0 = -Z); presentation only.
+  still?: { kind: EnemyKind; p: Vec3Tuple; yaw: number; pose: 'statue' | 'fallen'; turn?: number }[];
 }
 
 export interface CommsCue {
@@ -289,7 +293,14 @@ export interface BossState {
   /** What to do next, in a few words ('Cut the ankle seals'). */
   readonly next: string;
   /** What can be struck now and what has been: seals, ropes, the crown (world positions). */
-  readonly targets: readonly { readonly tag: string; readonly x: number; readonly y: number; readonly z: number; readonly open: boolean; readonly done: boolean }[];
+  readonly targets: readonly {
+    readonly tag: string;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly open: boolean;
+    readonly done: boolean;
+  }[];
   /** A chase: metres behind, the most allowed, and whether the meter is running out. */
   readonly chase?: { readonly gap: number; readonly max: number; readonly warn: number } | null;
   /** The body's pose this tick and the last (a boss whose parts are terrain: joint values, see its rig). */

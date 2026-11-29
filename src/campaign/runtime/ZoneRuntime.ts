@@ -106,7 +106,8 @@ export class ZoneRuntime {
       sim.events.on('event', ({ name }) => {
         this.events.add(name);
         // bosses: a story cue may also wait on any level event a script fires (a boss's phase)
-        for (const cue of this.c.comms ?? []) if (cue.on === name && !this.commsShown.has(cue.id)) this.say(cue);
+        for (const cue of this.c.comms ?? [])
+          if (cue.on === name && !this.commsShown.has(cue.id)) this.say(cue);
       }),
       sim.events.on('respawn', () => this.onRespawn()),
     );
