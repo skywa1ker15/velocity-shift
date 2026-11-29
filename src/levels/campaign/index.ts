@@ -83,6 +83,13 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
   'c1-09': [
     { id: 'c1-09-a', title: 'Archive Foot', env: 'halcyonArchive', load: () => import('./c1-09/foot') },
     { id: 'c1-09-b', title: 'The Stacks', env: 'halcyonArchive', load: () => import('./c1-09/stacks') },
+    // length: the reading rooms, between the stacks and the buttress walk
+    {
+      id: 'c1-09-e',
+      title: 'The Reading Rooms',
+      env: 'halcyonArchive',
+      load: () => import('./c1-09/reading'),
+    },
     {
       id: 'c1-09-c',
       title: 'The Buttress Walk',
