@@ -393,6 +393,11 @@ export class Body {
     this.mat.userData.accent.value.set(hex);
     for (const v of this.views) v.setAccent(hex);
   }
+  /** progression: the shop finishes the two weapons wear (cosmetic only). */
+  setFinishes(f: { edge: string | null; fangs: string | null }) {
+    this.swordRig.setFinish(f.edge);
+    this.fangs.setFinish(f.fangs);
+  }
   /** Per-level sleeve / glove / trim colours so the hands contrast with the surfaces around them. */
   setPalette(h: { sleeve: number; glove: number; trim: number }) {
     this.mat.userData.sleeve.value.set(h.sleeve);

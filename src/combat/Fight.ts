@@ -26,7 +26,7 @@ export class Fight {
   /** How many times it has been started over (varies the seeded choices between attempts). */
   attempt = 0;
   /** Defeats in the current attempt (given back if the fight resets). */
-  readonly kills = { standard: 0, elite: 0, env: 0 };
+  readonly kills = { standard: 0, elite: 0, env: 0, byKind: {} as Record<string, number> };
   /** Survives resets, cleared by a full restart: boss stages already beaten, and the like. */
   readonly memory = new Map<string, number>();
   /** Collider handle per barrier (-1 while open). */
@@ -182,6 +182,7 @@ export class Fight {
     this.openBarriers();
     this.w.uncount(this.kills);
     this.kills.standard = this.kills.elite = this.kills.env = 0;
+    this.kills.byKind = {};
     this.state = 'idle';
     this.wave = 0;
     this.waveTimer = -1;

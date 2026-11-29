@@ -11,10 +11,15 @@
  * and `loadout` blocks (src/campaign/saveBlocks.ts) and changes nothing that was there. A save of
  * version 1, 2 or 3 therefore loads with every record it had, plus the new blocks at their defaults.
  *
+ * Version 5 (progression) is additive over version 4, and its migration is field by field in
+ * saveBlocks.sanitizeCampaignBlocks: a finished level now holds its Keystone shard (a shard found
+ * before version 5 also counts as a Seeker find), and the campaign block gains lifetime `stats`.
+ * Nothing is taken away, and nothing already paid is paid again.
+ *
  * Public API (the campaign additions; everything that existed before is unchanged)
- *   CAMPAIGN_SAVE_VERSION            4: the version the game stores and holds in memory
+ *   CAMPAIGN_SAVE_VERSION            5: the version the game stores and holds in memory
  *   SAVE_KEYS                        the three localStorage keys (main, backup, corrupt)
- *   upgradeSave(raw)                 any version in, a validated version-4 save out
+ *   upgradeSave(raw)                 any version in, a validated version-5 save out
  *   loadSave(storage)                read, validate, back up or restore: what SaveSystem does at start
  *   encodeSaveCode(data)             the save as a text code ("VS4.<checksum>.<payload>")
  *   decodeSaveCode(code)             the save in a code, or why the code was refused
@@ -43,7 +48,7 @@ import { defaultSettings, sanitizeSettings, type Settings } from '../settings/se
  */
 export const SAVE_VERSION = 3;
 /** The version the game stores: the version-3 blocks plus campaign, wallet, owned and loadout. */
-export const CAMPAIGN_SAVE_VERSION = 4;
+export const CAMPAIGN_SAVE_VERSION = 5;
 
 const KEY = 'velocity-shift.save';
 /** A main save that could not be read is moved here, untouched, for recovery by hand. */

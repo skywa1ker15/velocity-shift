@@ -23,6 +23,7 @@ import { fangHilt, fangRest } from '../../fx/fangPath';
 import { createCharacterMaterial, type CharacterMaterial } from '../../render/ink';
 import type { MotionProfile } from '../../settings/settings';
 import { buildFangs, FANG } from '../FangsModel';
+import { finishTints } from '../weaponFinish';
 import type { ArmChannels, BodyFrame, Grip, Stow, WeaponView } from './WeaponView';
 
 type V = [number, number, number];
@@ -137,6 +138,19 @@ export class FangsView implements WeaponView {
   /** The cut being acted (its serial) and the blade travel of it, per hand. */
   private travel = [new THREE.Vector3(-1, 0, 0), new THREE.Vector3(1, 0, 0)];
   private serial = -1;
+
+  private finish: string | null = null;
+  /** progression: rebuild both blades in a shop finish (character/weaponFinish.ts). Cosmetic only. */
+  setFinish(id: string | null) {
+    if (id === this.finish) return;
+    this.finish = id;
+    const [r, l] = finishTints(id);
+    const old = this.geos;
+    this.geos = buildFangs(0.0026, r ?? undefined, l ?? undefined);
+    this.hands[0].mesh.geometry = this.geos[0];
+    this.hands[1].mesh.geometry = this.geos[1];
+    for (const g of old) g.dispose();
+  }
 
   constructor() {
     this.mat = createCharacterMaterial({ view: true });

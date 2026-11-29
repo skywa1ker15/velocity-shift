@@ -1137,8 +1137,9 @@ const FORMS: Record<SwordForm, (k: Kit) => SwordBuild> = {
  * Build the sword in one form. `skinned` binds every part to its bone (for `SwordRig`); without
  * it the result is a plain rigid mesh in the settled shape.
  */
-export function buildSwordForm(form: SwordForm, skinned = true): SwordBuild {
-  const k = new Kit(skinned);
+export function buildSwordForm(form: SwordForm, skinned = true, tint?: (c: number) => number): SwordBuild {
+  // progression: a finish recolours the base form only; the Evolve forms keep their own looks
+  const k = new Kit(skinned, null, new PartBuilder(form === 'base' ? tint : undefined));
   addHilt(k);
   return FORMS[form](k);
 }

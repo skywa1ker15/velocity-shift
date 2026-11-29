@@ -25,6 +25,9 @@ import { keyLabel } from '../../input/bindings';
 import { Btn, useGame } from '../App';
 import { Arrow } from '../parts';
 import './campaign.css';
+import './progression.css';
+import { STONE_MS, StoneReveal } from './StoneReveal';
+import { Medal } from './Achievements';
 import { chapterStyle } from './ChapterSelect';
 import { campaignBuilt, campaignData, leaveToChapter, startCampaignLevel } from './connect';
 import {
@@ -208,7 +211,14 @@ function ResultsCard({ o }: { o: LevelOutcome }) {
   const lines = o.rewards.length;
   const totalAt = AT.credits + lines * AT.line + 200;
   const unlockAt = totalAt + AT.balance + 150;
-  const t = useReveal(unlockAt + 500, still);
+  // progression: a shard this run unlocked plays first; the rest of the reveal waits for it
+  const stone = o.shard !== 'held';
+  const lead = stone ? STONE_MS : 0;
+  const tRaw = useReveal(unlockAt + 500 + lead, still);
+  const t = tRaw - lead;
+  useEffect(() => {
+    if (stone && !still) game.audio.shardCollect(o.level.chapter);
+  }, [stone, still, game, o.level.chapter]);
 
   const chapter: ChapterId = o.level.chapter;
   const levelId = o.level.id;
@@ -223,6 +233,11 @@ function ResultsCard({ o }: { o: LevelOutcome }) {
     () => leaveToChapter(game, chapter, nextId ?? levelId),
     [game, chapter, nextId, levelId],
   );
+  // progression: the shop, from the results (leaving the level the way the chapter button does)
+  const toShop = useCallback(() => {
+    leaveToChapter(game, chapter, nextId ?? levelId);
+    useUi.getState().set({ screen: 'shop' });
+  }, [game, chapter, nextId, levelId]);
   const ref = useSpatialNav(toChapter);
 
   useEffect(() => {
@@ -230,10 +245,11 @@ function ResultsCard({ o }: { o: LevelOutcome }) {
       if (game.save.data.bindings.restart.includes(e.code)) replay();
       else if (e.code === 'KeyN') next();
       else if (e.code === 'KeyC') toChapter();
+      else if (e.code === 'KeyB') toShop();
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [game, replay, next, toChapter]);
+  }, [game, replay, next, toChapter, toShop]);
 
   const level = o.level;
   const ch = chapterMeta(level.chapter);
@@ -257,6 +273,9 @@ function ResultsCard({ o }: { o: LevelOutcome }) {
       style={chapterStyle(level.chapter)}
     >
       <div className={'cr-card' + (t === Infinity ? ' is-done' : '')} ref={ref} data-level={level.id}>
+        {stone && tRaw < lead && (
+          <StoneReveal level={level} save={campaignData(game)} t={tRaw} seeker={o.seeker === 'found'} />
+        )}
         <header className="cr-head">
           <div className="cr-id">
             <span className="kicker">
@@ -366,12 +385,19 @@ function ResultsCard({ o }: { o: LevelOutcome }) {
                 </b>
               </div>
             </div>
-            <div className={`cr-shard is-${o.shard}`} data-shard={o.shard}>
-              <ShardIcon held={o.shard !== 'missed'} />
+            <div className={`cr-shard is-${o.shard} seek-${o.seeker}`} data-shard={o.shard} data-seeker={o.seeker}>
+              <ShardIcon held />
               <div>
                 <span className="lbl">Keystone shard</span>
-                <b>{o.shard === 'found' ? 'Found' : o.shard === 'held' ? 'Already held' : 'Missed'}</b>
-                {o.shard === 'missed' && o.shardHint && <span className="hint">Hint: {o.shardHint}</span>}
+                <b>{o.shard === 'held' ? 'Held' : 'Unlocked'}</b>
+                <span className={'seek' + (o.seeker === 'missed' ? '' : ' on')}>
+                  {o.seeker === 'found'
+                    ? 'Seeker: found where it hid'
+                    : o.seeker === 'held'
+                      ? 'Seeker find made before'
+                      : 'Seeker find still open'}
+                </span>
+                {o.seeker === 'missed' && o.shardHint && <span className="hint">Hint: {o.shardHint}</span>}
               </div>
             </div>
             <ul className="cr-objs" aria-label="Optional objectives and secrets">
@@ -439,6 +465,19 @@ function ResultsCard({ o }: { o: LevelOutcome }) {
             <div className={'cr-new' + (shown(unlockAt) ? ' show' : '')}>
               <h3>Unlocked</h3>
               <Unlocks o={o} />
+              {!!o.achievements?.length && (
+                <ul className="cr-ach" aria-label="Achievements earned">
+                  {o.achievements.map((a) => (
+                    <li key={a.id} className={`tier-${a.tier}`} data-ach={a.id}>
+                      <Medal tier={a.tier as 'gold'} state="done" />
+                      <div>
+                        <strong>{a.name}</strong>
+                      </div>
+                      <b className="mono-num">+{num(a.credits)}</b>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </section>
         </div>
@@ -469,8 +508,8 @@ function ResultsCard({ o }: { o: LevelOutcome }) {
           <Btn className="cr-chapter" onClick={toChapter}>
             Chapter <kbd>C</kbd>
           </Btn>
-          <Btn className="ghost cr-shop" disabled title="The shop is not in this build yet">
-            Shop <em>coming soon</em>
+          <Btn className="ghost cr-shop" onClick={toShop}>
+            Shop <kbd>B</kbd>
           </Btn>
         </footer>
       </div>

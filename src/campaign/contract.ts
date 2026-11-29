@@ -167,6 +167,9 @@ export type GoalDef = { id: string; label: string; optional?: boolean } & (
 export type EnemyKind =
   | 'stalker'
   | 'bulwark'
+  // progression: Chapter 1's small fast pack hunter and its heavy slammer
+  | 'skitter'
+  | 'mason'
   | 'lancer'
   | 'skimmer'
   | 'forgehand'
@@ -500,4 +503,6 @@ export interface LevelResult {
   optionalDone: string[];
   secretsFound: string[];
   pagesFound: string[];
+  /** progression: defeats by enemy kind over the whole level (achievements and lifetime stats). */
+  kills?: Partial<Record<EnemyKind, number>>;
 }

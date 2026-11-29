@@ -55,8 +55,8 @@ function ring([y, xs, xe, t]: Stn): P3[] {
 }
 
 /** One fang (geometry built and inked). `ink` is the outline thickness in metres. */
-export function buildFang(hand: 1 | -1, ink: number): THREE.BufferGeometry {
-  const b = new PartBuilder();
+export function buildFang(hand: 1 | -1, ink: number, tint?: (c: number) => number): THREE.BufferGeometry {
+  const b = new PartBuilder(tint);
   const rings = STATIONS.map(ring);
   // the blade: flats, a white bevel to the edge, the spine
   b.add(loft(rings, { edges: [0, 3] }), null, FANG.steel, { inkW: 0.9 });
@@ -186,6 +186,10 @@ export function buildFang(hand: 1 | -1, ink: number): THREE.BufferGeometry {
 }
 
 /** The pair, right fang first. */
-export function buildFangs(ink: number): [THREE.BufferGeometry, THREE.BufferGeometry] {
-  return [buildFang(1, ink), buildFang(-1, ink)];
+export function buildFangs(
+  ink: number,
+  tint?: (c: number) => number,
+  tintLeft = tint,
+): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  return [buildFang(1, ink, tint), buildFang(-1, ink, tintLeft)];
 }

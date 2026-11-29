@@ -155,6 +155,21 @@ export class WeaponRack {
     return true;
   }
 
+  /**
+   * progression: before the level begins (the intro card), change the weapon the runner starts
+   * with. No switch animation; every weapon back to rest. False if it is not on the rack.
+   */
+  startWith(id: WeaponId): boolean {
+    if (!this.weapons.has(id)) return false;
+    if (id !== this.current) this.inHand.holster(this.ctx);
+    this.first = this.current = id;
+    this.pending = this.queued = null;
+    this.switchLeft = 0;
+    for (const w of this.list) w.reset(this.ctx);
+    this.inHand.equip?.(this.ctx);
+    return true;
+  }
+
   /** Respawn: every weapon back to rest; a switch in progress completes at once. */
   respawn() {
     if (this.pending) {

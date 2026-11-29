@@ -763,6 +763,59 @@
 .toast.major .toast-text {
   font-size: 12.5px;
 }
+/* progression: campaign achievements carry their tier's metal and the Credits they paid */
+.toast.major[data-tier] {
+  --tier: var(--m3);
+  border-left-color: var(--tier);
+}
+.toast.major.tier-bronze {
+  --tier: #d08a4e;
+}
+.toast.major.tier-silver {
+  --tier: #d5dcea;
+}
+.toast.major.tier-gold {
+  --tier: #ffc94d;
+}
+.toast.major.tier-platinum {
+  --tier: #9ff0ff;
+}
+.toast.major[data-tier] .toast-ico {
+  background: var(--tier);
+  animation: toastMedal 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.15s both;
+}
+.toast.major[data-tier] .toast-kind {
+  color: var(--tier);
+}
+.toast.major.tier-platinum .toast-ico {
+  box-shadow: 0 0 14px rgba(159, 240, 255, 0.55);
+}
+.toast-credits {
+  justify-self: start;
+  margin-top: 3px;
+  padding: 1px 7px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #1a1408;
+  background: var(--m3);
+  border: 1.5px solid var(--inkline);
+}
+@keyframes toastMedal {
+  from {
+    transform: rotate(-40deg) scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: rotate(4deg) scale(1.12);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast.major[data-tier] .toast-ico {
+    animation: none;
+  }
+}
 @keyframes toastIn {
   from {
     opacity: 0;

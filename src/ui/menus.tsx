@@ -22,6 +22,9 @@ import { campaignLevel } from '../campaign/levels';
 import { CampaignLoading, CampaignReady } from './campaign/LevelIntro';
 import { CampaignEntry } from './campaign/MenuEntry';
 import { campaignAvailable } from './campaign/connect';
+import { CampaignAchievements } from './campaign/Achievements';
+import { campaignAchievementCount, campaignAchievements } from '../campaign/achievements-all';
+import { weaponMeta } from '../campaign/weapons';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -73,6 +76,11 @@ export function MainMenu() {
   const got = achievements.filter((a) => game.save.data.achievements[a.id]).length;
   // ui: with the campaign available, it is the front door and the nine courses are the Trials
   const campaign = campaignAvailable();
+  // progression: achievements a save already qualifies for (an older save, a purchase) are
+  // awarded when the menu opens, with their toasts and Credits
+  useEffect(() => {
+    if (campaign) game.checkProgression();
+  }, [campaign, game]);
   return (
     <div className={'screen menu' + (campaign ? ' has-campaign' : '')}>
       <i className="streaks" aria-hidden />
@@ -103,11 +111,22 @@ export function MainMenu() {
             ) : (
               <Btn onClick={() => set({ screen: 'levels' })}>Level Select</Btn>
             )}
+            {campaign && (
+              <>
+                <Btn onClick={() => set({ screen: 'shop' })} data-menu="shop">
+                  Shop <em className="mono-num">{game.save.data.wallet.credits.toLocaleString('en-GB')} Credits</em>
+                </Btn>
+                <Btn onClick={() => set({ screen: 'armoury' })} data-menu="armoury">
+                  Armoury <em>{weaponMeta(game.save.data.campaign.lastWeapon).name}</em>
+                </Btn>
+              </>
+            )}
             <Btn onClick={() => void game.loadLevel('training')}>Training</Btn>
             <Btn onClick={() => set({ screen: 'collection' })}>
               Achievements{' '}
               <em>
-                {got}/{total}
+                {got + (campaign ? campaignAchievementCount(game.save.data) : 0)}/
+                {total + (campaign ? campaignAchievements().length : 0)}
               </em>
             </Btn>
             <Btn onClick={() => set({ overlay: 'settings' })}>Settings</Btn>
@@ -232,7 +251,8 @@ export function Collection() {
   const game = useGame();
   const set = useUi((s) => s.set);
   useUi((s) => s.saveRev);
-  const [tab, setTab] = useState<'ach' | 'cos' | 'stats'>('ach');
+  const campaign = campaignAvailable();
+  const [tab, setTab] = useState<'camp' | 'ach' | 'cos' | 'stats'>(campaign ? 'camp' : 'ach');
   const back = useCallback(() => set({ screen: 'menu' }), [set]);
   const save = game.save.data;
   const got = achievements.filter((a) => save.achievements[a.id]).length;
@@ -245,8 +265,13 @@ export function Collection() {
       onBack={back}
     >
       <div className="tabs">
+        {campaign && (
+          <Btn className={tab === 'camp' ? 'on' : ''} onClick={() => setTab('camp')} data-tab="campaign">
+            Campaign
+          </Btn>
+        )}
         <Btn className={tab === 'ach' ? 'on' : ''} onClick={() => setTab('ach')}>
-          Achievements
+          {campaign ? 'Trials' : 'Achievements'}
         </Btn>
         <Btn className={tab === 'cos' ? 'on' : ''} onClick={() => setTab('cos')}>
           Cosmetics
@@ -255,6 +280,7 @@ export function Collection() {
           Career
         </Btn>
       </div>
+      {tab === 'camp' && <CampaignAchievements />}
       {tab === 'ach' && (
         <div className="grid ach">
           {achievements.map((a) => (

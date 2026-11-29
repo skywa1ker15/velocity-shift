@@ -114,11 +114,11 @@ function expectFreshCampaign(save: ReturnType<typeof upgradeSave>) {
 
 describe('save versions', () => {
   test('the game stores version 4; the version-3 loader keeps its stamp', () => {
-    expect(CAMPAIGN_SAVE_VERSION).toBe(4);
+    expect(CAMPAIGN_SAVE_VERSION).toBe(5);
     expect(SAVE_VERSION).toBe(3);
-    expect(defaultSave().version).toBe(4);
-    expect(upgradeSave({}).version).toBe(4);
-    expect(upgradeSave(JSON.parse(V1)).version).toBe(4);
+    expect(defaultSave().version).toBe(5);
+    expect(upgradeSave({}).version).toBe(5);
+    expect(upgradeSave(JSON.parse(V1)).version).toBe(5);
     expect(sanitizeSave(JSON.parse(V1)).version).toBe(3);
     // the stamp is the only difference between the two
     const { version: _a, ...viaSanitize } = sanitizeSave(JSON.parse(V3));
@@ -155,7 +155,7 @@ describe('a version 1 save', () => {
   const s = upgradeSave(raw);
 
   test('loads as version 4 with every record it had', () => {
-    expect(s.version).toBe(4);
+    expect(s.version).toBe(5);
     expect(Object.keys(s.levels).sort()).toEqual(['awakening', 'training', 'verticality']);
     for (const id of Object.keys(raw.levels))
       for (const f of CORE_FIELDS) expect(s.levels[id][f], `${id}.${f}`).toEqual(raw.levels[id][f]);
@@ -199,7 +199,7 @@ describe('a version 2 save', () => {
   const s = upgradeSave(raw);
 
   test('loads as version 4 with every record it had', () => {
-    expect(s.version).toBe(4);
+    expect(s.version).toBe(5);
     expect(Object.keys(s.levels).sort()).toEqual(Object.keys(raw.levels).sort());
     for (const id of Object.keys(raw.levels)) {
       for (const f of ['medal', 'collectibles', 'objectives', 'completions', 'layout'] as const)
@@ -251,7 +251,7 @@ describe('a version 3 save', () => {
   const s = upgradeSave(raw);
 
   test('loads as version 4 with every block exactly as it was', () => {
-    expect(s.version).toBe(4);
+    expect(s.version).toBe(5);
     expect(s.levels).toEqual(raw.levels);
     expect(s.achievements).toEqual(raw.achievements);
     expect(s.equipped).toEqual(raw.equipped);
@@ -291,10 +291,10 @@ describe('each fixture through the save system itself', () => {
 
       const sys = new SaveSystem(storage);
       expect(sys.loadedFrom).toBe('main');
-      expect(sys.data.version).toBe(4);
+      expect(sys.data.version).toBe(5);
       sys.flush();
       const stored = JSON.parse(storage.getItem(SAVE_KEYS.main)!);
-      expect(stored.version).toBe(4);
+      expect(stored.version).toBe(5);
       expect(stored.levels).toEqual(sys.data.levels);
       expect(Object.keys(stored)).toEqual(expect.arrayContaining(['campaign', 'wallet', 'owned', 'loadout']));
       // and the next start-up reads the same save back

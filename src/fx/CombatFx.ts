@@ -36,6 +36,7 @@ import { POWERS } from '../evolution/powerups';
 import type { Simulation } from '../gameplay/Simulation';
 import { bladeDir, SLASHES, SwordPhase, windupOf, type AttackPose } from '../gameplay/Sword';
 import { BladeAura } from './BladeAura';
+import { effectLook, trailLook, type TrailLook } from './cosmetics';
 import { bladeLines, makeBladeLines } from './blade';
 import { feelWeight, hitFeel, swingFeel, type Feel } from './feel';
 import { FormFx } from './FormFx';
@@ -117,6 +118,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
   let menu = false;
   let now = 0;
   let shedT = 0;
+  let lastTrail: TrailLook | null = null;
   let waveT = 0;
   let waveN = 0;
   let bodyFeltAt = -9;
@@ -490,24 +492,49 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
       cores.frame(dt); // ch1-polish:
       // ----- the blade's aura -----
       const form = menu ? 'base' : ctx.form();
+      // progression: in its own form the weapon may wear a shop effect (gentler than a form's aura)
+      const worn = !menu && form === 'base' ? effectLook(ctx.cosmetic?.()?.effect) : null;
       const has =
-        !menu && !!sim && form !== 'base' && bladeLines(ctx.character, sim.sword, ctx.camera, _blade);
+        !menu &&
+        !!sim &&
+        (form !== 'base' || !!worn) &&
+        bladeLines(ctx.character, sim.sword, ctx.camera, _blade);
       const swinging = swing.live && swing.t >= swing.windup && swing.t <= swing.windup + swing.dur;
       const m = ctx.motion();
       // the aura settles in with the blade's transformation when the character layer reports one
       const settle = ctx.character ? 0.35 + 0.65 * ctx.character.transformT : 1;
-      aura.update(
-        dt,
-        time,
-        form,
-        form === 'base' ? null : palette(form),
-        has,
-        _blade.viewBase,
-        _blade.viewTip,
-        settle * (m.screenFx ? 1 : 0.85),
-        swinging,
-      );
-      if (has && dt > 0) {
+      if (worn)
+        aura.update(
+          dt,
+          time,
+          'cosmetic:' + ctx.cosmetic!()!.effect,
+          worn.palette,
+          has,
+          _blade.viewBase,
+          _blade.viewTip,
+          worn.amount * (m.screenFx ? 1 : 0.85),
+          swinging,
+          worn.style,
+        );
+      else
+        aura.update(
+          dt,
+          time,
+          form,
+          form === 'base' ? null : palette(form),
+          has,
+          _blade.viewBase,
+          _blade.viewTip,
+          settle * (m.screenFx ? 1 : 0.85),
+          swinging,
+        );
+      // trail: a shop trail colours the plain blade's strokes (a form's own trail still wins)
+      const trail = trailLook(ctx.cosmetic?.()?.trail);
+      if (trail !== lastTrail) {
+        lastTrail = trail;
+        kit.slash.setCosmetic(trail);
+      }
+      if (has && !worn && dt > 0) {
         shedT += dt * Math.min(1.5, Math.max(0.35, kit.scale)) * (swinging ? 2.2 : 1);
         if (shedT >= SHED_EVERY) {
           shedT = Math.min(shedT - SHED_EVERY, SHED_EVERY);

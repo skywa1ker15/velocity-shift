@@ -28,6 +28,7 @@ import {
   type PresentationModule,
   type Strength,
   type SwordForm,
+  type WornCosmetics,
 } from '../core/presentation';
 import { attachCharacter } from '../character/CharacterPresentation';
 import { attachEnemies } from '../character/enemies/EnemyPresentation';
@@ -78,7 +79,7 @@ import type { ComicCategory, Tier } from '../comic/ComicDirector';
 // campaign: levels made of zones (the session, the zone autopilot, the shift veil)
 /** campaign: the moments the capture autopilot can stop at (debugCampaignBot). */
 type CampaignStop = 'fight' | 'windup' | 'hit' | 'defeat' | 'trap' | 'shard' | 'shardNear' | 'exit';
-import type { LevelResult, ZoneEntry } from '../campaign/contract';
+import type { LevelResult, WeaponId, ZoneEntry } from '../campaign/contract';
 import {
   buildZone,
   CampaignBot,
@@ -89,8 +90,10 @@ import {
   type CampaignStart,
 } from '../campaign/runtime';
 import { zonesOf } from '../levels/campaign';
-import { campaignSimOptions, hasShard, levelState, setLastWeapon } from '../campaign/progress';
+import { campaignSimOptions, hasSeeker, levelState, setLastWeapon } from '../campaign/progress';
 import { completeLevel, leaveLevel } from '../campaign/rewards';
+import { checkCampaignAchievements, recordRunStats } from '../campaign/achievements-all';
+import { withAchievements } from '../campaign/achievementOutcome';
 import { levelPar } from '../campaign/runtime/par';
 
 const SLOT_FILES = import.meta.glob('../evolution/slots/*.json', { import: 'default' }) as Record<
@@ -274,6 +277,7 @@ export class Game {
       character: null,
       destructibles: null,
       form: () => this.swordForm,
+      cosmetic: () => this.wornCosmetics(),
     };
     for (const type of [
       'slash',
@@ -1192,6 +1196,60 @@ export class Game {
       this.announce(checkAchievements(this.save.data, null, null, null));
       this.save.save();
     }
+  }
+
+  /** progression: what the weapons wear from the shop (the loadout), for the effects and character layers. */
+  private wornCosmetics(): WornCosmetics {
+    const l = this.save.data.loadout;
+    const inHand = this.sim?.combat?.weapon ?? 'edge';
+    const w = l[inHand] ?? l.edge;
+    const key = `${l.edge.finish}|${l.fangs.finish}|${w.effect}|${w.trail}`;
+    if (key !== this.cosmeticKey) {
+      this.cosmeticKey = key;
+      this.cosmeticNow = {
+        finish: { edge: l.edge.finish, fangs: l.fangs.finish },
+        effect: w.effect,
+        trail: w.trail,
+      };
+    }
+    return this.cosmeticNow;
+  }
+  private cosmeticKey = '';
+  private cosmeticNow: WornCosmetics = { finish: { edge: null, fangs: null }, effect: null, trail: null };
+
+  /**
+   * progression: on a campaign level's intro card, choose the weapon to start with. It is saved as
+   * the weapon levels start with (the armoury's choice) and put in hand now. False when the level
+   * has begun, is not the first zone, or the weapon is not unlocked.
+   */
+  chooseStartWeapon(id: WeaponId): boolean {
+    const cs = this.campaign;
+    const combat = this.sim?.combat;
+    if (!cs || !combat || this.mode !== 'ready' || cs.zone !== 0) return false;
+    if (!setLastWeapon(this.save.data, id)) return false;
+    if (!combat.rack.startWith(id)) return false;
+    cs.weapon = id;
+    this.save.save();
+    this.save.flush();
+    ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
+    return true;
+  }
+
+  /**
+   * progression: award campaign achievements that hold outside a level (a purchase, an equip, a
+   * weapon claimed, a migrated save), with their toasts and Credits, and write the save at once.
+   */
+  checkProgression(): number {
+    const earned = checkCampaignAchievements(this.save.data, null);
+    for (const e of earned)
+      ui.getState().toast('achievement', e.def.name, e.def.desc, { tier: e.def.tier, credits: e.credits });
+    if (earned.length) {
+      this.audio.achievement();
+      this.save.save();
+      this.save.flush();
+      ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
+    }
+    return earned.length;
   }
 
   private announce(list: { name: string; desc: string }[]) {
@@ -2517,7 +2575,7 @@ export class Game {
     this.endCampaign();
     this.campaign = new CampaignSession(id, zones, {
       ...campaignSimOptions(this.save.data),
-      shardOwned: hasShard(this.save.data, id),
+      shardOwned: hasSeeker(this.save.data, id),
       ...start,
     });
     ui.getState().set({ campaignLeft: null });
@@ -2777,6 +2835,16 @@ export class Game {
         pagesTotal: cs.pagesTotal,
         holdWeapon: true, // story: the weapon is owned once its assembly has played (campaign/story)
       });
+      // progression: lifetime counters, then the achievements this run earned (paid at once)
+      recordRunStats(this.save.data, result);
+      this.campaignOutcome = withAchievements(
+        this.campaignOutcome,
+        checkCampaignAchievements(this.save.data, {
+          level: this.campaignOutcome.level,
+          result,
+          outcome: this.campaignOutcome,
+        }),
+      );
       setLastWeapon(this.save.data, cs.weapon);
       this.save.save();
       this.save.flush();
@@ -2813,7 +2881,7 @@ export class Game {
     // an unfinished run keeps what it picked up; the new one starts from the save as it is now
     this.leaveCampaignRun();
     this.campaignOutcome = null;
-    this.campaign = cs.restarted({ shardOwned: hasShard(this.save.data, cs.levelId) });
+    this.campaign = cs.restarted({ shardOwned: hasSeeker(this.save.data, cs.levelId) });
     this.finishDelay = -1;
     ui.getState().set({ results: null });
     this.campaignVeil.cover(this.renderer.canvas, this.env.fog.color, this.env.sky.horizon, 0.15);

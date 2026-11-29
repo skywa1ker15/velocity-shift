@@ -180,15 +180,17 @@ export class BladeAura {
     tip: THREE.Vector3,
     amount: number,
     swinging: boolean,
+    // progression: a shop effect draws in one of the forms' styles under its own name and colours
+    style: string = form,
   ) {
-    const id = FORM_ID[form] ?? 0;
+    const id = FORM_ID[style] ?? 0;
     const want = id && has && palette ? amount : 0;
     const other = !!id && !!palette && form !== this.form;
-    if (other && this.k < 0.05) this.adopt(form, id, palette!);
+    if (other && this.k < 0.05) this.adopt(form, id, palette!, style);
     const target = form === this.form ? want : 0;
     this.k += (target - this.k) * (1 - Math.exp(-dt * (target > this.k ? 7 : 12)));
     // (a long frame can carry the old aura all the way out: the new one starts from there)
-    if (other && form !== this.form && this.k < 0.05) this.adopt(form, id, palette!);
+    if (other && form !== this.form && this.k < 0.05) this.adopt(form, id, palette!, style);
     this.swing += ((swinging ? 1 : 0) - this.swing) * (1 - Math.exp(-dt * 14));
     if (this.k < 0.02 || !has) {
       this.mesh.visible = false;
@@ -211,7 +213,7 @@ export class BladeAura {
     _v.copy(base).negate();
     _s.crossVectors(_d, _v);
     if (_s.lengthSq() < 1e-10) _s.set(0, 1, 0);
-    _s.normalize().multiplyScalar(HALF[this.form] ?? 0.11);
+    _s.normalize().multiplyScalar(HALF[this.style] ?? 0.11);
     const P = this.pos;
     for (let c = 0; c < 4; c++) {
       const along = c < 2 ? -0.12 : 1.14,
@@ -224,8 +226,10 @@ export class BladeAura {
   }
 
   /** A new form takes the aura over (once the old one has gone). */
-  private adopt(form: string, id: number, palette: FormPalette) {
+  private style = '';
+  private adopt(form: string, id: number, palette: FormPalette, style: string) {
     this.form = form;
+    this.style = style;
     const u = this.mat.uniforms;
     u.uForm.value = id;
     (u.uCore.value as THREE.Color).copy(palette.core);

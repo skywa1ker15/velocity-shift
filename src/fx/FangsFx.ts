@@ -22,6 +22,7 @@
  * camera through CameraFx. Pooled: eight strokes, two auras, no allocation per frame.
  */
 import * as THREE from 'three';
+import { effectLook, trailLook } from './cosmetics';
 import { audioHub } from '../audio/AudioEngine';
 import type { ComicDirector } from '../comic/ComicDirector';
 import { ComicLayer } from '../comic/ComicLayer';
@@ -305,10 +306,28 @@ export class FangsFx {
     const m = this.ctx.motion();
     const pal = form === 'base' ? null : paletteOf(form, this.ctx.accent);
     const ch = this.ctx.character;
+    // progression: in their own form the Fangs may wear a shop effect
+    const eid = on && form === 'base' ? (this.ctx.cosmetic?.()?.effect ?? null) : null;
+    const worn = effectLook(eid);
     for (let i = 0; i < 2; i++) {
-      const has = form !== 'base' && !!ch?.weaponLineView && ch.weaponLineView(i as 0 | 1, _base, _tip);
+      const has =
+        (form !== 'base' || !!worn) && !!ch?.weaponLineView && ch.weaponLineView(i as 0 | 1, _base, _tip);
       const swinging = !!w && w.phase === 'cut' && w.cutting && (w.cut.hand > 0 ? 0 : 1) === i;
-      this.auras[i].update(dt, time, form, pal, has, _base, _tip, (m.screenFx ? 1 : 0.85) * 0.85, swinging);
+      const k = (m.screenFx ? 1 : 0.85) * 0.85;
+      if (worn)
+        this.auras[i].update(
+          dt,
+          time,
+          'cosmetic:' + eid,
+          worn.palette,
+          has,
+          _base,
+          _tip,
+          k * worn.amount,
+          swinging,
+          worn.style,
+        );
+      else this.auras[i].update(dt, time, form, pal, has, _base, _tip, k, swinging);
     }
     this.dbg.aura = this.auras[0].shown;
   }
@@ -484,6 +503,9 @@ export class FangsFx {
   private trailColour(): THREE.Color {
     const form = this.powerForm();
     if (form !== 'base') return _col.copy(paletteOf(form, this.ctx.accent).body);
+    // progression: a shop trail worn on the Fangs colours their strokes
+    const worn = trailLook(this.ctx.cosmetic?.()?.trail);
+    if (worn) return _col.copy(worn.body);
     return _col.copy(this.ctx.accent);
   }
 

@@ -177,6 +177,18 @@ export interface PresentationCtx {
   destructibles: DestructibleView | null;
   /** The form the sword has right now. */
   form(): SwordForm;
+  /**
+   * progression: the shop cosmetics worn (finish per weapon; effect and trail of the weapon in
+   * hand). Cosmetic only. Absent or null: the weapons' own looks.
+   */
+  cosmetic?(): WornCosmetics | null;
+}
+
+/** What the runner's weapons wear (shop item ids; null is the weapon's own look). */
+export interface WornCosmetics {
+  finish: { edge: string | null; fangs: string | null };
+  effect: string | null;
+  trail: string | null;
 }
 
 /** A layer's entry point: `attach(ctx)` returns this; Game.ts calls the hooks. */

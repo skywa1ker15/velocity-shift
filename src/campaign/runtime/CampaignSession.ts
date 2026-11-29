@@ -48,6 +48,7 @@ interface Totals {
   broken: number;
   objects: number;
   optional: Set<string>;
+  kills: Record<string, number>;
 }
 
 const newTotals = (): Totals => ({
@@ -67,6 +68,7 @@ const newTotals = (): Totals => ({
   broken: 0,
   objects: 0,
   optional: new Set(),
+  kills: {},
 });
 
 /** What the HUD and the debug hooks read (plain data, safe to hand to the UI store). */
@@ -343,6 +345,7 @@ export class CampaignSession {
       optionalDone: [...t.optional],
       secretsFound: [...this.secrets],
       pagesFound: [...this.pages],
+      kills: { ...t.kills },
     };
     return 'done';
   }
@@ -358,6 +361,7 @@ export class CampaignSession {
       t.standard += combat.defeated.standard;
       t.elite += combat.defeated.elite;
       t.envKills += combat.envKills;
+      for (const [k, n] of Object.entries(combat.defeatedByKind)) t.kills[k] = (t.kills[k] ?? 0) + n;
       for (const w of combat.weaponsUsed) t.weapons.add(w);
       this.integrity = combat.integrity;
       this.weapon = combat.weapon;

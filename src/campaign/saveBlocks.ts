@@ -49,8 +49,10 @@ export interface CampaignLevelRecord {
   /** 0 … 1000 and its rank. Recorded on Standard and Hard only; null and 0 until then. */
   bestScore: number;
   bestRank: Rank | null;
-  /** The level's Keystone shard is held. */
+  /** The level's Keystone shard is held. Since save version 5 it unlocks when the level is finished. */
   shard: boolean;
+  /** The shard was found where it hides in the level (the Seeker bonus), not only earned at the end. */
+  seeker: boolean;
   /** Ids of optional objectives done, secret areas found and pages collected, ever. */
   objectives: string[];
   secrets: string[];
@@ -71,6 +73,12 @@ export interface CampaignSave {
   difficulty: Difficulty;
   /** Ids of story panels, comms cues and assembly sequences already shown. Owned by the story layer. */
   storySeen: string[];
+  /**
+   * Lifetime campaign counters (version 5): kills by kind, elites, flawless fights and the like.
+   * Achievements read them (campaign/achievements.ts). Keys are free-form so a new chapter can count
+   * new things without a save change; values are whole numbers.
+   */
+  stats: Record<string, number>;
 }
 
 export interface Wallet {
@@ -119,6 +127,7 @@ export const emptyLevelRecord = (layout = 1): CampaignLevelRecord => ({
   bestScore: 0,
   bestRank: null,
   shard: false,
+  seeker: false,
   objectives: [],
   secrets: [],
   pages: [],
@@ -149,6 +158,7 @@ export const defaultCampaignBlocks = (): CampaignBlocks => ({
     lastWeapon: 'edge',
     difficulty: 'standard',
     storySeen: [],
+    stats: {},
   },
   wallet: { credits: 0, earnedTotal: 0, spentTotal: 0 },
   owned: [],
@@ -218,7 +228,10 @@ function levelRecord(raw: unknown): CampaignLevelRecord {
     bestTime,
     bestScore,
     bestRank,
-    shard: r.shard === true,
+    // version 5: finishing a level unlocks its shard, so a level finished on an older save holds it.
+    // Before version 5 a shard was only ever held by finding it, so an old `shard` is a Seeker find.
+    shard: r.shard === true || done,
+    seeker: typeof r.seeker === 'boolean' ? r.seeker : r.shard === true,
     objectives: idList(r.objectives),
     secrets: idList(r.secrets),
     pages: idList(r.pages),
@@ -259,7 +272,22 @@ function campaignBlock(raw: unknown): CampaignSave {
     lastWeapon: weapons.includes(c.lastWeapon) ? c.lastWeapon : 'edge',
     difficulty: c.difficulty === 'story' || c.difficulty === 'hard' ? c.difficulty : 'standard',
     storySeen: idList(c.storySeen),
+    stats: statBlock(c.stats),
   };
+}
+
+const STAT_KEY = /^[a-z0-9:_-]{1,48}$/;
+function statBlock(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isObj(raw)) return out;
+  let n = 0;
+  for (const k of Object.keys(raw)) {
+    if (!STAT_KEY.test(k)) continue;
+    const v = count(raw[k]);
+    if (v > 0) out[k] = v;
+    if (++n >= 512) break;
+  }
+  return out;
 }
 
 function walletBlock(raw: unknown): Wallet {

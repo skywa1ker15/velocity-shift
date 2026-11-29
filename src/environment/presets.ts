@@ -518,13 +518,15 @@ envPresets.halcyonCistern = derive(E.halcyon, 'halcyonCistern', {
     sunGlow: 0.25,
     clouds: 0,
   },
-  fog: { color: 0x1c1915, density: 0.016, base: -40, falloff: 0.018 },
-  light: { sun: 0xffe2a8, sunIntensity: 0.55, skyAmbient: 0x3a5a62, groundAmbient: 0x2a1e16, ambient: 0.72 },
+  // feedback: brighter than it was (playtest: "too dark"): more fill and exposure, thinner fog and
+  // a lighter vignette, while keeping the umber-and-lamp-gold mood of being under the city
+  fog: { color: 0x26211b, density: 0.013, base: -40, falloff: 0.018 },
+  light: { sun: 0xffe2a8, sunIntensity: 0.7, skyAmbient: 0x4a6e76, groundAmbient: 0x3a2a1e, ambient: 0.95 },
   post: {
     ...E.halcyon.post,
-    exposure: E.halcyon.post.exposure * 0.92,
-    bloom: E.halcyon.post.bloom * 1.3,
-    vignette: 0.5,
+    exposure: E.halcyon.post.exposure * 1.02,
+    bloom: E.halcyon.post.bloom * 1.25,
+    vignette: 0.38,
   },
   palette: {
     base: 0xb89c74,

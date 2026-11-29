@@ -25,6 +25,15 @@ export interface WeaponMeta {
   weaknesses: string[];
   /** Its special ability, where it has a named one. */
   special: { name: string; description: string } | null;
+  /**
+   * progression: how it plays, for the armoury (1 … 5 each, relative to the other weapons; the
+   * numbers describe the simulation in combat/weapons, they do not drive it).
+   */
+  profile?: { power: number; speed: number; reach: number; mobility: number; control: number };
+  /** How it is used: primary, special, and anything else worth knowing. */
+  controls?: string[];
+  /** How it grows during a run and beyond. */
+  growth?: string;
 }
 
 export const WEAPONS: Record<WeaponId, WeaponMeta> = {
@@ -38,6 +47,12 @@ export const WEAPONS: Record<WeaponId, WeaponMeta> = {
     strengths: ['Anything, adequately'],
     weaknesses: ['Nothing, but it excels at nothing'],
     special: null,
+    profile: { power: 3, speed: 3, reach: 4, mobility: 3, control: 4 },
+    controls: [
+      'Attack: a cut whose kind follows your movement (ground, air, wall, slide and dash cuts)',
+      'Heavy cuts stagger and break through a raised guard',
+    ],
+    growth: 'Evolve power-ups transform the blade itself: Inferno, Void, Lightning, Frost and Celestial forms.',
   },
   fangs: {
     id: 'fangs',
@@ -52,6 +67,13 @@ export const WEAPONS: Record<WeaponId, WeaponMeta> = {
       name: 'Crossfall',
       description: 'A dash through a target with an X-cut. A kill refunds it.',
     },
+    profile: { power: 2, speed: 5, reach: 2, mobility: 5, control: 2 },
+    controls: [
+      'Attack: alternating right and left cuts, twice the sword\'s rate; hold for a flurry',
+      'Alternate attack: Crossfall, a dash through the target with an X-cut',
+      'Cuts in the air hold your height; stone, metal and raised shields turn the blades aside',
+    ],
+    growth: 'Evolve power-ups wreathe both blades, and every kill refunds Crossfall: a clean line chains a whole group.',
   },
   caster: {
     id: 'caster',

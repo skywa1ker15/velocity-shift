@@ -18,7 +18,9 @@
  * The reward table (docs/campaign/05), with m = 1.0, 1.1, 1.2, 1.3, 1.4, 1.5 for chapters 1 … 6:
  *   First completion      300 × m                       once
  *   Replay completion     75 × m (a quarter)            every replay, instead of the 300 × m
- *   Keystone shard        250                           once
+ *   Keystone shard        200                           once, when the level is first finished
+ *                                                       (or the shard is found and the level left)
+ *   Seeker bonus          150                           once: the shard found where it hides
  *   Optional objective    100 each                      once each
  *   Secret area           75 each                       once each, up to the level's count
  *   Best rank             D 0, C 50, B 100, A 200,      the difference, when the best rank is beaten
@@ -64,7 +66,8 @@ import { rankIndex, scoreLevel, type LevelScore } from './scoring';
 export const CREDITS = {
   firstCompletion: 300,
   replayCompletion: 75,
-  shard: 250,
+  shard: 200,
+  seeker: 150,
   objective: 100,
   secret: 75,
   rank: { D: 0, C: 50, B: 100, A: 200, S: 350, 'S+': 500 } as Record<Rank, number>,
@@ -88,13 +91,15 @@ export type RewardKind =
   | 'replay'
   | 'rank'
   | 'shard'
+  | 'seeker'
   | 'objective'
   | 'secret'
   | 'enemies'
   | 'destruction'
   | 'boss'
   | 'chapter'
-  | 'shard-set';
+  | 'shard-set'
+  | 'achievement';
 
 /** One line of the itemised list. Only lines that paid something are listed. */
 export interface RewardLine {
@@ -134,8 +139,13 @@ export interface LevelOutcome {
   previousRank: Rank | null;
   newBestRank: boolean;
   time: { seconds: number; par: number; previousBest: number | null; isBest: boolean };
-  /** found on this run, already held, or missed (then `shardHint` says roughly where). */
-  shard: 'found' | 'held' | 'missed';
+  /**
+   * The level's Keystone shard: unlocked by finishing the level this run, found in the level on
+   * this run (which also unlocks it), or already held from before.
+   */
+  shard: 'unlocked' | 'found' | 'held';
+  /** The Seeker find: the shard picked up where it hides. Missed: `shardHint` says roughly where. */
+  seeker: 'found' | 'held' | 'missed';
   shardHint: string | null;
   /** The two optional objectives: done on this run, newly done, and done ever. */
   objectives: { id: string; label: string; done: boolean; newly: boolean; ever: boolean }[];
@@ -149,6 +159,8 @@ export interface LevelOutcome {
   credits: number;
   balance: number;
   unlocked: Unlocked;
+  /** progression: achievements this run earned (added by the game after completeLevel; their Credits are in `rewards`). */
+  achievements?: { id: string; name: string; desc: string; tier: string; credits: number }[];
   /** The level after this one and its state now ('unbuilt' means it is not out yet); null after the last. */
   next: { id: string; state: LevelState } | null;
 }
@@ -262,7 +274,7 @@ export function completeLevel(
     par: ctx.par,
     pagesTotal: ctx.pagesTotal,
     weaponsOwned: ownedWeapons(save).length,
-    held: { shard: rec.shard, objectives: rec.objectives, secrets: rec.secrets, pages: rec.pages },
+    held: { shard: rec.seeker, objectives: rec.objectives, secrets: rec.secrets, pages: rec.pages },
   });
 
   // ----- the record
@@ -296,11 +308,19 @@ export function completeLevel(
       });
   }
 
-  let shard: LevelOutcome['shard'] = rec.shard ? 'held' : 'missed';
-  if (result.shard && !rec.shard) {
+  // version 5: finishing the level unlocks its shard, found or not; finding it where it hides is
+  // the Seeker bonus, paid once (and the Exploration score's share for the shard)
+  let shard: LevelOutcome['shard'] = 'held';
+  if (!rec.shard) {
     rec.shard = true;
-    shard = 'found';
-    rewards.push({ kind: 'shard', label: 'Keystone shard', credits: CREDITS.shard });
+    shard = result.shard ? 'found' : 'unlocked';
+    rewards.push({ kind: 'shard', label: 'Keystone shard unlocked', credits: CREDITS.shard });
+  }
+  let seeker: LevelOutcome['seeker'] = rec.seeker ? 'held' : 'missed';
+  if (result.shard && !rec.seeker) {
+    rec.seeker = true;
+    seeker = 'found';
+    rewards.push({ kind: 'seeker', label: 'Seeker: found where it hid', credits: CREDITS.seeker });
   }
 
   const objectives = meta.optional.map((o) => {
@@ -392,7 +412,8 @@ export function completeLevel(
     newBestRank,
     time: { seconds: result.seconds, par: score.par, previousBest, isBest },
     shard,
-    shardHint: shard === 'missed' ? meta.shardHint : null,
+    seeker,
+    shardHint: seeker === 'missed' ? meta.shardHint : null,
     objectives,
     secrets: { found, total: meta.secrets, newly: found - paidBefore },
     newPages,
@@ -424,14 +445,19 @@ export function leaveLevel(
   let shard: LeaveOutcome['shard'] = existing?.shard ? 'held' : 'none';
   let newPages: string[] = [];
   let weapon: WeaponId | null = null;
-  if ((kept.shard && !existing?.shard) || kept.pagesFound?.length) {
+  if ((kept.shard && !existing?.seeker) || kept.pagesFound?.length) {
     const rec = (save.campaign.levels[meta.id] ??= emptyLevelRecord());
     newPages = addNew(rec.pages, kept.pagesFound ?? []);
-    if (kept.shard && !rec.shard) {
-      rec.shard = true;
-      shard = 'found';
-      rewards.push({ kind: 'shard', label: 'Keystone shard', credits: CREDITS.shard });
-      weapon = settleChapter(save, meta.chapter, rewards, kept.holdWeapon);
+    if (kept.shard && !rec.seeker) {
+      // a shard picked up is kept: it is held and the Seeker find counts, finished or not
+      rec.seeker = true;
+      rewards.push({ kind: 'seeker', label: 'Seeker: found where it hid', credits: CREDITS.seeker });
+      if (!rec.shard) {
+        rec.shard = true;
+        shard = 'found';
+        rewards.push({ kind: 'shard', label: 'Keystone shard unlocked', credits: CREDITS.shard });
+        weapon = settleChapter(save, meta.chapter, rewards, kept.holdWeapon);
+      }
     }
   }
   const credits = pay(save, rewards);

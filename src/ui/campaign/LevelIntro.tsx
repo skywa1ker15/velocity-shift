@@ -9,12 +9,14 @@
 import { useCallback } from 'react';
 import { useUi } from '../../app/store';
 import { chapterMeta, type CampaignLevelMeta } from '../../campaign/levels';
-import { levelRecord } from '../../campaign/progress';
+import { hasWeapon, levelRecord, ownedWeapons } from '../../campaign/progress';
+import { weaponMeta } from '../../campaign/weapons';
 import { Btn, useGame, useMenuNav } from '../App';
 import './campaign.css';
+import './progression.css';
 import { chapterStyle } from './ChapterSelect';
 import { beginCampaignLevel, campaignData, leaveToChapter } from './connect';
-import { CheckIcon, clock, DifficultyBar, levelCode, RankPlate, ShardIcon } from './parts';
+import { CheckIcon, clock, DifficultyBar, levelCode, RankPlate, ShardIcon, WeaponGlyph } from './parts';
 
 const DIFFICULTY_NAME = { story: 'Story', standard: 'Standard', hard: 'Hard' } as const;
 
@@ -54,6 +56,9 @@ export function CampaignReady({ level }: { level: CampaignLevelMeta }) {
   const save = campaignData(game);
   const rec = levelRecord(save, level.id);
   const ch = chapterMeta(level.chapter);
+  // progression: with more than one weapon, choose the one in hand at the start
+  const owned = ownedWeapons(save);
+  const inHand = hasWeapon(save, save.campaign.lastWeapon) ? save.campaign.lastWeapon : 'edge';
   return (
     <div
       className="screen ready c-ready"
@@ -96,7 +101,12 @@ export function CampaignReady({ level }: { level: CampaignLevelMeta }) {
         </div>
         <ul className="objectives c-ready-list">
           <li className={rec.shard ? 'done' : ''}>
-            <ShardIcon held={rec.shard} /> Keystone shard {rec.shard ? 'held' : 'somewhere in this level'}
+            <ShardIcon held={rec.shard} />{' '}
+            {rec.shard
+              ? rec.seeker
+                ? 'Keystone shard held · found where it hid'
+                : 'Keystone shard held · it still hides here (Seeker bonus)'
+              : 'Keystone shard: yours when you finish, or find where it hides'}
           </li>
           {level.optional.map((o) => (
             <li key={o.id} className={rec.objectives.includes(o.id) ? 'done' : ''}>
@@ -105,6 +115,23 @@ export function CampaignReady({ level }: { level: CampaignLevelMeta }) {
             </li>
           ))}
         </ul>
+        {owned.length > 1 && (
+          <div className="c-ready-weapon" role="radiogroup" aria-label="Start with">
+            <span>Start with</span>
+            {owned.map((id) => (
+              <Btn
+                key={id}
+                className={'c-wpn' + (id === inHand ? ' on' : '')}
+                data-weapon={id}
+                aria-checked={id === inHand}
+                role="radio"
+                onClick={() => game.chooseStartWeapon(id)}
+              >
+                <WeaponGlyph id={id} /> {weaponMeta(id).name}
+              </Btn>
+            ))}
+          </div>
+        )}
         <div className="row">
           <Btn className="primary" data-autofocus onClick={begin}>
             {rec.done ? 'Replay' : 'Start'}

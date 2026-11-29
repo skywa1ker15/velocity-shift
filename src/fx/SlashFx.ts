@@ -13,6 +13,7 @@
  * lightning, shards of ice, streaks of gold. Six pooled meshes; no allocation after construction.
  */
 import * as THREE from 'three';
+import type { TrailLook as CosmeticTrail } from './cosmetics';
 import { bladeDir, SLASHES, windupOf, type AttackPose } from '../gameplay/Sword';
 import type { Strength, SwordForm } from '../core/presentation';
 import { bellyExponent, envelope, slashShape, type SlashShape } from './slashProfiles';
@@ -340,6 +341,12 @@ export class SlashFx {
     }
   }
 
+  /** progression: a shop trail worn on the plain blade (null: the run's own colours). */
+  private cosmetic: CosmeticTrail | null = null;
+  setCosmetic(t: CosmeticTrail | null) {
+    this.cosmetic = t;
+  }
+
   /** The suit's accent; the universe's trail tint (if any) wins over it. */
   setAccent(c: THREE.Color) {
     this.suit.copy(c);
@@ -495,6 +502,12 @@ export class SlashFx {
       arc.core.set(c.core);
       arc.deep.set(c.deep);
       arc.ink.set(c.ink);
+    } else if (this.cosmetic) {
+      const t = this.cosmetic;
+      arc.accent.copy(t.body);
+      arc.core.copy(t.core);
+      arc.deep.copy(t.deep);
+      arc.ink.copy(t.ink);
     } else {
       arc.accent.copy(this.accent);
       arc.core.setRGB(1, 1, 1);
@@ -505,8 +518,9 @@ export class SlashFx {
     u.uWidth.value = 1;
     u.uStyle.value = this.look.style;
     u.uSeed.value = o.serial * 7.31 + echo * 3.7;
-    u.uHot.value = shape.edge * (c ? 1 : this.look.hot);
-    u.uStreak.value = P.streak * (c ? 1 : this.look.streak);
+    const ct = !c ? this.cosmetic : null;
+    u.uHot.value = shape.edge * (c ? 1 : this.look.hot * (ct ? ct.hot : 1));
+    u.uStreak.value = P.streak * (c ? 1 : this.look.streak * (ct ? ct.streak : 1));
     u.uForm.value = c ? shape.form : 0;
     u.uBelly.value = bellyExponent(P.belly);
     u.uTaper.value = P.taper;

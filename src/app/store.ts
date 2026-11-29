@@ -27,7 +27,10 @@ export type Screen =
   | 'touch'
   // ui: the campaign interface's screens (src/ui/campaign)
   | 'chapters' // chapter select
-  | 'chapter'; // level select inside one chapter (results: the runtime's 'campaignResults' above)
+  | 'chapter' // level select inside one chapter (results: the runtime's 'campaignResults' above)
+  // progression: the shop and the armoury (weapon choice)
+  | 'shop'
+  | 'armoury';
 
 export type Overlay = null | 'settings' | 'controls';
 
@@ -100,6 +103,9 @@ export interface Toast {
   kind: 'achievement' | 'unlock' | 'info' | 'collect';
   title: string;
   text: string;
+  /** progression: a campaign achievement's tier and the Credits it paid. */
+  tier?: 'bronze' | 'silver' | 'gold' | 'platinum';
+  credits?: number;
 }
 
 export interface Flash {
@@ -246,7 +252,7 @@ export interface UiState {
   /** bosses: the boss bar's slice (null with no boss up). */
   boss: BossUi | null;
   set(p: Partial<UiState>): void;
-  toast(kind: Toast['kind'], title: string, text: string): void;
+  toast(kind: Toast['kind'], title: string, text: string, extra?: Pick<Toast, 'tier' | 'credits'>): void;
   dismissToast(id: number): void;
   fire(kind: Flash['kind'], text?: string, delta?: number | null, deaths?: number): void;
   fireHit(kind: Hit['kind'], n: number): void;
@@ -298,8 +304,8 @@ export const useUi = create<UiState>((set) => ({
   campaignLeft: null,
   boss: null, // bosses:
   set: (p) => set(p),
-  toast: (kind, title, text) =>
-    set((s) => ({ toasts: [...s.toasts.slice(-3), { id: nextId++, kind, title, text }] })),
+  toast: (kind, title, text, extra) =>
+    set((s) => ({ toasts: [...s.toasts.slice(-3), { id: nextId++, kind, title, text, ...extra }] })),
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   fire: (kind, text, delta, deaths) => set({ flash: { id: nextId++, kind, text, delta, deaths } }),
   fireHit: (kind, n) => set({ hit: { id: nextId++, kind, n } }),

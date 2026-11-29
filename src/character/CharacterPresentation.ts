@@ -143,6 +143,7 @@ export function attachCharacter(ctx: PresentationCtx): PresentationModule {
     },
   };
   let sim: Simulation | null = null;
+  let finishKey = "";
   /** The colour of the weapon power-up running (the Fangs glow in it), or null. */
   const tintOf = (cause: string): number | null =>
     cause in POWERS && cause !== 'equip' && cause !== 'expire' ? POWERS[cause as PowerKind].color : null;
@@ -467,6 +468,15 @@ export function attachCharacter(ctx: PresentationCtx): PresentationModule {
       // a form change with no event (a level torn down mid power-up) is still followed
       const body = hub.body;
       if (body && body.swordForm !== ctx.form()) body.setSwordForm(ctx.form(), true);
+      // progression: the shop finishes, followed when the loadout changes (rebuilt once, not per frame)
+      if (body && ctx.cosmetic) {
+        const f = ctx.cosmetic()?.finish;
+        const key = f ? `${f.edge}|${f.fangs}` : '|';
+        if (key !== finishKey) {
+          finishKey = key;
+          body.setFinishes(f ?? { edge: null, fangs: null });
+        }
+      }
       mirror();
       place();
     },

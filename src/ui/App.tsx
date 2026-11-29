@@ -27,6 +27,8 @@ import {
 import { Pause, Results } from './overlays';
 import { ControlsPanel, SettingsPanel } from './Settings';
 // ui: the campaign interface (src/ui/campaign)
+import { Shop } from './campaign/Shop';
+import { Armoury } from './campaign/Armoury';
 import { CampaignResults } from './campaign/CampaignResults';
 import { ChapterLevels } from './campaign/ChapterLevels';
 import { ChapterSelect } from './campaign/ChapterSelect';
@@ -199,16 +201,28 @@ function ToastItem({ t, hidden }: { t: Toast; hidden: boolean }) {
   }, [t.id, major, dismiss]);
   return (
     <div
-      className={'toast ' + t.kind + (major ? ' major' : ' minor') + (leaving ? ' leaving' : '')}
+      className={
+        'toast ' +
+        t.kind +
+        (major ? ' major' : ' minor') +
+        (t.tier ? ' tier-' + t.tier : '') +
+        (leaving ? ' leaving' : '')
+      }
       hidden={hidden}
+      data-tier={t.tier}
     >
       <span className="toast-ico">
         <ToastIcon kind={t.kind} />
       </span>
       <span className="toast-body">
-        {major && <span className="toast-kind">{TOAST_LABEL[t.kind]}</span>}
+        {major && (
+          <span className="toast-kind">
+            {t.tier ? `${t.tier} achievement` : TOAST_LABEL[t.kind]}
+          </span>
+        )}
         <strong>{t.title}</strong>
         <span className="toast-text">{t.text}</span>
+        {!!t.credits && <span className="toast-credits">+{t.credits.toLocaleString('en-GB')} Credits</span>}
       </span>
     </div>
   );
@@ -287,6 +301,12 @@ export function App({ game }: { game: Game | null }) {
       break;
     case 'campaignResults':
       body = <CampaignResults />;
+      break;
+    case 'shop':
+      body = <Shop />;
+      break;
+    case 'armoury':
+      body = <Armoury />;
       break;
     case 'unsupported':
       body = <Unsupported />;

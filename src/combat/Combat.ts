@@ -108,6 +108,8 @@ export class CombatSim implements CombatView {
   /** What the sword's sweep may cut: one sphere per living enemy hit zone (stable slots, null when free). */
   readonly targets: (SwordTarget | null)[] = [];
   readonly defeated = { standard: 0, elite: 0 };
+  /** progression: defeats by enemy kind (and 'elite' for perfected ones), for the lifetime stats. */
+  readonly defeatedByKind: Record<string, number> = {};
   readonly enemyTotal = { standard: 0, elite: 0 };
   readonly weaponsUsed: WeaponId[] = [];
   /** Enemy kinds this zone asks for that do not exist yet (they are not spawned or counted). */
@@ -688,6 +690,8 @@ export class CombatSim implements CombatView {
       this.emitEnemy('death', e, { by, dir: { x: dx, y: 0, z: dz }, damage });
       return;
     }
+    f.kills.byKind[e.def.kind] = (f.kills.byKind[e.def.kind] ?? 0) + 1;
+    this.defeatedByKind[e.def.kind] = (this.defeatedByKind[e.def.kind] ?? 0) + 1;
     if (e.elite) {
       f.kills.elite++;
       this.defeated.elite++;
@@ -1362,7 +1366,9 @@ export class CombatSim implements CombatView {
   }
 
   /** Defeats of an attempt that is being started over are given back. */
-  uncount(k: { standard: number; elite: number; env: number }) {
+  uncount(k: { standard: number; elite: number; env: number; byKind?: Record<string, number> }) {
+    for (const [kind, n] of Object.entries(k.byKind ?? {}))
+      this.defeatedByKind[kind] = Math.max(0, (this.defeatedByKind[kind] ?? 0) - n);
     this.defeated.standard -= k.standard;
     this.defeated.elite -= k.elite;
     this.envKills -= k.env;

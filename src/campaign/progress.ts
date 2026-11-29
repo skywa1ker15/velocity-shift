@@ -181,6 +181,9 @@ export const hasShard = (save: Save, levelId: string): boolean =>
 
 const inScope = (chapter?: ChapterId) => (chapter ? chapterLevels(chapter) : CAMPAIGN_LEVELS);
 
+/** The level's shard was found where it hides (the Seeker find); until then it is still placed in the level. */
+export const hasSeeker = (save: Save, levelId: string): boolean => !!save.campaign.levels[levelId]?.seeker;
+
 export const shardCount = (save: Save, chapter?: ChapterId): number =>
   inScope(chapter).filter((l) => hasShard(save, l.id)).length;
 

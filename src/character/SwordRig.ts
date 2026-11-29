@@ -20,6 +20,7 @@ import type { SwordForm } from '../core/presentation';
 import { createCharacterMaterial, type CharacterMaterial } from '../render/ink';
 import { SWORD_FORM_LOOKS, TRANSFORM_SECONDS, TRANSFORM_SWAP } from './SwordForms';
 import { buildSwordForm, SWORD, SWORD_BONE, SWORD_BONE_COUNT, type SwordIdle } from './SwordModel';
+import { finishTint } from './weaponFinish';
 import type { P3 } from './shapes';
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -154,10 +155,22 @@ export class SwordRig {
     this.applyBones();
   }
 
+  /** progression: the shop finish the base form wears (null: the sword's own steel). */
+  private finish: string | null = null;
+  /** Rebuild the base form in a shop finish (character/weaponFinish.ts). Cosmetic only. */
+  setFinish(id: string | null) {
+    if (id === this.finish) return;
+    this.finish = id;
+    const old = this.built.base;
+    delete this.built.base;
+    if (this.shown === 'base') this.show('base');
+    old?.geo.dispose();
+  }
+
   private build(form: SwordForm): Built {
     let b = this.built[form];
     if (!b) {
-      const s = buildSwordForm(form, true);
+      const s = buildSwordForm(form, true, form === 'base' ? (finishTint(this.finish) ?? undefined) : undefined);
       b = { geo: s.parts.build(this.ink), pivots: s.pivots, idle: s.idle };
       this.built[form] = b;
     }

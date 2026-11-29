@@ -95,8 +95,15 @@ export class PartBuilder {
   /** Vertex and index ranges of each added piece, and whether it takes part in the outline. */
   private pieces: { v0: number; v1: number; i0: number; i1: number; ink: boolean }[] = [];
 
+  /**
+   * progression: an optional recolouring of every colour added (a weapon finish swaps the palette
+   * of the model it builds; see character/weaponFinish.ts). Absent: colours as given.
+   */
+  constructor(readonly tint?: (color: number) => number) {}
+
   /** Add a primitive (the geometry is consumed and disposed). */
   add(geo: THREE.BufferGeometry, matrix: THREE.Matrix4 | null, color: number, o: PartOpts = {}): this {
+    if (this.tint) color = this.tint(color);
     const p = geo.getAttribute('position');
     const n = geo.getAttribute('normal');
     const base = this.count;
