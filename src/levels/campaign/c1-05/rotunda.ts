@@ -26,17 +26,47 @@ export function build(): LevelData {
     text: 'One anchor left, in the Lantern Square. Then this whole hill can breathe again.',
   });
   zn.z -= 6;
-  bazaarLane(zn, 40, {
-    cp: true,
-    stalls: [
-      [6, 1],
-      [14, -1],
-      [22, 1],
-      [30, -1],
-      [36, 1],
-    ],
-    washing: [10, 26, 34],
-  });
+  {
+    // up over the awnings first: the Lantern Square is walled; the roofs are the way round to its gate
+    const z0 = zn.z;
+    const lane = bazaarLane(zn, 44, {
+      cp: true,
+      stalls: [
+        [5, -1],
+        [18, 1],
+        [30, -1],
+        [39, 1],
+      ],
+      bounces: [[9, 1]],
+      planks: [26],
+      washing: [14, 34],
+      line: false,
+    });
+    const L = lane.L,
+      R = lane.R;
+    zn.at(zn.x + 1.2, zn.y, z0 + 5, undefined, 1);
+    zn.at(zn.x + 1.8, zn.y, z0 + 7.2, 'j', 0.6);
+    zn.at(L.roofX, L.roofTop, z0 + 12, undefined, 1.6);
+    zn.at(L.roofX, L.roofTop, z0 + 24, undefined, 1.2);
+    zn.at(L.roofX - 2, L.roofTop, z0 + 26, undefined, 1);
+    zn.at(R.roofX + 2, R.roofTop, z0 + 26, undefined, 1);
+    zn.at(R.roofX, R.roofTop, z0 + 30, undefined, 1.2);
+    zn.at(R.roofX, R.roofTop, z0 + 41, undefined, 1.2);
+    // the shard route stays up: along the square's wall, over the plank to the rotunda's roof
+    const az = z0 + 44 + 1 + 21;
+    zn.alternative(
+      [
+        [-3.6, R.roofTop, z0 + 43.4, undefined, 1],
+        [-3.6, R.roofTop, z0 + 44.5, undefined, 0.8],
+        [-3.6, R.roofTop, az - 9, undefined, 1],
+        [-2.5, R.roofTop, az - 3.5, undefined, 1],
+        [1.5, R.roofTop, az + 2, undefined, 0.8],
+        [3.2, R.roofTop, az - 2, undefined, 1],
+        [4, zn.y, az - 9, undefined, 1.6],
+      ],
+      () => zn.at(zn.x - 1, zn.y, z0 + 46.5, undefined, 1.6),
+    );
+  }
 
   // ===== the Lantern Square, the rotunda in its middle =============================================
   const RW = 10, // the rotunda's drum (a solid block: the square's cover, the shard's climb)
@@ -45,9 +75,8 @@ export function build(): LevelData {
     fight: SQ,
     w: 40,
     d: 42,
-    wallH: 7,
+    wallH: 6,
     exitW: 3.4,
-    exitGate: 'c1-05-anchor-5',
     cover: [
       { x: 0, z: 0, w: RW, d: RW, h: RH, mat: 'base' },
       { x: -13, z: -10, w: 3, d: 1.2, h: 1.1, mat: 'dark' },
@@ -58,10 +87,10 @@ export function build(): LevelData {
     waves: [
       {
         spawns: [
-          { kind: 'bulwark', x: 0, z: 12, asleep: true, wake: 16 },
-          { kind: 'stalker', x: -10, z: 4, asleep: true, wake: 12 },
-          { kind: 'stalker', x: 10, z: 4, asleep: true, wake: 12 },
-          { kind: 'stalker', x: -7, z: 15, asleep: true, wake: 13 },
+          { kind: 'bulwark', x: 0, z: 12, asleep: true, wake: 8 },
+          { kind: 'stalker', x: -10, z: 4, asleep: true, wake: 7 },
+          { kind: 'stalker', x: 10, z: 4, asleep: true, wake: 7 },
+          { kind: 'stalker', x: -7, z: 15, asleep: true, wake: 7 },
         ],
       },
       {
@@ -89,7 +118,8 @@ export function build(): LevelData {
       [0, 19.8, undefined, 0.6],
     ],
   });
-  anchor(zn, 'c1-05-anchor-5', a.x, a.y, a.z + 19.6, [16, 4, 7]);
+  // the anchor stands in the mouth of the way out, its pocket of still air reaching back into the square
+  anchor(zn, 'c1-05-anchor-5', a.x, a.y, a.z + 42 / 2 + 1 + 2.6, [12, 4, 12]);
   (a.fight.traps ??= []).push(
     blastBarrel(zn, a.x - 17, a.y, a.z - 4),
     blastBarrel(zn, a.x + 17, a.y, a.z + 6),
@@ -97,12 +127,20 @@ export function build(): LevelData {
   );
   marketWalls(zn, a.x, a.y, a.z, 40, 42);
   zn.comms({
-    id: 'c1-05-square',
+    id: 'c1-05-lantern-fight',
     who: 'dess',
     on: `fight:${SQ}:start`,
     text: 'That is all of them. And they keep coming. Break that anchor, Kite.',
   });
 
+  // the plank from the square's near wall to the rotunda's roof (the roofs' way to the lantern)
+  zn.noSupport.add(
+    b.solid({
+      p: [a.x - 3.6, a.y + RH - 0.15, (a.z0 + a.z - RW / 2) / 2],
+      s: [1.4, 0.3, a.z - RW / 2 - a.z0],
+      mat: 'dark',
+    }),
+  );
   // the rotunda: a colonnade round its drum, the dome, and the glass lantern on top (the shard)
   const top = a.y + RH;
   for (const e of [-1, 1]) {
@@ -138,16 +176,7 @@ export function build(): LevelData {
     on: 'shard',
     text: 'In the lantern, of all places. They are always somewhere high or hidden. Like someone chose.',
   });
-  // the shard route (after the square is clear): up the awning, the tiers, the lantern, down again
-  zn.detour(
-    [a.x - RW / 2 - 6, a.y, a.z + 1, undefined, 1.2],
-    [a.x - RW / 2 - 2.5, a.y, a.z + 1, 'j', 0.6],
-    [a.x - 2.5, top, a.z + 1, undefined, 1.6],
-    [a.x + 1.5, top, a.z + 2, undefined, 0.8],
-    [a.x + 2, top, a.z + 4, undefined, 1],
-    [a.x + 3, a.y, a.z + RW / 2 + 3, undefined, 1.6],
-    [a.x - 4, a.y, a.z + 13, undefined, 1.4],
-  );
+
   for (let k = 0; k < 10; k++)
     prop(zn, k % 3 ? 'urn' : 'barrel', a.x + (k % 2 ? 18.6 : -18.6), a.y, a.z - 16 + k * 3.6, { scale: 0.9 });
 

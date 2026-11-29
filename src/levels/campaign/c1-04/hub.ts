@@ -109,7 +109,7 @@ export function build(): LevelData {
       { on: EV.drain, at: 0 },
       { on: EV.refill, at: 5 },
     ],
-    speed: 2.6,
+    speed: 1.8,
     float: { w: 5, d: 5 },
   });
   // lamps up the walls at each gallery, gauge marks for the levels
@@ -223,12 +223,6 @@ export function build(): LevelData {
     zn.at(x0 + 6, L[1], HZ + 11.5, undefined, 1.2);
     cut(zn, [R + 2, L[1], HZ + 8.5], [R - 3, L[1], HZ + 8.5]);
   }
-  zn.comms({
-    id: 'c1-04-first',
-    who: 'dess',
-    on: 'goal:c1-04-w1',
-    text: 'One down. The water is lifting. Ride it to the next door.',
-  });
 
   // ===== 2. North: the filter beds ===================================================================
   branch(zn, {

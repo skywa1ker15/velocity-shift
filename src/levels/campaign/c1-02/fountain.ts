@@ -15,6 +15,7 @@ import { giantSteps, hurdleRun } from '../../kit/traverse';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { arcaded, dressCivic, GROUND } from './civic';
+import { densify } from '../../kit/density';
 
 const FIGHT = 'c1-02-fountain';
 
@@ -163,6 +164,8 @@ export function build(): LevelData {
   // ===== D. Out by the far arcade =================================================================
   arcaded(zn, () => lane(zn, 16, 12, { cp: true }));
 
+  // levels-ch1a: the density pass (furniture, clutter and breakables along the line)
+  densify(zn);
   zn.dressing = {
     districts: { colonnade: 1 },
     only: { colonnade: ['arcade', 'obelisk'] },

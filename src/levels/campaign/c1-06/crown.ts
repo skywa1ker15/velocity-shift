@@ -105,12 +105,6 @@ export function build(): LevelData {
       },
     ],
   });
-  zn.comms({
-    id: 'c1-06-gallery',
-    who: 'dess',
-    on: 'fight:c1-06-gallery:start',
-    text: 'A shield on the gallery. Up here there is nowhere to run round it. Be clever.',
-  });
   hut(zn, F2, 9, 10, 2.8);
   zn.page('c1-06-log', ...at3(F2, 9, 1.4, 11));
   zn.goal({
@@ -137,12 +131,6 @@ export function build(): LevelData {
   junction(zn, F3, 21, 16, J3);
   wp(zn, F3, 19.5, W / 2, 16, 'x', 0.8);
   zn.goal({ id: J3, kind: 'switches', ids: [J3], label: 'Reset the three array junctions (2/3)' });
-  zn.comms({
-    id: 'c1-06-j3',
-    who: 'dess',
-    on: 'goal:' + J3,
-    text: 'All three. The array is awake. Get to the crown and I will make the call.',
-  });
 
   // ===== the crown: its gallery out over the city, the highest dish ========================================
   ledge(zn, F0, 0, 2 * S + W, 16, 10);

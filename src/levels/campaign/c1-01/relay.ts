@@ -15,6 +15,7 @@ import { descent, shaft } from '../../kit/shaft';
 import { hurdleRun } from '../../kit/traverse';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
+import { densify } from '../../kit/density';
 
 const GROUND = -24;
 const FIGHT = 'c1-01-statue';
@@ -169,6 +170,8 @@ export function build(): LevelData {
     zn.z = z0 + 16;
   }
 
+  // levels-ch1a: the density pass (furniture, clutter and breakables along the line)
+  densify(zn);
   zn.dressing = {
     districts: { colonnade: 1, rooftops: 0.5 },
     only: { colonnade: ['arcade', 'obelisk'], rooftops: ['mast'] },

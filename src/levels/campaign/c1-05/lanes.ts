@@ -51,7 +51,6 @@ export function build(): LevelData {
     wallH: 6,
     entryW: 5,
     exitW: 3.4,
-    exitGate: 'c1-05-anchor-1',
     cover: [
       { x: -7, z: -6, w: 3, d: 1.2, h: 1.1, mat: 'dark' },
       { x: 8, z: -3, w: 1.2, d: 3, h: 1.1, mat: 'dark' },
@@ -82,8 +81,8 @@ export function build(): LevelData {
       [0, 12.8, undefined, 0.6],
     ],
   });
-  // the anchor stands before the square's far gate: the gate opens when it breaks
-  anchor(zn, 'c1-05-anchor-1', sq.x, sq.y, sq.z + 12.6, [12, 4, 9]);
+  // the anchor stands in the mouth of the way out, its pocket of still air reaching back into the square
+  anchor(zn, 'c1-05-anchor-1', sq.x, sq.y, sq.z + 28 / 2 + 1 + 2.6, [12, 4, 12]);
   (sq.fight.traps ??= []).push(
     blastBarrel(zn, sq.x + 5.5, sq.y, sq.z - 6),
     blastBarrel(zn, sq.x - 9, sq.y, sq.z + 4),
@@ -144,7 +143,6 @@ export function build(): LevelData {
     d: 30,
     wallH: 7,
     exitW: 3.4,
-    exitGate: 'c1-05-anchor-2',
     cover: [
       { x: -6, z: -7, w: 1.4, d: 1.4, h: 2.4, mat: 'base' },
       { x: 6, z: -4, w: 3, d: 1.2, h: 1.1, mat: 'dark' },
@@ -175,7 +173,8 @@ export function build(): LevelData {
       [0, 13.4, undefined, 0.6],
     ],
   });
-  anchor(zn, 'c1-05-anchor-2', ct.x, ct.y, ct.z + 13.6, [14, 4, 8]);
+  // the anchor stands in the mouth of the way out, its pocket of still air reaching back into the square
+  anchor(zn, 'c1-05-anchor-2', ct.x, ct.y, ct.z + 30 / 2 + 1 + 2.6, [12, 4, 12]);
   (ct.fight.traps ??= []).push(
     blastBarrel(zn, ct.x - 4, ct.y, ct.z - 2),
     blastBarrel(zn, ct.x + 11, ct.y + 2, ct.z + 10.5),

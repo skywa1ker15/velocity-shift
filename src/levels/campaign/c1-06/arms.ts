@@ -34,12 +34,6 @@ export function build(): LevelData {
   const [F0, F1, F2, F3] = faces(S);
   spireCore(zn, S, 30, { from: -12 });
   zn.campaign.killY = -12;
-  zn.comms({
-    id: 'c1-06-half',
-    who: 'dess',
-    on: 'zone:start',
-    text: 'Halfway. The wind is stronger up there. Keep close to the stone.',
-  });
 
   // ===== the south face: across the gap on a dish arm ================================================
   ledge(zn, F0, -1, 6, 0, W);
@@ -103,12 +97,6 @@ export function build(): LevelData {
       },
       { when: 1, delay: 2, spawns: [{ kind: 'stalker', p: [-S - 2, 4, -9], yaw: 0 }] },
     ],
-  });
-  zn.comms({
-    id: 'c1-06-ledge-2',
-    who: 'dess',
-    on: `fight:${FIGHT}:start`,
-    text: 'Three on that ledge, and the junction behind them. Watch your back to the drop.',
   });
   wp(zn, F3, 3, 1.9, 4, undefined, 1.4);
   wp(zn, F3, 12, 1.9, 4, undefined, 1.4);

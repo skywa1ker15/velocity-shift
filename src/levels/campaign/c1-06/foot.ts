@@ -96,12 +96,6 @@ export function build(): LevelData {
         },
       ],
     });
-    zn.comms({
-      id: 'c1-06-ledge',
-      who: 'dess',
-      on: `fight:${FIGHT}:start`,
-      text: 'Statues on the ledge. Not much room. Make them come to you, one at a time.',
-    });
   }
   wp(zn, F2, 3, 1.8, 16, undefined, 1.4);
   wp(zn, F2, 12, 1.8, 16, undefined, 1.4);

@@ -112,7 +112,6 @@ export function build(): LevelData {
     d: 32,
     wallH: 8,
     exitW: 3.4,
-    exitGate: 'c1-05-anchor-3',
     cover: [
       { x: -6, z: -8, w: 1.2, d: 1.2, h: 7.6, mat: 'base' },
       { x: 6, z: -8, w: 1.2, d: 1.2, h: 7.6, mat: 'base' },
@@ -146,7 +145,8 @@ export function build(): LevelData {
       [0, 14.8, undefined, 0.6],
     ],
   });
-  anchor(zn, 'c1-05-anchor-3', hall.x, hall.y, hall.z + 14.6, [14, 4, 8]);
+  // the anchor stands in the mouth of the way out, its pocket of still air reaching back into the square
+  anchor(zn, 'c1-05-anchor-3', hall.x, hall.y, hall.z + 32 / 2 + 1 + 2.6, [12, 4, 12]);
   (hall.fight.traps ??= []).push(
     blastBarrel(zn, hall.x - 10.5, hall.y, hall.z - 8),
     blastBarrel(zn, hall.x + 10.5, hall.y, hall.z + 1),
@@ -183,7 +183,6 @@ export function build(): LevelData {
     d: 30,
     wallH: 7,
     exitW: 3.4,
-    exitGate: 'c1-05-anchor-4',
     cover: [
       { x: 8, z: -6, w: 3, d: 1.2, h: 1.1, mat: 'dark' },
       { x: -2, z: 4, w: 1.2, d: 3, h: 1.1, mat: 'dark' },
@@ -216,7 +215,8 @@ export function build(): LevelData {
       [0, 13.8, undefined, 0.6],
     ],
   });
-  anchor(zn, 'c1-05-anchor-4', tr.x, tr.y, tr.z + 13.6, [14, 4, 7]);
+  // the anchor stands in the mouth of the way out, its pocket of still air reaching back into the square
+  anchor(zn, 'c1-05-anchor-4', tr.x, tr.y, tr.z + 30 / 2 + 1 + 2.6, [12, 4, 12]);
   (tr.fight.traps ??= []).push(
     blastBarrel(zn, tr.x - 8, tr.y + 3, tr.z - 6),
     blastBarrel(zn, tr.x + 12, tr.y, tr.z - 2),
@@ -235,12 +235,6 @@ export function build(): LevelData {
         [1.3, 1.6, 0.06],
         k % 2 ? 'alt' : 'base',
       );
-  zn.comms({
-    id: 'c1-05-terrace',
-    who: 'dess',
-    on: `fight:${TERRACE}:start`,
-    text: 'They are up on the tanning roofs as well. Do not let them have the high ground.',
-  });
 
   bazaarLane(zn, 22, {
     cp: true,

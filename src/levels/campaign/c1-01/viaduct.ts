@@ -14,6 +14,7 @@ import { canyon } from '../../kit/shaft';
 import { hurdleRun, roofRun } from '../../kit/traverse';
 import { Zone } from '../../kit/zone';
 import type { LevelData, SolidDef } from '../../types';
+import { densify } from '../../kit/density';
 
 const GROUND = -30;
 
@@ -127,6 +128,8 @@ export function build(): LevelData {
     b.decor('box', [zn.x - 4.9, zn.y + 1.6, zn.z - 6], [0.16, 3.2, 0.16], 'dark');
   }
 
+  // levels-ch1a: the density pass (furniture, clutter and breakables along the line)
+  densify(zn);
   zn.dressing = {
     districts: { colonnade: 1, rooftops: 0.5 },
     only: { colonnade: ['arcade', 'obelisk'], rooftops: ['mast'] },

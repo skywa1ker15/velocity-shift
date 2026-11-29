@@ -15,6 +15,7 @@ import { hurdleRun } from '../../kit/traverse';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { arcaded, dressCivic, GROUND } from './civic';
+import { densify } from '../../kit/density';
 
 const FIGHT = 'c1-02-orchard';
 
@@ -162,6 +163,8 @@ export function build(): LevelData {
     zn.z = z0 + 26;
   }
 
+  // levels-ch1a: the density pass (furniture, clutter and breakables along the line)
+  densify(zn);
   zn.dressing = {
     districts: { colonnade: 1 },
     only: { colonnade: ['arcade', 'obelisk'] },

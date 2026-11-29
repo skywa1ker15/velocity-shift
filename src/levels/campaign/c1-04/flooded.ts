@@ -9,7 +9,7 @@
  * of the hub.
  */
 import { arena } from '../../kit/arena';
-import { lightShaft, undercroft, vaultHall } from '../../kit/cistern';
+import { grates, lightShaft, undercroft, vaultHall } from '../../kit/cistern';
 import { planter, wallLantern } from '../../kit/halcyon';
 import { flight, lane } from '../../kit/joins';
 import { rooms } from '../../kit/rooms';
@@ -59,12 +59,6 @@ export function build(): LevelData {
       }),
     { water: 7, h: 6, w: 18 },
   );
-  zn.comms({
-    id: 'c1-04-currents',
-    who: 'dess',
-    at: { p: [zn.x, zn.y + 1.5, zn.z - 44], s: [AQ.iw, 4, 3] },
-    text: 'The old culverts still flood across that walkway. Wait for each surge to pass.',
-  });
 
   // ===== C. The domed cistern: the first Bulwark =====================================================
   lane(zn, 8, 8);
@@ -175,6 +169,32 @@ export function build(): LevelData {
   undercroft(zn, () => lane(zn, 10, 8, { cp: true }));
   undercroft(zn, () => canyon(zn, 3), { h: 9 });
   undercroft(zn, () => flight(zn, -3, 8, 4));
+  // ===== F. The grates over the sump, and the last gallery: two more statues in the dark ==============
+  undercroft(zn, () => grates(zn, 5, { w: 6, len: 4, drop: 8 }), { h: 6 });
+  {
+    const g = vaultHall(zn, 34, { w: 14, h: 5, columns: [-4, 4], bay: 7, light: [17], channels: [-6, 6] });
+    zn.fight({
+      id: 'c1-04-sump',
+      floors: [g.floor],
+      trigger: { p: [g.x, g.y + 1.5, g.z0 + 6], s: [14, 4, 3] },
+      waves: [
+        {
+          spawns: [
+            { kind: 'stalker', p: [g.x - 5.8, g.y, g.z0 + 18], yaw: 0, asleep: true, wake: 9 },
+            { kind: 'stalker', p: [g.x + 5.8, g.y, g.z0 + 24], yaw: 0, asleep: true, wake: 9 },
+          ],
+        },
+      ],
+      obstacles: g.obstacles,
+    });
+    for (const [x, z, k] of [
+      [-6, 4, 'urn'],
+      [6, 9, 'barrel'],
+      [6.2, 10, 'crate'],
+      [-6.1, 30, 'urn'],
+    ] as const)
+      b.breakable(k, g.x + x, g.y, g.z0 + z, {});
+  }
   undercroft(zn, () => lane(zn, 14, 8, { cp: true }));
   void c;
   zn.dressing = { density: 0, kerbs: true, groundPlane: false };
