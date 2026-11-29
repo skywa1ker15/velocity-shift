@@ -17,8 +17,8 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
   // levels-ch1a: measured 2026-11-29 (tests/sim/campaign-levels.test.ts)
   'c1-03': 148,
   'c1-04': 133,
-  'c1-05': 145,
-  'c1-06': 127,
+  'c1-05': 119,
+  'c1-06': 112,
   'c1-08': 185, // ch1b:
   'c1-09': 160, // ch1b:
 };

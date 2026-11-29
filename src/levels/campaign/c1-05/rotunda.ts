@@ -71,6 +71,7 @@ export function build(): LevelData {
   // ===== the Lantern Square, the rotunda in its middle =============================================
   const RW = 10, // the rotunda's drum (a solid block: the square's cover, the shard's climb)
     RH = 6;
+  const door = zn.course.bot.length;
   const a = arena(zn, {
     fight: SQ,
     w: 40,
@@ -118,6 +119,10 @@ export function build(): LevelData {
       [0, 19.8, undefined, 0.6],
     ],
   });
+  // both routes come into the square over its wall, not by its door: the arena's waypoint in the
+  // door would send the runner back out into the lane and then diagonally through the doorway,
+  // where a faster runner (Evolve's speed carried from earlier zones) catches the door jamb
+  zn.course.bot.splice(door, 1);
   // the anchor stands in the mouth of the way out, its pocket of still air reaching back into the square
   anchor(zn, 'c1-05-anchor-5', a.x, a.y, a.z + 42 / 2 + 1 + 2.6, [12, 4, 12]);
   (a.fight.traps ??= []).push(
