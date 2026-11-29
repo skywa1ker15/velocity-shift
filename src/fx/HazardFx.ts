@@ -32,7 +32,6 @@ const STEAM_SHADE = new THREE.Color(0xb9cbd0);
 const FIRE = new THREE.Color(0xff8a2a);
 const FIRE_HOT = new THREE.Color(0xffe07a);
 const SMOKE = new THREE.Color(0x4a403c);
-const ZAP = new THREE.Color(0xc8ecff);
 const ZAP_HOT = new THREE.Color(0xfff0a8);
 // (a deep electric blue reads on the copper plate where a pale one is lost)
 const ZAP_ARC = new THREE.Color(0x3d8bff);

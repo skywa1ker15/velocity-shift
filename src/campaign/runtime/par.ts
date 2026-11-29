@@ -17,13 +17,13 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
   // levels-ch1a: measured 2026-11-29 (tests/sim/campaign-levels.test.ts)
   'c1-03': 148,
   'c1-04': 133,
-  'c1-05': 119,
+  'c1-05': 99, // ch1-polish: re-measured after the combat tuning (was 119; its fights are shorter)
   'c1-06': 112,
-  'c1-08': 185, // ch1b:
+  'c1-08': 168, // ch1b: ch1-polish: re-measured after the combat tuning (was 185)
   'c1-09': 160, // ch1b:
   // bosses:
   'c1-07': 93,
-  'c1-10': 137,
+  'c1-10': 112, // ch1-polish: re-measured after the combat tuning (was 137)
 };
 
 /** Par in seconds for a level: measured when it is built, the starting estimate otherwise. */
