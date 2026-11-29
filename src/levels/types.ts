@@ -100,6 +100,24 @@ export interface MoverDef extends EntityBase {
    * signals a warning for TELEGRAPH_TIME before it leaves it, instead of glowing all the time.
    */
   telegraph?: boolean;
+  // levels-ch1a: campaign mechanisms built on a mover (entities/campaignEntities.ts). Each is
+  // drawn as an ordinary mover; none of them appears on a course.
+  /**
+   * A staged mover (a cistern's water, a counterweight gate): it rests at path[0] and travels, at
+   * `speed`, to path[at] whenever the level event `on` of one of its stages fires (the latest wins).
+   */
+  stages?: { on: string; at: number }[];
+  /**
+   * A surge (a sluice's burst of water, a gust): it waits `rest` seconds at path[0] (glowing and
+   * shaking for TELEGRAPH_TIME before it goes), sweeps to path[1] at `speed`, then starts again.
+   * While it sweeps it shoves a runner it touches along its travel at `push` m/s. Use `ghost`.
+   */
+  surge?: { push: number };
+  /**
+   * A carried object (a key, a valve wheel): it waits at path[0]; touching it picks it up; carried
+   * within `r` metres (default 1.8) of `socket` it is set there and fires the level event `fires`.
+   */
+  carry?: { socket: Vec3Tuple; fires: string; r?: number };
 }
 
 /** A group of boxes rotating around an axis through `p`. */
@@ -164,6 +182,11 @@ export interface GravityDef extends EntityBase {
   p: Vec3Tuple;
   s: Vec3Tuple;
   scale: number;
+  // levels-ch1a: a stasis pocket (entities/campaignEntities.ts): inside it the runner's speed
+  // along the ground is held to at most `slow` m/s, until the level event `until` fires (its
+  // anchor is destroyed), after which it is gone for the rest of the run.
+  slow?: number;
+  until?: string;
 }
 
 // ----- Phase G: dynamic world ---------------------------------------------------------------

@@ -12,6 +12,7 @@ import { Emitter } from '../core/events';
 import { SIM_DT } from '../core/loop';
 import { quatFromEuler, wrapAngle, type Vec3Tuple } from '../core/math';
 import { createEntity, playerInVolume, type Entity, type EntityCtx } from '../entities/Entities';
+import { createCampaignEntity } from '../entities/campaignEntities'; // levels-ch1a:
 import type { LevelData, LevelMeta } from '../levels/types';
 import { MovementController } from '../movement/MovementController';
 import { MoveState, type InputFrame } from '../movement/types';
@@ -194,7 +195,7 @@ export class Simulation {
       );
     }
     data.entities.forEach((def, i) => {
-      const e = createEntity(def);
+      const e = createCampaignEntity(def) ?? createEntity(def); // levels-ch1a: campaign mechanisms
       e.index = i;
       this.entities.push(e);
       e.init(this.physics);
@@ -207,6 +208,7 @@ export class Simulation {
       signal: (kind, entity) => this.events.emit('signal', { kind, entity }),
       gravity: (dx, dy, dz, scale, priority) => this.gravity.request(dx, dy, dz, scale, priority),
       byId: (id) => this.byId.get(id),
+      fire: (name) => this.fire(name), // levels-ch1a:
     };
     for (const e of this.entities) if (e.def.id) this.byId.set(e.def.id, e);
     this.targetsLive = (data.breakables ?? []).map((b) => breakableCentre(b));

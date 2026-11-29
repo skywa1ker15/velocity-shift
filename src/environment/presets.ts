@@ -477,4 +477,98 @@ envPresets.halcyonCivic = derive(E.halcyon, 'halcyonCivic', {
   palette: { ...E.halcyon.palette, base: 0xeed9b0, alt: 0xbf5c3a },
 });
 
+// levels-ch1a: one light for each of the next four Chapter 1 levels (docs/campaign/02: morning
+// turning to dusk across the chapter). `halcyonAqueduct`: late morning over the valley, a high sun
+// and haze in the deep (1-3). `halcyonCistern`: under the city, dark umber with lamp gold; the sky
+// is only seen through the shafts (1-4). `halcyonMarket`: noon in the covered bazaar, warm light and
+// teal shade under the awnings (1-5). `halcyonSpire`: golden hour high on the relay spire, the sun
+// low and orange, the wind carrying dust (1-6).
+envPresets.halcyonAqueduct = derive(E.halcyon, 'halcyonAqueduct', {
+  look: { ...E.halcyon.look, shade: 0x4f8fa8, shadeAmt: 0.42, structure: 0xf0dcb4 },
+  sky: {
+    ...E.halcyon.sky,
+    top: 0x2f7fcf,
+    horizon: 0xf6e6c8,
+    bottom: 0xbfc8c0,
+    sunDir: [-0.35, 0.72, 0.6],
+    sunGlow: 0.65,
+    clouds: 0.4,
+  },
+  fog: { color: 0xdfe0cf, density: 0.0042, base: -70, falloff: 0.022 },
+  light: { sun: 0xfff2d8, sunIntensity: 2.8, skyAmbient: 0xbfe4f2, groundAmbient: 0x8a7458, ambient: 1.5 },
+  palette: { ...E.halcyon.palette, base: 0xe8d3a6, glass: 0x2aa6a8 },
+});
+envPresets.halcyonCistern = derive(E.halcyon, 'halcyonCistern', {
+  look: {
+    ...E.halcyon.look,
+    shade: 0x1f5c66,
+    shadeAmt: 0.5,
+    structure: 0xb59a76,
+    lip: 0.65,
+    glow: 1.15,
+    skyline: { far: 0x2a2220, near: 0x1c1614, height: 0.02, spires: 0, windows: 0 },
+  },
+  sky: {
+    ...E.halcyon.sky,
+    top: 0x15181c,
+    horizon: 0x3a3026,
+    bottom: 0x120e0c,
+    sun: 0xffe6b0,
+    sunDir: [-0.2, 0.92, 0.3],
+    sunGlow: 0.25,
+    clouds: 0,
+  },
+  fog: { color: 0x2a2620, density: 0.011, base: -40, falloff: 0.018 },
+  light: { sun: 0xffe2a8, sunIntensity: 1.6, skyAmbient: 0x4c7680, groundAmbient: 0x3a2a1e, ambient: 1.05 },
+  palette: {
+    base: 0xb89c74,
+    alt: 0x8a4a32,
+    dark: 0x3a2c24,
+    accent: 0xffc24a,
+    glass: 0x2b8f8a,
+    hazard: 0xff3b30,
+  },
+  motes: { color: 0xffe9b8, count: 220, rise: 0.08, size: 0.05 },
+});
+envPresets.halcyonMarket = derive(E.halcyon, 'halcyonMarket', {
+  look: { ...E.halcyon.look, shade: 0x3f8f8a, shadeAmt: 0.46, structure: 0xf2d9a8 },
+  sky: {
+    ...E.halcyon.sky,
+    top: 0x3b8bd2,
+    horizon: 0xfde7bd,
+    bottom: 0xe8c58e,
+    sunDir: [-0.25, 0.86, 0.45],
+    sunGlow: 0.6,
+    clouds: 0.22,
+  },
+  fog: { color: 0xf2d5a2, density: 0.0036, base: -16, falloff: 0.05 },
+  light: { sun: 0xfff0c8, sunIntensity: 2.9, skyAmbient: 0xbfe6e0, groundAmbient: 0x9a6e44, ambient: 1.5 },
+  palette: { ...E.halcyon.palette, base: 0xecd1a0, alt: 0xc75a36, glass: 0x249c90 },
+});
+envPresets.halcyonSpire = derive(E.halcyon, 'halcyonSpire', {
+  look: {
+    ...E.halcyon.look,
+    shade: 0x4a6fa0,
+    shadeAmt: 0.44,
+    structure: 0xf2c99a,
+    skyline: { far: 0xe0a070, near: 0xb87a58, height: 0.05, spires: 1, windows: 0 },
+  },
+  sky: {
+    ...E.halcyon.sky,
+    top: 0x3466a8,
+    horizon: 0xffb46a,
+    bottom: 0xe8925a,
+    sun: 0xffd08a,
+    sunDir: [-0.8, 0.16, 0.58],
+    sunGlow: 1,
+    clouds: 0.36,
+    cloudColor: 0xffd2a8,
+  },
+  fog: { color: 0xf0b888, density: 0.0026, base: -120, falloff: 0.012 },
+  light: { sun: 0xffc884, sunIntensity: 2.6, skyAmbient: 0xa8c4e8, groundAmbient: 0x8a5a3e, ambient: 1.35 },
+  palette: { ...E.halcyon.palette, base: 0xe8c79a, alt: 0xc2563a, accent: 0xffb23a },
+  motes: { color: 0xffe2c0, count: 260, rise: 0.5, size: 0.05 },
+  streak: 0xffe0c0,
+});
+
 export const getEnv = (id: string): EnvPreset => envPresets[id] ?? envPresets.training;
