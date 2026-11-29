@@ -8,7 +8,7 @@
  */
 import type { InputFrame } from '../movement/types';
 import type { Action, Bindings } from './bindings';
-import { usesCtrl } from './bindings';
+import { usesCtrl, weaponSlotOf } from './bindings';
 import type { Settings } from '../settings/settings';
 
 const BASE_SENS = 0.0011; // radians per pixel at sensitivity 1 (≈ 18 cm per full turn at 800 DPI)
@@ -34,6 +34,9 @@ export class InputManager {
   };
   private sprintLatch = false;
   private slideLatch = false;
+  // combat: latched alternate attack and weapon slot (1..7; 0 = none), consumed once per tick
+  private altPressed = false;
+  private slotPressed = 0;
   private capture: ((code: string) => void) | null = null;
   private frame: InputFrame = {
     moveX: 0,
@@ -50,6 +53,11 @@ export class InputManager {
     attackPressed: false,
     swordPressed: false,
     surgePressed: false,
+    // combat:
+    attackHeld: false,
+    altPressed: false,
+    altHeld: false,
+    weaponSlot: 0,
   };
 
   constructor(
@@ -139,6 +147,9 @@ export class InputManager {
         if (this.settings.slideMode === 'toggle') this.slideLatch = !this.slideLatch;
       } else if (a === 'sprint' && this.settings.sprintMode === 'toggle')
         this.sprintLatch = !this.sprintLatch;
+      // combat:
+      else if (a === 'alt') this.altPressed = true;
+      else if (weaponSlotOf(a)) this.slotPressed = weaponSlotOf(a);
     }
     this.onAction(a, true);
     return true;
@@ -185,6 +196,9 @@ export class InputManager {
       this.pressed.surge =
         false;
     this.slideLatch = false;
+    // combat:
+    this.altPressed = false;
+    this.slotPressed = 0;
   };
 
   // ----- sampling -----------------------------------------------------------------------
@@ -201,6 +215,9 @@ export class InputManager {
       f.moveX = f.moveZ = 0;
       f.jumpHeld = f.jumpPressed = f.sprint = f.slideHeld = f.slidePressed = f.dashPressed = false;
       f.attackPressed = f.swordPressed = f.surgePressed = false;
+      // combat:
+      f.attackHeld = f.altPressed = f.altHeld = false;
+      f.weaponSlot = 0;
       f.yaw = this.yaw;
       f.pitch = this.pitch;
       return f;
@@ -220,6 +237,13 @@ export class InputManager {
     f.sprint = true;
     f.burst = this.settings.sprintMode === 'toggle' ? this.sprintLatch : this.isDown('sprint');
     f.slideHeld = this.settings.slideMode === 'hold' ? this.isDown('slide') : this.slideLatch;
+    // combat: held attack, the alternate attack and the weapon slot chosen since the last tick
+    f.attackHeld = this.isDown('attack');
+    f.altPressed = this.altPressed;
+    f.altHeld = this.isDown('alt');
+    f.weaponSlot = this.slotPressed;
+    this.altPressed = false;
+    this.slotPressed = 0;
     this.pressed.jump =
       this.pressed.dash =
       this.pressed.slide =

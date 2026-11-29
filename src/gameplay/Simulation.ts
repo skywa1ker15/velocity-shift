@@ -5,12 +5,9 @@
  * No rendering, audio or DOM — the browser Game wraps this, and tests/bots drive it directly.
  * One call to tick() advances exactly 1/120 s.
  */
-import type {
-  CampaignSimEvents,
-  CampaignSimOptions,
-  CombatSimEvents,
-  CombatView,
-} from '../campaign/contract';
+import type { CampaignSimEvents, CampaignSimOptions, CombatSimEvents } from '../campaign/contract';
+// combat: the campaign's combat layer (created only for level data with a `campaign` block)
+import { CombatSim } from '../combat/Combat';
 import { Emitter } from '../core/events';
 import { SIM_DT } from '../core/loop';
 import { quatFromEuler, wrapAngle, type Vec3Tuple } from '../core/math';
@@ -141,11 +138,11 @@ export class Simulation {
   readonly events = new Emitter<SimEvents>();
   stats: RunStats = newStats();
   /**
-   * Campaign: the combat layer for this zone (null on courses and on zones without fights), and a
-   * gate the zone runtime sets so the exit only counts once the zone's goals are done.
-   * See campaign/contract.ts.
+   * Campaign: the combat layer for this zone (null on courses), and a gate the zone runtime sets
+   * so the exit only counts once the zone's goals are done. See campaign/contract.ts.
    */
-  combat: CombatView | null = null;
+  // combat: the concrete combat simulation; it implements the contract's CombatView.
+  combat: CombatSim | null = null;
   finishGate: (() => boolean) | null = null;
   /** Level clock in seconds (drives all dynamic terrain). */
   time = 0;
@@ -217,11 +214,15 @@ export class Simulation {
     for (let i = 0; i < this.targetsLive.length; i++) this.breakPresent.push(true);
     this.director = new Director(this);
     if (opts.evolve) this.evo = new Evolution(this, opts.evolve.slots, opts.evolve.seed);
+    // combat: a campaign zone gets Integrity, the weapon rack, its fights and their enemies.
+    // Courses have no `campaign` block, so for them this never exists.
+    if (data.campaign) this.combat = new CombatSim(this, data.campaign, opts.campaign ?? CAMPAIGN_DEFAULTS);
     this.physics.step();
     this.restart();
   }
 
   dispose() {
+    this.combat?.dispose(); // combat:
     this.events.clear();
     this.player.events.clear();
     this.physics.dispose();
@@ -261,6 +262,7 @@ export class Simulation {
     for (let i = 0; i < this.targets.length; i++) this.broken.push(false);
     this.director?.reset(true);
     this.evo?.newRun();
+    this.combat?.restart(); // combat:
     this.placeAtCheckpoint();
   }
 
@@ -283,6 +285,7 @@ export class Simulation {
         this.setPresent(e.index, this.director.allows(e.def));
       } else if (!e.present) this.physics.setEntityEnabled(e.index, false);
     this.director.reset(false);
+    this.combat?.respawn(); // combat: running fights start over; down means full Integrity
   }
 
   /** Director: entity `i` exists (or not) in this attempt. */
@@ -373,7 +376,14 @@ export class Simulation {
 
     if (evo) evo.preTick(inp, SIM_DT);
     pl.tick(inp, SIM_DT);
-    this.tickSword(inp);
+    // combat: in a campaign zone the weapon rack takes the tick's input (the sword is the first
+    // weapon on it and still runs through tickBlade), then enemies, fights and Integrity advance.
+    const cb = this.combat;
+    if (cb) {
+      cb.tick(inp);
+      this.smashByBody();
+      if (this.dead) return;
+    } else this.tickSword(inp);
     if (evo) {
       evo.postTick(SIM_DT);
       if (this.dead) return;
@@ -483,10 +493,21 @@ export class Simulation {
   }
 
   private tickSword(inp: InputFrame) {
+    this.tickBlade(inp);
+    this.smashByBody();
+  }
+
+  // combat: the sword's own step, apart from the body-smash below, so that the weapon rack can
+  // give it the tick when the sword is in hand. On a course it runs exactly as before.
+  /** Advance the sword one tick: state, swing events, and the blade's sweep. */
+  tickBlade(inp: InputFrame) {
     const sw = this.sword;
     const before = sw.phase,
       serial = sw.serial;
-    const opened = sw.tick(inp, this.player, SIM_DT, this.targets, this.onHit);
+    const cb = this.combat;
+    const opened = cb
+      ? sw.tick(inp, this.player, SIM_DT, this.targets, this.onHit, cb.targets, cb.onSwordHit)
+      : sw.tick(inp, this.player, SIM_DT, this.targets, this.onHit);
     if (sw.serial !== serial) {
       this.stats.slashes++;
       if (sw.pose.fromSheath) this.events.emit('sword', { action: 'draw' });
@@ -501,6 +522,9 @@ export class Simulation {
         combo: sw.combo,
         fromSheath: sw.pose.fromSheath,
       });
+  }
+
+  private smashByBody() {
     // running into an intact object smashes it (crudely): never an obstacle, never a stop
     const pl = this.player,
       bs = this.data.breakables;
@@ -619,5 +643,7 @@ export class Simulation {
   }
 }
 
+// combat: a campaign zone simulated without options (tests, tools): standard, sword only.
+const CAMPAIGN_DEFAULTS: CampaignSimOptions = { difficulty: 'standard', weapons: ['edge'], weapon: 'edge' };
 const DEFAULT_CP: Vec3Tuple = [7, 6, 3];
 const VOL: Vec3Tuple = [0, 0, 0];

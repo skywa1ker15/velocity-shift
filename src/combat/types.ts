@@ -1,0 +1,167 @@
+/**
+ * The plug-in points of the combat simulation: what an enemy kind is, what an attack is, and what
+ * a blow is. A new enemy type is one file that exports an `EnemyKindDef` and registers it
+ * (combat/kinds/index.ts); the framework (combat/Combat.ts) runs everything they share.
+ */
+import type { EnemyKind, WeaponId } from '../campaign/contract';
+import type { CombatSim } from './Combat';
+import type { TokenKind } from './config';
+import type { Enemy } from './Enemy';
+
+/** Something striking an enemy: a weapon, the environment, or the runner's body. */
+export interface Blow {
+  by: WeaponId | 'env' | 'body';
+  damage: number;
+  /** Heavy blows stagger harder, knock back, and get through a raised guard. */
+  heavy: boolean;
+  /** Ignores a raised guard altogether (blasts, falling objects). */
+  pierce: boolean;
+  /** Points taken off a guard this blow lands on. -1: the default (1 when heavy, 0 when light). */
+  guardDamage: number;
+  /** Where it came from (world), and its travel direction (for the view; may be zero). */
+  fx: number;
+  fy: number;
+  fz: number;
+  dx: number;
+  dy: number;
+  dz: number;
+  /** Extra knockback (m/s before the kind's mass). */
+  knock: number;
+  /** Which of the enemy's hit zones was struck (0: the body). */
+  zone: number;
+}
+
+export const newBlow = (): Blow => ({
+  by: 'edge',
+  damage: 1,
+  heavy: false,
+  pierce: false,
+  guardDamage: -1,
+  fx: 0,
+  fy: 0,
+  fz: 0,
+  dx: 0,
+  dy: 0,
+  dz: 0,
+  knock: 0,
+  zone: 0,
+});
+
+/** How a blow resolved. The object is reused: read it before the next strike. */
+export interface BlowResult {
+  /** It reached a living enemy. */
+  hit: boolean;
+  damage: number;
+  /** A raised guard stopped it. */
+  blocked: boolean;
+  staggered: boolean;
+  guardBroke: boolean;
+  killed: boolean;
+}
+
+/** One attack of an enemy kind. Times are for standard difficulty. */
+export interface AttackDef {
+  id: string;
+  /** Which fairness token it needs ('none': telegraphed moves that cannot hurt). */
+  token: TokenKind | 'none';
+  /** Wind-up in seconds (difficulty scales it; never below MIN_TELL). */
+  tell: number;
+  /** Fraction of the wind-up during which it still turns to follow the runner; then the aim is locked. */
+  track: number;
+  /** Delivery and recovery, in seconds. */
+  active: number;
+  recover: number;
+  /** Pause before this enemy attacks again (difficulty scales it). */
+  cooldown: number;
+  /** A heavy hit (two pips on standard). */
+  heavy: boolean;
+  /** Melee delivery: forward speed during the active phase, reach beyond the two bodies, half-angle. */
+  dash: number;
+  reach: number;
+  arc: number;
+  /** How high it reaches above the enemy's feet: a runner whose feet are above this is cleared. */
+  high: number;
+  /** Knockback given to the runner (m/s) and lift (m/s up; 0 keeps them on the ground). */
+  knock: number;
+  lift: number;
+  /** No built-in melee check: delivery is entirely `release` / `during` (shots, rings, beams). */
+  custom?: boolean;
+  /** Called when the active phase begins, and on each of its ticks. */
+  release?(e: Enemy, w: CombatSim): void;
+  during?(e: Enemy, w: CombatSim, dt: number): void;
+}
+
+/** A sphere of an enemy a weapon can strike. Zone 0 is the body; bosses add more (seals, cores). */
+export interface HitZone {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  /** Offset from the enemy's feet in its own frame (right, up, forward). */
+  ox: number;
+  oy: number;
+  oz: number;
+  tag: string;
+  /** Slot in the combat simulation's target list. */
+  slot: number;
+}
+
+export interface GuardDef {
+  /** Guard points: heavy blows on a raised guard take one each; at zero it breaks for good. */
+  points: number;
+  /** Half-angle of the protected arc in front (radians). */
+  arc: number;
+  /** Stagger when it breaks (seconds). */
+  breakStagger: number;
+  /** A raised guard is an obstacle: the runner walking into it is pushed back (not while sliding). */
+  shove: boolean;
+}
+
+/** An enemy type. */
+export interface EnemyKindDef {
+  kind: EnemyKind;
+  health: number;
+  eliteHealth: number;
+  /** Body: radius and height (metres); the body hit zone's height and radius. */
+  radius: number;
+  height: number;
+  hitY: number;
+  hitR: number;
+  /** 'ground': walks the fight's floors. 'air': steers freely inside the fight's air box. */
+  mover: 'ground' | 'air';
+  /** Speeds (m/s), acceleration (m/s²) and turn rate (rad/s). */
+  walk: number;
+  run: number;
+  accel: number;
+  turn: number;
+  /** Senses: sight range and half-angle of the cone, hearing radius. */
+  sight: number;
+  fov: number;
+  hearing: number;
+  /** Seconds between noticing the runner and acting; and to wake from a statue; and to arrive in a wave. */
+  alertTime: number;
+  wakeTime: number;
+  spawnTime: number;
+  /** Poise: impact (light 1, heavy 2) that staggers it; stagger lengths; knockback divisor. */
+  poise: number;
+  staggerTime: number;
+  heavyStagger: number;
+  mass: number;
+  guard?: GuardDef;
+  attacks: Record<string, AttackDef>;
+  /**
+   * Decide what to do this tick while engaged and free to act (phases 'pursue' and 'circle'):
+   * set a wish velocity, turn, change between the two phases, or take a token and begin an attack.
+   */
+  think(e: Enemy, w: CombatSim, dt: number): void;
+  /** After an attack's delivery: the id of an attack to chain into at once, or '' to recover. */
+  after?(e: Enemy, w: CombatSim, a: AttackDef): string;
+  /** Change how a blow resolves (set `r.damage`, `r.blocked`) before it is applied. */
+  resolve?(e: Enemy, b: Blow, r: BlowResult, w: CombatSim): void;
+  /** Is the guard raised right now? Default: while aware and not recovering or staggered. */
+  guardUp?(e: Enemy): boolean;
+  /** Once, when it appears (extra hit zones, boss stage from the fight's memory). */
+  onSpawn?(e: Enemy, w: CombatSim): void;
+  /** Every tick while alive, after the framework's own update (boss scripts, stage changes). */
+  onTick?(e: Enemy, w: CombatSim, dt: number): void;
+}

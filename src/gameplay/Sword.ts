@@ -248,6 +248,8 @@ export class Sword {
   private buffered = false;
   private idle = 0;
   private hitSet = new Set<number>();
+  // combat: what this swing has already cut in the extra list
+  private hitExtra = new Set<number>();
   private aerialFlip = 1;
 
   reset() {
@@ -257,6 +259,7 @@ export class Sword {
     this.buffered = false;
     this.idle = 0;
     this.hitSet.clear();
+    this.hitExtra.clear();
   }
 
   /** Auto-sheathe progress 0..1 while the blade idles in the ready pose (display only). */
@@ -268,6 +271,12 @@ export class Sword {
   }
   get attacking() {
     return this.phase === SwordPhase.Attack;
+  }
+  // combat: the weapon rack never switches away in the middle of a swing
+  /** True from the start of a swing until its cutting window has closed. */
+  get committed() {
+    if (this.phase !== SwordPhase.Attack) return false;
+    return this.t < windupOf(this.pose) + SLASHES[this.pose.kind].active;
   }
   /** True during the cutting window of the current attack. */
   get cutting() {
@@ -304,6 +313,7 @@ export class Sword {
     this.t = 0;
     this.buffered = false;
     this.hitSet.clear();
+    this.hitExtra.clear();
     this.serial++;
   }
 
@@ -317,6 +327,9 @@ export class Sword {
     dt: number,
     targets: readonly (SwordTarget | null)[],
     onHit: (h: SwordHit) => void,
+    // combat: a second list the same sweep also cuts (a campaign zone's enemies), reported apart
+    extra?: readonly (SwordTarget | null)[],
+    onExtra?: (h: SwordHit) => void,
   ): boolean {
     if (pl.state === MoveState.Dead) {
       this.reset();
@@ -365,7 +378,7 @@ export class Sword {
         // sweep for hits over this tick's slice of the cutting window
         const a0 = Math.max(prevT, w),
           a1 = Math.min(this.t, w + s.active);
-        if (a1 > a0) this.sweep(pl, a0, a1, targets, onHit);
+        if (a1 > a0) this.sweep(pl, a0, a1, targets, onHit, extra, onExtra);
         const end = w + s.active;
         if (this.t >= end) {
           if (this.buffered) {
@@ -396,6 +409,8 @@ export class Sword {
     t1: number,
     targets: readonly (SwordTarget | null)[],
     onHit: (h: SwordHit) => void,
+    extra?: readonly (SwordTarget | null)[],
+    onExtra?: (h: SwordHit) => void,
   ) {
     const s = SLASHES[this.pose.kind];
     const b0 = toWorld(bladeDir(this.pose, t0, _w0), pl, _w0);
@@ -413,45 +428,52 @@ export class Sword {
     const ex = pl.pos.x,
       ey = pl.pos.y + pl.height - 0.16,
       ez = pl.pos.z;
-    for (let i = 0; i < targets.length; i++) {
-      const tg = targets[i];
-      if (!tg || this.hitSet.has(i)) continue;
-      let dx = tg.x - ex,
-        dy = tg.y - ey,
-        dz = tg.z - ez;
-      const dist = Math.hypot(dx, dy, dz);
-      if (dist > s.reach + this.reachAdd + tg.r || dist < 0.05) continue;
-      dx /= dist;
-      dy /= dist;
-      dz /= dist;
-      const ar = Math.asin(Math.min(1, tg.r / dist));
-      const off = dx * nx + dy * ny + dz * nz;
-      if (Math.abs(off) > Math.sin(Math.min(1.5, BAND + ar))) continue;
-      // angle of the target within the sweep, measured from b0 toward b1
-      const px = dx - nx * off,
-        py = dy - ny * off,
-        pz = dz - nz * off;
-      const cx = b0[1] * pz - b0[2] * py,
-        cy = b0[2] * px - b0[0] * pz,
-        cz = b0[0] * py - b0[1] * px;
-      const ang = Math.atan2(cx * nx + cy * ny + cz * nz, b0[0] * px + b0[1] * py + b0[2] * pz);
-      if (ang < -ar || ang > span + ar) continue;
-      this.hitSet.add(i);
-      const tx = b1[0] - b0[0],
-        ty = b1[1] - b0[1],
-        tz = b1[2] - b0[2];
-      const tl = Math.hypot(tx, ty, tz) || 1;
-      onHit({
-        target: i,
-        nx,
-        ny,
-        nz,
-        tx: tx / tl,
-        ty: ty / tl,
-        tz: tz / tl,
-        kind: this.pose.kind,
-        power: s.power,
-      });
+    // combat: the same sweep runs over the level's targets, then over the extra list (if any)
+    for (let pass = 0; pass < 2; pass++) {
+      const list = pass === 0 ? targets : extra;
+      const report = pass === 0 ? onHit : onExtra;
+      if (!list || !report) break;
+      const seen = pass === 0 ? this.hitSet : this.hitExtra;
+      for (let i = 0; i < list.length; i++) {
+        const tg = list[i];
+        if (!tg || seen.has(i)) continue;
+        let dx = tg.x - ex,
+          dy = tg.y - ey,
+          dz = tg.z - ez;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist > s.reach + this.reachAdd + tg.r || dist < 0.05) continue;
+        dx /= dist;
+        dy /= dist;
+        dz /= dist;
+        const ar = Math.asin(Math.min(1, tg.r / dist));
+        const off = dx * nx + dy * ny + dz * nz;
+        if (Math.abs(off) > Math.sin(Math.min(1.5, BAND + ar))) continue;
+        // angle of the target within the sweep, measured from b0 toward b1
+        const px = dx - nx * off,
+          py = dy - ny * off,
+          pz = dz - nz * off;
+        const cx = b0[1] * pz - b0[2] * py,
+          cy = b0[2] * px - b0[0] * pz,
+          cz = b0[0] * py - b0[1] * px;
+        const ang = Math.atan2(cx * nx + cy * ny + cz * nz, b0[0] * px + b0[1] * py + b0[2] * pz);
+        if (ang < -ar || ang > span + ar) continue;
+        seen.add(i);
+        const tx = b1[0] - b0[0],
+          ty = b1[1] - b0[1],
+          tz = b1[2] - b0[2];
+        const tl = Math.hypot(tx, ty, tz) || 1;
+        report({
+          target: i,
+          nx,
+          ny,
+          nz,
+          tx: tx / tl,
+          ty: ty / tl,
+          tz: tz / tl,
+          kind: this.pose.kind,
+          power: s.power,
+        });
+      }
     }
   }
 }
