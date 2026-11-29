@@ -1,0 +1,122 @@
+/* The defended target's bar (DefendBar.tsx): where the boss bar sits, under it when both are up.
+   Quiet: a change eases once and settles; nothing blinks. */
+.defend-stack {
+  position: absolute;
+  top: calc(2.2vh + 122px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(26em, 48vw);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  animation: defend-in 0.4s ease-out both;
+  --core: #5fe0d2;
+  --core-hit: #ff5a3c;
+}
+.defend-stack.under-boss {
+  top: calc(2.2vh + 122px + 4.6em);
+}
+.defend-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  margin-bottom: 0.25em;
+  font-size: 0.82em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.75);
+}
+.defend-head b {
+  font-family: var(--display);
+  font-weight: normal;
+}
+.defend-head span {
+  margin-left: auto;
+  letter-spacing: 0.04em;
+  opacity: 0.9;
+}
+/* a small lit core: a diamond with a bright centre */
+.defend-icon {
+  width: 0.7em;
+  height: 0.7em;
+  transform: rotate(45deg);
+  border: 2px solid var(--core);
+  background: radial-gradient(circle, #e9fffb 0 28%, rgba(95, 224, 210, 0.35) 30%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.defend-meter {
+  position: relative;
+  height: 0.62em;
+  background: rgba(7, 9, 15, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  transform: skewX(-12deg);
+  overflow: hidden;
+}
+.defend-meter i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+}
+.defend-fill {
+  background: linear-gradient(90deg, #2fb8ad, var(--core));
+  transition: transform 0.35s ease-out;
+}
+/* how low it has been this attempt: a faint shadow the fill has climbed back from */
+.defend-lowest {
+  background: rgba(95, 224, 210, 0.18);
+}
+.defend-hold {
+  left: 50%;
+  right: auto !important;
+  width: 2px;
+  background: rgba(255, 241, 196, 0.9);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.defend-bar.low .defend-fill {
+  background: linear-gradient(90deg, #d9862b, #ffb35c);
+}
+.defend-bar.low .defend-icon {
+  border-color: #ffb35c;
+}
+.defend-bar.lost .defend-icon {
+  border-color: var(--core-hit);
+  background: rgba(7, 9, 15, 0.7);
+}
+/* one pulse per change, then gone */
+.defend-pulse {
+  opacity: 0;
+  animation: defend-pulse 0.7s ease-out both;
+}
+.defend-pulse.hit,
+.defend-pulse.lost {
+  background: var(--core-hit);
+}
+.defend-pulse.repair,
+.defend-pulse.restore {
+  background: #e9fffb;
+}
+.defend-stack.calm {
+  animation: none;
+}
+.defend-stack.calm .defend-fill {
+  transition: none;
+}
+@keyframes defend-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -0.4em);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@keyframes defend-pulse {
+  0% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+  }
+}

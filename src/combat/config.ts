@@ -68,9 +68,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyTuning> = {
     lead: 1,
     home: 0.9,
     melee: 2,
-    engage: 0.4,
+    engage: 1,
     recover: 1,
-    rush: 1.8,
+    rush: 1,
   },
   hard: {
     tell: 0.8,
@@ -83,9 +83,9 @@ export const DIFFICULTY: Record<Difficulty, DifficultyTuning> = {
     lead: 1,
     home: 1.3,
     melee: 2,
-    engage: 0.3,
+    engage: 0.5,
     recover: 0.85,
-    rush: 1.75,
+    rush: 1.4,
   },
 };
 

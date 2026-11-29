@@ -610,8 +610,9 @@ export class CombatBot {
 
   /** Is the point on the fight's floors, away from their edges? (A fight without floors has no edges.) */
   private inside(f: Fight, x: number, z: number): boolean {
-    // ch1-polish: a sparking panel that is live or glowing toward it is not ground to stand on
-    if (this.sim.combat?.defence.sparkDanger(x, z)) return false;
+    // ch1-polish: a sparking panel that is live or glowing toward it is not ground to stand on (for
+    // the perfect bot: a player with human limits steps where the fight takes them, and is stung)
+    if (!this.human && this.sim.combat?.defence.sparkDanger(x, z)) return false;
     const ar = f.arena;
     if (!ar.floors.length) return true;
     const y = this.sim.player.pos.y;

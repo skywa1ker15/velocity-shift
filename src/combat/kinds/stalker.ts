@@ -33,8 +33,9 @@ const lunge: AttackDef = {
   heavy: false,
   dash: 15,
   // (its claws: what the dive reaches beyond the two bodies)
-  // ch1-polish: 0.6 → 0.9: a dive dodged by a hair still rakes (the ground marker shows it)
-  reach: 0.9,
+  // ch1-polish: 0.6 → 0.7: a dive dodged by a hair still rakes (the ground marker shows it; a
+  // sidestep once its line is fixed still clears it)
+  reach: 0.7,
   arc: 1.2,
   // a low dive: a jump clears it
   high: 1.0,

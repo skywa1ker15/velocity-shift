@@ -16,6 +16,8 @@ import { useGame } from './App';
 import { CampaignCaption, CampaignVitals, CampaignWhere } from './campaign/CampaignHud';
 // bosses: the boss bar and name card (src/ui/campaign/BossBar.tsx); nothing is drawn without a boss up
 import { BossBar } from './campaign/BossBar';
+// ch1-polish: a defended target's health (1-8's junction core), next to the boss bar
+import { DefendBar } from './campaign/DefendBar';
 
 // --- icons (inline, currentColor) -------------------------------------------------------
 const IconJump = () => (
@@ -546,6 +548,7 @@ export function Hud({ frozen }: { frozen?: boolean }) {
       {!frozen && <RestartRing />}
       {/* bosses: */}
       {!frozen && <BossBar />}
+      {!frozen && <DefendBar />}
 
       {s.showFps && <div className="fps mono-num">{hud.fps} FPS</div>}
       {!frozen && <Prompt />}

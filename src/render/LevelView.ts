@@ -3,6 +3,7 @@
  * Static solids and decoration are merged into two meshes; each dynamic entity gets one mesh
  * whose transform is interpolated from the simulation every frame.
  */
+import { hazardFxOf, isLightRay } from '../fx/hazardKinds'; // ch1-polish:
 import * as THREE from 'three';
 import type { EnvPreset } from '../environment/presets';
 import {
@@ -286,6 +287,8 @@ export class LevelView {
     for (let i = 0; i < this.data.decor.length; i++) {
       if (done.has(i)) continue;
       const d = this.data.decor[i];
+      // ch1-polish: a shaft of light's rods are drawn as one soft beam by fx/HazardFx
+      if (isLightRay(this.data, d)) continue;
       const color = d.mat === 'base' ? this.structure : this.palette[d.mat];
       const fx = this.fxOf(d.mat, false, d.glow);
       const rot = d.r ? new THREE.Quaternion().setFromEuler(_e.set(d.r[0], d.r[1], d.r[2], 'XYZ')) : null;
@@ -405,6 +408,8 @@ export class LevelView {
       if (e instanceof Mover) {
         const d = e.def;
         if (d.visible === false) continue;
+        // ch1-polish: steam, a blast's flash and a sluice's surge are drawn by fx/HazardFx
+        if (hazardFxOf(this.data, d)) continue;
         const m: MatId = d.lethal ? 'hazard' : (d.mat ?? 'alt');
         if (d.lethal) {
           // a crusher shows teeth the way it travels; thin lethal pieces are lasers
