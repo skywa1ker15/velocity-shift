@@ -57,6 +57,11 @@ export const DIFFICULTY: Record<Difficulty, DifficultyTuning> = {
     recover: 1.2,
     rush: 0.85,
   },
+  // progression: Standard pressed harder (playtest note: small fights were too easy). Wind-ups,
+  // their markers, rush speeds and Integrity's rules are unchanged, so every attack reads and is
+  // dodged exactly as before, and so is the opening after each attack; enemies commit sooner after
+  // closing in, and a second attacker may start a little sooner after the first. The rest of the
+  // difficulty comes from the encounters themselves (levels/campaign/encounters.ts).
   standard: {
     tell: 1,
     cooldown: 0.7,
@@ -64,11 +69,11 @@ export const DIFFICULTY: Record<Difficulty, DifficultyTuning> = {
     heavy: 2,
     regenDelay: 5,
     invuln: 0.8,
-    tokenGap: 0.2,
+    tokenGap: 0.18,
     lead: 1,
     home: 0.9,
     melee: 2,
-    engage: 1,
+    engage: 0.75,
     recover: 1,
     rush: 1,
   },
@@ -79,7 +84,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyTuning> = {
     heavy: 3,
     regenDelay: 5,
     invuln: 0.6,
-    tokenGap: 0.2,
+    tokenGap: 0.16,
     lead: 1,
     home: 1.3,
     melee: 2,

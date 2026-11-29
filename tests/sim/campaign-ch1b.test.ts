@@ -50,8 +50,10 @@ describe.each(['c1-08', 'c1-09'])('%s, as a whole', (id) => {
     expect(cues.length).toBeLessThanOrEqual(8);
     for (const c of cues) expect(words(c.text), c.id).toBeLessThanOrEqual(20);
   });
-  test('Chapter 1 mixes at most two enemy types (Stalker, Bulwark)', () => {
-    for (const d of built.get(id)!) for (const k of kinds(d)) expect(['stalker', 'bulwark']).toContain(k);
+  // progression: Chapter 1's four kinds (Stalker, Bulwark, Skitter, Mason; levels/campaign/encounters.ts)
+  test('Chapter 1 uses only its own four enemy kinds', () => {
+    for (const d of built.get(id)!)
+      for (const k of kinds(d)) expect(['stalker', 'bulwark', 'skitter', 'mason']).toContain(k);
   });
   test('its optional goals are the two campaign/levels.ts lists, and the shard route does them', () => {
     const meta = campaignLevel(id)!;

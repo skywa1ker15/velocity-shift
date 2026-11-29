@@ -195,17 +195,14 @@ describe('progress', () => {
       complete: false,
       percent: 0,
     });
+    // progression (save 5): a finished level holds its shard, found or not
     finish(save, 'c1-01', { shard: true });
     finish(save, 'c1-02');
-    expect(chapterProgress(save, 1, all)).toMatchObject({ levelsDone: 2, shards: 1, percent: 15 });
+    expect(chapterProgress(save, 1, all)).toMatchObject({ levelsDone: 2, shards: 2, percent: 20 });
+    // a shard found and the level left through the menu: held, the level not yet done
+    leaveLevel(save, 'c1-03', { shard: true });
+    expect(chapterProgress(save, 1, all)).toMatchObject({ levelsDone: 2, shards: 3, percent: 25 });
     for (const l of chapterLevels(1).slice(2)) finish(save, l.id);
-    expect(chapterProgress(save, 1, all)).toMatchObject({
-      levelsDone: 10,
-      shards: 1,
-      complete: true,
-      percent: 55,
-    });
-    for (const l of chapterLevels(1)) finish(save, l.id, { shard: true });
     expect(chapterProgress(save, 1, all)).toMatchObject({ levelsDone: 10, shards: 10, percent: 100 });
     expect(campaignProgress(save)).toEqual({
       levelsDone: 10,
@@ -220,10 +217,12 @@ describe('progress', () => {
 
   test('the campaign never reads 100% while anything is missing', () => {
     const save = defaultSave();
-    for (const l of CAMPAIGN_LEVELS) finish(save, l.id, { shard: l.id !== 'c4-04' });
-    expect(campaignProgress(save)).toMatchObject({ levelsDone: 60, shards: 59, complete: true, percent: 99 });
-    finish(save, 'c4-04', { shard: true });
-    expect(campaignProgress(save).percent).toBe(100);
+    for (const l of CAMPAIGN_LEVELS) if (l.id !== 'c4-04') finish(save, l.id);
+    const p = campaignProgress(save);
+    expect(p).toMatchObject({ levelsDone: 59, shards: 59, complete: false });
+    expect(p.percent).toBeLessThan(100);
+    finish(save, 'c4-04');
+    expect(campaignProgress(save)).toMatchObject({ complete: true, percent: 100 });
   });
 });
 
@@ -234,15 +233,16 @@ describe('Keystone shards', () => {
     expect(missingShards(save)).toHaveLength(60);
     finish(save, 'c1-01', { shard: true });
     finish(save, 'c1-02');
-    finish(save, 'c1-03', { shard: true });
     expect(hasShard(save, 'c1-01')).toBe(true);
-    expect(hasShard(save, 'c1-02')).toBe(false);
+    // progression: finishing unlocks it, found or not
+    expect(hasShard(save, 'c1-02')).toBe(true);
+    expect(hasShard(save, 'c1-03')).toBe(false);
     expect(hasShard(save, 'c2-01')).toBe(false);
     expect(shardCount(save, 1)).toBe(2);
     expect(shardCount(save, 2)).toBe(0);
     expect(shardCount(save)).toBe(2);
     expect(missingShards(save, 1)).toEqual([
-      'c1-02',
+      'c1-03',
       'c1-04',
       'c1-05',
       'c1-06',
@@ -268,15 +268,21 @@ describe('Keystone shards', () => {
     expect(shardCount(save)).toBe(1);
   });
 
-  test('a missed shard can be fetched on a replay', () => {
+  test('finishing unlocks the shard; the Seeker find can still be made on a replay', () => {
     const save = defaultSave();
     const first = finish(save, 'c1-01');
-    expect(first.shard).toBe('missed');
+    expect(first.shard).toBe('unlocked');
+    expect(first.seeker).toBe('missed');
     expect(first.shardHint).toBe('Behind cracked brick, under the first terrace.');
+    expect(first.rewards.find((r) => r.kind === 'shard')!.credits).toBe(200);
     const replay = finish(save, 'c1-01', { shard: true });
-    expect(replay.shard).toBe('found');
+    expect(replay.shard).toBe('held');
+    expect(replay.seeker).toBe('found');
     expect(replay.shardHint).toBeNull();
-    expect(replay.rewards.find((r) => r.kind === 'shard')!.credits).toBe(250);
+    expect(replay.rewards.some((r) => r.kind === 'shard')).toBe(false);
+    expect(replay.rewards.find((r) => r.kind === 'seeker')!.credits).toBe(150);
+    // and only once
+    expect(finish(save, 'c1-01', { shard: true }).rewards.some((r) => r.kind === 'seeker')).toBe(false);
   });
 
   test('a shard picked up is kept when the level is left through the menu, and is not paid for again', () => {
@@ -284,8 +290,8 @@ describe('Keystone shards', () => {
     const left = leaveLevel(save, 'c1-01', { shard: true, pagesFound: ['p1'] });
     expect(left).toMatchObject({
       shard: 'found',
-      credits: 250,
-      balance: 250,
+      credits: 350,
+      balance: 350,
       newPages: ['p1'],
       weapon: null,
     });
@@ -297,7 +303,7 @@ describe('Keystone shards', () => {
     expect(leaveLevel(save, 'c1-01', { shard: true })).toMatchObject({
       shard: 'held',
       credits: 0,
-      balance: 250,
+      balance: 350,
     });
     const done = finish(save, 'c1-01', { shard: false });
     expect(done.shard).toBe('held');
@@ -349,8 +355,12 @@ describe('weapon assembly', () => {
   });
 
   test('with shards missing the weapon waits, the socket lists exactly where, and the next chapter opens anyway', () => {
+    // (only a save that lost shards can be here since save 5: finishing a level unlocks its shard)
     const save = defaultSave();
-    for (const l of chapterLevels(1)) finish(save, l.id, { shard: l.index !== 4 && l.index !== 7 });
+    for (const l of chapterLevels(1)) finish(save, l.id);
+    save.campaign.weapons = ['edge'];
+    save.campaign.shardSets = [];
+    save.campaign.levels['c1-04'].shard = save.campaign.levels['c1-07'].shard = false;
     const a = weaponAssembly(save, 1);
     expect(a).toMatchObject({ state: 'waiting', owned: false, finalDone: true, shards: 8 });
     expect(a.missing).toEqual(['c1-04', 'c1-07']);
@@ -368,8 +378,10 @@ describe('weapon assembly', () => {
   });
 
   test('finishing the final level with shards missing reports the wait and the levels', () => {
+    // (a save that lost two shards: see above)
     const save = defaultSave();
-    for (const l of chapterLevels(1).slice(0, 9)) finish(save, l.id, { shard: l.index > 2 });
+    for (const l of chapterLevels(1).slice(0, 9)) finish(save, l.id);
+    save.campaign.levels['c1-01'].shard = save.campaign.levels['c1-02'].shard = false;
     const out = finish(save, 'c1-10', { shard: true });
     expect(out.unlocked.weapon).toBeNull();
     expect(out.unlocked.weaponWaiting).toEqual({ weapon: 'fangs', missing: ['c1-01', 'c1-02'] });
@@ -389,11 +401,15 @@ describe('weapon assembly', () => {
   });
 
   test('the last shard banked by leaving a level assembles the weapon too', () => {
+    // (a save missing one shard: see above)
     const save = defaultSave();
-    for (const l of chapterLevels(1)) finish(save, l.id, { shard: l.index !== 3 });
+    for (const l of chapterLevels(1)) finish(save, l.id);
+    save.campaign.weapons = ['edge'];
+    save.campaign.shardSets = [];
+    save.campaign.levels['c1-03'].shard = false;
     const left = leaveLevel(save, 'c1-03', { shard: true });
     expect(left.weapon).toBe('fangs');
-    expect(left.rewards.map((r) => r.kind)).toEqual(['shard', 'shard-set']);
+    expect(left.rewards.map((r) => r.kind)).toEqual(['seeker', 'shard', 'shard-set']);
     expect(hasWeapon(save, 'fangs')).toBe(true);
   });
 

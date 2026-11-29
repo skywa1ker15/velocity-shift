@@ -213,3 +213,27 @@ export function CampaignVitals() {
     </div>
   );
 }
+
+/**
+ * progression: the wrong-way warning, top centre: "WRONG WAY · TURN AROUND" with an arrow pointing
+ * where the route goes from where the runner is looking. It slides in, holds steady (no blinking),
+ * and leaves as soon as the runner turns back. The detector decides when (campaign/runtime/wrongWay).
+ */
+export function CampaignWrongWay() {
+  const rel = useUi((s) => s.wrongWay);
+  const still = useStill();
+  if (rel === null) return null;
+  return (
+    <div className={'c-wrongway' + (still ? ' c-still' : '')} role="status" aria-live="polite">
+      <i className="ww-arrow" style={{ transform: `rotate(${(-rel * 180) / Math.PI}deg)` }} aria-hidden>
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2l8 11h-5v9H9v-9H4z" />
+        </svg>
+      </i>
+      <span>
+        <b>Wrong way</b>
+        <small>Turn around</small>
+      </span>
+    </div>
+  );
+}

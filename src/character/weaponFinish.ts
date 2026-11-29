@@ -42,7 +42,14 @@ const LOOKS: Record<string, Look> = {
   'finish-fangs-frosted':    { steel: 0x15161c, edge: 0xf2f8ff, dark: 0x07070a, guard: 0x2a2d38, lacquer: 0x0c0d12, brass: 0xdfe8f4 },
 };
 /** Twin Tone's second blade: ink blue. */
-const TWIN_LEFT: Look = { steel: 0x2f4a8c, edge: 0xc9d8ff, dark: 0x0b0f1e, guard: 0x1b2a55, lacquer: 0x0f1630, brass: 0x7f9be0 };
+const TWIN_LEFT: Look = {
+  steel: 0x2f4a8c,
+  edge: 0xc9d8ff,
+  dark: 0x0b0f1e,
+  guard: 0x1b2a55,
+  lacquer: 0x0f1630,
+  brass: 0x7f9be0,
+};
 
 export const FINISH_LOOK_IDS: readonly string[] = Object.keys(LOOKS);
 
@@ -66,7 +73,9 @@ export function finishTint(id: string | null | undefined): ((c: number) => numbe
   return tintFor(look, id!.startsWith('finish-fangs-') ? FANG : SWORD);
 }
 
-export function finishTints(id: string | null | undefined): [((c: number) => number) | null, ((c: number) => number) | null] {
+export function finishTints(
+  id: string | null | undefined,
+): [((c: number) => number) | null, ((c: number) => number) | null] {
   const right = finishTint(id);
   if (id === 'finish-fangs-twin') return [right, tintFor(TWIN_LEFT, FANG)];
   return [right, right];

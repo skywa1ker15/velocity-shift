@@ -21,13 +21,22 @@ import { bumpStat } from '../../campaign/achievements-all';
 import type { WeaponId } from '../../campaign/contract';
 import { chapterLevels, chapterMeta } from '../../campaign/levels';
 import { hasWeapon } from '../../campaign/progress';
-import { buy, canBuy, equip, itemStatus, shopItem, shopItems, unequip, type ShopItem } from '../../campaign/shop';
+import {
+  buy,
+  canBuy,
+  equip,
+  itemStatus,
+  shopItem,
+  shopItems,
+  unequip,
+  type ShopItem,
+} from '../../campaign/shop';
 import { WEAPON_LIST, type WeaponMeta } from '../../campaign/weapons';
 import { finishSwatch } from '../../character/weaponFinish';
 import { TRAIL_LOOKS } from '../../fx/cosmetics';
 import { Btn, useGame } from '../App';
 import { LockIcon } from '../parts';
-import { campaignBuilt, campaignData } from './connect';
+import { campaignBuilt, campaignData, commitProgression } from './connect';
 import { CheckIcon, CreditIcon, useSpatialNav, useStill, WeaponGlyph } from './parts';
 import { WeaponPreview } from './WeaponPreview';
 import './progression.css';
@@ -135,10 +144,7 @@ export function Shop() {
   }, [weapon, pFinish, pEffect, owned]);
 
   const commit = useCallback(() => {
-    game.save.save();
-    game.save.flush();
-    useUi.getState().set({ saveRev: useUi.getState().saveRev + 1 });
-    game.checkProgression();
+    commitProgression(game);
   }, [game]);
 
   const doBuy = useCallback(
@@ -225,6 +231,7 @@ export function Shop() {
             <canvas ref={canvas} className="shop-canvas" />
             {owned && pTrail && (
               <i
+                key={pTrail}
                 className="shop-streak"
                 aria-hidden
                 style={
@@ -290,11 +297,21 @@ export function Shop() {
                 const st = owned ? itemStatus(save, item.id, weapon) : null;
                 const worn = owned && look[tab] === item.id;
                 const have = save.owned.includes(item.id);
-                const state = !owned ? 'locked' : worn ? 'equipped' : have ? 'owned' : (st?.state ?? 'locked');
+                const state = !owned
+                  ? 'locked'
+                  : worn
+                    ? 'equipped'
+                    : have
+                      ? 'owned'
+                      : (st?.state ?? 'locked');
                 return (
                   <li key={item.id}>
                     <Btn
-                      className={`shop-item st-${state}` + (focus === item.id ? ' on' : '') + (flash === item.id ? ' bought' : '')}
+                      className={
+                        `shop-item st-${state}` +
+                        (focus === item.id ? ' on' : '') +
+                        (flash === item.id ? ' bought' : '')
+                      }
                       data-item={item.id}
                       data-state={state}
                       onClick={() => setFocus(item.id)}

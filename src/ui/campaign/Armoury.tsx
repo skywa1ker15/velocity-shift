@@ -14,7 +14,7 @@ import { weaponMeta } from '../../campaign/weapons';
 import { keyLabel } from '../../input/bindings';
 import { Btn, useGame } from '../App';
 import { LockIcon } from '../parts';
-import { campaignData } from './connect';
+import { campaignData, commitProgression } from './connect';
 import { CheckIcon, useSpatialNav, useStill, WeaponGlyph } from './parts';
 import { shopWeapons } from './Shop';
 import { WeaponPreview } from './WeaponPreview';
@@ -65,9 +65,7 @@ export function Armoury({ onBack }: { onBack?: () => void } = {}) {
     (id: WeaponId) => {
       if (!setLastWeapon(save, id)) return;
       game.audio.uiClick();
-      game.save.save();
-      game.save.flush();
-      useUi.getState().set({ saveRev: useUi.getState().saveRev + 1 });
+      commitProgression(game);
     },
     [save, game],
   );
@@ -96,7 +94,10 @@ export function Armoury({ onBack }: { onBack?: () => void } = {}) {
                 <Btn
                   key={x.id}
                   className={
-                    'shop-wpn' + (x.id === look ? ' on' : '') + (have ? '' : ' locked') + (x.id === chosen ? ' chosen' : '')
+                    'shop-wpn' +
+                    (x.id === look ? ' on' : '') +
+                    (have ? '' : ' locked') +
+                    (x.id === chosen ? ' chosen' : '')
                   }
                   data-weapon={x.id}
                   data-autofocus={x.id === chosen ? true : undefined}
@@ -119,7 +120,9 @@ export function Armoury({ onBack }: { onBack?: () => void } = {}) {
                 <LockIcon />
                 <strong>{w.name}</strong>
                 <span>
-                  {w.chapter ? `Complete Chapter ${w.chapter} · ${chapterMeta(w.chapter).name} to unlock` : ''}
+                  {w.chapter
+                    ? `Complete Chapter ${w.chapter} · ${chapterMeta(w.chapter).name} to unlock`
+                    : ''}
                 </span>
               </div>
             )}

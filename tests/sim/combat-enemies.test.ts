@@ -376,7 +376,7 @@ describe('tell and attack', () => {
     expect(hit).toMatchObject({ type: 'damage', pips: 4, max: 5, amount: 1, heavy: false });
     expect(Math.hypot(hit.from!.x, hit.from!.z)).toBeLessThan(2.5);
     // it stays put while it recovers, open to a counter-cut
-    expect(e.phaseDur).toBeCloseTo(stalker.attacks.lunge.recover);
+    expect(e.phaseDur).toBeCloseTo(stalker.attacks.lunge.recover * DIFFICULTY.standard.recover);
     expect(e.attack).toBe('lunge');
     a.d.until(() => e.phase !== 'recover', {}, 2);
     expect(e.attack).toBe('');

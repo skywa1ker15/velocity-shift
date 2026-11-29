@@ -22,6 +22,7 @@ import { angleDelta } from '../core/math';
 import { makeRng } from '../core/math';
 import type { Simulation } from '../gameplay/Simulation';
 import { SLASHES, SwordPhase, windupOf } from '../gameplay/Sword';
+import { MASON_SLAM_R } from './kinds/mason';
 import { emptyInput, MoveState, type InputFrame } from '../movement/types';
 import type { CombatSim } from './Combat';
 import type { Enemy } from './Enemy';
@@ -195,6 +196,26 @@ export class CombatBot {
     const eyeDist = Math.hypot(z.x - p.x, z.y - eyeY, z.z - p.z);
     const aimYaw = Math.atan2(-dx, -dz);
     const aimPitch = Math.atan2(z.y - eyeY, dist);
+
+    // ----- progression: a Mason's slam winding up with the runner inside its wave ---------------
+    // (a shockwave, not a rush: it is not run off sideways but jumped as it lands, or walked out
+    // of while there is time)
+    const quake = this.slamComing(cb);
+    if (quake && !(this.human && this.judge(quake.e) === 'freeze')) {
+      if (quake.left < 0.22) {
+        if (pl.grounded && this.jumpT === 0) {
+          inp.jumpPressed = inp.jumpHeld = true;
+          this.jumpT = 45;
+        }
+      } else if (quake.left > 0.45) {
+        const ax = p.x - quake.e.pos.x,
+          az = p.z - quake.e.pos.z;
+        const al = Math.hypot(ax, az) || 1;
+        this.look(aimYaw, aimPitch);
+        this.move(ax / al, az / al);
+        return inp;
+      }
+    }
 
     // ----- an attack coming through here? -------------------------------------------------------
     let threatless = false;
@@ -686,6 +707,20 @@ export class CombatBot {
         bs = s;
         best = e;
       }
+    }
+    return best;
+  }
+
+  /** progression: a Mason winding up its slam with the runner inside the wave's reach. */
+  private slamComing(cb: CombatSim): { e: Enemy; left: number } | null {
+    const p = this.sim.player.pos;
+    let best: { e: Enemy; left: number } | null = null;
+    for (const e of cb.enemies) {
+      if (!e.alive || e.attack !== 'slam' || e.phase !== 'windup' || e.def.kind !== 'mason') continue;
+      if (e.phaseT * 120 < this.reactTicks) continue;
+      if (Math.hypot(p.x - e.pos.x, p.z - e.pos.z) > MASON_SLAM_R + 0.8) continue;
+      const left = e.phaseDur - e.phaseT;
+      if (!best || left < best.left) best = { e, left };
     }
     return best;
   }

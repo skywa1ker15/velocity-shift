@@ -628,6 +628,9 @@ export function poseBulwark(P: Pose, model: EnemyModel, i: AnimInput): void {
 export const POSERS: Record<ViewKind, (P: Pose, model: EnemyModel, i: AnimInput) => void> = {
   stalker: poseStalker,
   bulwark: poseBulwark,
+  // progression: drawn on the base kinds' rigs
+  skitter: poseStalker,
+  mason: poseBulwark,
 };
 
 /** The pose to put on the bones: the blended pose with its feet planted. */

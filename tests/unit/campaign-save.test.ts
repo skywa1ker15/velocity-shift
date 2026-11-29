@@ -204,11 +204,13 @@ describe('validation: one bad value falls back alone', () => {
     });
     expect(s.campaign.levels['c1-01']).toEqual(good.campaign.levels['c1-01']);
     expect(s.campaign.levels['c1-02']).toMatchObject({ done: true, completions: 1 });
+    // (version 5: a finished level holds its shard)
     expect(s.campaign.levels['c1-03']).toMatchObject({
       done: true,
       completions: 1,
       bestRank: 'B',
-      shard: false,
+      shard: true,
+      seeker: false,
     });
     // a shard alone does not make a level finished
     expect(
@@ -216,6 +218,8 @@ describe('validation: one bad value falls back alone', () => {
     ).toEqual({
       ...emptyLevelRecord(),
       shard: true,
+      // (from before version 5, a held shard was a found one: the Seeker find counts)
+      seeker: true,
     });
   });
 
@@ -423,7 +427,7 @@ describe('validation: one bad value falls back alone', () => {
       expect(blocks.wallet).toEqual({ credits: 0, earnedTotal: 0, spentTotal: 0 });
       expect(blocks.owned).toEqual([]);
       expect(blocks.loadout).toEqual(defaultCampaignBlocks().loadout);
-      expect(upgradeSave(j).version).toBe(4);
+      expect(upgradeSave(j).version).toBe(5);
     }
   });
 });
@@ -696,9 +700,9 @@ describe('a build from before the campaign cannot erase campaign progress', () =
 });
 
 describe('export and import as a text code', () => {
-  test('a code is one line of safe characters: VS4, a checksum, a payload', () => {
+  test('a code is one line of safe characters: VS5, a checksum, a payload', () => {
     const code = encodeSaveCode(played());
-    expect(code).toMatch(/^VS4\.[0-9a-f]{8}\.[A-Za-z0-9_-]+$/);
+    expect(code).toMatch(/^VS5\.[0-9a-f]{8}\.[A-Za-z0-9_-]+$/);
     expect(encodeSaveCode(played())).toBe(code);
     expect(encodeSaveCode(defaultSave())).not.toBe(code);
   });
@@ -733,12 +737,12 @@ describe('export and import as a text code', () => {
       '   ',
       'hello',
       '{"levels":{}}',
-      'VS4',
-      'VS4..',
-      'VS4.zzzzzzzz.AAAA',
+      'VS5',
+      'VS5..',
+      'VS5.zzzzzzzz.AAAA',
       'XX4.00000000.AAAA',
-      'VS4.00000000.',
-      'VS4.00000000.AA$A',
+      'VS5.00000000.',
+      'VS5.00000000.AA$A',
       'VS0.00000000.AAAA',
       'VS.00000000.AAAA',
     ])
@@ -772,17 +776,17 @@ describe('export and import as a text code', () => {
 
   test('a code from a newer version of the game is refused, and one from an older version is read', () => {
     const code = encodeSaveCode(played());
-    expect(decodeSaveCode(code.replace(/^VS4/, 'VS5'))).toEqual({ ok: false, reason: 'version' });
-    expect(decodeSaveCode(code.replace(/^VS4/, 'VS12'))).toEqual({ ok: false, reason: 'version' });
+    expect(decodeSaveCode(code.replace(/^VS5/, 'VS6'))).toEqual({ ok: false, reason: 'version' });
+    expect(decodeSaveCode(code.replace(/^VS5/, 'VS12'))).toEqual({ ok: false, reason: 'version' });
     const v3 = {
       version: 3,
       levels: { awakening: { best: 41, medal: 3, completions: 2 } },
       totals: { runs: 9 },
     };
-    const old = decodeSaveCode(encodeSaveCode(v3 as any).replace(/^VS4/, 'VS3'));
+    const old = decodeSaveCode(encodeSaveCode(v3 as any).replace(/^VS5/, 'VS3'));
     expect(old.ok).toBe(true);
     if (old.ok) {
-      expect(old.data.version).toBe(4);
+      expect(old.data.version).toBe(5);
       expect(old.data.levels.awakening).toMatchObject({ best: 41, medal: 3, completions: 2 });
       expect(old.data.totals.runs).toBe(9);
       expect(old.data.campaign).toEqual(defaultCampaignBlocks().campaign);
@@ -824,7 +828,7 @@ describe('export and import as a text code', () => {
       ['', 'format'],
       ['not a code', 'format'],
       [good.slice(0, -3), 'checksum'],
-      [good.replace(/^VS4/, 'VS9'), 'version'],
+      [good.replace(/^VS5/, 'VS9'), 'version'],
       [encodeSaveCode([] as any), 'data'],
     ];
     for (const [code, reason] of bad) {
@@ -851,7 +855,7 @@ describe('export and import as a text code', () => {
   test('the JSON file export and import still work, and now carry the campaign', () => {
     const source = new SaveSystem(stored(played()));
     const file = source.exportJson();
-    expect(JSON.parse(file).version).toBe(4);
+    expect(JSON.parse(file).version).toBe(5);
     const target = new SaveSystem(new MemoryStorage());
     expect(target.importJson(file)).toBe(true);
     expect(target.data).toEqual(source.data);
@@ -872,7 +876,7 @@ describe('export and import as a text code', () => {
       totals: { runs: 40 },
     };
     expect(here.importJson(JSON.stringify(old))).toBe(true);
-    expect(here.data.version).toBe(4);
+    expect(here.data.version).toBe(5);
     expect(Object.keys(here.data.levels)).toEqual(['core']);
     expect(here.data.achievements).toEqual({ 'core-done': 5 });
     expect(copy(here.data.campaign)).toEqual(campaign);
@@ -897,7 +901,7 @@ describe('reset progress', () => {
     expect(out.seenPrompts).toEqual(save.seenPrompts);
     expect(out.settings).toEqual(save.settings);
     expect(out.bindings).toEqual(save.bindings);
-    expect(out.version).toBe(4);
+    expect(out.version).toBe(5);
   });
 
   test("'all' removes the Trials' records too, and keeps settings, bindings and difficulty", () => {

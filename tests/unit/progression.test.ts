@@ -1,293 +1,360 @@
+/**
+ * The progression milestone: automatic shards, campaign achievements, the shop's weapon rule and
+ * skins, the save migration to version 5, Evolve's carry cap, the wrong-way detector, the Chapter 1
+ * encounter pass and the Mason's armour.
+ */
 import { describe, expect, test } from 'vitest';
-import { newStats } from '../../src/gameplay/Simulation';
-import { levels } from '../../src/levels/registry';
-import type { LevelData } from '../../src/levels/types';
+import { withAchievements } from '../../src/campaign/achievementOutcome';
 import {
-  achievements,
-  SHARD_COUNT,
-  checkAchievements,
-  cosmeticFor,
-  cosmetics,
-  finishRun,
-  isUnlocked,
-  medalFor,
-  nextTarget,
-  objectiveDone,
-} from '../../src/progression/Progression';
-import { defaultSave, type SaveData } from '../../src/save/SaveSystem';
+  ACH_CREDITS,
+  achievementState,
+  bumpStat,
+  campaignAchievement,
+  campaignAchievements,
+  checkCampaignAchievements,
+  recordRunStats,
+} from '../../src/campaign/achievements-all';
+import { chapterLevels, campaignLevel } from '../../src/campaign/levels';
+import { hasShard, hasSeeker, shardCount, weaponAssembly } from '../../src/campaign/progress';
+import { completeLevel, CREDITS } from '../../src/campaign/rewards';
+import { EVO_CARRY_CAP, temperCarry } from '../../src/campaign/runtime/CampaignSession';
+import { WrongWay, WARN_AFTER } from '../../src/campaign/runtime/wrongWay';
+import { sanitizeCampaignBlocks } from '../../src/campaign/saveBlocks';
+import { buy, canBuy, equip, itemStatus, shopItems } from '../../src/campaign/shop';
+import { FINISH_LOOK_IDS, finishTint } from '../../src/character/weaponFinish';
+import { mason } from '../../src/combat/kinds/mason';
+import { newBlow, type BlowResult } from '../../src/combat/types';
+import { EFFECT_LOOKS, TRAIL_LOOKS } from '../../src/fx/cosmetics';
+import { zonesOf } from '../../src/levels/campaign';
+import { ENCOUNTER_MIX } from '../../src/levels/campaign/encounters';
+import { defaultSave, upgradeSave } from '../../src/save/SaveSystem';
+import { sampleResult } from '../../src/ui/campaign/samples';
 
-const medals = { bronze: 80, silver: 55, gold: 41, platinum: 35 };
-const fakeSaveSystem = (data: SaveData) =>
-  ({
-    data,
-    record: (id: string) =>
-      (data.levels[id] ??= {
-        best: null,
-        splits: [],
-        medal: 0,
-        collectibles: [],
-        objectives: [],
-        completions: 0,
-        layout: 1,
-        bestScore: 0,
-        bestCombo: 0,
-      }),
-    flush() {},
-    save() {},
-  }) as any;
-const data = (): LevelData => ({
-  breakables: [],
-  solids: [],
-  decor: [],
-  entities: [],
-  checkpoints: [],
-  triggers: [],
-  prompts: [],
-  collectibles: [
-    { id: 'a1', p: [0, 0, 0] },
-    { id: 'a2', p: [0, 0, 0] },
-    { id: 'a3', p: [0, 0, 0] },
-  ],
-  shortcuts: [{ id: 'aw-hidden', p: [0, 0, 0], s: [1, 1, 1], hidden: true }],
-  finish: { p: [0, 0, 0], s: [1, 1, 1] },
-  bot: [],
-});
-const EVO = { pickups: 9, byKind: { glint: 7 }, peakTier: 3, stage: 2, abilities: [], synergies: [] };
-const run = (seconds: number, over: Partial<ReturnType<typeof newStats>> = {}) => ({
-  ...newStats(),
-  started: true,
-  finished: true,
-  ticks: seconds * 120,
-  ...over,
-});
+const all = () => true;
+const finish = (save: ReturnType<typeof defaultSave>, id: string, shard = false) => {
+  const level = campaignLevel(id)!;
+  const result = sampleResult(level, 'good', { shard });
+  const outcome = completeLevel(save, level, result, { built: all });
+  recordRunStats(save, result);
+  return withAchievements(outcome, checkCampaignAchievements(save, { level, result, outcome }));
+};
 
-describe('medals', () => {
-  test('thresholds', () => {
-    expect(medalFor(100, medals)).toBe(0);
-    expect(medalFor(80, medals)).toBe(1);
-    expect(medalFor(54.9, medals)).toBe(2);
-    expect(medalFor(41, medals)).toBe(3);
-    expect(medalFor(34.99, medals)).toBe(4);
-  });
-  test('next target climbs one tier at a time', () => {
-    expect(nextTarget(0, medals)).toEqual({ tier: 1, time: 80 });
-    expect(nextTarget(3, medals)).toEqual({ tier: 4, time: 35 });
-    expect(nextTarget(4, medals)).toBeNull();
-  });
-});
-
-describe('finishing a run', () => {
-  const awakening = levels.find((l) => l.meta.id === 'awakening')!.meta;
-
-  test('first clear records the time, medal, splits and collectibles', () => {
+describe('Keystone shards unlock when a level is finished', () => {
+  test('finishing pays the shard once; finding it pays the Seeker bonus once; replays pay neither', () => {
     const save = defaultSave();
-    const r = finishRun(
-      fakeSaveSystem(save),
-      awakening,
-      data(),
-      run(50, { splits: [0, 10, 20], collected: ['a1'] }),
-      EVO,
-    );
-    expect(r.isRecord).toBe(true);
-    expect(r.previousBest).toBeNull();
-    expect(r.medal).toBe(medalFor(50, awakening.medals));
-    expect(save.levels.awakening.best).toBe(50);
-    expect(save.levels.awakening.splits).toEqual([0, 10, 20]);
-    expect(save.levels.awakening.collectibles).toEqual(['a1']);
-    expect(save.levels.awakening.completions).toBe(1);
-    expect(r.newAchievements.map((a) => a.id)).toContain('awakened');
-    expect(r.nextLevelId).toBe('verticality');
+    const a = finish(save, 'c1-01');
+    expect(a.shard).toBe('unlocked');
+    expect(a.seeker).toBe('missed');
+    expect(hasShard(save, 'c1-01')).toBe(true);
+    expect(hasSeeker(save, 'c1-01')).toBe(false);
+    const b = finish(save, 'c1-01', true);
+    expect(b.shard).toBe('held');
+    expect(b.seeker).toBe('found');
+    expect(b.rewards.filter((r) => r.kind === 'shard')).toHaveLength(0);
+    expect(b.rewards.find((r) => r.kind === 'seeker')?.credits).toBe(CREDITS.seeker);
+    const c = finish(save, 'c1-01', true);
+    expect(c.rewards.some((r) => r.kind === 'shard' || r.kind === 'seeker')).toBe(false);
+    expect(shardCount(save, 1)).toBe(1);
   });
 
-  test('every run counts: a faster run sets the best, the splits and the medal, and carries its build', () => {
+  test("finishing the chapter holds all ten shards, so the chapter's weapon is ready at once", () => {
     const save = defaultSave();
-    const sys = fakeSaveSystem(save);
-    finishRun(sys, awakening, data(), run(60, { splits: [0, 30] }), EVO);
-    const r = finishRun(sys, awakening, data(), run(20, { splits: [0, 5] }), EVO);
-    expect(r.isRecord).toBe(true);
-    expect(r.previousBest).toBe(60);
-    expect(save.levels.awakening.best).toBe(20);
-    expect(save.levels.awakening.splits).toEqual([0, 5]);
-    expect(save.levels.awakening.medal).toBe(medalFor(20, awakening.medals));
-    expect(r.evolve.stage).toBe(2);
-    expect(r.evolve.pickups).toBe(9);
-    expect('mode' in r).toBe(false);
-    expect(save.levels.awakening.completions).toBe(2);
-  });
-
-  test('a slower run never overwrites the record or lowers the medal', () => {
-    const save = defaultSave();
-    const sys = fakeSaveSystem(save);
-    finishRun(sys, awakening, data(), run(40), EVO);
-    const medal = save.levels.awakening.medal;
-    const r = finishRun(sys, awakening, data(), run(70), EVO);
-    expect(r.isRecord).toBe(false);
-    expect(save.levels.awakening.best).toBe(40);
-    expect(save.levels.awakening.medal).toBe(medal);
-    expect(save.levels.awakening.completions).toBe(2);
-  });
-
-  test('objectives are remembered once earned', () => {
-    const save = defaultSave();
-    const sys = fakeSaveSystem(save);
-    const r1 = finishRun(sys, awakening, data(), run(60, { deaths: 0, shortcuts: ['aw-hidden'] }), EVO);
-    expect(r1.objectives.find((o) => o.label.includes('without dying'))?.newly).toBe(true);
-    expect(save.levels.awakening.objectives).toEqual(expect.arrayContaining(['aw-clean', 'aw-hidden']));
-    const r2 = finishRun(sys, awakening, data(), run(60, { deaths: 4 }), EVO);
-    const o = r2.objectives.find((x) => x.label.includes('without dying'))!;
-    expect(o.done).toBe(false);
-    expect(o.ever).toBe(true);
-  });
-
-  test('totals accumulate', () => {
-    const save = defaultSave();
-    finishRun(
-      fakeSaveSystem(save),
-      awakening,
-      data(),
-      run(60, { distance: 400, deaths: 2, topSpeed: 27, longestWallChain: 3 }),
-      EVO,
-    );
-    expect(save.totals.runs).toBe(1);
-    expect(save.totals.distance).toBe(400);
-    expect(save.totals.deaths).toBe(2);
-    expect(save.totals.topSpeed).toBe(27);
+    for (const l of chapterLevels(1)) finish(save, l.id);
+    expect(shardCount(save, 1)).toBe(10);
+    expect(save.campaign.weapons).toContain('fangs');
+    expect(weaponAssembly(save, 1).state).toBe('assembled');
   });
 });
 
-describe('objectives', () => {
-  test('each kind', () => {
-    const d = data();
-    expect(objectiveDone({ id: 'x', kind: 'noDeath', label: '' }, run(10, { deaths: 0 }), d, [])).toBe(true);
-    expect(
-      objectiveDone({ id: 'x', kind: 'maxDashes', value: 3, label: '' }, run(10, { dashes: 4 }), d, []),
-    ).toBe(false);
-    expect(
-      objectiveDone(
-        { id: 'x', kind: 'hiddenRoute', label: '' },
-        run(10, { shortcuts: ['aw-hidden'] }),
-        d,
-        [],
-      ),
-    ).toBe(true);
-    expect(objectiveDone({ id: 'x', kind: 'allCollectibles', label: '' }, run(10), d, ['a1', 'a2'])).toBe(
-      false,
-    );
-    expect(
-      objectiveDone({ id: 'x', kind: 'allCollectibles', label: '' }, run(10), d, ['a1', 'a2', 'a3']),
-    ).toBe(true);
-    expect(
-      objectiveDone({ id: 'x', kind: 'wallTime', value: 12, label: '' }, run(10, { wallTime: 12.5 }), d, []),
-    ).toBe(true);
-  });
-});
-
-describe('achievements and cosmetics', () => {
-  test('ids are unique and there are at least 20', () => {
-    expect(new Set(achievements.map((a) => a.id)).size).toBe(achievements.length);
-    expect(achievements.length).toBeGreaterThanOrEqual(20);
-  });
-  test('nothing unlocks on an empty save', () => {
-    expect(checkAchievements(defaultSave(), null, null, null)).toEqual([]);
-  });
-  test('totals-based achievements unlock from career stats', () => {
-    const s = defaultSave();
-    s.totals.topSpeed = 31;
-    s.totals.distance = 10001;
-    const ids = checkAchievements(s, null, null, null).map((a) => a.id);
-    expect(ids).toEqual(expect.arrayContaining(['speed-demon', 'marathon']));
-    expect(checkAchievements(s, null, null, null)).toEqual([]); // only once
-  });
-  test('locked cosmetics fall back to the default', () => {
-    const s = defaultSave();
-    s.equipped.suit = 'void';
-    expect(cosmeticFor(s, 'suit').id).toBe('ion');
-    s.achievements.shift = 1;
-    expect(cosmeticFor(s, 'suit').id).toBe('void');
-  });
-  test('every cosmetic category has a default that is always unlocked', () => {
-    for (const cat of ['suit', 'trail', 'lines', 'hud', 'blade'] as const)
-      expect(cosmetics.find((c) => c.category === cat)!.unlocked(defaultSave())).toBe(true);
-  });
-});
-
-describe('level unlocks', () => {
-  test('courses open in order; training and level 1 are always open', () => {
-    const s = defaultSave();
-    expect(isUnlocked(s, 'training')).toBe(true);
-    expect(isUnlocked(s, 'awakening')).toBe(true);
-    expect(isUnlocked(s, 'verticality')).toBe(false);
-    s.levels.awakening = {
-      best: 50,
-      splits: [],
-      medal: 2,
-      collectibles: [],
-      objectives: [],
-      completions: 1,
-      layout: 1,
-      bestScore: 0,
-      bestCombo: 0,
+describe('save version 5', () => {
+  test('a version-4 save keeps everything; finished levels gain their shard, found shards count as Seeker finds', () => {
+    const v4 = {
+      version: 4,
+      campaign: {
+        levels: {
+          'c1-01': { done: true, completions: 2, bestTime: 200, bestRank: 'A', bestScore: 760, shard: true },
+          'c1-02': { done: true, completions: 1, bestTime: 240, bestRank: 'C', bestScore: 400, shard: false },
+        },
+        weapons: ['edge'],
+        lastWeapon: 'edge',
+        difficulty: 'hard',
+        chaptersDone: [],
+        shardSets: [],
+        storySeen: ['x'],
+      },
+      wallet: { credits: 1234, earnedTotal: 1500, spentTotal: 266 },
+      owned: ['finish-edge-gilt'],
+      loadout: { edge: { tier: 1, finish: 'finish-edge-gilt' } },
+      achievements: { 'first-steps': 5 },
     };
-    expect(isUnlocked(s, 'verticality')).toBe(true);
-    expect(isUnlocked(s, 'momentum')).toBe(false);
-    s.settings.unlockAll = true;
-    expect(isUnlocked(s, 'momentum')).toBe(true);
+    const s = upgradeSave(v4);
+    expect(s.version).toBe(5);
+    expect(s.campaign.levels['c1-01']).toMatchObject({
+      done: true,
+      shard: true,
+      seeker: true,
+      bestRank: 'A',
+    });
+    expect(s.campaign.levels['c1-02']).toMatchObject({ done: true, shard: true, seeker: false });
+    expect(s.wallet).toEqual({ credits: 1234, earnedTotal: 1500, spentTotal: 266 });
+    expect(s.owned).toEqual(['finish-edge-gilt']);
+    expect(s.loadout.edge.finish).toBe('finish-edge-gilt');
+    expect(s.campaign.difficulty).toBe('hard');
+    expect(s.campaign.stats).toEqual({});
+    expect(s.achievements['first-steps']).toBe(5);
+    // the shard of 1-2 is held now, and its next completion does not pay for it again
+    const o = completeLevel(s, 'c1-02', sampleResult(campaignLevel('c1-02')!, 'good'), { built: all });
+    expect(o.rewards.some((r) => r.kind === 'shard')).toBe(false);
+  });
+
+  test('stats keep whole, named counts and drop anything else', () => {
+    const b = sanitizeCampaignBlocks({
+      campaign: { stats: { kills: 12.7, 'kills:mason': 2, bad: -3, 'no spaces': 4, x: 'y' } },
+    });
+    expect(b.campaign.stats).toEqual({ kills: 12, 'kills:mason': 2 });
   });
 });
 
-describe('course achievements (Phase F)', () => {
-  const rec = (medal = 1) => ({
-    best: 50,
-    splits: [],
-    medal,
-    collectibles: [],
-    objectives: [],
-    completions: 1,
-    layout: 1,
-    bestScore: 0,
-    bestCombo: 0,
+describe('campaign achievements', () => {
+  test('ids are unique and namespaced; every one has a tier, a category and a way to be earned', () => {
+    const defs = campaignAchievements();
+    expect(defs.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(defs.map((d) => d.id)).size).toBe(defs.length);
+    for (const d of defs) {
+      expect(d.id.startsWith('c:')).toBe(true);
+      expect(ACH_CREDITS[d.tier]).toBeGreaterThan(0);
+      expect(!!d.test || (d.goal !== undefined && !!d.progress), d.id).toBe(true);
+      expect(d.name.length).toBeGreaterThan(2);
+      expect(d.desc.length).toBeGreaterThan(8);
+    }
+    // nothing for chapters that are not in the game yet
+    expect(defs.some((d) => (d.chapter ?? 1) > 1)).toBe(false);
   });
-  test('the shard total counts every level, so "Every Last One" means every last one', () => {
-    expect(SHARD_COUNT).toBe(levels.length * 3);
-    const done = achievements.find((a) => a.id === 'completionist')!;
-    expect(done.desc).toContain(String(SHARD_COUNT));
-    const s = defaultSave();
-    s.levels.awakening = {
-      ...rec(),
-      collectibles: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'],
+
+  test('a level achievement is earned with the level, pays once, and shows on the results', () => {
+    const save = defaultSave();
+    const o = finish(save, 'c1-01');
+    expect(o.achievements?.map((a) => a.id)).toContain('c:c1-01');
+    const line = o.rewards.find((r) => r.kind === 'achievement' && r.label.includes('Signed For'));
+    expect(line?.credits).toBe(ACH_CREDITS.bronze);
+    // the outcome's balance is the wallet's
+    expect(o.balance).toBe(save.wallet.credits);
+    expect(save.achievements['c:c1-01']).toBeGreaterThan(0);
+    const again = finish(save, 'c1-01');
+    expect(again.achievements ?? []).toEqual([]);
+  });
+
+  test('counters persist in the save and drive progress; locked until the chapter opens', () => {
+    const save = defaultSave();
+    const def = campaignAchievement('c:skitter-50')!;
+    expect(achievementState(save, def)).toMatchObject({ state: 'open', progress: 0, goal: 50 });
+    recordRunStats(save, {
+      ...sampleResult(campaignLevel('c1-03')!, 'good'),
+      kills: { skitter: 20, stalker: 4 },
+    });
+    expect(save.campaign.stats['kills:skitter']).toBe(20);
+    expect(save.campaign.stats.kills).toBeGreaterThan(0);
+    expect(achievementState(save, def).progress).toBe(20);
+    // the stats survive a save round trip
+    const back = upgradeSave(JSON.parse(JSON.stringify(save)));
+    expect(back.campaign.stats['kills:skitter']).toBe(20);
+  });
+
+  test('shop and weapon achievements come from what the save holds', () => {
+    const save = defaultSave();
+    save.wallet.credits = 5000;
+    expect(buy(save, 'finish-edge-gilt').ok).toBe(true);
+    expect(equip(save, 'finish-edge-gilt').ok).toBe(true);
+    bumpStat(save, 'equips');
+    const got = checkCampaignAchievements(save).map((e) => e.def.id);
+    expect(got).toEqual(expect.arrayContaining(['c:shop-first', 'c:equip']));
+    expect(checkCampaignAchievements(save)).toEqual([]);
+  });
+
+  test('a secret is hidden by the screen, not by the rules: the Gatekeeper untouched', () => {
+    const save = defaultSave();
+    for (const l of chapterLevels(1).slice(0, 9)) finish(save, l.id);
+    const level = campaignLevel('c1-10')!;
+    const result = { ...sampleResult(level, 'perfect'), damageTaken: 0, deaths: 0 };
+    const outcome = completeLevel(save, level, result, { built: all });
+    const ids = checkCampaignAchievements(save, { level, result, outcome }).map((e) => e.def.id);
+    expect(ids).toEqual(expect.arrayContaining(['c:gatekeeper-clean', 'c:ch1', 'c:c1-10']));
+    expect(campaignAchievement('c:gatekeeper-clean')!.secret).toBe(true);
+  });
+});
+
+describe('the shop', () => {
+  test("skins for a weapon not unlocked cannot be bought; the sword's can; any purchase is final and kept", () => {
+    const save = defaultSave();
+    save.wallet.credits = 2000;
+    expect(canBuy(save, 'finish-fangs-tide')).toMatchObject({ ok: false, reason: 'weapon-locked' });
+    expect(itemStatus(save, 'finish-fangs-tide')?.state).toBe('locked');
+    expect(buy(save, 'finish-edge-slate').ok).toBe(true);
+    expect(save.wallet.credits).toBe(1700);
+    expect(buy(save, 'finish-edge-slate')).toMatchObject({ ok: false, reason: 'already-owned' });
+    // the Fangs unlocked: their skins open
+    save.campaign.weapons.push('fangs');
+    expect(canBuy(save, 'finish-fangs-tide').ok).toBe(true);
+    // not enough Credits: nothing changes
+    save.wallet.credits = 100;
+    expect(buy(save, 'finish-fangs-tide')).toMatchObject({
+      ok: false,
+      reason: 'not-enough-credits',
+      short: 200,
+    });
+    expect(save.owned).toEqual(['finish-edge-slate']);
+  });
+
+  test('every finish, effect and trail sold for the built weapons has a real look', () => {
+    for (const w of ['edge', 'fangs'] as const)
+      for (const i of shopItems({ category: 'finish', weapon: w })) {
+        expect(FINISH_LOOK_IDS, i.id).toContain(i.id);
+        const tint = finishTint(i.id)!;
+        // it changes the weapon's steel
+        expect(tint(w === 'edge' ? 0xa9b6c8 : 0x9fb0c6)).not.toBe(w === 'edge' ? 0xa9b6c8 : 0x9fb0c6);
+      }
+    for (const i of shopItems({ category: 'effect' })) expect(EFFECT_LOOKS[i.id], i.id).toBeDefined();
+    for (const i of shopItems({ category: 'trail' })) expect(TRAIL_LOOKS[i.id], i.id).toBeDefined();
+  });
+});
+
+describe('Evolve between zones', () => {
+  test('what crosses a shift is capped, trimmed from the furthest-raised abilities first', () => {
+    const c = {
+      levels: { a: 4, b: 4, c: 3, d: 2, e: 1 } as never,
+      synergies: [],
+      flux: 3,
+      power: {},
+      aegis: true,
+      void: false,
+      stats: { byKind: {} } as never,
+      peakStreak: 9,
     };
-    expect(checkAchievements(s, null, null, null).some((a) => a.id === 'completionist')).toBe(false);
+    const t = temperCarry(c);
+    const lv = Object.values(t.levels as Record<string, number>);
+    expect(lv.reduce((n, v) => n + v, 0)).toBe(EVO_CARRY_CAP);
+    // breadth kept: every ability still has a level
+    expect(lv.every((v) => v >= 1)).toBe(true);
+    expect(t.flux).toBe(3);
+    expect(t.aegis).toBe(true);
+    // under the cap: untouched
+    expect(temperCarry({ ...c, levels: { a: 2, b: 1 } as never }).levels).toEqual({ a: 2, b: 1 });
   });
-  test('every course has a finish achievement, and finishing all of them earns Every World', () => {
-    const s = defaultSave();
-    for (const l of levels.filter((x) => !x.meta.training)) s.levels[l.meta.id] = rec();
-    const ids = checkAchievements(s, null, null, null).map((a) => a.id);
-    expect(ids).toEqual(
-      expect.arrayContaining([
-        'awakened',
-        'ascended',
-        'unstoppable',
-        'breakpoint-done',
-        'inkfalls-done',
-        'faceted-done',
-        'blockfall-done',
-        'core-done',
-        'shiftpoint-done',
-        'world-tour',
-      ]),
-    );
+});
+
+describe('wrong-way detection', () => {
+  // a straight route 100 m long down -Z
+  const route: [number, number, number][] = [
+    [0, 0, 0],
+    [0, 0, -50],
+    [0, 0, -100],
+  ];
+  const run = (
+    ww: WrongWay,
+    from: number,
+    to: number,
+    speed: number,
+    seconds: number,
+    suppressed = false,
+  ) => {
+    let shown = false;
+    const steps = Math.round(seconds * 60);
+    for (let i = 0; i <= steps; i++) {
+      const z = from + ((to - from) * i) / steps;
+      const vz = Math.sign(to - from) * speed;
+      shown = ww.update(1 / 60, { x: 0, y: 0, z, vx: 0, vz, suppressed });
+    }
+    return shown;
+  };
+
+  test('running back past where you have been warns after a few seconds, and turning round clears it', () => {
+    const ww = new WrongWay(route);
+    expect(run(ww, 0, -60, 9, 6.6)).toBe(false);
+    // back the way they came, fast
+    expect(run(ww, -60, -50, 8, 1.2)).toBe(false);
+    expect(run(ww, -50, -20, 8, WARN_AFTER + 1)).toBe(true);
+    expect(run(ww, -20, -24, 8, 0.7)).toBe(false);
   });
-  test('course feats need the run they describe on that course', () => {
-    const meta = levels.find((l) => l.meta.id === 'breakpoint')!.meta;
-    const run = { finished: true, deaths: 0, vaults: 5, ticks: 30 * 120 } as never;
-    expect(checkAchievements(defaultSave(), run, meta, null).map((a) => a.id)).toContain('breakpoint-flow');
-    const other = levels.find((l) => l.meta.id === 'inkfalls')!.meta;
-    expect(checkAchievements(defaultSave(), run, other, null).map((a) => a.id)).not.toContain(
-      'breakpoint-flow',
-    );
-    const sloppy = { finished: true, deaths: 1, vaults: 6, ticks: 30 * 120 } as never;
-    expect(checkAchievements(defaultSave(), sloppy, meta, null).map((a) => a.id)).not.toContain(
-      'breakpoint-flow',
-    );
+
+  test('a fight, a shift or a scripted moment suppresses it; so does wandering off the route', () => {
+    const ww = new WrongWay(route);
+    run(ww, 0, -60, 9, 6.6);
+    expect(run(ww, -60, -20, 8, 5, true)).toBe(false);
+    const off = new WrongWay(route);
+    run(off, 0, -60, 9, 6.6);
+    let shown = false;
+    for (let i = 0; i < 300; i++)
+      shown = off.update(1 / 60, { x: 30, y: 0, z: -60 + i * 0.13, vx: 0, vz: 8, suppressed: false });
+    expect(shown).toBe(false);
+  });
+
+  test('a short look back, a jump or a small loop does not warn', () => {
+    const ww = new WrongWay(route);
+    run(ww, 0, -60, 9, 6.6);
+    expect(run(ww, -60, -54, 8, 0.75)).toBe(false);
+    expect(run(ww, -54, -70, 9, 2)).toBe(false);
+  });
+
+  test('a route that doubles back on itself is followed, not confused', () => {
+    const there: [number, number, number][] = [
+      [0, 0, 0],
+      [0, 0, -40],
+      [6, 0, -40],
+      [6, 0, 0],
+    ];
+    const ww = new WrongWay(there);
+    // the whole route, as authored: out, across, and back
+    for (let i = 0; i <= 300; i++)
+      ww.update(1 / 60, { x: 0, y: 0, z: -i * (40 / 300), vx: 0, vz: -8, suppressed: false });
+    for (let i = 0; i <= 60; i++)
+      ww.update(1 / 60, { x: i * 0.1, y: 0, z: -40, vx: 6, vz: 0, suppressed: false });
+    let shown = false;
+    for (let i = 0; i <= 300; i++)
+      shown =
+        ww.update(1 / 60, { x: 6, y: 0, z: -40 + i * (40 / 300), vx: 0, vz: 8, suppressed: false }) || shown;
+    expect(shown).toBe(false);
+    expect(ww.progress.along).toBeGreaterThan(70);
+  });
+});
+
+describe('the Chapter 1 encounter pass', () => {
+  const kindsOf = async (id: string) => {
+    const out = new Set<string>();
+    for (const z of zonesOf(id)) {
+      const d = (await z.load()).build();
+      for (const f of d.campaign?.fights ?? [])
+        for (const w of f.waves) for (const s of w.spawns) out.add(s.kind);
+    }
+    return out;
+  };
+
+  test('the chapter teaches one thing at a time: Stalkers, then Skitters, the Bulwark, then the Mason', async () => {
+    expect([...(await kindsOf('c1-02'))]).toEqual(['stalker']);
+    expect(await kindsOf('c1-03')).toEqual(new Set(['stalker', 'skitter']));
+    expect((await kindsOf('c1-04')).has('mason')).toBe(false);
+    expect((await kindsOf('c1-05')).has('mason')).toBe(true);
+    expect(await kindsOf('c1-09')).toEqual(new Set(['stalker', 'bulwark', 'skitter', 'mason']));
+    // every entry names a real fight
+    const ids = new Set<string>();
+    for (let i = 1; i <= 10; i++)
+      for (const z of zonesOf(`c1-${String(i).padStart(2, '0')}`))
+        for (const f of (await z.load()).build().campaign?.fights ?? []) ids.add(f.id);
+    for (const id of Object.keys(ENCOUNTER_MIX)) expect(ids, id).toContain(id);
+  });
+});
+
+describe('the Mason', () => {
+  const hit = (heavy: boolean, from: 'front' | 'back', phase = 'pursue', attack = '') => {
+    const e = { pos: { x: 0, y: 0, z: 0 }, fx: 0, fz: -1, phase, attack, poise: 0 } as never;
+    const b = { ...newBlow(), by: 'edge' as const, heavy, damage: 2, fx: 0, fz: from === 'front' ? -2 : 2 };
+    const r = { damage: 2 } as BlowResult;
+    mason.resolve!(e, b, r, null as never);
+    return r.damage;
+  };
+  test('its stone front turns light blows; heavy blows and blows from behind land in full; the opening doubles everything', () => {
+    expect(hit(false, 'front')).toBe(1);
+    expect(hit(true, 'front')).toBe(2);
+    expect(hit(false, 'back')).toBe(2);
+    expect(hit(false, 'front', 'recover', 'slam')).toBe(4);
   });
 });

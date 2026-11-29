@@ -73,5 +73,6 @@ export const TRAIL_LOOKS: Record<string, TrailLook> = {
   'trail-woven':      tr(0xffffff, 0x9fe86a, 0xff5aa8, 0x1a1030, 1.2, 1.1),
 };
 
-export const effectLook = (id: string | null | undefined): EffectLook | null => (id && EFFECT_LOOKS[id]) || null;
+export const effectLook = (id: string | null | undefined): EffectLook | null =>
+  (id && EFFECT_LOOKS[id]) || null;
 export const trailLook = (id: string | null | undefined): TrailLook | null => (id && TRAIL_LOOKS[id]) || null;

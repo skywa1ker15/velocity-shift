@@ -10,6 +10,9 @@ import { bulwark } from './bulwark';
 import { gatekeeper } from './gatekeeper';
 import { sable } from './sable';
 import { stalker } from './stalker';
+// progression: Chapter 1's pack hunter and heavy
+import { mason } from './mason';
+import { skitter } from './skitter';
 
 const kinds = new Map<EnemyKind, EnemyKindDef>();
 
@@ -20,5 +23,7 @@ export const enemyKind = (kind: EnemyKind): EnemyKindDef | undefined => kinds.ge
 
 registerEnemyKind(stalker);
 registerEnemyKind(bulwark);
+registerEnemyKind(skitter);
+registerEnemyKind(mason);
 registerEnemyKind(sable); // bosses:
 registerEnemyKind(gatekeeper); // bosses:

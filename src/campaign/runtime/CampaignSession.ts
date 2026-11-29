@@ -366,7 +366,7 @@ export class CampaignSession {
       this.integrity = combat.integrity;
       this.weapon = combat.weapon;
     }
-    if (sim.evo) this.evo = sim.evo.carry();
+    if (sim.evo) this.evo = temperCarry(sim.evo.carry());
     // every enemy the zone holds (its fights' waves), whether or not the runner beat them all
     if (combat) t.enemies += combat.enemyTotal.standard + combat.enemyTotal.elite;
     else for (const f of data.campaign?.fights ?? []) for (const w of f.waves) t.enemies += w.spawns.length;
@@ -482,4 +482,28 @@ export class CampaignSession {
       damageTaken: this.totals.damageTaken + (combat?.damageTaken ?? 0),
     };
   }
+}
+
+// ----- progression: Evolve between zones ---------------------------------------------------------
+/**
+ * How many ability levels Evolve carries from one zone of a level into the next. Inside a zone it
+ * grows as it always has; across a long level it no longer snowballs into an unstoppable last
+ * zone: what crosses the shift is capped just under the third Evolve stage, trimmed from the
+ * abilities raised furthest (so the build keeps its breadth). Synergies, Flux, running power-ups and
+ * the run's statistics carry unchanged.
+ */
+export const EVO_CARRY_CAP = 10;
+
+export function temperCarry(c: EvoCarry, cap = EVO_CARRY_CAP): EvoCarry {
+  const levels = { ...c.levels };
+  const total = () => Object.values(levels).reduce((n: number, v) => n + (v ?? 0), 0);
+  let guard = 64;
+  while (total() > cap && guard-- > 0) {
+    let top: string | null = null;
+    for (const [id, v] of Object.entries(levels))
+      if ((v ?? 0) > 0 && (!top || (v ?? 0) >= (levels[top as keyof typeof levels] ?? 0))) top = id;
+    if (!top) break;
+    levels[top as keyof typeof levels] = (levels[top as keyof typeof levels] ?? 0) - 1;
+  }
+  return { ...c, levels };
 }

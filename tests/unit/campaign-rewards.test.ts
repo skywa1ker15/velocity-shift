@@ -88,7 +88,10 @@ describe('the reward table (document 05)', () => {
     expect(CREDITS).toMatchObject({
       firstCompletion: 300,
       replayCompletion: 75,
-      shard: 250,
+      // progression (save 5): the shard unlocks on finishing (200); finding it where it hides is the
+      // Seeker bonus (150). Together they pay 100 more than the old 250 for a found shard.
+      shard: 200,
+      seeker: 150,
       objective: 100,
       secret: 75,
       rank: { D: 0, C: 50, B: 100, A: 200, S: 350, 'S+': 500 },
@@ -112,16 +115,17 @@ describe('the reward table (document 05)', () => {
     expect(out.rewards).toEqual([
       { kind: 'completion', label: 'Level complete', credits: 300 },
       { kind: 'rank', label: 'Rank S+', credits: 500 },
-      { kind: 'shard', label: 'Keystone shard', credits: 250 },
+      { kind: 'shard', label: 'Keystone shard unlocked', credits: 200 },
+      { kind: 'seeker', label: 'Seeker: found where it hid', credits: 150 },
       { kind: 'objective', label: 'Find the three postboxes', credits: 100 },
       { kind: 'objective', label: 'Take the roof-garden shortcut', credits: 100 },
       { kind: 'secret', label: 'Secret areas × 2', credits: 150 },
       { kind: 'enemies', label: 'Enemies defeated', credits: 150 },
       { kind: 'destruction', label: 'Objects destroyed', credits: 40 },
     ]);
-    expect(out.credits).toBe(1590);
-    expect(out.balance).toBe(1590);
-    expect(save.wallet).toEqual({ credits: 1590, earnedTotal: 1590, spentTotal: 0 });
+    expect(out.credits).toBe(1690);
+    expect(out.balance).toBe(1690);
+    expect(save.wallet).toEqual({ credits: 1690, earnedTotal: 1690, spentTotal: 0 });
     expect(out).toMatchObject({
       first: true,
       shard: 'found',
@@ -224,13 +228,13 @@ describe('one-off rewards are paid once', () => {
     const save = defaultSave();
     const first = completeLevel(save, 'c1-01', run(level('c1-01'), 1, FULL), { built: all });
     const again = completeLevel(save, 'c1-01', run(level('c1-01'), 1, FULL), { built: all });
-    expect(first.credits).toBe(1590);
+    expect(first.credits).toBe(1690);
     expect(kinds(again)).toEqual(['replay', 'enemies', 'destruction']);
     expect(again.credits).toBe(75 + 37 + 10);
     expect(again).toMatchObject({ first: false, shard: 'held', newBestRank: false, previousRank: 'S+' });
     expect(again.secrets.newly).toBe(0);
     expect(again.objectives.every((o) => o.done && !o.newly && o.ever)).toBe(true);
-    expect(save.wallet.credits).toBe(1590 + 122);
+    expect(save.wallet.credits).toBe(1690 + 122);
     // ten more replays never pay a one-off again
     for (let i = 0; i < 10; i++)
       expect(kinds(completeLevel(save, 'c1-01', run(level('c1-01'), 1, FULL), { built: all }))).toEqual([
@@ -238,7 +242,7 @@ describe('one-off rewards are paid once', () => {
         'enemies',
         'destruction',
       ]);
-    expect(save.wallet.credits).toBe(1590 + 11 * 122);
+    expect(save.wallet.credits).toBe(1690 + 11 * 122);
   });
 
   test('each objective and each secret pays once, whichever run finds it', () => {
@@ -346,15 +350,17 @@ describe('one-off rewards are paid once', () => {
       set += sum(out, 'shard-set');
       expect(sum(out, 'chapter')).toBe(l.index === 10 ? 1000 : 0);
     }
-    expect([chapter, set]).toEqual([1000, 0]);
+    // progression: finishing the tenth level holds the tenth shard, so the set pays with the chapter
+    expect([chapter, set]).toEqual([1000, 500]);
     expect(save.campaign.chaptersDone).toEqual([1]);
-    // the tenth shard, on a replay
+    expect(save.campaign.shardSets).toEqual([1]);
+    // the tenth Seeker find, on a replay, pays only its bonus
     const last = completeLevel(save, 'c1-10', run(level('c1-10'), 0.5, { ...NOTHING, shard: true }), {
       built: all,
     });
-    expect(sum(last, 'shard-set')).toBe(500);
+    expect(sum(last, 'shard-set')).toBe(0);
+    expect(sum(last, 'seeker')).toBe(150);
     expect(sum(last, 'chapter')).toBe(0);
-    expect(save.campaign.shardSets).toEqual([1]);
     // replaying the whole chapter pays neither again
     for (const l of chapterLevels(1)) {
       const out = completeLevel(save, l, run(l, 0.5, { ...NOTHING, shard: true }), { built: all });
@@ -388,7 +394,7 @@ describe('ranks and difficulty', () => {
     const story = completeLevel(save, l, run(l, 1, FULL, { difficulty: 'story' }), { built: all });
     expect(story).toMatchObject({ rank: 'S+', rankRecorded: false, newBestRank: false, difficulty: 'story' });
     expect(sum(story, 'rank')).toBe(0);
-    expect(story.credits).toBe(1590 - 500);
+    expect(story.credits).toBe(1690 - 500);
     expect(levelRecord(save, l.id)).toMatchObject({
       done: true,
       bestRank: null,
@@ -466,7 +472,7 @@ describe('what a player can expect', () => {
   const within = (value: number, target: number, share: number) =>
     expect(Math.abs(value - target) / target, `${value} against ${target}`).toBeLessThan(share);
 
-  test('plays straight through (B ranks, half the shards): about 62,000', () => {
+  test('plays straight through (B ranks, half the Seeker finds): about 74,000', () => {
     const { by, total, save } = play('B', (l) => ({
       shard: l.index % 2 === 1,
       objectives: 1,
@@ -474,23 +480,27 @@ describe('what a player can expect', () => {
       enemies: { standard: 14, elite: 1, total: 20 },
       broken: 75,
     }));
+    // progression: every finished level holds its shard; half are Seeker finds
     expect(by).toEqual({
       completion: 22500,
       rank: 6000,
-      shard: 7500,
+      shard: 12000,
+      seeker: 4500,
       objective: 6000,
       secret: 4050,
       enemies: 5100,
       destruction: 900,
       boss: 3600,
       chapter: 6000,
+      'shard-set': 3000,
     });
-    expect(total).toBe(61650);
-    within(total, 62000, 0.02);
-    expect(save.campaign.weapons).toEqual(['edge']);
+    expect(total).toBe(73650);
+    within(total, 73650, 0.02);
+    // every chapter finished is every weapon earned
+    expect(save.campaign.weapons).toHaveLength(7);
   });
 
-  test('thorough (A ranks, every shard, both objectives): about 92,000', () => {
+  test('thorough (A ranks, every Seeker find, both objectives): about 97,000', () => {
     const { by, total, save } = play('A', () => ({
       shard: true,
       objectives: 2,
@@ -501,7 +511,8 @@ describe('what a player can expect', () => {
     expect(by).toEqual({
       completion: 22500,
       rank: 12000,
-      shard: 15000,
+      shard: 12000,
+      seeker: 9000,
       objective: 12000,
       secret: 8100,
       enemies: 7200,
@@ -510,17 +521,18 @@ describe('what a player can expect', () => {
       chapter: 6000,
       'shard-set': 3000,
     });
-    expect(total).toBe(91200);
-    within(total, 92000, 0.02);
+    expect(total).toBe(97200);
+    within(total, 97200, 0.02);
     expect(save.campaign.weapons).toHaveLength(7);
   });
 
-  test('everything at S+: about 112,000', () => {
+  test('everything at S+: about 118,000', () => {
     const { by, total } = play('S+', () => FULL);
     expect(by).toEqual({
       completion: 22500,
       rank: 30000,
-      shard: 15000,
+      shard: 12000,
+      seeker: 9000,
       objective: 12000,
       secret: 8100,
       enemies: 9000,
@@ -529,8 +541,8 @@ describe('what a player can expect', () => {
       chapter: 6000,
       'shard-set': 3000,
     });
-    expect(total).toBe(111600);
-    within(total, 112000, 0.02);
+    expect(total).toBe(117600);
+    within(total, 117600, 0.02);
   });
 
   test('a second pass of the whole campaign pays far less, but always pays', () => {

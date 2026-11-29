@@ -52,7 +52,9 @@ describe('Chapter 1, levels 1-3 to 1-6', () => {
     expect(e.filter((x) => x.type === 'collapse').length).toBeGreaterThanOrEqual(10);
     const fights = all('c1-03').flatMap((d) => d.campaign!.fights ?? []);
     expect(fights.map((f) => f.id)).toEqual(['c1-03-gantry-1', 'c1-03-gantry-2']);
-    for (const s of spawns('c1-03')) expect(s.kind).toBe('stalker');
+    // Stalkers, then (progression: levels/campaign/encounters.ts) the first Skitter pack closes gantry 2
+    for (const s of spawns('c1-03')) expect(['stalker', 'skitter']).toContain(s.kind);
+    expect(spawns('c1-03').filter((s) => s.kind === 'skitter')).toHaveLength(3);
     // the shard is in the overflow pipe, under the deck of the long span
     const z2 = all('c1-03')[1];
     expect(z2.campaign!.shard).toBeDefined();
@@ -76,11 +78,13 @@ describe('Chapter 1, levels 1-3 to 1-6', () => {
     expect(hub.breakables.filter((b) => b.kind === 'chain').length).toBeGreaterThanOrEqual(6);
     expect(hub.entities.some((x) => x.type === 'mover' && x.on === 'c1-04-drain')).toBe(true);
     expect(hub.campaign!.shard).toBeDefined();
-    // the first Bulwark, Stalkers in the dark, never more than two kinds together
+    // the first Bulwark, Stalkers in the dark; Skitters join late (progression), never more than
+    // three kinds in one fight and no Mason yet (it arrives in 1-5)
     expect(spawns('c1-04').some((s) => s.kind === 'bulwark')).toBe(true);
+    expect(spawns('c1-04').some((s) => s.kind === 'mason')).toBe(false);
     for (const d of all('c1-04'))
       for (const f of d.campaign!.fights ?? [])
-        expect(new Set(f.waves.flatMap((w) => w.spawns.map((s) => s.kind))).size).toBeLessThanOrEqual(2);
+        expect(new Set(f.waves.flatMap((w) => w.spawns.map((s) => s.kind))).size).toBeLessThanOrEqual(3);
   });
 
   test('1-5 Market of Echoes: five anchors with stasis pockets, reinforcements, awning bounces, 150 things to break', () => {

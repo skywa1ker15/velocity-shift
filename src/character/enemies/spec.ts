@@ -6,9 +6,22 @@
 import type { AttackReach, EnemyKind, EnemyState } from '../../campaign/contract';
 
 /** The kinds this layer can draw today. Others are ignored until their model exists. */
-export type ViewKind = 'stalker' | 'bulwark';
-export const VIEW_KINDS: readonly ViewKind[] = ['stalker', 'bulwark'];
-export const isViewKind = (k: EnemyKind): k is ViewKind => k === 'stalker' || k === 'bulwark';
+export type ViewKind = 'stalker' | 'bulwark' | 'skitter' | 'mason';
+export const VIEW_KINDS: readonly ViewKind[] = ['stalker', 'bulwark', 'skitter', 'mason'];
+export const isViewKind = (k: EnemyKind): k is ViewKind =>
+  k === 'stalker' || k === 'bulwark' || k === 'skitter' || k === 'mason';
+
+/**
+ * progression: kinds drawn with another kind's rig at another size (the Skitter is a small, low
+ * Stalker frame; the Mason a towering Bulwark frame). Geometry, bones and poses are the base kind's;
+ * the view scales the whole figure and paints it in its own palette.
+ */
+export const VIEW_BASE: Record<ViewKind, 'stalker' | 'bulwark'> = {
+  stalker: 'stalker',
+  bulwark: 'bulwark',
+  skitter: 'stalker',
+  mason: 'bulwark',
+};
 
 /** The four colours a Warden is painted from, and the colour of its light. */
 export interface EnemyPalette {
@@ -42,6 +55,8 @@ export interface KindSpec {
   attacks: Record<string, AttackReach>;
   /** The attack assumed when a wind-up arrives with an id this kind does not know. */
   defaultAttack: string;
+  /** progression: the whole figure's size against its base rig (1: as built). */
+  scale?: number;
 }
 
 /**
@@ -66,7 +81,7 @@ const ELITE: EnemyPalette = {
   stone: 0xc9bb9c,
 };
 
-export const KIND_SPECS: Record<ViewKind, KindSpec> = {
+export const KIND_SPECS = {
   stalker: {
     weight: 0.3,
     height: 1.9,
@@ -111,6 +126,66 @@ export const KIND_SPECS: Record<ViewKind, KindSpec> = {
     },
     defaultAttack: 'bash',
   },
+} as unknown as Record<ViewKind, KindSpec>;
+
+// progression: the Skitter: bronze and verdigris, a sour green light; the Mason: basalt and
+// sandstone with a molten core light. Elites keep the Curator's pale plate and gilt, lit in their kind's colour.
+const SKITTER: EnemyPalette = {
+  plate: 0x8a5a2e,
+  trim: 0x5fb89a,
+  dark: 0x2a1e14,
+  light: 0xb6ff3a,
+  stone: 0xc9bb9c,
+};
+const SKITTER_ELITE: EnemyPalette = { ...ELITE, light: 0xe6ffa0 };
+const MASON: EnemyPalette = {
+  plate: 0x3a3634,
+  trim: 0xd8b27a,
+  dark: 0x171312,
+  light: 0xff7a1a,
+  stone: 0xc9bb9c,
+};
+const MASON_ELITE: EnemyPalette = { ...ELITE, plate: 0xd9d2c0, light: 0xffc04a };
+
+KIND_SPECS.skitter = {
+  ...KIND_SPECS.stalker,
+  weight: 0.12,
+  height: 1.15,
+  radius: 0.3,
+  chest: 0.75,
+  topSpeed: 10.5,
+  // the base rig's stride at this size
+  stride: [0.55, 0.16, 2.0],
+  ink: 0.014,
+  palette: SKITTER,
+  elitePalette: SKITTER_ELITE,
+  // (as combat/kinds/skitter.ts reaches: tests keep them equal)
+  attacks: {
+    lunge: { shape: 'lane', range: 3.94, width: 1.81 },
+    pounce: { shape: 'lane', range: 6.48, width: 1.81 },
+  },
+  defaultAttack: 'lunge',
+  scale: 0.6,
+};
+KIND_SPECS.mason = {
+  ...KIND_SPECS.bulwark,
+  weight: 1,
+  height: 3.1,
+  radius: 1.05,
+  chest: 2.05,
+  topSpeed: 2.6,
+  stride: [1.3, 0.52, 2.9],
+  ink: 0.017,
+  palette: MASON,
+  elitePalette: MASON_ELITE,
+  attacks: {
+    // (as combat/kinds/mason.ts reaches: tests keep them equal)
+    bash: { shape: 'arc', range: 3.64, width: 2.8 },
+    slam: { shape: 'ring', range: 2.3, width: 4.6 },
+    charge: { shape: 'lane', range: 9.975, width: 3.45 },
+  },
+  defaultAttack: 'slam',
+  scale: 1.45,
 };
 
 /** The reach to draw for an enemy winding up or attacking: the simulation's, else the kind's default. */

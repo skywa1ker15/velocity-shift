@@ -33,7 +33,7 @@
  */
 import type { Game } from '../../app/Game';
 import { ui } from '../../app/store';
-import type { ChapterId, Difficulty } from '../../campaign/contract';
+import type { ChapterId, Difficulty, WeaponId } from '../../campaign/contract';
 import { levelState, setDifficulty, type Built } from '../../campaign/progress';
 import type { LevelOutcome } from '../../campaign/rewards';
 import type { CampaignBlocks } from '../../campaign/saveBlocks';
@@ -213,4 +213,19 @@ export function resetProgress(game: Game, scope: ResetScope) {
 function afterReplace(game: Game) {
   game.input.bindings = game.save.data.bindings;
   game.updateSettings({}); // re-applies settings and tells the menus to re-read the save
+}
+
+// ----- progression: the shop, the armoury and the intro card's weapon choice -----------------------
+/** Write the save at once (after a purchase, an equip or a weapon choice), tell the screens, and
+ * award any achievement the change earned. */
+export function commitProgression(game: Game) {
+  game.save.save();
+  game.save.flush();
+  ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
+  game.checkProgression();
+}
+
+/** On a campaign level's intro card: start with this weapon (saved as the armoury's choice too). */
+export function chooseStartWeapon(game: Game, id: WeaponId): boolean {
+  return game.chooseStartWeapon(id);
 }

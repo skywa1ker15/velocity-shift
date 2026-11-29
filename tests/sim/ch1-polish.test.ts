@@ -47,7 +47,9 @@ describe('the difficulty table', () => {
     expect(h.rush).toBeGreaterThan(m.rush);
     // standard rushes are as authored (the view's reach table and the sidestep rule are measured there)
     expect(m.rush).toBe(1);
-    expect(m.engage).toBe(1);
+    // progression: Standard commits a little sooner than the sword-tested pace, never faster than Hard
+    expect(m.engage).toBeLessThanOrEqual(1);
+    expect(m.engage).toBeGreaterThan(h.engage);
     // a hard rush is still no faster than a view can follow (16 m/s at most for a Stalker's 15)
     expect(15 * h.rush).toBeLessThan(16 + 0.09 * 120);
     // nothing takes a full runner to zero in one hit

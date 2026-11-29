@@ -351,3 +351,62 @@
     animation: none !important;
   }
 }
+
+/* progression: the wrong-way warning */
+.c-wrongway {
+  position: absolute;
+  top: 15vh;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px 8px 10px;
+  background: rgba(10, 12, 22, 0.9);
+  border: 3px solid #06070c;
+  border-left: 6px solid #ff5d3a;
+  box-shadow: 5px 5px 0 rgba(6, 7, 12, 0.55);
+  transform: translateX(-50%) skewX(-8deg);
+  animation: wwIn 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  pointer-events: none;
+}
+.c-wrongway > span {
+  display: grid;
+  transform: skewX(8deg);
+}
+.c-wrongway b {
+  font-family: var(--display);
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffd2c2;
+}
+.c-wrongway small {
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #ff8a6a;
+  font-weight: 700;
+}
+.ww-arrow {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  transition: transform 0.2s ease-out;
+}
+.ww-arrow svg {
+  width: 30px;
+  height: 30px;
+  fill: #ff5d3a;
+  stroke: #06070c;
+  stroke-width: 1.5;
+}
+@keyframes wwIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-14px) skewX(-8deg);
+  }
+}
+.c-wrongway.c-still {
+  animation: none;
+}

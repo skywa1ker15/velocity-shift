@@ -385,7 +385,11 @@ function ResultsCard({ o }: { o: LevelOutcome }) {
                 </b>
               </div>
             </div>
-            <div className={`cr-shard is-${o.shard} seek-${o.seeker}`} data-shard={o.shard} data-seeker={o.seeker}>
+            <div
+              className={`cr-shard is-${o.shard} seek-${o.seeker}`}
+              data-shard={o.shard}
+              data-seeker={o.seeker}
+            >
               <ShardIcon held />
               <div>
                 <span className="lbl">Keystone shard</span>

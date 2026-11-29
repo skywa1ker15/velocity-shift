@@ -170,7 +170,11 @@ export class SwordRig {
   private build(form: SwordForm): Built {
     let b = this.built[form];
     if (!b) {
-      const s = buildSwordForm(form, true, form === 'base' ? (finishTint(this.finish) ?? undefined) : undefined);
+      const s = buildSwordForm(
+        form,
+        true,
+        form === 'base' ? (finishTint(this.finish) ?? undefined) : undefined,
+      );
       b = { geo: s.parts.build(this.ink), pivots: s.pivots, idle: s.idle };
       this.built[form] = b;
     }

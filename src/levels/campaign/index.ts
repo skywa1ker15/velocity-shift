@@ -7,6 +7,7 @@
 import type { ZoneEntry } from '../../campaign/contract';
 // bosses: Halcyon at dusk and stalled (1-7, 1-10)
 import '../../environment/presets-bosses';
+import { mixEncounters } from './encounters';
 
 export const campaignZones: Record<string, ZoneEntry[]> = {
   // 1-1 Last Delivery (traversal)
@@ -111,6 +112,17 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
     { id: 'c1-10-c', title: 'The Stall', env: 'halcyonStall', load: () => import('./c1-10/stall') },
   ],
 };
+
+// progression: every zone is built through the encounter pass (encounters.ts), which brings the
+// Skitter and the Mason into Chapter 1's fights
+for (const entries of Object.values(campaignZones))
+  for (const z of entries) {
+    const load = z.load;
+    z.load = async () => {
+      const m = await load();
+      return { build: () => mixEncounters(m.build()) };
+    };
+  }
 
 export const zonesOf = (levelId: string): ZoneEntry[] => campaignZones[levelId] ?? [];
 export const isBuilt = (levelId: string): boolean => zonesOf(levelId).length > 0;

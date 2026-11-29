@@ -164,7 +164,7 @@ export function checkCampaignAchievements(
     for (const def of registry) {
       if (save.achievements[def.id]) continue;
       if (def.chapter !== undefined && !chapterOpen(save, def.chapter)) continue;
-      let ok = false;
+      let ok: boolean;
       try {
         ok =
           (def.goal !== undefined && !!def.progress && def.progress(c) >= def.goal) ||

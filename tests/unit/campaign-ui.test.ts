@@ -302,7 +302,7 @@ describe('the HUD bridge', () => {
 });
 
 describe('"still to earn" agrees with the rewards', () => {
-  const ONE_OFF: RewardKind[] = ['completion', 'boss', 'shard', 'objective', 'secret'];
+  const ONE_OFF: RewardKind[] = ['completion', 'boss', 'shard', 'seeker', 'objective', 'secret'];
   const everything = () => true;
 
   for (const name of ['fresh', 'early', 'waiting', 'late'] as const) {
@@ -343,10 +343,11 @@ describe('"still to earn" agrees with the rewards', () => {
       completion: 360,
       boss: CREDITS.boss,
       shard: CREDITS.shard,
+      seeker: CREDITS.seeker,
       objective: 2 * CREDITS.objective,
       rank: CREDITS.rank['S+'],
     });
-    expect(earnTotal(lines)).toBe(360 + 600 + 250 + 200 + 500);
+    expect(earnTotal(lines)).toBe(360 + 600 + 200 + 150 + 200 + 500);
   });
 });
 
@@ -396,7 +397,8 @@ describe('the samples are states the rules produce', () => {
     const o = Object.fromEntries(OUTCOME_SAMPLES.map((n) => [n, sampleOutcome(n)]));
     expect(o.first).toMatchObject({ first: true, shard: 'found', next: { id: 'c1-04', state: 'open' } });
     expect(o.first.unlocked.level).toBe('c1-04');
-    expect(o.missed).toMatchObject({ first: true, shard: 'missed' });
+    // (progression: finishing unlocks the shard; the Seeker find is what was missed)
+    expect(o.missed).toMatchObject({ first: true, shard: 'unlocked', seeker: 'missed' });
     expect(o.missed.shardHint).toBe(campaignLevel('c1-03')!.shardHint);
     expect(o.replay).toMatchObject({ first: false, shard: 'held', newBestRank: true });
     expect(o.replay.time.isBest).toBe(true);
@@ -410,7 +412,8 @@ describe('the samples are states the rules produce', () => {
     expect(o['chapter-waiting'].unlocked.weapon).toBeNull();
     expect(o['chapter-waiting'].unlocked.weaponWaiting).toMatchObject({
       weapon: 'fangs',
-      missing: ['c1-04', 'c1-07', 'c1-10'],
+      // (finishing 1-10 holds its own shard since save 5)
+      missing: ['c1-04', 'c1-07'],
     });
     expect(o['next-unbuilt'].next).toEqual({ id: 'c1-04', state: 'unbuilt' });
     expect(o['longest-name'].level.name).toBe(

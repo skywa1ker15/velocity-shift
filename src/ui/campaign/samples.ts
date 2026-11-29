@@ -6,7 +6,7 @@
  * through campaign/rewards.completeLevel, so it is a save the rules can really produce, and every
  * sample outcome is what completeLevel returns for a sample result.
  */
-import type { Difficulty, LevelResult } from '../../campaign/contract';
+import { CHAPTER_WEAPON, type ChapterId, type Difficulty, type LevelResult } from '../../campaign/contract';
 import { CAMPAIGN_LEVELS, campaignLevel, defaultPar, type CampaignLevelMeta } from '../../campaign/levels';
 import type { Built } from '../../campaign/progress';
 import { completeLevel, type LevelOutcome } from '../../campaign/rewards';
@@ -72,6 +72,22 @@ function play(
   return save;
 }
 
+/**
+ * progression (save 5): finishing a level unlocks its shard, so a chapter finished with shards
+ * missing only exists in a save carried over from before (or one that lost shards). The 'waiting'
+ * samples recreate that: the levels are played, then those shards taken back.
+ */
+function withoutShards(save: CampaignBlocks, ids: string[]): CampaignBlocks {
+  for (const id of ids) {
+    const r = save.campaign.levels[id];
+    if (r) r.shard = r.seeker = false;
+  }
+  const ch = Number(ids[0]?.[1]);
+  save.campaign.weapons = save.campaign.weapons.filter((w) => w !== CHAPTER_WEAPON[ch as ChapterId]);
+  save.campaign.shardSets = save.campaign.shardSets.filter((c) => c !== ch);
+  return save;
+}
+
 const MIXED: RunQuality[] = [
   'good',
   'fair',
@@ -93,11 +109,12 @@ export function sampleSave(name: SaveSample): CampaignBlocks {
       // two levels in: one clean with its shard, one scraped through without it
       return play(2, (_l, i) => ({ quality: i === 0 ? 'good' : 'fair' }));
     case 'waiting':
-      // chapter 1 finished with two shards still out there (the weapon waits); four levels into chapter 2
-      return play(14, (l, i) => ({
-        quality: MIXED[i % 10],
-        over: l.chapter === 1 ? { shard: l.index !== 4 && l.index !== 7 } : {},
-      }));
+      // chapter 1 finished with two shards still out there (the weapon waits; an older save, see
+      // withoutShards); four levels into chapter 2
+      return withoutShards(
+        play(14, (_l, i) => ({ quality: MIXED[i % 10] })),
+        ['c1-04', 'c1-07'],
+      );
     case 'assembled':
       // chapter 1 finished with every shard (Twin Fangs assembled); six levels into chapter 2
       return play(16, (l, i) => ({ quality: MIXED[i % 10], over: l.chapter === 1 ? { shard: true } : {} }));
@@ -169,7 +186,8 @@ export function sampleOutcome(name: OutcomeSample, difficulty: Difficulty = 'sta
       // a first clear with the shard, one objective and a secret
       return finishOn(sampleSave('early'), 'c1-03', 'good', { difficulty }).outcome;
     case 'missed':
-      // a first clear that scraped through: shard missed (its hint shows), low rank
+      // a first clear that scraped through: the shard unlocked by finishing, its Seeker find missed
+      // (its hint shows), low rank
       return finishOn(sampleSave('early'), 'c1-03', 'rough', { difficulty }).outcome;
     case 'replay':
       // a replay that beats the old time and rank; the shard was already held
@@ -183,7 +201,10 @@ export function sampleOutcome(name: OutcomeSample, difficulty: Difficulty = 'sta
     case 'chapter-waiting':
       // the boss falls with shards missing: the weapon waits, and the missing levels are listed
       return finishOn(
-        play(9, (l, i) => ({ quality: MIXED[i % 10], over: { shard: l.index !== 4 && l.index !== 7 } })),
+        withoutShards(
+          play(9, (_l, i) => ({ quality: MIXED[i % 10] })),
+          ['c1-04', 'c1-07'],
+        ),
         'c1-10',
         'fair',
         { difficulty, shard: false },

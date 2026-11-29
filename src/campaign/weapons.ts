@@ -52,7 +52,8 @@ export const WEAPONS: Record<WeaponId, WeaponMeta> = {
       'Attack: a cut whose kind follows your movement (ground, air, wall, slide and dash cuts)',
       'Heavy cuts stagger and break through a raised guard',
     ],
-    growth: 'Evolve power-ups transform the blade itself: Inferno, Void, Lightning, Frost and Celestial forms.',
+    growth:
+      'Evolve power-ups transform the blade itself: Inferno, Void, Lightning, Frost and Celestial forms.',
   },
   fangs: {
     id: 'fangs',
@@ -69,11 +70,12 @@ export const WEAPONS: Record<WeaponId, WeaponMeta> = {
     },
     profile: { power: 2, speed: 5, reach: 2, mobility: 5, control: 2 },
     controls: [
-      'Attack: alternating right and left cuts, twice the sword\'s rate; hold for a flurry',
+      "Attack: alternating right and left cuts, twice the sword's rate; hold for a flurry",
       'Alternate attack: Crossfall, a dash through the target with an X-cut',
       'Cuts in the air hold your height; stone, metal and raised shields turn the blades aside',
     ],
-    growth: 'Evolve power-ups wreathe both blades, and every kill refunds Crossfall: a clean line chains a whole group.',
+    growth:
+      'Evolve power-ups wreathe both blades, and every kill refunds Crossfall: a clean line chains a whole group.',
   },
   caster: {
     id: 'caster',

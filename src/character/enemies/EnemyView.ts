@@ -194,6 +194,8 @@ export class EnemyView {
     this.mesh.castShadow = true;
     this.group.add(this.bones[0], this.mesh);
     this.mesh.bind(this.skeleton, new THREE.Matrix4());
+    // progression: a kind drawn on another kind's rig at its own size
+    this.group.scale.setScalar(this.spec.scale ?? 1);
     const n = this.bones.length;
     this.blender = new Blender(n);
     this.target = new Pose(n);

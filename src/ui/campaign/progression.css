@@ -109,7 +109,11 @@
 }
 .cach-item.done {
   border-left-color: var(--tier);
-  background: linear-gradient(100deg, color-mix(in srgb, var(--tier) 16%, rgba(12, 15, 26, 0.9)), rgba(12, 15, 26, 0.82) 60%);
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--tier) 16%, rgba(12, 15, 26, 0.9)),
+    rgba(12, 15, 26, 0.82) 60%
+  );
 }
 .cach-item.locked {
   opacity: 0.5;
@@ -213,7 +217,11 @@
   place-content: center;
   justify-items: center;
   gap: 14px;
-  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--ch, #ffc94d) 26%, transparent), rgba(8, 10, 18, 0.94) 62%);
+  background: radial-gradient(
+    circle at 50% 42%,
+    color-mix(in srgb, var(--ch, #ffc94d) 26%, transparent),
+    rgba(8, 10, 18, 0.94) 62%
+  );
   pointer-events: none;
   /* it leaves in the last fifth */
   opacity: calc(1 - max(0, (var(--k) - 0.82) * 5.5));
@@ -250,7 +258,11 @@
 .sr-rays {
   position: absolute;
   inset: -40px;
-  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--ch, #ffc94d) 30%, transparent) 0 6deg, transparent 6deg 22deg);
+  background: repeating-conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--ch, #ffc94d) 30%, transparent) 0 6deg,
+    transparent 6deg 22deg
+  );
   mask: radial-gradient(circle, #000 18%, transparent 66%);
   transform: rotate(calc(var(--k) * 60deg)) scale(calc(0.4 + min(1, var(--k) / 0.45) * 0.8));
   opacity: calc(min(1, var(--k) / 0.3) * (1 - max(0, var(--k) - 0.6) * 2.5));
@@ -309,7 +321,11 @@
 }
 /* the new one fills as the shard arrives */
 .sr-slot.new {
-  background: color-mix(in srgb, var(--ch, #ffc94d) calc(min(1, max(0, (var(--k) - 0.66) * 8)) * 100%), rgba(255, 255, 255, 0.12));
+  background: color-mix(
+    in srgb,
+    var(--ch, #ffc94d) calc(min(1, max(0, (var(--k) - 0.66) * 8)) * 100%),
+    rgba(255, 255, 255, 0.12)
+  );
   transform: scale(calc(1 + max(0, 1 - abs(var(--k) - 0.74) * 10) * 0.5));
 }
 .sr-socket b {
@@ -505,8 +521,7 @@
   min-height: 300px;
   background:
     radial-gradient(circle at 50% 46%, rgba(255, 201, 77, 0.16), transparent 58%),
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 9px),
-    #0d1020;
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0 2px, transparent 2px 9px), #0d1020;
   border: 2px solid var(--inkline);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
   overflow: hidden;
@@ -527,20 +542,17 @@
   clip-path: polygon(0 60%, 100% 0, 100% 40%, 0 100%);
   filter: drop-shadow(0 0 6px var(--b));
   opacity: 0.9;
-  animation: streak 3.2s ease-in-out infinite;
+  animation: streak 1.1s ease-out both;
 }
+/* one stroke when a trail is chosen, then it holds (nothing repeats on a loop) */
 @keyframes streak {
-  0%,
-  70% {
+  from {
     transform: translateX(-30%) scaleX(0.2);
     opacity: 0;
   }
-  82% {
-    opacity: 0.95;
-  }
-  100% {
-    transform: translateX(10%) scaleX(1);
-    opacity: 0;
+  to {
+    transform: none;
+    opacity: 0.9;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -713,7 +725,8 @@
   background: linear-gradient(100deg, transparent 5%, var(--c) 25%, var(--b) 60%, var(--a) 92%);
 }
 .sw.effect {
-  background: radial-gradient(circle at 30% 60%, var(--e1, #ffc94d) 0 3px, transparent 4px),
+  background:
+    radial-gradient(circle at 30% 60%, var(--e1, #ffc94d) 0 3px, transparent 4px),
     radial-gradient(circle at 60% 30%, var(--e1, #ffc94d) 0 2px, transparent 3px),
     radial-gradient(circle at 80% 70%, var(--e1, #ffc94d) 0 2px, transparent 3px),
     linear-gradient(90deg, var(--e2, #2a1e08), var(--e3, #9a3412));

@@ -13,7 +13,7 @@ import { keyLabel, type Action } from '../input/bindings';
 import { levelById } from '../levels/registry';
 import { useGame } from './App';
 // ui: the campaign's HUD additions (src/ui/campaign); they draw nothing on a course
-import { CampaignCaption, CampaignVitals, CampaignWhere } from './campaign/CampaignHud';
+import { CampaignCaption, CampaignVitals, CampaignWhere, CampaignWrongWay } from './campaign/CampaignHud';
 // bosses: the boss bar and name card (src/ui/campaign/BossBar.tsx); nothing is drawn without a boss up
 import { BossBar } from './campaign/BossBar';
 // ch1-polish: a defended target's health (1-8's junction core), next to the boss bar
@@ -487,6 +487,7 @@ export function Hud({ frozen }: { frozen?: boolean }) {
         )}
         {/* ui: story captions, under everything else on the left */}
         {!frozen && <CampaignCaption />}
+        {!frozen && <CampaignWrongWay />}
       </div>
 
       <div className="hud-tc">

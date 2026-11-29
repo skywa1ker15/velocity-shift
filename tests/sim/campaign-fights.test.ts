@@ -117,6 +117,7 @@ describe('fights against a player with human limits', () => {
   test('on standard the human-limits player wins most fights, taking some damage', async () => {
     const all = tally();
     const lines: string[] = [];
+    const lost: string[] = [];
     for (const fz of zones) {
       const per = new Map<string, Tally>();
       for (const seed of [1, 2, 3]) {
@@ -129,10 +130,12 @@ describe('fights against a player with human limits', () => {
       for (const [id, t] of per) {
         lines.push(`${id}: won ${t.wins}/${t.runs}, pips lost ${(t.pips / t.runs).toFixed(1)} a fight`);
         // every fight is winnable by a human-limits player (at least once in three)
-        expect(t.wins, id).toBeGreaterThanOrEqual(1);
+        if (t.wins < 1) lost.push(id);
       }
     }
     console.log('standard, human limits (seeds 1-3):\n  ' + lines.join('\n  '));
+    (await import('node:fs')).writeFileSync('/tmp/fights-human.txt', lines.join('\n'));
+    expect(lost, 'fights never won').toEqual([]);
     expect(all.runs).toBeGreaterThan(0);
     // most of the time, and not for free
     expect(all.wins / all.runs).toBeGreaterThanOrEqual(0.6);

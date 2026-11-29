@@ -114,7 +114,10 @@ export function MainMenu() {
             {campaign && (
               <>
                 <Btn onClick={() => set({ screen: 'shop' })} data-menu="shop">
-                  Shop <em className="mono-num">{game.save.data.wallet.credits.toLocaleString('en-GB')} Credits</em>
+                  Shop{' '}
+                  <em className="mono-num">
+                    {game.save.data.wallet.credits.toLocaleString('en-GB')} Credits
+                  </em>
                 </Btn>
                 <Btn onClick={() => set({ screen: 'armoury' })} data-menu="armoury">
                   Armoury <em>{weaponMeta(game.save.data.campaign.lastWeapon).name}</em>

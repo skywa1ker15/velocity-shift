@@ -15,7 +15,7 @@ import { Btn, useGame, useMenuNav } from '../App';
 import './campaign.css';
 import './progression.css';
 import { chapterStyle } from './ChapterSelect';
-import { beginCampaignLevel, campaignData, leaveToChapter } from './connect';
+import { beginCampaignLevel, campaignData, chooseStartWeapon, leaveToChapter } from './connect';
 import { CheckIcon, clock, DifficultyBar, levelCode, RankPlate, ShardIcon, WeaponGlyph } from './parts';
 
 const DIFFICULTY_NAME = { story: 'Story', standard: 'Standard', hard: 'Hard' } as const;
@@ -125,7 +125,7 @@ export function CampaignReady({ level }: { level: CampaignLevelMeta }) {
                 data-weapon={id}
                 aria-checked={id === inHand}
                 role="radio"
-                onClick={() => game.chooseStartWeapon(id)}
+                onClick={() => chooseStartWeapon(game, id)}
               >
                 <WeaponGlyph id={id} /> {weaponMeta(id).name}
               </Btn>

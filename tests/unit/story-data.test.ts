@@ -216,9 +216,11 @@ describe('weapon assembly: owned only once the assembly has played or been skipp
   });
 
   test('nine shards: the assembly waits on the missing level, and plays when it is fetched on a replay', () => {
+    // (since save 5 a finished level holds its shard: a save that lost one recreates the wait)
     const save = defaultCampaignBlocks();
     for (const l of chapterLevels(1).slice(0, 9))
       completeLevel(save, l, result(l.id, l.id !== 'c1-04'), { built: all, holdWeapon: true });
+    save.campaign.levels['c1-04'].shard = false;
     const out = completeLevel(save, 'c1-10', result('c1-10', true), { built: all, holdWeapon: true });
     expect(out.unlocked.weapon).toBeNull();
     expect(out.unlocked.weaponWaiting).toEqual({ weapon: 'fangs', missing: ['c1-04'] });

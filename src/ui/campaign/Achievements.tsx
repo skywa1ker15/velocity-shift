@@ -41,7 +41,9 @@ export function Medal({ tier, state }: { tier: CampaignAchievementDef['tier']; s
 export function CampaignAchievements() {
   const game = useGame();
   useUi((s) => s.saveRev);
-  const save = campaignData(game) as ReturnType<typeof campaignData> & { achievements: Record<string, number> };
+  const save = campaignData(game) as ReturnType<typeof campaignData> & {
+    achievements: Record<string, number>;
+  };
   const [cat, setCat] = useState<AchCategory | 'all'>('all');
   const defs = campaignAchievements();
   const views = useMemo(() => defs.map((d) => ({ d, v: achievementState(save, d) })), [defs, save]);
@@ -69,11 +71,16 @@ export function CampaignAchievements() {
       </div>
       <div className="cach-cats" role="tablist">
         {[{ id: 'all' as const, label: 'All' }, ...ACH_CATEGORIES].map((c) => {
-          const n = views.filter((x) => (c.id === 'all' || x.d.category === c.id) && x.v.state === 'done').length;
+          const n = views.filter(
+            (x) => (c.id === 'all' || x.d.category === c.id) && x.v.state === 'done',
+          ).length;
           const of = views.filter((x) => c.id === 'all' || x.d.category === c.id).length;
           return (
             <Btn key={c.id} className={'cach-cat' + (cat === c.id ? ' on' : '')} onClick={() => setCat(c.id)}>
-              {c.label} <em className="mono-num">{n}/{of}</em>
+              {c.label}{' '}
+              <em className="mono-num">
+                {n}/{of}
+              </em>
             </Btn>
           );
         })}
@@ -82,7 +89,12 @@ export function CampaignAchievements() {
         {shown.map(({ d, v }) => {
           const hidden = d.secret && v.state !== 'done';
           return (
-            <li key={d.id} className={`cach-item ${v.state} tier-${d.tier}`} data-ach={d.id} data-state={v.state}>
+            <li
+              key={d.id}
+              className={`cach-item ${v.state} tier-${d.tier}`}
+              data-ach={d.id}
+              data-state={v.state}
+            >
               <Medal tier={d.tier} state={v.state} />
               <div className="cach-text">
                 <strong>{hidden ? '???' : d.name}</strong>

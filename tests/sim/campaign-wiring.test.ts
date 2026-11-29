@@ -204,6 +204,8 @@ describe('cover: enemies walk round obstacles', () => {
 // ----- enemy state for the views ------------------------------------------------------------------
 import { buildZone, CampaignSession, zoneMeta } from '../../src/campaign/runtime';
 import { KIND_SPECS } from '../../src/character/enemies/spec';
+import { mason } from '../../src/combat/kinds/mason';
+import { skitter } from '../../src/combat/kinds/skitter';
 import { bulwark } from '../../src/combat/kinds/bulwark';
 import { stalker } from '../../src/combat/kinds/stalker';
 import { reachOfAttack } from '../../src/combat/types';
@@ -218,8 +220,8 @@ import { FWD, yawTo } from './combat-arena';
 
 describe("what the enemy views read is the simulation's", () => {
   test("the reach of every simulated attack, and the view's table agrees with it", () => {
-    for (const k of [stalker, bulwark]) {
-      const spec = KIND_SPECS[k.kind as 'stalker' | 'bulwark'];
+    for (const k of [stalker, bulwark, skitter, mason]) {
+      const spec = KIND_SPECS[k.kind as 'stalker' | 'bulwark' | 'skitter' | 'mason'];
       for (const a of Object.values(k.attacks)) {
         const r = reachOfAttack(k, a);
         const t = spec.attacks[a.id];

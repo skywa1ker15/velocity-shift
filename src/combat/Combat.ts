@@ -979,7 +979,8 @@ export class CombatSim implements CombatView {
     // the rush ends where the attack ends
     e.vel.x = e.vel.z = 0;
     // ch1-polish: the difficulty scales the opening after an attack
-    this.setPhase(e, 'recover', a.recover * this.tune.recover);
+    // progression: a boss keeps its own scripted pacing (as with rushes above)
+    this.setPhase(e, 'recover', a.recover * (e.boss ? 1 : this.tune.recover));
   }
 
   /** Is the runner inside this melee attack right now? */

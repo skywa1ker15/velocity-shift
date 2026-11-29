@@ -28,7 +28,7 @@ import { boxPart, prismPart, type ConvexPart, type P3 } from '../../render/conve
 import { barPart, taperPart } from '../figures';
 import { triangles } from '../shapes';
 import { at, CLOTH, DARK, flat, ink, lit, PLATE, Sculpt, TRIM, type EnemyModel } from './rig';
-import { KIND_SPECS, type ViewKind } from './spec';
+import { KIND_SPECS, VIEW_BASE, type ViewKind } from './spec';
 
 const PI = Math.PI;
 const C = 0xffffff; // parts are painted by their PartOpts, not by this colour
@@ -442,5 +442,8 @@ export function buildBulwark(elite = false): EnemyModel {
   );
 }
 
-export const buildEnemy = (kind: ViewKind, elite: boolean): EnemyModel =>
-  kind === 'stalker' ? buildStalker(elite) : buildBulwark(elite);
+export const buildEnemy = (kind: ViewKind, elite: boolean): EnemyModel => {
+  const m = VIEW_BASE[kind] === 'stalker' ? buildStalker(elite) : buildBulwark(elite);
+  // progression: a kind drawn on another's rig keeps the rig and takes its own name (spec, poses)
+  return kind === m.kind ? m : { ...m, kind };
+};

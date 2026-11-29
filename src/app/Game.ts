@@ -94,6 +94,8 @@ import { campaignSimOptions, hasSeeker, levelState, setLastWeapon } from '../cam
 import { completeLevel, leaveLevel } from '../campaign/rewards';
 import { checkCampaignAchievements, recordRunStats } from '../campaign/achievements-all';
 import { withAchievements } from '../campaign/achievementOutcome';
+import { FREE_ROAM_KINDS, WrongWay } from '../campaign/runtime/wrongWay';
+import { campaignLevel } from '../campaign/levels';
 import { levelPar } from '../campaign/runtime/par';
 
 const SLOT_FILES = import.meta.glob('../evolution/slots/*.json', { import: 'default' }) as Record<
@@ -2682,6 +2684,17 @@ export class Game {
       if (token !== this.loadToken) return false;
       this.sim = new Simulation(meta, data, { evolve, campaign: cs.simOptions() });
       cs.enter(this.sim, data);
+      // progression: the wrong-way warning follows this zone's authored route (not in a trial room,
+      // nor in levels built to be roamed)
+      const lvMeta = campaignLevel(cs.levelId);
+      this.wrongWay =
+        !this.campaignTrial && lvMeta && !FREE_ROAM_KINDS.has(lvMeta.kind)
+          ? new WrongWay(
+              data.bot.map((b) => b.p),
+              [data.finish.p[0], data.finish.p[1], data.finish.p[2]],
+            )
+          : null;
+      this.setWrongWay(null);
       this.campaignAuto = null;
       if (this.sim.evo) {
         this.evoView = new EvoView(this.sim.evo);
@@ -2906,6 +2919,36 @@ export class Game {
     }
     this.campaignHudT += dt;
     if (this.campaignHudT >= 0.1) this.pushCampaign(false);
+    // progression: the wrong-way warning
+    const ww = this.wrongWay,
+      sim = this.sim;
+    if (ww && sim) {
+      const pl = sim.player;
+      const fighting = !!sim.combat?.fights.some((f) => f.state === 'active');
+      const suppressed =
+        this.mode !== 'playing' || !!this.campaignShift || this.finishDelay >= 0 || sim.dead || fighting;
+      const on = ww.update(dt, {
+        x: pl.pos.x,
+        y: pl.pos.y,
+        z: pl.pos.z,
+        vx: pl.vel.x,
+        vz: pl.vel.z,
+        suppressed,
+      });
+      this.setWrongWay(on ? wrapAngle(ww.heading - pl.yaw) : null);
+    }
+  }
+
+  private wrongWay: WrongWay | null = null;
+  // (relative heading of the route for the banner's arrow, -π … π)
+  private wrongShown: number | null = null;
+  /** The HUD's wrong-way banner: the route's heading, or null when hidden (sent only on change). */
+  private setWrongWay(heading: number | null) {
+    const was = this.wrongShown;
+    if (heading === null ? was === null : was !== null && Math.abs(heading - was) < 0.05) return;
+    if (heading !== null && was === null) this.audio.warn();
+    this.wrongShown = heading;
+    ui.getState().set({ wrongWay: heading });
   }
 
   private pushCampaign(force: boolean) {
@@ -3286,3 +3329,8 @@ export class Game {
 }
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+/** An angle in -π … π. */
+function wrapAngle(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}

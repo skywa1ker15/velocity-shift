@@ -20,11 +20,11 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
   'c1-04': 252,
   'c1-05': 225,
   'c1-06': 195,
-  'c1-08': 169, // ch1b:
+  'c1-08': 191, // ch1b: (progression: re-measured after the encounter pass, 2026-11-29)
   'c1-09': 258, // ch1b:
   // bosses:
   'c1-07': 163,
-  'c1-10': 234,
+  'c1-10': 201, // progression: re-measured after the encounter pass (2026-11-29)
 };
 
 /** Par in seconds for a level: measured when it is built, the starting estimate otherwise. */

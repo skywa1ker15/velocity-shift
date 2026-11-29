@@ -143,7 +143,7 @@ export function attachCharacter(ctx: PresentationCtx): PresentationModule {
     },
   };
   let sim: Simulation | null = null;
-  let finishKey = "";
+  let finishKey = '';
   /** The colour of the weapon power-up running (the Fangs glow in it), or null. */
   const tintOf = (cause: string): number | null =>
     cause in POWERS && cause !== 'equip' && cause !== 'expire' ? POWERS[cause as PowerKind].color : null;

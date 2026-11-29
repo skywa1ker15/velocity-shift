@@ -231,6 +231,8 @@ export interface UiState {
   hud: HudState;
   results: ResultsData | null;
   toasts: Toast[];
+  /** progression: the wrong-way warning: the route's heading (radians), or null when not shown. */
+  wrongWay: number | null;
   flash: Flash | null;
   prompt: { action: string; text: string } | null;
   hit: Hit | null;
@@ -288,6 +290,7 @@ export const useUi = create<UiState>((set) => ({
   },
   results: null,
   toasts: [],
+  wrongWay: null,
   flash: null,
   prompt: null,
   hit: null,

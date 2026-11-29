@@ -216,9 +216,7 @@ function ToastItem({ t, hidden }: { t: Toast; hidden: boolean }) {
       </span>
       <span className="toast-body">
         {major && (
-          <span className="toast-kind">
-            {t.tier ? `${t.tier} achievement` : TOAST_LABEL[t.kind]}
-          </span>
+          <span className="toast-kind">{t.tier ? `${t.tier} achievement` : TOAST_LABEL[t.kind]}</span>
         )}
         <strong>{t.title}</strong>
         <span className="toast-text">{t.text}</span>

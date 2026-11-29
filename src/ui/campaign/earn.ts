@@ -15,7 +15,7 @@ import { CREDITS, chapterMultiplier } from '../../campaign/rewards';
 import type { CampaignBlocks } from '../../campaign/saveBlocks';
 
 export interface EarnLine {
-  kind: 'completion' | 'boss' | 'shard' | 'objective' | 'secret' | 'rank';
+  kind: 'completion' | 'boss' | 'shard' | 'seeker' | 'objective' | 'secret' | 'rank';
   label: string;
   credits: number;
 }
@@ -34,6 +34,8 @@ export function stillToEarn(save: CampaignBlocks, level: CampaignLevelMeta): Ear
     if (level.kind === 'boss') out.push({ kind: 'boss', label: 'Boss defeated', credits: CREDITS.boss });
   }
   if (!rec.shard) out.push({ kind: 'shard', label: 'Keystone shard', credits: CREDITS.shard });
+  if (!rec.seeker)
+    out.push({ kind: 'seeker', label: 'Seeker: find it where it hides', credits: CREDITS.seeker });
   const objectivesLeft = level.optional.filter((o) => !rec.objectives.includes(o.id)).length;
   if (objectivesLeft > 0)
     out.push({
