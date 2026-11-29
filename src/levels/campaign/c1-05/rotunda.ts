@@ -1,0 +1,175 @@
+/**
+ * 1-5 MARKET OF ECHOES — zone 3: the rotunda.
+ *
+ * The bazaar's crossing: the domed rotunda in the middle of the Lantern Square, its colonnade round
+ * it, its glass lantern on top. The fifth anchor stands before the square's far gate; the Still
+ * hold the square with everything they have left, and keep sending more. The level's shard is in
+ * the rotunda's lantern: up an awning onto the rotunda's roof, up its tiers to the lantern.
+ */
+import { arena } from '../../kit/arena';
+import { anchor, bazaarLane, blastBarrel, bounceAwning, prop, propGroups } from '../../kit/bazaar';
+import { arcadeFront, tileRoof } from '../../kit/halcyon';
+import { Zone } from '../../kit/zone';
+import type { LevelData } from '../../types';
+import { GROUND, marketWalls } from './lanes';
+
+const SQ = 'c1-05-lantern';
+
+export function build(): LevelData {
+  const zn = new Zone({ id: 'c1-05-c', seed: 1503, ground: GROUND });
+  const b = zn.b;
+
+  zn.comms({
+    id: 'c1-05-last',
+    who: 'dess',
+    on: 'zone:start',
+    text: 'One anchor left, in the Lantern Square. Then this whole hill can breathe again.',
+  });
+  zn.z -= 6;
+  bazaarLane(zn, 40, {
+    cp: true,
+    stalls: [
+      [6, 1],
+      [14, -1],
+      [22, 1],
+      [30, -1],
+      [36, 1],
+    ],
+    washing: [10, 26, 34],
+  });
+
+  // ===== the Lantern Square, the rotunda in its middle =============================================
+  const RW = 10, // the rotunda's drum (a solid block: the square's cover, the shard's climb)
+    RH = 6;
+  const a = arena(zn, {
+    fight: SQ,
+    w: 40,
+    d: 42,
+    wallH: 7,
+    exitW: 3.4,
+    exitGate: 'c1-05-anchor-5',
+    cover: [
+      { x: 0, z: 0, w: RW, d: RW, h: RH, mat: 'base' },
+      { x: -13, z: -10, w: 3, d: 1.2, h: 1.1, mat: 'dark' },
+      { x: 13, z: -6, w: 1.2, d: 3, h: 1.1, mat: 'dark' },
+      { x: -12, z: 11, w: 1.2, d: 3, h: 1.1, mat: 'dark' },
+      { x: 12, z: 12, w: 3, d: 1.2, h: 1.1, mat: 'dark' },
+    ],
+    waves: [
+      {
+        spawns: [
+          { kind: 'bulwark', x: 0, z: 12, asleep: true, wake: 16 },
+          { kind: 'stalker', x: -10, z: 4, asleep: true, wake: 12 },
+          { kind: 'stalker', x: 10, z: 4, asleep: true, wake: 12 },
+          { kind: 'stalker', x: -7, z: 15, asleep: true, wake: 13 },
+        ],
+      },
+      {
+        when: 1,
+        delay: 2.5,
+        spawns: [
+          { kind: 'stalker', x: -15, z: 15 },
+          { kind: 'stalker', x: 15, z: 15 },
+          { kind: 'bulwark', x: 8, z: 15 },
+        ],
+      },
+      {
+        when: 1,
+        delay: 3,
+        spawns: [
+          { kind: 'stalker', x: -14, z: -2 },
+          { kind: 'stalker', x: 14, z: -2 },
+        ],
+      },
+    ],
+    line: [
+      [-9, -15],
+      [-10, 0, undefined, 1.4],
+      [-5, 13, undefined, 1.2],
+      [0, 19.8, undefined, 0.6],
+    ],
+  });
+  anchor(zn, 'c1-05-anchor-5', a.x, a.y, a.z + 19.6, [16, 4, 7]);
+  (a.fight.traps ??= []).push(
+    blastBarrel(zn, a.x - 17, a.y, a.z - 4),
+    blastBarrel(zn, a.x + 17, a.y, a.z + 6),
+    blastBarrel(zn, a.x + 6, a.y, a.z + 15),
+  );
+  marketWalls(zn, a.x, a.y, a.z, 40, 42);
+  zn.comms({
+    id: 'c1-05-square',
+    who: 'dess',
+    on: `fight:${SQ}:start`,
+    text: 'That is all of them. And they keep coming. Break that anchor, Kite.',
+  });
+
+  // the rotunda: a colonnade round its drum, the dome, and the glass lantern on top (the shard)
+  const top = a.y + RH;
+  for (const e of [-1, 1]) {
+    arcadeFront(zn, a.x + e * (RW / 2 + 1.6), a.z - RW / 2 - 1.6, a.z + RW / 2 + 1.6, a.y, RH - 0.4, 3.2);
+    zn.b.decor('box', [a.x, a.y + RH - 0.2, a.z + e * (RW / 2 + 1.6)], [RW + 4, 0.4, 0.8], 'dark');
+  }
+  // the lantern: glass panes on slim posts on the drum's roof, its little dome, the shard inside
+  const ly = top;
+  b.decor('box', [a.x + 1.5, ly + 0.15, a.z + 2], [4.2, 0.3, 4.2], 'base');
+  for (const [dx, dz] of [
+    [-1.9, -1.9],
+    [1.9, -1.9],
+    [-1.9, 1.9],
+    [1.9, 1.9],
+  ])
+    b.decor('box', [a.x + 1.5 + dx, ly + 1.4, a.z + 2 + dz], [0.16, 2.8, 0.16], 'dark');
+  for (const [dx, dz, w, d] of [
+    [0, -1.95, 3.6, 0.05],
+    [0, 1.95, 3.6, 0.05],
+    [-1.95, 0, 0.05, 3.6],
+  ])
+    b.decor('box', [a.x + 1.5 + dx, ly + 1.4, a.z + 2 + dz], [w, 2.4, d], 'glass', { glow: 0.3 });
+  b.decor('orb', [a.x + 1.5, ly + 3, a.z + 2], [4.6, 2, 4.6], 'glass', { glow: 0.2 });
+  b.decor('box', [a.x + 1.5, ly + 4.3, a.z + 2], [0.2, 1, 0.2], 'accent', { glow: 0.9 });
+  zn.shard(a.x + 1.5, ly + 1.2, a.z + 2);
+  zn.secret('c1-05-lantern', [a.x + 1.5, ly + 1.4, a.z + 2], [3.4, 2.6, 3.4]);
+  tileRoof(zn, a.x - 2.6, top, a.z - 2.6, 4.6, 4.6, 'x');
+  // the awning on the drum's west face that throws you up onto its roof
+  bounceAwning(zn, a.x - RW / 2, a.y, a.z + 1, 1, top);
+  zn.comms({
+    id: 'c1-05-shard',
+    who: 'dess',
+    on: 'shard',
+    text: 'In the lantern, of all places. They are always somewhere high or hidden. Like someone chose.',
+  });
+  // the shard route (after the square is clear): up the awning, the tiers, the lantern, down again
+  zn.detour(
+    [a.x - RW / 2 - 6, a.y, a.z + 1, undefined, 1.2],
+    [a.x - RW / 2 - 2.5, a.y, a.z + 1, 'j', 0.6],
+    [a.x - 2.5, top, a.z + 1, undefined, 1.6],
+    [a.x + 1.5, top, a.z + 2, undefined, 0.8],
+    [a.x + 2, top, a.z + 4, undefined, 1],
+    [a.x + 3, a.y, a.z + RW / 2 + 3, undefined, 1.6],
+    [a.x - 4, a.y, a.z + 13, undefined, 1.4],
+  );
+  for (let k = 0; k < 10; k++)
+    prop(zn, k % 3 ? 'urn' : 'barrel', a.x + (k % 2 ? 18.6 : -18.6), a.y, a.z - 16 + k * 3.6, { scale: 0.9 });
+
+  // ===== out of the square: the gate to the upper market ================================================
+  bazaarLane(zn, 26, {
+    cp: true,
+    stalls: [
+      [8, -1],
+      [17, 1],
+    ],
+    washing: [13],
+  });
+  zn.goal({
+    id: 'c1-05-c-anchors',
+    kind: 'destroy',
+    tag: 'c1-05-anchor',
+    count: 1,
+    label: 'Destroy the last stasis anchor',
+  });
+
+  zn.dressing = { density: 0, kerbs: true };
+  const d = zn.close({ w: 5 });
+  propGroups(zn, d);
+  return d;
+}

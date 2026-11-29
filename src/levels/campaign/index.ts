@@ -41,6 +41,17 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
     },
     { id: 'c1-04-c', title: 'The Hub', env: 'halcyonCistern', load: () => import('./c1-04/hub') },
   ],
+  // levels-ch1a: 1-5 Market of Echoes (combat and destruction)
+  'c1-05': [
+    { id: 'c1-05-a', title: 'The Awning Lanes', env: 'halcyonMarket', load: () => import('./c1-05/lanes') },
+    { id: 'c1-05-b', title: 'The Spice Rows', env: 'halcyonMarket', load: () => import('./c1-05/rows') },
+    {
+      id: 'c1-05-c',
+      title: 'The Lantern Square',
+      env: 'halcyonMarket',
+      load: () => import('./c1-05/rotunda'),
+    },
+  ],
 };
 
 export const zonesOf = (levelId: string): ZoneEntry[] => campaignZones[levelId] ?? [];
