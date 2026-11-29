@@ -496,7 +496,7 @@ envPresets.halcyonAqueduct = derive(E.halcyon, 'halcyonAqueduct', {
   },
   fog: { color: 0xdfe0cf, density: 0.0042, base: -70, falloff: 0.022 },
   light: { sun: 0xfff2d8, sunIntensity: 2.8, skyAmbient: 0xbfe4f2, groundAmbient: 0x8a7458, ambient: 1.5 },
-  palette: { ...E.halcyon.palette, base: 0xe8d3a6, glass: 0x2aa6a8 },
+  palette: { ...E.halcyon.palette, base: 0xe8d3a6, glass: 0x1f7a80 },
 });
 envPresets.halcyonCistern = derive(E.halcyon, 'halcyonCistern', {
   look: {

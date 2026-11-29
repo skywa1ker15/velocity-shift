@@ -104,9 +104,10 @@ export interface MoverDef extends EntityBase {
   // drawn as an ordinary mover; none of them appears on a course.
   /**
    * A staged mover (a cistern's water, a counterweight gate): it rests at path[0] and travels, at
-   * `speed`, to path[at] whenever the level event `on` of one of its stages fires (the latest wins).
+   * `speed`, to path[at] whenever the level event `on` of one of its stages fires (the latest wins),
+   * or `add` points further along (back, if negative) from where it is heading.
    */
-  stages?: { on: string; at: number }[];
+  stages?: { on: string; at?: number; add?: number }[];
   /**
    * A surge (a sluice's burst of water, a gust): it waits `rest` seconds at path[0] (glowing and
    * shaking for TELEGRAPH_TIME before it goes), sweeps to path[1] at `speed`, then starts again.

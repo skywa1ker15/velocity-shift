@@ -54,7 +54,7 @@ export function build(): LevelData {
   const aq0 = zn.z - 6;
   zn.z = aq0;
   aqueductPiers(zn, () => {
-    channel(zn, 22, { cp: true, ride: rides(1) });
+    channel(zn, 22, { cp: true, ride: rides(1), debris: [{ at: 13, kind: 's' }] });
     covered(zn, () => channel(zn, 30, { ride: rides(2) }));
     // ===== B. A pair of sluices ==================================================================
     {
@@ -86,7 +86,7 @@ export function build(): LevelData {
     channel(zn, 14, { ride: rides(1) });
     crumbling(zn, 4);
     channel(zn, 34, { cp: true, gone: { at: 12, len: 11, side: -1 }, ride: rides(2) });
-    channel(zn, 12, { ride: rides(1) });
+    channel(zn, 16, { ride: rides(1), debris: [{ at: 8, kind: 'j' }] });
   });
 
   // ===== D. The third pier: the overflow pipe (the shard) and the lower route ===================

@@ -62,6 +62,11 @@ describe('campaign mechanisms', () => {
     d.sim.fire('down');
     d.run(3);
     expect(e.p.y).toBeCloseTo(-3, 5);
+    // `add` steps on from where it is heading, whatever order the events come in
+    e.def.stages!.push({ on: 'step', add: 1 });
+    d.sim.fire('step');
+    d.run(1.5);
+    expect(e.p.y).toBeCloseTo(0, 5);
     // a whole restart puts it back
     d.sim.fire('up2');
     d.run(1);

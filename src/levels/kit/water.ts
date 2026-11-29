@@ -81,6 +81,11 @@ export interface ChannelOpts {
   line?: boolean;
   /** Furniture along the copings: tie beams and their lanterns, sluice wheels, jars (default true). */
   dress?: boolean;
+  /**
+   * Debris in the channel, from the piece's start: 's' a fallen beam to slide under, 'j' a fallen
+   * coping stone to jump or vault. The default line takes them.
+   */
+  debris?: { at: number; kind: 's' | 'j' }[];
 }
 
 /** The walls' openings: breaches, and the breach in the far wall that every surge throws you out by. */
@@ -130,6 +135,19 @@ export function channel(zn: Zone, len: number, o: ChannelOpts = {}) {
     for (let zz = a + 2.5; zz < c - 1.5; zz += 4)
       b.decor('box', [wx - sd * 0.33, y + 2.9, zz], [0.06, 2.2, 1.4], 'dark');
   }
+  // debris across the channel (resting on the bed, short of the walls)
+  for (const d of o.debris ?? []) {
+    const zz = z0 + d.at;
+    if (d.kind === 's') {
+      b.solid({ p: [x, y + 1.05 + 0.35, zz], s: [AQ.iw - 0.1, 0.7, 0.7], mat: 'dark' });
+      for (const e of [-1, 1])
+        b.solid({ p: [x + e * (AQ.iw / 2 - 0.35), y + 0.525, zz], s: [0.6, 1.05, 0.6], mat: 'base' });
+      b.strip([x, y + 1.02, zz - 0.37], [AQ.iw - 1.4, 0.05, 0.05], 0.7);
+    } else {
+      b.solid({ p: [x, y + 0.4, zz], s: [AQ.iw - 0.3, 0.8, 0.9], mat: 'base' });
+      b.decor('box', [x + 0.6, y + 0.9, zz + 0.2], [1.6, 0.2, 0.9], 'dark', { r: [0, 0.2, 0.1] });
+    }
+  }
   carried(zn, solidsFrom(zn, n0));
   if (o.cp) zn.checkpoint(z0 + 3, 0, y, [AQ.iw, 5, 3]);
   if (o.dress !== false) copings(zn, x, y, z0, len, o);
@@ -152,6 +170,12 @@ export function channel(zn: Zone, len: number, o: ChannelOpts = {}) {
       zn.pt(sd * (wf - 0.45), 1, g0 + 3);
       zn.pt(sd * (wf - 0.45), 1, g0 + o.gone.len - 4, 'wj');
       zn.pt(0, 0, g0 + o.gone.len + 4, undefined, 1.6);
+    }
+    for (const d of [...(o.debris ?? [])].sort((p, q) => p.at - q.at)) {
+      if (d.kind === 's') {
+        zn.pt(0, 0, z0 + d.at - 2.6, 's');
+        zn.pt(0, 0, z0 + d.at + 3, 'u');
+      } else zn.pt(0, 0, z0 + d.at - 1.8, 'j', 0.6);
     }
     zn.pt(0, 0, z0 + len - 1);
   }

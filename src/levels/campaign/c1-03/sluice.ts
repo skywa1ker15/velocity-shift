@@ -10,7 +10,7 @@
 import { stall, wallLantern, washing } from '../../kit/halcyon';
 import { lane, shift } from '../../kit/joins';
 import { shaft } from '../../kit/shaft';
-import { AQ, aqueductPiers, cascade, channel, crumbling, DECK_W, gantry } from '../../kit/water';
+import { AQ, aqueductPiers, cascade, channel, crumbling, DECK_W } from '../../kit/water';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { lamps } from './intake';
@@ -36,7 +36,13 @@ export function build(): LevelData {
   aqueductPiers(zn, () => {
     {
       const z0 = zn.z;
-      channel(zn, 22, { cp: true });
+      channel(zn, 26, {
+        cp: true,
+        debris: [
+          { at: 10, kind: 'j' },
+          { at: 18, kind: 's' },
+        ],
+      });
       lamps(zn, z0, 22);
     }
     crumbling(zn, 7, { delay: 0.85 });

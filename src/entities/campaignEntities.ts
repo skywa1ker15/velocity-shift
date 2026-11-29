@@ -103,7 +103,8 @@ export class StagedMover extends Mover {
   override onEvent(event: string, time: number) {
     super.onEvent(event, time);
     for (const s of this.def.stages ?? [])
-      if (s.on === event) this.target = Math.max(0, Math.min(this.def.path.length - 1, s.at));
+      if (s.on === event)
+        this.target = Math.max(0, Math.min(this.def.path.length - 1, s.at ?? this.target + (s.add ?? 0)));
   }
 
   /** Back at the start only on a whole-level restart: a respawn keeps the stage reached. */

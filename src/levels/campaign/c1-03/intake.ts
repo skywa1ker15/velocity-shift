@@ -113,7 +113,13 @@ export function build(): LevelData {
     // the channel: run the water
     {
       const z0 = zn.z;
-      channel(zn, 30, { cp: true });
+      channel(zn, 30, {
+        cp: true,
+        debris: [
+          { at: 15, kind: 'j' },
+          { at: 24, kind: 's' },
+        ],
+      });
       b.prompt([zn.x, zn.y + 1.5, z0 + 8], [AQ.iw, 4, 8], 'sprint', 'The channel is shallow: run it');
       lamps(zn, z0, 30);
     }
