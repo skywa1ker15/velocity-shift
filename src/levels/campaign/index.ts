@@ -19,6 +19,17 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
     { id: 'c1-02-b', title: 'Clock Court', env: 'halcyonCivic', load: () => import('./c1-02/clock') },
     { id: 'c1-02-c', title: 'Orchard Court', env: 'halcyonCivic', load: () => import('./c1-02/orchard') },
   ],
+  // levels-ch1a: 1-3 Aqueduct Run (traversal)
+  'c1-03': [
+    { id: 'c1-03-a', title: 'The Intake', env: 'halcyonAqueduct', load: () => import('./c1-03/intake') },
+    { id: 'c1-03-b', title: 'The Long Span', env: 'halcyonAqueduct', load: () => import('./c1-03/span') },
+    {
+      id: 'c1-03-c',
+      title: 'The Upper Sluice',
+      env: 'halcyonAqueduct',
+      load: () => import('./c1-03/sluice'),
+    },
+  ],
 };
 
 export const zonesOf = (levelId: string): ZoneEntry[] => campaignZones[levelId] ?? [];
