@@ -154,8 +154,9 @@ export function build(): LevelData {
       },
       {
         spawns: [
-          { kind: 'stalker', p: T.at(-6.5, -4, 0) },
+          { kind: 'stalker', p: T.at(-6.5, -4, 0), hardElite: true },
           { kind: 'stalker', p: T.at(5.5, -5, 0) },
+          { kind: 'stalker', p: T.at(0, -6, 0), from: 'hard' },
         ],
         when: 0,
         delay: 1,

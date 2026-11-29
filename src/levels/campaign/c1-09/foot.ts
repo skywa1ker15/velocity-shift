@@ -201,7 +201,7 @@ export function build(): LevelData {
     waves: [
       {
         spawns: [
-          { kind: 'stalker', p: T.at(-5.6, -8.4, 10.5), yaw: 0, asleep: true, wake: 7 },
+          { kind: 'stalker', p: T.at(-5.6, -8.4, 10.5), yaw: 0, asleep: true, wake: 7, hardElite: true },
           { kind: 'stalker', p: T.at(-8.4, -5.8, 10.5), yaw: Math.PI / 2, asleep: true, wake: 7 },
         ],
         when: 0,
@@ -211,6 +211,7 @@ export function build(): LevelData {
         spawns: [
           { kind: 'stalker', p: T.at(-5.2, -5.2, 10.5) },
           { kind: 'stalker', p: T.at(-8.6, -8.6, 10.5), elite: true },
+          { kind: 'stalker', p: T.at(-6.4, -8.8, 10.5), from: 'hard' },
         ],
       },
     ],
@@ -244,7 +245,7 @@ export function build(): LevelData {
       {
         spawns: [
           { kind: 'stalker', p: T.at(-8.6, -8.6, 21), yaw: Math.PI, asleep: true, wake: 6 },
-          { kind: 'stalker', p: T.at(-6.2, -8.6, 21), yaw: Math.PI, asleep: true, wake: 6 },
+          { kind: 'stalker', p: T.at(-6.2, -8.6, 21), yaw: Math.PI, asleep: true, wake: 6, hardElite: true },
         ],
       },
     ],

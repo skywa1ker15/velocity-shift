@@ -195,6 +195,10 @@ export interface EnemySpawn {
   // ch1b: a patrol. While unaware it walks these points in a loop (on its fight's floors), and goes
   // back to walking them when the runner gets away.
   patrol?: Vec3Tuple[];
+  // ch1b: on hard it comes as its perfected (elite) variant.
+  hardElite?: boolean;
+  // ch1b: only there on this difficulty and harder (a fight that is fuller on hard).
+  from?: Difficulty;
 }
 
 /** An enemy encounter, as a level author writes it. The combat simulation runs it. */

@@ -50,6 +50,9 @@ export interface ArenaSpawn {
   wake?: number;
   /** Stands on this raised part. */
   on?: string;
+  // ch1b: passed through to the contract's EnemySpawn (perfected on hard; only on harder difficulties)
+  hardElite?: boolean;
+  from?: EnemySpawn['from'];
 }
 
 export interface ArenaOpts {
@@ -208,6 +211,8 @@ export function arena(zn: Zone, o: ArenaOpts): Arena {
     ...(s.elite ? { elite: true } : {}),
     ...(s.asleep ? { asleep: true } : {}),
     ...(s.wake !== undefined ? { wake: s.wake } : {}),
+    ...(s.hardElite ? { hardElite: true } : {}), // ch1b:
+    ...(s.from ? { from: s.from } : {}), // ch1b:
   });
   const fight: FightDef = {
     id: o.fight,

@@ -166,9 +166,10 @@ export class CombatSim implements CombatView {
     for (const f of this.fights)
       for (const w of f.def.waves)
         for (const sp of w.spawns) {
+          if (!this.present(sp)) continue; // ch1b: not on this difficulty
           if (!enemyKind(sp.kind)) {
             if (!this.unbuilt.includes(sp.kind)) this.unbuilt.push(sp.kind);
-          } else if (sp.elite) this.enemyTotal.elite++;
+          } else if (this.eliteOf(sp)) this.enemyTotal.elite++;
           else this.enemyTotal.standard++;
         }
     // a fall out of the world costs no pip, but it is counted
@@ -1171,15 +1172,24 @@ export class CombatSim implements CombatView {
     for (let i = 0; i < sps.length; i++) this.spawn(f, sps[i], wave, i, initial);
   }
 
+  // ch1b: a spawn that is only there on harder difficulties, and one that is perfected on hard
+  private present(sp: EnemySpawn) {
+    const rank = { story: 0, standard: 1, hard: 2 } as const;
+    return !sp.from || rank[this.difficulty] >= rank[sp.from];
+  }
+  private eliteOf(sp: EnemySpawn) {
+    return !!sp.elite || (!!sp.hardElite && this.difficulty === 'hard');
+  }
+
   private spawn(f: Fight, sp: EnemySpawn, wave: number, index: number, initial: boolean): Enemy | null {
     const def = enemyKind(sp.kind);
-    if (!def) return null;
+    if (!def || !this.present(sp)) return null;
     const seed =
       ((this.sim.meta.seed ^ 0x9e3779b9) + f.index * 7919 + wave * 613 + index * 131 + f.attempt * 31337) >>>
       0;
     const e = new Enemy(def, f, sp, makeRng(seed));
     e.id = this.nextId++;
-    e.elite = !!sp.elite;
+    e.elite = this.eliteOf(sp); // ch1b: (perfected on hard when the spawn says so)
     e.fight = f.id;
     e.wave = wave;
     e.maxHealth = e.health = e.elite ? def.eliteHealth : def.health;

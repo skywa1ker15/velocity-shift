@@ -78,6 +78,9 @@ export function build(): LevelData {
   ) => at(kind, p, siege ? core : undefined, more);
   const ar = hall.arrive,
     pc = hall.perch;
+  // hard: these come perfected, and a few more come at all
+  const HE = { hardElite: true },
+    HO = { from: 'hard' as const };
 
   // the waves (standard counts; difficulty changes how hard each enemy is, not how many)
   const w1 = hall.wave(
@@ -85,13 +88,18 @@ export function build(): LevelData {
     [
       [
         S('stalker', ar('l', 0), true),
-        S('stalker', ar('l', 1), false),
+        S('stalker', ar('l', 1), false, HE),
         S('stalker', ar('r', 0), true),
-        S('stalker', ar('r', 1), false),
+        S('stalker', ar('r', 1), false, HE),
         S('stalker', ar('n', 0), true),
         S('stalker', ar('n', 1), false),
       ],
-      [S('stalker', ar('l', 0), true), S('stalker', ar('r', 0), false)],
+      [
+        S('stalker', ar('l', 0), true),
+        S('stalker', ar('r', 0), false),
+        S('stalker', pc('n', 1), false),
+        S('stalker', pc('l', 0), false, HO),
+      ],
     ],
     { when: 2, delay: 1 },
   );
@@ -100,10 +108,11 @@ export function build(): LevelData {
     2,
     [
       [
-        S('bulwark', ar('l', 0), true),
+        S('bulwark', ar('l', 0), true, HE),
         S('bulwark', ar('r', 0), true),
-        S('stalker', pc('n', 0), false),
+        S('stalker', pc('n', 0), false, HE),
         S('stalker', pc('n', 2), false),
+        S('stalker', pc('r', 0), false, HO),
       ],
       [
         S('stalker', ar('n', 0), true),
@@ -124,8 +133,9 @@ export function build(): LevelData {
         S('stalker', ar('r', 0), true),
         S('stalker', ar('r', 1), false),
         S('stalker', ar('n', 0), true),
-        S('stalker', pc('l', 0), false),
-        S('stalker', pc('r', 2), false),
+        S('stalker', pc('l', 0), false, HE),
+        S('stalker', pc('r', 2), false, HE),
+        S('stalker', pc('n', 1), false, HO),
       ],
       [
         S('stalker', ar('n', 0), true),
@@ -140,10 +150,10 @@ export function build(): LevelData {
     4,
     [
       [
-        S('bulwark', ar('n', 0), true),
-        S('bulwark', ar('l', 0), true),
+        S('bulwark', ar('n', 0), true, HE),
+        S('bulwark', ar('l', 0), true, HE),
         S('stalker', ar('r', 0), true),
-        S('stalker', ar('r', 1), false),
+        S('stalker', ar('r', 1), false, HE),
         S('stalker', pc('n', 1), false, { elite: true }),
       ],
       [

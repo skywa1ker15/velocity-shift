@@ -138,7 +138,7 @@ export function build(): LevelData {
         {
           spawns: [
             { kind: 'stalker', p: [xs, T.y, T.z + 5 - phase], yaw: 0, patrol: round },
-            { kind: 'stalker', p: [xs, T.y, T.z + 3.6 - phase], yaw: 0, patrol: round },
+            { kind: 'stalker', p: [xs, T.y, T.z + 3.6 - phase], yaw: 0, patrol: round, hardElite: true },
           ],
         },
       ],

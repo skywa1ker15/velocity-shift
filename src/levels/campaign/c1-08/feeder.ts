@@ -146,7 +146,7 @@ export function build(): LevelData {
       {
         spawns: [
           { kind: 'bulwark', x: 0, z: 7.5, asleep: true, wake: 10 },
-          { kind: 'stalker', x: -7, z: 4, asleep: true, wake: 10 },
+          { kind: 'stalker', x: -7, z: 4, asleep: true, wake: 10, hardElite: true },
           { kind: 'stalker', x: 7, z: -3, asleep: true, wake: 10 },
         ],
       },
