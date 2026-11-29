@@ -295,11 +295,10 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       for (const f of z.fights) expect(f.state, `${z.id} ${f.id}`).toBe('clear');
       expect(z.defeated, z.id).toBe(z.enemies);
       // (bosses: a chase is run, not fought: a zone whose only fights are chases has no fighting)
-      const chase = built
-        .get(id)!
-        [r.zones.indexOf(z)]?.campaign?.fights?.every((f) =>
-          f.waves.every((w) => w.spawns.every((s) => s.role === 'chase')),
-        );
+      const zd = built.get(id)![r.zones.indexOf(z)];
+      const chase = zd?.campaign?.fights?.every((f) =>
+        f.waves.every((w) => w.spawns.every((s) => s.role === 'chase')),
+      );
       if (z.fights.length && !chase) expect(z.fightSeconds, z.id).toBeGreaterThan(1);
     }
     expect(r.zones).toHaveLength(entries.length);

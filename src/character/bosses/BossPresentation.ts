@@ -275,7 +275,8 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
         const b = e.boss;
         if (!b || (e.kind !== 'gatekeeper' && e.kind !== 'sable')) continue;
         // the bar shows once the fight is on (not over a statue, not after she has gone)
-        if (b.mode === 'statue' || b.mode === 'wait' || e.owner.state === 'idle') continue;
+        if (b.mode === 'statue' || b.mode === 'wait' || (e.owner.state === 'idle' && b.mode !== 'chase'))
+          continue;
         if (!e.alive && e.kind === 'sable') continue;
         next = {
           kind: e.kind,
@@ -577,8 +578,8 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
             z,
             e.yaw,
             0,
-            e.attack === 'riposte' ? 2.8 : 2.4,
-            e.attack === 'riposte' ? 1.4 : 1.05,
+            e.attack === 'riposte' || e.attack === 'counter' ? 2.8 : 2.4,
+            e.attack === 'riposte' || e.attack === 'counter' ? 1.4 : 1.05,
             k,
             1,
             1,

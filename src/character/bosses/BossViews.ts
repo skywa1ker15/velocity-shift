@@ -272,6 +272,7 @@ export class SableView {
       switch (f.attack) {
         case 'dash':
         case 'riposte':
+        case 'counter':
           // blade drawn back along the line, then driven through
           uR = 0.9 * coil - 1.5 * strike;
           zR = 0.6 * coil + 0.1;

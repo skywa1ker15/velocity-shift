@@ -138,7 +138,8 @@ test('1-10: the Gatekeeper wakes with its name card, is beaten in three phases a
   expect(await playUntil(page, "b.mode === 'fallen' || !e.alive", 150)).toBe(true);
   const s = await boss(page);
   expect(s.view.gatekeepers).toBe(1);
-  expect(s.view.counts['event:stall'] ?? 0).toBeGreaterThanOrEqual(0);
+  expect(s.view.counts['event:stall'] ?? 0).toBe(1);
+  expect(s.view.counts['intro'] ?? 0).toBe(1);
   const end = await bot(page, 60);
   expect(end.finished).toBe(true);
 });

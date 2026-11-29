@@ -182,6 +182,8 @@ const riposte = melee('riposte', {
   knock: 4,
   home: 1.5,
 });
+// on hard the answer to a parry is the heavy one: the same move, the blade driven through
+const counter: AttackDef = { ...riposte, id: 'counter', heavy: true, knock: 7 };
 
 // ----- per-enemy state ------------------------------------------------------------------------------
 type Mode = 'wait' | 'run' | 'pause' | 'end' | 'leaving' | 'intro' | 'fight' | 'yield' | 'gone';
@@ -248,7 +250,7 @@ export const sable: EnemyKindDef = {
   staggerTime: 0.3,
   heavyStagger: 0.45,
   mass: 1,
-  attacks: { dash, flurry, flurry2, flurry3, leap, sweep, riposte },
+  attacks: { dash, flurry, flurry2, flurry3, leap, sweep, riposte, counter },
 
   onSpawn(e, w) {
     const role = e.spawn.role === 'chase' ? 'chase' : 'duel';
@@ -365,6 +367,11 @@ export const sable: EnemyKindDef = {
       return 'dash';
     }
     if (a.id === 'flurry2') return 'flurry3';
+    // on hard a riposte that is avoided runs on into the flurry (its own tell first)
+    if (a.id === 'counter' && !e.hitDone && e.owner.reach && e.rng() < 0.6) {
+      const d = Math.hypot(w.player.pos.x - e.pos.x, w.player.pos.z - e.pos.z);
+      if (d < 3) return 'flurry';
+    }
     // from three-quarters health a dash-cut runs straight into the flurry when it lands close
     if (
       a.id === 'dash' &&
@@ -742,7 +749,7 @@ function duelThink(e: Enemy, st: SableState, w: CombatSim, dt: number) {
   // attacks: whatever range she is at has its move
   if (e.attackCd <= 0 && f.reach && e.hop <= 0 && e.angleTo(rp.x, rp.z) < 0.7) {
     let pick = '';
-    if (e.t0 > 0) pick = 'riposte';
+    if (e.t0 > 0) pick = w.difficulty === 'hard' ? 'counter' : 'riposte';
     else if (pd < 3.3) pick = 'flurry';
     else if (pd < 7.2) {
       const r = e.rng();
