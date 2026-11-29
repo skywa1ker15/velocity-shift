@@ -43,6 +43,7 @@ import { paletteOf, type FormName, type FormPalette } from './forms';
 import { Sprite } from './Fx';
 import type { FxKit } from './FxKit';
 import { ImpactFx, type Detail } from './ImpactFx';
+import { FangsFx } from './FangsFx';
 import { swingHilt } from './SlashFx';
 
 /** What the effects layer needs beyond the presentation context. */
@@ -103,6 +104,8 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
   const impact = new ImpactFx(kit);
   const aura = new BladeAura();
   ctx.viewScene.add(aura.mesh);
+  // fangs: the Twin Fangs' trails, X-cut, hits, glances, sounds and power aura (fx/FangsFx.ts)
+  const fangs = new FangsFx(ctx, kit, impact, deps.director);
 
   let sim: Simulation | null = null;
   let menu = false;
@@ -244,6 +247,8 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
   ctx.bus.on('hit', (e) => {
     dbg.hits++;
     const pal = palette(e.form);
+    // fangs: a cut made with the Fangs in hand is theirs to show (lighter than a sword's)
+    if (fangs.takeHit(e, pal)) return;
     if (e.by !== 'sword') {
       impact.hit(e, pal, ctx.accent);
       // (smashes come in runs: the view answers at most a few times a second)
@@ -385,7 +390,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
   kit.debug = () => {
     dbg.strokes = kit.slash.debugLive();
     dbg.sprites = kit.stickers.liveCount;
-    return dbg;
+    return Object.assign(dbg, { fangs: fangs.dbg }); // fangs:
   };
 
   // ===== helpers that read the simulation (presentation only) ================================================
@@ -455,10 +460,12 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
       menu = isMenu;
       swing.live = false;
       impact.clear();
+      fangs.level(s, isMenu); // fangs:
     },
     clear() {
       sim = null;
       swing.live = false;
+      fangs.clear(); // fangs:
       aura.clear();
       impact.clear();
       kit.clear();
@@ -468,6 +475,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
       now += dt;
       impact.now = now;
       followSwing(dt);
+      fangs.frame(dt, time); // fangs:
       // ----- the blade's aura -----
       const form = menu ? 'base' : ctx.form();
       const has =
@@ -514,6 +522,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
     },
     dispose() {
       aura.dispose();
+      fangs.dispose(); // fangs:
     },
   };
 }

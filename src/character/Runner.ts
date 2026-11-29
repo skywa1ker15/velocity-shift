@@ -29,8 +29,11 @@ import { createCharacterMaterial, lathe, PartBuilder, xf, type CharacterMaterial
 import { characterHub } from './hub';
 import { outfit as o } from './outfit';
 import { box, slab, taper } from './shapes';
+import type { WeaponId } from '../campaign/contract';
 import { buildSheathed, SWORD } from './SwordModel';
 import { SwordRig } from './SwordRig';
+import { FangsRunner, type FangsAct } from './weapons/FangsRunner';
+import type { RunnerLimbs, RunnerSet } from './weapons/WeaponView';
 
 interface Limb {
   upper: THREE.Group;
@@ -100,6 +103,12 @@ export class Runner {
   private turn = 0;
   private crunch = 0;
   private offArm = 0;
+  // fangs: the weapon in hand and each weapon's set on the figure (see weapons/WeaponView.ts)
+  private weapon: WeaponId = 'edge';
+  private fangs: FangsRunner | null = null;
+  private sets: RunnerSet[] = [];
+  private limbs!: RunnerLimbs;
+  private ghost: boolean;
 
   constructor(ghost: boolean) {
     this.mat = createCharacterMaterial({ ghost });
@@ -134,6 +143,15 @@ export class Runner {
     }
     this.hips.add(this.chest);
     for (const side of [1, -1] as const) this.buildLimbs(mesh, side, ghost);
+    this.ghost = ghost;
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const self = this;
+    this.limbs = {
+      arms: this.arms,
+      get up() {
+        return 1 - self.slide;
+      },
+    };
     this.group.add(this.hips);
     if (!ghost) characterHub.runners.add(this);
   }
@@ -726,9 +744,32 @@ export class Runner {
    * 2 ready, 3 attacking, 4 sheathing; `swing` is the attack's progress 0..1 (or -1), `kind` the slash.
    */
   setSword(phase: number, swing: number, kind: number) {
-    this.swordPhase = phase;
+    this.swordPhase = this.weapon === 'edge' ? phase : 0;
     this.swing = swing;
     this.swingKind = kind;
+  }
+
+  /**
+   * The weapon in the figure's hands ('edge' the sword, as always). Any other weapon puts the
+   * sword on the back and shows that weapon's set.
+   */
+  setWeapon(id: WeaponId) {
+    if (id === this.weapon) return;
+    this.weapon = id;
+    if (id !== 'edge') this.swordPhase = 0;
+    // a weapon's set is built the first time the figure holds it
+    if (id === 'fangs' && !this.fangs) {
+      this.fangs = new FangsRunner(this.mat, [this.arms[0].lower, this.arms[1].lower], !this.ghost);
+      this.sets.push(this.fangs);
+    }
+    for (const s of this.sets) s.show(s.id === id);
+  }
+  get weaponInHand(): WeaponId {
+    return this.weapon;
+  }
+  /** Mirror the simulation's Fangs on the figure (see FangsRunner). */
+  setFangs(a: FangsAct) {
+    this.fangs?.setAct(a);
   }
 
   /**
@@ -804,6 +845,12 @@ export class Runner {
         ((0.9 + sp * 0.5 + Math.max(0, sw) * 0.5) * moving + still * 0.22) * ground + rise * 0.5 + fall * 0.3;
     }
     this.applySword(up);
+    // another weapon's set lays its pose over the run, and turns the chest with it
+    for (const set of this.sets) {
+      const r = set.apply(dt, this.limbs);
+      this.chest.rotation.y += r.turn * 0.7 * up;
+      this.chest.rotation.x -= r.crunch * up;
+    }
     // scarf: hangs down the back and stirs when standing, streams out behind with speed and
     // whips on the stride
     const stream = clamp(sp * 1.4, 0, 1);
@@ -929,6 +976,7 @@ export class Runner {
   dispose() {
     for (const g of this.geos) g.dispose();
     this.heldRig?.dispose();
+    for (const s of this.sets) s.dispose();
     this.mat.dispose();
     this.group.removeFromParent();
     characterHub.runners.delete(this);

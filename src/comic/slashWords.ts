@@ -19,6 +19,10 @@ export interface SlashWordRequest {
   form: SwordForm;
   mat?: BreakMat;
   role?: TargetRole;
+  // fangs: optional. Another weapon's own voice (absent: the sword). For the Fangs, `glance`
+  // asks for the ring of a blade turned aside by a shield, armour, stone or metal.
+  weapon?: 'fangs';
+  glance?: boolean;
 }
 
 export interface SlashLetter {
@@ -83,11 +87,27 @@ export const FORM_WORDS: Record<
   },
 };
 
+// fangs: the Twin Fangs' words: quick paired bites in the air, short sharp nicks on a hit, a hard
+// cross on the Crossfall, and the thin ring of a glance.
+export const FANG_WORDS = {
+  swing: ['SHK-SHK', 'FWIT', 'TSIK', 'SNIK', 'FT-FT', 'SWIK'],
+  hit: ['NIK', 'TCHK', 'SKT', 'SHIK', 'KTT'],
+  /** The Crossfall (heavy: they exclaim). */
+  cross: ['CROSSFALL!', 'X-SHUNK!', 'KRISS!', 'SHAKK!'],
+  glance: ['TING', 'PLINK', 'TINK', 'SKREE'],
+} as const;
+
 /** A special swing with no form (never reached in play: specials come from sword power-ups). */
 const PLAIN_SPECIAL = ['SLASH!', 'SHRAAAK!', 'KA-SHING!'];
 
 /** The words a request may draw from, in order of preference. */
 export function slashPool(r: SlashWordRequest): readonly string[] {
+  // fangs: the Twin Fangs speak for themselves (a power-up's special voice is still the form's)
+  if (r.weapon === 'fangs' && r.strength !== 3) {
+    if (r.glance) return FANG_WORDS.glance;
+    if (r.strength === 2) return FANG_WORDS.cross;
+    return r.kind === 'hit' ? FANG_WORDS.hit : FANG_WORDS.swing;
+  }
   if (r.strength === 3) return r.form === 'base' ? PLAIN_SPECIAL : FORM_WORDS[r.form].special;
   const tier = r.strength as 1 | 2;
   const plain =
@@ -104,5 +124,6 @@ export function allSlashWords(): string[] {
   const out: string[] = [...SWING_WORDS[1], ...SWING_WORDS[2], ...PLAIN_SPECIAL];
   for (const m of Object.values(HIT_WORDS)) out.push(...m[1], ...m[2]);
   for (const f of Object.values(FORM_WORDS)) out.push(...f.special, ...f.plain);
+  for (const l of Object.values(FANG_WORDS)) out.push(...l); // fangs:
   return out;
 }

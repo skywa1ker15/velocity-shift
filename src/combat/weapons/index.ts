@@ -3,3 +3,4 @@
  * weapon is one new file here plus its import below.
  */
 import './edge';
+import './fangs';
