@@ -17,6 +17,8 @@ import type { Simulation } from '../../gameplay/Simulation';
 import type { LevelData, LevelMeta } from '../../levels/types';
 import type { CampaignSimOptions, Difficulty, GoalDef, LevelResult, WeaponId, ZoneEntry } from '../contract';
 import { ZoneRuntime, type Objective } from './ZoneRuntime';
+// story: the comms' words come from the chapter's story module
+import { applyStory } from '../story';
 
 export interface CampaignStart {
   difficulty?: Difficulty;
@@ -156,6 +158,8 @@ const hash = (text: string) => {
 export async function buildZone(entry: ZoneEntry): Promise<LevelData> {
   const data = (await entry.load()).build();
   if (!data.campaign) data.campaign = {};
+  // story: the zone's comms in their final words (campaign/story; the level places them by id)
+  applyStory(entry.id, data);
   return data;
 }
 

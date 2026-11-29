@@ -210,11 +210,15 @@ test('navigation: menu, Trials, chapter select and level select, by keyboard and
   await expect(page.locator('.cs-chapters')).toBeVisible();
   await expect(page.locator('.ch-card')).toHaveCount(6);
 
-  // the real build: chapter 1 is open with some of its levels built, and says how many
+  // the real build: chapter 1 is open with all ten levels built, so it carries no build note
   const ch1 = page.locator('.ch-card[data-chapter="1"]');
   await expect(ch1).toHaveAttribute('data-state', 'open');
-  await expect(ch1).toContainText(/of 10 levels are in this build/);
+  await expect(ch1).not.toContainText(/in this build/);
   await expect(page.locator('.cs-continue')).toContainText('1-1 · Last Delivery');
+
+  // a build with only part of a chapter: the card says how many of its levels are in
+  await preview(page, { built: ['c1-01', 'c1-02'] });
+  await expect(page.locator('.ch-card[data-chapter="1"]')).toContainText(/2 of 10 levels are in this build/);
 
   // a build with no campaign level: chapter 1 says so plainly, the rest are locked silhouettes
   await preview(page, { built: [] });
