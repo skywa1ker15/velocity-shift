@@ -59,6 +59,8 @@ export interface ZoneEntry {
   /** Environment preset and music for this zone (default: the chapter's). */
   env?: string;
   music?: string;
+  // levels: the zone's name for the HUD and the loading line ("Laundry Terraces").
+  title?: string;
 }
 
 /** The campaign block of a zone's LevelData. Everything is optional: a zone can be a plain run. */
@@ -79,6 +81,11 @@ export interface ZoneCampaign {
   comms?: CommsCue[];
   /** A second bot route that collects the shard and rejoins the main line (for the completion tests). */
   shardRoute?: LevelData['bot'];
+  // levels: the height of the zone's ground (streets, water, the pit floor). Everything that
+  // stands must reach it, directly or through what it stands on (the completion tests check).
+  ground?: number;
+  // levels: falling below this height is a fall (default: `ground` + 1.5, else the lowest solid - 25).
+  killY?: number;
 }
 
 export interface CommsCue {
@@ -93,8 +100,10 @@ export interface CommsCue {
 
 // ----- goals ----------------------------------------------------------------------------------
 /** A step the zone asks for. `label` is the HUD objective line. The zone runtime owns these. */
+// levels: `untouched` on a `clear` goal — it only counts if no Integrity was lost between the fight's
+// start and its clear.
 export type GoalDef = { id: string; label: string; optional?: boolean } & (
-  | { kind: 'clear'; fight: string }
+  | { kind: 'clear'; fight: string; untouched?: boolean }
   | { kind: 'destroy'; tag: string; count: number }
   | { kind: 'reach'; p: Vec3Tuple; s: Vec3Tuple }
   | { kind: 'survive'; seconds: number; fight?: string }
@@ -160,6 +169,25 @@ export interface FightDef {
   }[];
   /** Barriers that close while the fight runs and open when it is cleared (boxes: centre, size). */
   barriers?: { p: Vec3Tuple; s: Vec3Tuple }[];
+  // levels: the scenery as a weapon (docs/campaign/03): things in this fight's space that can be
+  // dropped or toppled on enemies.
+  traps?: TrapDef[];
+  // levels: solid things standing on this fight's floors (cover, plinths, a fountain), as boxes
+  // (centre, size). A hint: enemies should steer round them (floors are convex and have no holes).
+  obstacles?: { p: Vec3Tuple; s: Vec3Tuple }[];
+}
+
+// levels: an environment trap. The level builds the moving parts as ordinary entities that start
+// on the level event `event` (cutting a chain or a brace fires it; see BreakableDef.fires). The
+// combat simulation should hurt every enemy inside `area` `delay` seconds after `event` fires
+// (`by: 'env'`), once per attempt. `damage` defaults to a defeat for standard enemies.
+export interface TrapDef {
+  id: string;
+  kind: 'drop' | 'topple';
+  event: string;
+  delay: number;
+  area: { p: Vec3Tuple; s: Vec3Tuple };
+  damage?: number;
 }
 
 export type EnemyPhase =
@@ -220,7 +248,9 @@ export interface CampaignSimEvents {
     | { type: 'secret' | 'page'; id: string }
     | { type: 'goal'; id: string; done: number; of: number }
     | { type: 'goals-done' }
-    | { type: 'comms'; cue: CommsCue };
+    | { type: 'comms'; cue: CommsCue }
+    // levels: a `defend` goal was lost (the zone restarts from its first checkpoint).
+    | { type: 'goal-failed'; id: string };
 }
 
 /** Passed to the Simulation for a campaign zone (SimOptions.campaign). Absent for courses. */

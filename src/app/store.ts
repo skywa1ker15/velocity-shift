@@ -3,6 +3,8 @@
  * happen); React reads from it. React never runs inside the game loop.
  */
 import { create } from 'zustand';
+import type { CommsCue, LevelResult } from '../campaign/contract';
+import type { CampaignSnapshot } from '../campaign/runtime/CampaignSession';
 import type { ResultsData } from '../progression/Progression';
 
 export type Screen =
@@ -17,6 +19,8 @@ export type Screen =
   | 'playing'
   | 'paused'
   | 'results'
+  // campaign: a campaign level is finished (`campaign.result` is set); the campaign UI draws it
+  | 'campaignResults'
   | 'unsupported'
   | 'touch';
 
@@ -125,6 +129,20 @@ export interface Hint {
   text: string;
 }
 
+/**
+ * campaign: what the campaign HUD and screens read while a campaign level is up (null on the
+ * courses and in the menus). Written by the game at HUD rate from the campaign session; additive,
+ * nothing here is read by the existing HUD.
+ */
+export interface CampaignUi extends CampaignSnapshot {
+  /** A zone shift is under way (the veil is up, input is held). */
+  shifting: boolean;
+  /** The latest story cue, with a serial that changes each time one fires (show it once). */
+  comms: { serial: number; cue: CommsCue } | null;
+  /** Set when the level's last zone is finished. */
+  result: LevelResult | null;
+}
+
 export interface UiState {
   screen: Screen;
   overlay: Overlay;
@@ -144,6 +162,8 @@ export interface UiState {
   storageOk: boolean;
   contextLost: boolean;
   lockHint: boolean;
+  /** campaign: the running campaign level (null otherwise). */
+  campaign: CampaignUi | null;
   set(p: Partial<UiState>): void;
   toast(kind: Toast['kind'], title: string, text: string): void;
   dismissToast(id: number): void;
@@ -190,6 +210,7 @@ export const useUi = create<UiState>((set) => ({
   storageOk: true,
   contextLost: false,
   lockHint: false,
+  campaign: null,
   set: (p) => set(p),
   toast: (kind, title, text) =>
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id: nextId++, kind, title, text }] })),
