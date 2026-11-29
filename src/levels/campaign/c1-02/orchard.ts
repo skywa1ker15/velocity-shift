@@ -16,6 +16,7 @@ import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { arcaded, dressCivic, GROUND } from './civic';
 import { densify } from '../../kit/density';
+import { espaliers } from './setpieces';
 
 const FIGHT = 'c1-02-orchard';
 
@@ -57,6 +58,7 @@ export function build(): LevelData {
       },
     }),
   );
+  espaliers(zn); // length:
   arcaded(zn, () => lane(zn, 12, 12));
 
   // ===== C. The Orchard Court ========================================================================
