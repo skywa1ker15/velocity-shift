@@ -26,6 +26,7 @@ export function build(): LevelData {
   {
     zn.z -= 6;
     const z0 = zn.z;
+    zn.at(zn.x, zn.y, z0 + 7);
     lane(zn, 12, 6, { cp: true });
     // the Tower's face beside the cornice: stone courses, slits, a hoist arm overhead
     b.decor('box', [zn.x - 4, zn.y + 9, z0 + 6], [2, 18, 12], 'base');

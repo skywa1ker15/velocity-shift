@@ -14,7 +14,7 @@ import { campaignLevel, defaultPar } from '../levels';
 export const MEASURED_PAR: Readonly<Record<string, number>> = {
   'c1-01': 184,
   'c1-02': 125,
-  'c1-08': 163, // ch1b:
+  'c1-08': 185, // ch1b:
   'c1-09': 160, // ch1b:
 };
 

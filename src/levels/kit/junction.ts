@@ -63,7 +63,7 @@ export interface Hall {
   /** On the gallery over a door. */
   perch(door: Door, k: number): Vec3Tuple;
   /** The vent pit: the plate's ring (inner and outer half-size), its sunk height. */
-  pit: { inner: number; outer: number; down: number };
+  pit: { inner: number; outer: number; down: number; niche: Vec3Tuple };
   /** One of the hall's waves as a fight (floors, links, obstacles and the entry barrier filled in). */
   wave(
     n: number,
@@ -110,7 +110,18 @@ export function junctionHall(zn: Zone, o: HallOpts): Hall {
   const half = R + t;
   // four slabs round the pit, thick enough to be its walls
   b.plat(cx, y, cz - (hole + half) / 2, 2 * half, half - hole, { h: FT });
-  b.plat(cx, y, cz + (hole + half) / 2, 2 * half, half - hole, { h: FT });
+  // the far slab, with a niche let into the pit's wall under the floor (where the core's plate
+  // hides what it hides): a strip by the pit in three pieces, the middle one hollowed
+  const NI = 1.6,
+    nw = 0.8;
+  b.plat(cx, y, cz + (hole + NI + half) / 2, 2 * half, half - hole - NI, { h: FT });
+  for (const sx of [-1, 1])
+    b.plat(cx + (sx * (half + nw)) / 2, y, cz + hole + NI / 2, half - nw, NI, { h: FT });
+  b.plat(cx, y, cz + hole + NI / 2, 2 * nw, NI, { h: 1.0 });
+  b.plat(cx, y - pitDown, cz + hole + NI / 2, 2 * nw, NI, { h: FT - pitDown });
+  b.decor('box', [cx, y - pitDown + 0.02, cz + hole + 0.5], [2 * nw - 0.1, 0.04, 0.9], 'accent', {
+    glow: 0.6,
+  });
   for (const sx of [-1, 1]) b.plat(cx + (sx * (hole + half)) / 2, y, cz, half - hole, 2 * hole, { h: FT });
   // the pit floor, and the core's foot standing on it
   b.plat(cx, y - pitDown - 0.4, cz, 2 * hole, 2 * hole, { h: FT - pitDown - 0.4, mat: 'dark' });
@@ -118,7 +129,9 @@ export function junctionHall(zn: Zone, o: HallOpts): Hall {
   b.solid({
     p: [cx, y + (coreTop - pitDown - 0.4) / 2, cz],
     s: [col * 2, coreTop + pitDown + 0.4, col * 2],
-    mat: 'dark',
+    // (the collider is the core's glass itself: lit from within)
+    mat: 'glass',
+    glow: 0.85,
   });
 
   // ----- the walls: twelve sides, doors in four of them -----------------------------------------
@@ -516,7 +529,7 @@ export function junctionHall(zn: Zone, o: HallOpts): Hall {
       return [cx + ux * r + uz * off, y, cz + uz * r + ux * off];
     },
     perch: (door, k) => perchAt(door, k),
-    pit: { inner: col, outer: hole, down: pitDown },
+    pit: { inner: col, outer: hole, down: pitDown, niche: [cx, y - 1.5, cz + hole + 0.55] },
     wave: (n, spawns, wo = {}) => {
       const f: FightDef = {
         id: `${o.id}-w${n}`,

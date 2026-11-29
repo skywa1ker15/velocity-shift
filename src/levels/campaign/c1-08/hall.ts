@@ -34,30 +34,32 @@ export function build(): LevelData {
     text: 'That is the junction core. Four minutes to reboot. Everything that wakes will come for it.',
   });
   {
-    const z0 = zn.z;
+    const z0 = zn.z,
+      L = 22;
     // (the floor runs on behind the spawn)
     zn.z -= 6;
-    lane(zn, 16, 9);
+    zn.at(zn.x, zn.y, z0 + 1);
+    lane(zn, L + 6, 9);
     for (const sx of [-1, 1]) {
-      // the vestibule's walls: valve banks under a cable run
-      b.solid({ p: [zn.x + sx * 5, zn.y + 2.6, z0 + 5], s: [1, 5.2, 10], mat: 'base' });
-      pipe(zn, [zn.x + sx * 4.3, zn.y + 1.2, z0 + 0.5], [zn.x + sx * 4.3, zn.y + 1.2, z0 + 9.5], 0.2);
+      // the valve gallery's walls: valve banks and gauges under a cable run, lamps between
+      b.solid({ p: [zn.x + sx * 5, zn.y + 2.6, z0 + L / 2], s: [1, 5.2, L], mat: 'base' });
+      pipe(zn, [zn.x + sx * 4.3, zn.y + 1.2, z0 + 0.5], [zn.x + sx * 4.3, zn.y + 1.2, z0 + L - 0.5], 0.2);
       pipe(
         zn,
         [zn.x + sx * 4.3, zn.y + 2.0, z0 + 0.5],
-        [zn.x + sx * 4.3, zn.y + 2.0, z0 + 9.5],
+        [zn.x + sx * 4.3, zn.y + 2.0, z0 + L - 0.5],
         0.14,
         'dark',
       );
-      for (const k of [2.5, 7.5]) {
+      for (let k = 2.5; k < L; k += 5) {
         valveWheel(zn, zn.x + sx * 4.05, zn.y + 1.2, z0 + k, 'x', 0.3);
         gauge(zn, zn.x + sx * 4.5, zn.y + 3, z0 + k, 'x', sx > 0 ? -1 : 1, k);
       }
-      cageLamp(zn, zn.x + sx * 4.2, zn.y + 4.1, z0 + 5);
+      for (let k = 5; k < L; k += 8) cageLamp(zn, zn.x + sx * 4.2, zn.y + 4.1, z0 + k);
     }
-    b.solid({ p: [zn.x, zn.y + 5.4, z0 + 5], s: [11, 0.4, 10], mat: 'dark' });
+    b.solid({ p: [zn.x, zn.y + 5.4, z0 + L / 2], s: [11, 0.4, L], mat: 'dark' });
     b.breakable('crate', zn.x + 3.2, zn.y, z0 + 3, { yaw: 0.3 });
-    b.breakable('barrel', zn.x - 3.3, zn.y, z0 + 6.5, {});
+    b.breakable('barrel', zn.x - 3.3, zn.y, z0 + 16.5, {});
   }
 
   // ===== B. The hall ================================================================================
@@ -277,12 +279,10 @@ export function build(): LevelData {
     text: 'Junction is up. The Tower has power. North tunnel, go.',
   });
 
-  // ----- the shard: on a bracket on the core's foot, under the plate ----------------------------------
+  // ----- the shard: in the niche in the pit's wall, under the floor by the core's plate ------------
   const pit = hall.pit;
   const mid = (pit.inner + pit.outer) / 2;
-  zn.shard(hall.x, hall.y - 1.05, hall.z + pit.inner + 0.3);
-  b.decor('box', [hall.x, hall.y - 1.6, hall.z + pit.inner + 0.25], [0.9, 0.12, 0.5], 'alt');
-  b.decor('box', [hall.x, hall.y - 1.8, hall.z + pit.inner + 0.1], [0.12, 0.4, 0.2], 'dark');
+  zn.shard(pit.niche[0], pit.niche[1], pit.niche[2]);
 
   // ----- the line ---------------------------------------------------------------------------------------
   const Y = hall.y;
@@ -300,8 +300,8 @@ export function build(): LevelData {
       P(mid, -mid, -1.7, undefined, 0.7),
       P(mid, 0, -1.7, undefined, 0.7),
       P(mid, mid, -1.7, undefined, 0.7),
-      P(0.2, mid, -1.7, 'w', 0.6),
-      P(0.2, mid + 0.1, 0, undefined, 0.8),
+      P(0.2, pit.outer - 0.45, -1.7, 'w', 0.5),
+      P(0.2, mid, 0, undefined, 0.8),
       P(0, pit.outer + 2.4, 0, undefined, 1.2),
       P(-6, 2, 0, undefined, 1.4),
       P(-4, -5.5, 0, undefined, 1.4),
@@ -318,12 +318,14 @@ export function build(): LevelData {
   // ===== C. Out: the feeder room past the blast door =================================================
   {
     const z0 = zn.z;
-    lane(zn, 14, 9, { cp: true });
-    pumpEngine(zn, zn.x + 3.2, zn.y, z0 + 7, 2.2, 3.4, 2.4);
+    const L = 26;
+    lane(zn, L, 9, { cp: true });
+    pumpEngine(zn, zn.x + 3.2, zn.y, z0 + 9, 2.2, 3.4, 2.4);
+    pumpEngine(zn, zn.x - 3.2, zn.y, z0 + 19, 2.2, 3.4, 2.4);
     for (const sx of [-1, 1]) {
-      b.solid({ p: [zn.x + sx * 5, zn.y + 3, z0 + 7], s: [1, 6, 14], mat: 'base' });
-      cageLamp(zn, zn.x + sx * 4.2, zn.y + 4.2, z0 + 4);
-      pipe(zn, [zn.x + sx * 4.3, zn.y + 0.6, z0 + 0.5], [zn.x + sx * 4.3, zn.y + 0.6, z0 + 13.5], 0.26);
+      b.solid({ p: [zn.x + sx * 5, zn.y + 3, z0 + L / 2], s: [1, 6, L], mat: 'base' });
+      for (let k = 4; k < L; k += 8) cageLamp(zn, zn.x + sx * 4.2, zn.y + 4.2, z0 + k);
+      pipe(zn, [zn.x + sx * 4.3, zn.y + 0.6, z0 + 0.5], [zn.x + sx * 4.3, zn.y + 0.6, z0 + L - 0.5], 0.26);
     }
   }
 

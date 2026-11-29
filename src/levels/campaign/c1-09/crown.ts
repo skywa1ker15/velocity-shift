@@ -36,6 +36,7 @@ export function build(): LevelData {
   {
     zn.z -= 6;
     const z0 = zn.z;
+    zn.at(zn.x, zn.y, z0 + 7);
     lane(zn, 10, 4.4, { cp: true });
     for (const sx of [-1, 1]) b.decor('box', [zn.x + sx * 2.3, zn.y + 0.55, z0 + 5], [0.25, 1.1, 10], 'base');
   }

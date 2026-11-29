@@ -241,14 +241,14 @@ export class CampaignBot {
   }
 
   /**
-   * ch1b: picking the route up never skips a waypoint that says to wait (`hold`, `until:`) that was
+   * ch1b: picking the route up never skips a waypoint that says to wait (`hold`, `until:`, `phase:`) that was
    * not reached yet: a fight that broke out on the way to it is fought, then the wait is kept.
    */
   private keepWaits(reached: number) {
     const pts = this.sim.data.bot;
     for (let i = reached; i < this.route.index && i < pts.length; i++) {
       const act = pts[i].act ?? '';
-      if (act.split('+').some((t) => t === 'hold' || t.startsWith('until:'))) {
+      if (act.split('+').some((t) => t === 'hold' || t.startsWith('until:') || t.startsWith('phase:'))) {
         this.route.index = i;
         return;
       }

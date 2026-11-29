@@ -43,8 +43,10 @@ export function build(): LevelData {
   {
     zn.z -= 6;
     const z0 = zn.z;
-    lane(zn, 10, 4.4, { cp: true });
-    for (const sx of [-1, 1]) b.decor('box', [zn.x + sx * 2.3, zn.y + 0.55, z0 + 5], [0.25, 1.1, 10], 'base');
+    zn.at(zn.x, zn.y, z0 + 7);
+    lane(zn, 24, 4.4);
+    for (const sx of [-1, 1])
+      b.decor('box', [zn.x + sx * 2.3, zn.y + 0.55, z0 + 12], [0.25, 1.1, 24], 'base');
   }
   // the bridge's far half is heaped with ledger crates fallen from a hoist: over and under
   hurdleRun(zn, {
@@ -121,9 +123,6 @@ export function build(): LevelData {
   const strips: FightDef['floors'] = [
     { id: 'west', y: T.y, poly: rect(T.x - 9.4, T.z - 9.4, T.x - 7.2, T.z + 6) },
     { id: 'east', y: T.y, poly: rect(T.x + 7.2, T.z - 9.4, T.x + 9.4, T.z + 6) },
-    // (the aisles between the rows, where the pairs can follow a runner they have seen)
-    { id: 'aisle-s', y: T.y, poly: rect(T.x - 9.4, T.z - 2.8, T.x + 9.4, T.z - 1.2) },
-    { id: 'aisle-n', y: T.y, poly: rect(T.x - 9.4, T.z + 1.2, T.x + 9.4, T.z + 2.8) },
   ];
   const pair = (id: string, sx: number, phase: number) => {
     const xs = T.x + sx * 8.3;

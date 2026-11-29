@@ -99,14 +99,14 @@ describe('1-8 Lockdown', () => {
     for (const s of c.sparks!) expect(hall().entities.some((e) => e.id === s.entity)).toBe(true);
   });
 
-  test('the shard lies under the core plate, which sinks only while the core vents after wave two', () => {
+  test('the shard lies in the pit under the core plate, which sinks only while the core vents after wave two', () => {
     const d = hall();
     const plate = d.entities.find((e) => e.type === 'structure' && e.id === 'c1-08-plate');
     expect(plate?.on).toBe('fight:c1-08-w2:clear');
     const sh = d.campaign!.shard!.p;
     const core = d.campaign!.targets![0].p;
     expect(sh[1]).toBeLessThan(core[1] - 0.5);
-    expect(Math.hypot(sh[0] - core[0], sh[2] - core[2])).toBeLessThan(3);
+    expect(Math.hypot(sh[0] - core[0], sh[2] - core[2])).toBeLessThan(5);
     expect(mainRuns.get('c1-08')!.zones[1].shard).toBe(false);
     expect(shardRuns.get('c1-08')!.zones[1].shard).toBe(true);
   });

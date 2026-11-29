@@ -69,7 +69,7 @@ test('1-8: the junction core is besieged and the waves run; 1-9: the stacks slid
   expect(s.simId).toBe('c1-08/z2');
   const core0 = await page.evaluate(() => (window as any).__vs.sim.combat.defended[0]);
   expect(core0.health).toBe(core0.max);
-  s = await bot(page, 25);
+  await bot(page, 25);
   const st = await page.evaluate(() => {
     const cb = (window as any).__vs.sim.combat;
     return { core: cb.defended[0], w1: cb.fightState('c1-08-w1'), defeated: cb.defeated.standard };
