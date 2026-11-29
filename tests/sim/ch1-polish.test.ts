@@ -101,12 +101,17 @@ describe("1-8's hall: its traps are set again for each wave", () => {
     const chain = data!.breakables.findIndex((b) => b.fires === trap.event);
     expect(chain).toBeGreaterThanOrEqual(0);
     const column = sim.entities.find((e) => e.def.on === trap.event)!;
-    cb.startFight('c1-08-w1');
+    // cut before the wave starts: the trap landing starts the wave, and does not undo itself
     sim.cutObject(chain, 'sword');
     expect(sim.broken[chain]).toBe(true);
     expect(column.active).toBe(true);
     for (let i = 0; i < 120 * 3; i++) sim.tick(emptyInput());
-    // the next wave: the chain is back, the column is down, and cutting it sets the trap again
+    cb.startFight('c1-08-w1');
+    expect(column.active).toBe(true);
+    expect(sim.broken[chain]).toBe(true);
+    // the next wave (once this one is over): the chain is back, the column down, and cutting it
+    // sets the trap again
+    (cb.fight('c1-08-w1') as unknown as { state: string }).state = 'clear';
     cb.startFight('c1-08-w2');
     expect(sim.broken[chain]).toBe(false);
     expect(column.active).toBe(false);

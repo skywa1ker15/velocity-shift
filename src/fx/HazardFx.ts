@@ -34,6 +34,8 @@ const FIRE_HOT = new THREE.Color(0xffe07a);
 const SMOKE = new THREE.Color(0x4a403c);
 const ZAP = new THREE.Color(0xc8ecff);
 const ZAP_HOT = new THREE.Color(0xfff0a8);
+// (a deep electric blue reads on the copper plate where a pale one is lost)
+const ZAP_ARC = new THREE.Color(0x3d8bff);
 const EMBER = new THREE.Color(0xffa24a);
 const FOAM = new THREE.Color(0xf4fcff);
 const WATER_DEEP = new THREE.Color(0x1c7f8c);
@@ -327,25 +329,38 @@ export class HazardFx {
       r2 = kit.next();
     // an arc that jumps across the plate (a drawn bolt along +X, laid on the plate)
     _p.set(p.x + (r - 0.5) * p.w * 0.7, y, p.z + (r2 - 0.5) * p.d * 0.7);
-    if (n % 3 === 0) {
+    if (n % 2 === 0) {
       _d.set(Math.cos(r * 6.28), 0, Math.sin(r * 6.28));
-      kit.stickers.spawn(_p, ZAP, {
+      kit.stickers.spawn(_p, ZAP_ARC, {
         sprite: Sprite.bolt,
         frames: 3,
-        size: Math.min(p.w, p.d) * 0.55,
-        stretch: 1.6,
-        life: 0.16,
+        size: Math.min(p.w, p.d) * 0.85,
+        stretch: 1.4,
+        life: 0.18,
         normal: UP,
         along: _d,
       });
     }
-    kit.stickers.spawn(_p, n % 2 ? ZAP : ZAP_HOT, {
+    kit.stickers.spawn(_p, n % 2 ? ZAP_ARC : ZAP_HOT, {
       sprite: Sprite.zap,
-      size: 0.32 + r2 * 0.22,
+      size: 0.55 + r2 * 0.3,
       grow: 1.3,
-      life: 0.12 + r * 0.08,
+      life: 0.14 + r * 0.08,
       rot: r2 * 6.28,
     });
+    // the plate's glow while it is live: a flat ring of light under the arcs, now and then
+    if (n % 5 === 0) {
+      _p.set(p.x, y, p.z);
+      kit.stickers.spawn(_p, ZAP_ARC, {
+        sprite: Sprite.halo,
+        frames: 2,
+        size: Math.max(p.w, p.d) * 0.9,
+        grow: 1.2,
+        life: 0.3,
+        normal: UP,
+        alpha: 0.7,
+      });
+    }
     // and a spark or two thrown off an edge
     if (n % 2 === 0) {
       this.edgePoint(p, ((n >> 1) & 3) as 0 | 1 | 2 | 3, r2, y, _p);

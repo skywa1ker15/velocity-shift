@@ -71,7 +71,7 @@ uniform vec4 uRim;`,
         `if (vInfo.x < 0.5 && uRim.a > 0.0) {
   // ch1-polish: the silhouette's own light, stepped like the rest of the toon light
   float rimE = 1.0 - abs(dot(normalize(vViewPosition), normal));
-  outgoingLight += uRim.rgb * uRim.a * (step(0.55, rimE) * 0.6 + step(0.72, rimE) * 0.4);
+  outgoingLight += uRim.rgb * uRim.a * (step(0.42, rimE) * 0.55 + step(0.62, rimE) * 0.45);
 }
 if (vInfo.x < 0.5) outgoingLight = mix(outgoingLight, uFlash.rgb, uFlash.a);
 #include <opaque_fragment>`,

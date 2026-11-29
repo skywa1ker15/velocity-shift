@@ -8,7 +8,7 @@
  * build has), so a build from before these changes can be captured with the same script.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 
 const SHOTS = process.env.POLISH_SHOTS;
 const TAG = process.env.POLISH_TAG ?? 'after';
@@ -82,7 +82,12 @@ const look = (page: Page, eye: number[], at: number[]) =>
 
 /** Let the game run (the runner standing still) for `ms`, then hold it. */
 async function run(page: Page, ms: number) {
-  await page.evaluate(() => ((window as any).__vs.debugFrozen = false));
+  await page.evaluate(async () => {
+    const g = (window as any).__vs;
+    // (a zone just jumped to waits on its ready card: play it)
+    if (g.mode === 'ready') await g.begin();
+    g.debugFrozen = false;
+  });
   await page.waitForTimeout(ms);
   await page.evaluate(() => ((window as any).__vs.debugFrozen = true));
 }
@@ -129,7 +134,15 @@ test('captures: effects, the core bar, Sable at duel range, a stallholder (POLIS
   test.skip(!SHOTS, 'set POLISH_SHOTS=<dir> to take captures');
   test.setTimeout(1_200_000);
   mkdirSync(SHOTS!, { recursive: true });
-  const shot = (name: string) => page.screenshot({ path: `${SHOTS}/${TAG}-${name}.png`, type: 'png' });
+  const notes: Record<string, unknown> = {};
+  const shot = async (name: string) => {
+    await page.screenshot({ path: `${SHOTS}/${TAG}-${name}.png`, type: 'png' });
+    notes[name] = await page.evaluate(() => {
+      const d = (window as any).__vs.fx.debug();
+      return { hazards: d.hazards ?? null, cores: d.cores ?? null, sprites: d.sprites };
+    });
+    writeFileSync(`${SHOTS}/${TAG}-notes.json`, JSON.stringify(notes, null, 1));
+  };
   await boot(page);
 
   // ----- 1-8: steam, a blast, the vent, sparking panels, the core's bar --------------------------
@@ -154,23 +167,29 @@ test('captures: effects, the core bar, Sable at duel range, a stallholder (POLIS
   const core = await page.evaluate(() => (window as any).__vs.sim.data.campaign.targets[0].p);
   const fireAndShoot = async (c: any, name: string, ms: number, back = 6, up = 1.2) => {
     const top = c.p[1] - c.s[1] / 2;
-    // stand between it and the hall's centre (the core), looking at it
+    // from above it, on the side toward the hall's centre (the core), looking down at it
     let dx = core[0] - c.p[0],
       dz = core[2] - c.p[2];
     const l = Math.hypot(dx, dz);
-    if (l < 1) {
-      dx = 1;
-      dz = 0.4;
+    if (l < 1.5) {
+      dx = 0.7;
+      dz = 0.7;
+    } else {
+      dx /= l;
+      dz /= l;
     }
-    const k = back / Math.max(1, Math.hypot(dx, dz));
-    await look(page, [c.p[0] + dx * k, top + 1.6 + up, c.p[2] + dz * k], [c.p[0], top + 1.4, c.p[2]]);
+    await look(
+      page,
+      [c.p[0] + dx * back, top + 1.6 + up + 2.6, c.p[2] + dz * back],
+      [c.p[0], top + 1.2, c.p[2]],
+    );
     await page.evaluate((ev) => (window as any).__vs.sim.fire(ev), c.on);
     await run(page, ms);
     await shot(name);
   };
-  if (steam) await fireAndShoot(steam, 'steam', 1500);
-  if (blast) await fireAndShoot(blast, 'blast', 900, 7, 0.6);
-  if (vent) await fireAndShoot(vent, 'vent', 2600, 8, 2.5);
+  if (steam) await fireAndShoot(steam, 'steam', 1500, 4.2);
+  if (blast) await fireAndShoot(blast, 'blast', 1150, 7, 0.6);
+  if (vent) await fireAndShoot(vent, 'vent', 2600, 2.5, 4);
   // the core's bar: the first wave runs until the core is struck
   await zoneWith(page, 'return (d.campaign.targets || []).length > 0');
   await page.evaluate(() => (window as any).__vs.debugCampaignBot(25, 'fight'));

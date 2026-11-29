@@ -146,6 +146,9 @@ export class CombatSim implements CombatView {
   private offEvent: () => void;
   /** ch1b: defended targets, patrols and sparking panels (combat/defence.ts). */
   readonly defence: Defence;
+  /** ch1-polish: the fight whose trap entry last landed, by shared event; fights starting over. */
+  private readonly trapUsedBy = new Map<string, Fight>();
+  private readonly trapRetry = new Set<string>();
   /** ch1-polish: traps whose event several fights share (a hall's waves), by event. */
   private readonly trapShared = new Map<
     string,
@@ -208,6 +211,7 @@ export class CombatSim implements CombatView {
     this.offFight = this.trapShared.size
       ? sim.events.on('fight', (e) => {
           if (e.type === 'start') this.rearmShared(e.id);
+          else if (e.type === 'reset') this.trapRetry.add(e.id);
         })
       : () => {};
   }
@@ -296,6 +300,7 @@ export class CombatSim implements CombatView {
       if (t.at < 0 || this.time < t.at) continue;
       t.at = -1;
       t.done = true;
+      if (this.trapShared.has(t.def.event)) this.trapUsedBy.set(t.def.event, t.fight); // ch1-polish:
       this.springTrap(t.def);
     }
 
@@ -490,18 +495,21 @@ export class CombatSim implements CombatView {
    * put back and its mechanism reset (Simulation.rearmEvent), so each wave has the hall's traps.
    */
   private rearmShared(id: string) {
+    const retry = this.trapRetry.delete(id);
     for (const [event, list] of this.trapShared) {
       const mine = list.find((t) => t.fight.id === id);
       if (!mine) continue;
-      const used = list.some((t) => t.done || t.at >= 0);
-      if (!used) continue;
-      // an earlier fight's trap still on its fuse lands as it would; the rest wait for this fight
+      // a trap on its fuse lands as it would
       if (list.some((t) => t.at >= 0)) continue;
+      // set again only when an earlier wave used it up (not when it was this fight's own trap that
+      // set it going), or when this wave starts over after the runner went down
+      const by = this.trapUsedBy.get(event);
+      if (!by || (by === mine.fight && !retry) || (by !== mine.fight && by.state !== 'clear')) continue;
       for (const t of list) {
         t.done = t !== mine;
         t.at = -1;
       }
-      mine.done = false;
+      this.trapUsedBy.delete(event);
       this.sim.rearmEvent(event);
     }
   }

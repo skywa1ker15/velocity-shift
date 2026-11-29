@@ -153,7 +153,7 @@ const smooth = (x: number) => {
 };
 
 /** ch1-polish: the strength of Sable's silhouette light. */
-export const SABLE_RIM = 0.5;
+export const SABLE_RIM = 0.95;
 
 export class SableView {
   readonly group = new THREE.Group();
