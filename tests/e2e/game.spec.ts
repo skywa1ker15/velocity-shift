@@ -71,7 +71,8 @@ test('boots to the title, then every menu screen opens and returns', async ({ pa
   await expect(page.locator('.stat').first()).toBeVisible();
   await page.keyboard.press('Escape');
 
-  await page.click('text=Credits');
+  // the page about who made the game: "Credits" is now the campaign's currency, so it is About
+  await page.click('nav >> text=About');
   await expect(page.locator('.credits')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.menu')).toBeVisible();

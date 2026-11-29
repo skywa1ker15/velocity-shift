@@ -26,6 +26,11 @@ import {
 } from './menus';
 import { Pause, Results } from './overlays';
 import { ControlsPanel, SettingsPanel } from './Settings';
+// ui: the campaign interface (src/ui/campaign)
+import { CampaignResults } from './campaign/CampaignResults';
+import { ChapterLevels } from './campaign/ChapterLevels';
+import { ChapterSelect } from './campaign/ChapterSelect';
+import { installUiDebug } from './campaign/debug';
 
 const GameCtx = createContext<Game | null>(null);
 export const useGame = (): Game => useContext(GameCtx)!;
@@ -215,7 +220,7 @@ function Toasts() {
       {toasts.map((t) => (
         // the results card lists everything new (achievements, unlocks, shards) itself, so no
         // toast is ever drawn over its statistics
-        <ToastItem key={t.id} t={t} hidden={screen === 'results'} />
+        <ToastItem key={t.id} t={t} hidden={screen === 'results' || screen === 'outcome'} />
       ))}
     </div>
   );
@@ -228,6 +233,8 @@ export function App({ game }: { game: Game | null }) {
   const storageOk = useUi((s) => s.storageOk);
   const set = useUi((s) => s.set);
   const closeOverlay = () => set({ overlay: null });
+  // ui: the `__vsUi` debug hook (sample progress and outcomes for tests and captures)
+  useEffect(() => (game ? installUiDebug(game) : undefined), [game]);
 
   let body: ReactNode;
   switch (screen) {
@@ -265,6 +272,16 @@ export function App({ game }: { game: Game | null }) {
       break;
     case 'results':
       body = <Results />;
+      break;
+    // ui: the campaign interface's screens
+    case 'chapters':
+      body = <ChapterSelect />;
+      break;
+    case 'chapter':
+      body = <ChapterLevels />;
+      break;
+    case 'outcome':
+      body = <CampaignResults />;
       break;
     case 'unsupported':
       body = <Unsupported />;

@@ -12,6 +12,8 @@ import { formatTime } from '../core/math';
 import { keyLabel, type Action } from '../input/bindings';
 import { levelById } from '../levels/registry';
 import { useGame } from './App';
+// ui: the campaign's HUD additions (src/ui/campaign); they draw nothing on a course
+import { CampaignCaption, CampaignVitals, CampaignWhere } from './campaign/CampaignHud';
 
 // --- icons (inline, currentColor) -------------------------------------------------------
 const IconJump = () => (
@@ -465,6 +467,8 @@ export function Hud({ frozen }: { frozen?: boolean }) {
             <b>{meta.name}</b>
           </div>
         )}
+        {/* ui: campaign level, zone progress, Keystone shard and the objective line */}
+        <CampaignWhere />
         {hud.checkpoints > 0 && (
           <div className="cp" aria-label={`Checkpoint ${cpNow} of ${hud.checkpoints}`}>
             <span className="cp-label">
@@ -477,6 +481,8 @@ export function Hud({ frozen }: { frozen?: boolean }) {
             </span>
           </div>
         )}
+        {/* ui: story captions, under everything else on the left */}
+        {!frozen && <CampaignCaption />}
       </div>
 
       <div className="hud-tc">
@@ -529,6 +535,8 @@ export function Hud({ frozen }: { frozen?: boolean }) {
         <EffectsPanel />
       </div>
       <EvoRail />
+      {/* ui: Integrity and the weapon in hand, bottom-left */}
+      <CampaignVitals />
 
       {s.crosshair !== 'off' && <div className={'crosshair ' + s.crosshair} aria-hidden />}
       {!frozen && <HitMarker />}

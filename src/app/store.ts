@@ -3,6 +3,9 @@
  * happen); React reads from it. React never runs inside the game loop.
  */
 import { create } from 'zustand';
+// ui: types for the campaign interface's own state (see the `// ui:` blocks below)
+import type { ChapterId, CommsCue, WeaponId } from '../campaign/contract';
+import type { LevelOutcome } from '../campaign/rewards';
 import type { ResultsData } from '../progression/Progression';
 
 export type Screen =
@@ -18,7 +21,11 @@ export type Screen =
   | 'paused'
   | 'results'
   | 'unsupported'
-  | 'touch';
+  | 'touch'
+  // ui: the campaign interface's screens (src/ui/campaign)
+  | 'chapters' // chapter select
+  | 'chapter' // level select inside one chapter
+  | 'outcome'; // results of a campaign level
 
 export type Overlay = null | 'settings' | 'controls';
 
@@ -125,6 +132,52 @@ export interface Hint {
   text: string;
 }
 
+// ui: ----- the campaign interface's state (src/ui/campaign) -----------------------------------
+// Written only through src/ui/campaign/connect.ts (menus, results) and hudBridge.ts (the HUD
+// slice). Kept in its own two fields so it cannot collide with the level runtime's state.
+
+/** One story caption (docs/campaign/01): who speaks and one line. */
+export interface CampaignCaption {
+  id: number;
+  who: CommsCue['who'];
+  text: string;
+}
+
+/** The in-level campaign HUD. Filled by `bridgeCampaignHud` from the simulation; null on courses. */
+export interface CampaignHudState {
+  levelId: string;
+  /** Zone progress within the level: this zone (from 1) of how many. */
+  zone: number;
+  zones: number;
+  integrity: number;
+  maxIntegrity: number;
+  /** The last Integrity change, so the pips animate once; `serial` rises with every change. */
+  integrityFx: { serial: number; kind: 'damage' | 'heal' | 'down'; from: number } | null;
+  /** The objective line: the zone's current goal, with progress when it counts something. */
+  objective: { id: string; label: string; done: number; of: number; unit: 'count' | 'seconds' } | null;
+  /** Every required goal of the zone is done: the way out is open. */
+  exitOpen: boolean;
+  /** The level's Keystone shard: not found, found on this run, or held from an earlier one. */
+  shard: 'none' | 'found' | 'held';
+  weapon: WeaponId;
+  /** Story captions waiting their turn; the first is the one on screen. */
+  captions: CampaignCaption[];
+  /** Captions accepted so far this level (document 01 allows eight). */
+  captionCount: number;
+  /** No caption starts before this time (ms, performance.now()): a fight's first seconds. */
+  captionHoldUntil: number;
+}
+
+/** Where the campaign menus are, and what the campaign results screen shows. */
+export interface CampaignUiState {
+  /** The chapter the level-select screen shows, and the level selected in it. */
+  chapter: ChapterId;
+  level: string | null;
+  /** The outcome on the campaign results screen. */
+  outcome: LevelOutcome | null;
+}
+// ui: ----- end ---------------------------------------------------------------------------------
+
 export interface UiState {
   screen: Screen;
   overlay: Overlay;
@@ -144,6 +197,9 @@ export interface UiState {
   storageOk: boolean;
   contextLost: boolean;
   lockHint: boolean;
+  // ui: the campaign interface's two fields (types above)
+  campaignUi: CampaignUiState;
+  campaignHud: CampaignHudState | null;
   set(p: Partial<UiState>): void;
   toast(kind: Toast['kind'], title: string, text: string): void;
   dismissToast(id: number): void;
@@ -190,6 +246,9 @@ export const useUi = create<UiState>((set) => ({
   storageOk: true,
   contextLost: false,
   lockHint: false,
+  // ui: the campaign interface's two fields
+  campaignUi: { chapter: 1, level: null, outcome: null },
+  campaignHud: null,
   set: (p) => set(p),
   toast: (kind, title, text) =>
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id: nextId++, kind, title, text }] })),

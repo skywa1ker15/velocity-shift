@@ -1,4 +1,4 @@
-/** Title gate, main menu, level select, collection, credits, loading and the level intro card. */
+/** Title gate, main menu, level select, collection, about (who made the game), loading and the level intro card. */
 import { useCallback, useEffect, useState } from 'react';
 import { useUi } from '../app/store';
 import { formatTime } from '../core/math';
@@ -17,6 +17,11 @@ import { GRADES, gradeOf } from '../progression/Rating';
 import { Btn, Panel, useGame, useMenuNav } from './App';
 import { Arrow, LockIcon, MedalIcon } from './parts';
 import { previewFor } from './previews';
+// ui: the campaign entry and the campaign's loading and intro cards (src/ui/campaign)
+import { campaignLevel } from '../campaign/levels';
+import { CampaignLoading, CampaignReady } from './campaign/LevelIntro';
+import { CampaignEntry } from './campaign/MenuEntry';
+import { campaignAvailable } from './campaign/connect';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -66,23 +71,38 @@ export function MainMenu() {
   const anyProgress = Object.keys(game.save.data.levels).length > 0;
   const total = achievements.length;
   const got = achievements.filter((a) => game.save.data.achievements[a.id]).length;
+  // ui: with the campaign available, it is the front door and the nine courses are the Trials
+  const campaign = campaignAvailable();
   return (
-    <div className="screen menu">
+    <div className={'screen menu' + (campaign ? ' has-campaign' : '')}>
       <i className="streaks" aria-hidden />
       <div className="menu-col" ref={ref}>
         <Logo stack />
         <p className="menu-tag">A first-person movement game</p>
         <nav aria-label="Main menu">
-          <Btn className="play" data-autofocus onClick={() => void game.loadLevel(next.meta.id)}>
-            <span className="play-top">{anyProgress ? 'Continue' : 'Play'}</span>
-            <span className="play-sub">
-              {next.meta.name}
-              {rec?.best ? <em className="mono-num">Best {formatTime(rec.best)}</em> : null}
-            </span>
-            <Arrow />
-          </Btn>
+          {campaign ? (
+            <CampaignEntry />
+          ) : (
+            <Btn className="play" data-autofocus onClick={() => void game.loadLevel(next.meta.id)}>
+              <span className="play-top">{anyProgress ? 'Continue' : 'Play'}</span>
+              <span className="play-sub">
+                {next.meta.name}
+                {rec?.best ? <em className="mono-num">Best {formatTime(rec.best)}</em> : null}
+              </span>
+              <Arrow />
+            </Btn>
+          )}
           <div className="menu-list">
-            <Btn onClick={() => set({ screen: 'levels' })}>Level Select</Btn>
+            {campaign ? (
+              <Btn onClick={() => set({ screen: 'levels' })} data-menu="trials">
+                Trials{' '}
+                <em>
+                  {anyProgress ? 'Next' : 'Start'} · {next.meta.name}
+                </em>
+              </Btn>
+            ) : (
+              <Btn onClick={() => set({ screen: 'levels' })}>Level Select</Btn>
+            )}
             <Btn onClick={() => void game.loadLevel('training')}>Training</Btn>
             <Btn onClick={() => set({ screen: 'collection' })}>
               Achievements{' '}
@@ -92,7 +112,8 @@ export function MainMenu() {
             </Btn>
             <Btn onClick={() => set({ overlay: 'settings' })}>Settings</Btn>
             <Btn onClick={() => set({ overlay: 'controls' })}>Controls</Btn>
-            <Btn onClick={() => set({ screen: 'credits' })}>Credits</Btn>
+            {/* ui: "Credits" is now the campaign's currency; the page about who made the game is About */}
+            <Btn onClick={() => set({ screen: 'credits' })}>About</Btn>
           </div>
         </nav>
       </div>
@@ -107,8 +128,16 @@ export function LevelSelect() {
   useUi((s) => s.saveRev);
   const back = useCallback(() => set({ screen: 'menu' }), [set]);
   const save = game.save.data;
+  // ui: with the campaign available the nine courses are presented as the Trials; nothing else changes
+  const trials = campaignAvailable();
   return (
-    <Panel title="Level Select" kicker="Choose a course" wide grid onBack={back}>
+    <Panel
+      title={trials ? 'Trials' : 'Level Select'}
+      kicker={trials ? 'Nine time-trial courses · choose one' : 'Choose a course'}
+      wide
+      grid
+      onBack={back}
+    >
       <div className="lv-grid">
         {levels.map((l, i) => {
           const m = l.meta;
@@ -300,7 +329,7 @@ export function Credits() {
   const set = useUi((s) => s.set);
   const back = useCallback(() => set({ screen: 'menu' }), [set]);
   return (
-    <Panel title="Credits" kicker="Velocity: Shift" onBack={back}>
+    <Panel title="About" kicker="Velocity: Shift" onBack={back}>
       <div className="credits">
         <p>
           <strong>Design, code, art, animation and audio</strong>
@@ -336,6 +365,9 @@ export function Loading() {
   const id = useUi((s) => s.levelId);
   const meta = id ? levelById(id)?.meta : null;
   const env = meta ? getEnv(meta.env) : null;
+  // ui: a campaign level names its chapter and level while it loads
+  const campaign = id && !meta ? campaignLevel(id) : undefined;
+  if (campaign) return <CampaignLoading level={campaign} />;
   return (
     <div
       className="screen loading"
@@ -369,6 +401,13 @@ export function Loading() {
 
 /** Level intro card: shown once the level is loaded; the click is the gesture that locks the pointer. */
 export function Ready() {
+  const id = useUi((s) => s.levelId);
+  // ui: a campaign level has its own intro card; a course gets the card below, unchanged
+  const campaign = id && !levelById(id) ? campaignLevel(id) : undefined;
+  return campaign ? <CampaignReady level={campaign} /> : <CourseReady />;
+}
+
+function CourseReady() {
   const game = useGame();
   const id = useUi((s) => s.levelId);
   const lockHint = useUi((s) => s.lockHint);

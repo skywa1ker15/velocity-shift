@@ -12,6 +12,8 @@ import {
 } from '../input/bindings';
 import { defaultSettings, type Settings } from '../settings/settings';
 import { Btn, Panel, useGame } from './App';
+// ui: the campaign's settings (src/ui/campaign): difficulty, progress codes, typed reset
+import { DifficultyRows, ProgressTools } from './campaign/CampaignSettings';
 
 type Tab = 'Graphics' | 'Display' | 'Controls' | 'Comfort' | 'Audio' | 'Gameplay' | 'Data';
 const tabs: Tab[] = ['Graphics', 'Display', 'Controls', 'Comfort', 'Audio', 'Gameplay', 'Data'];
@@ -32,7 +34,6 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
   const game = useGame();
   useUi((s) => s.saveRev);
   const [tab, setTab] = useState<Tab>('Graphics');
-  const [confirmReset, setConfirmReset] = useState(false);
   const [note, setNote] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const s = game.settings;
@@ -242,6 +243,8 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
         )}
         {tab === 'Gameplay' && (
           <>
+            {/* ui: campaign difficulty (shown only when the campaign is available) */}
+            <DifficultyRows />
             <Row
               label="Multiverse"
               hint="Shifting: the world changes universe as you run, differently every run. Home: each level keeps one universe. Classic: the original hand-drawn look. Takes effect on the next run."
@@ -295,28 +298,8 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
                 Reset settings
               </Btn>
             </Row>
-            <Row label="Reset progress" hint="Deletes records, medals, shards and achievements">
-              {!confirmReset ? (
-                <Btn className="danger" onClick={() => setConfirmReset(true)}>
-                  Reset progress…
-                </Btn>
-              ) : (
-                <>
-                  <Btn
-                    className="danger"
-                    onClick={() => {
-                      game.save.reset(true);
-                      game.updateSettings({});
-                      setConfirmReset(false);
-                      setNote('Progress reset.');
-                    }}
-                  >
-                    Yes, delete everything
-                  </Btn>
-                  <Btn onClick={() => setConfirmReset(false)}>Cancel</Btn>
-                </>
-              )}
-            </Row>
+            {/* ui: progress as a text code, and reset behind a typed confirmation (docs/campaign/08 §4) */}
+            <ProgressTools />
             {note && <p className="fine">{note}</p>}
             {!game.save.available && (
               <p className="fine warn">Storage is unavailable in this browser mode — nothing can be saved.</p>
