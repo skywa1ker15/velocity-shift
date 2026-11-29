@@ -15,7 +15,7 @@ import { flight, lane } from '../../kit/joins';
 import { rooms } from '../../kit/rooms';
 import { canyon, descent } from '../../kit/shaft';
 import { giantSteps } from '../../kit/traverse';
-import { aqueductPiers, AQ, channel } from '../../kit/water';
+import { aqueductPiers, channel } from '../../kit/water';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { GROUND } from './well';
