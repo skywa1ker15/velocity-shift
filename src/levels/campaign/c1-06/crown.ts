@@ -32,7 +32,7 @@ const W = 3;
 const J3 = 'c1-06-junction-3';
 
 export function build(): LevelData {
-  const zn = new Zone({ id: 'c1-06-c', seed: 1603, ground: -140, start: [-6, 0, -S - W / 2] });
+  const zn = new Zone({ id: 'c1-06-c', seed: 1603, ground: -140, start: [-S - W / 2, 0, S - 4] });
   const b = zn.b;
   const [F0, F1, F2, F3] = faces(S);
   spireCore(zn, S, 16 - 0.6, { from: -14 });
@@ -45,7 +45,11 @@ export function build(): LevelData {
   });
 
   // ===== the south face: the last blocks ==============================================================
-  ledge(zn, F0, -1, 9, 0, W);
+  // the zone starts round the corner on the west face's ledge
+  ledge(zn, F3, 2, 2 * S + W, 0, W);
+  wp(zn, F3, 5, W / 2, 0, undefined, 1.2);
+  wp(zn, F3, 2 * S, W / 2, 0, undefined, 1.2);
+  ledge(zn, F0, 0, 9, 0, W);
   wp(zn, F0, 4, W / 2, 0, undefined, 1.2);
   climbSteps(zn, F0, 12, 0, 2, { w: W, depth: 5.5, last: 5.5 });
 
@@ -136,9 +140,10 @@ export function build(): LevelData {
   ledge(zn, F0, 0, 2 * S + W, 16, 10);
   cpAt(zn, F0, 2, 4, 16, 10);
   wp(zn, F0, 2, 3, 16, 'nx', 1.2);
+  wp(zn, F0, 4.5, 3.5, 16, undefined, 1.2);
   // the highest dish: its arm turns far out from the crown; the shard rides on its far side
   const piv = at3(F0, 11.5, 24, 15.3);
-  dishArm(zn, piv, 12, { speed: 0.3, phase: 0.3, w: 3.4 });
+  dishArm(zn, piv, 12, { speed: 0.22, phase: 0.3, w: 4 });
   b.decor(
     'box',
     [piv[0], 15.4 - 3, (piv[2] + -S - 10) / 2],
@@ -156,8 +161,8 @@ export function build(): LevelData {
   });
   // the shard route: wait at the gallery's edge, onto the arm's tip, round the whole turn, back
   zn.detour(
-    at3p(F0, 11.5, 9.2, 16, 1),
-    at3p(F0, 11.5, 9.6, 16, 0.6, 'w'),
+    at3p(F0, 11.5, 4.5, 16, 1),
+    at3p(F0, 11.5, 6.6, 16, 0.8, 'w'),
     at3p(F0, 11.5, 12.1, 15.3, 0.6, 'w'),
     at3p(F0, 23.5, 24, 15.3, 1.2, 'w'),
     at3p(F0, 11.5, 35.6, 15.3, 1.2, 'w'),

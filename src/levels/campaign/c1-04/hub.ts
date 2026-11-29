@@ -57,7 +57,7 @@ const F_KEEPER = 'c1-04-keeper';
 const door = (c: number, level: number, w = 4): WallDoor => ({ c, w, sill: level - FOOT, h: DOOR_H });
 
 export function build(): LevelData {
-  const zn = new Zone({ id: 'c1-04-c', seed: 1403, ground: GROUND });
+  const zn = new Zone({ id: 'c1-04-c', seed: 1403, ground: GROUND, start: [0, 0, -22] });
   const b = zn.b;
 
   // ===== the way in: a vaulted passage from the galleries ===========================================
@@ -67,13 +67,20 @@ export function build(): LevelData {
     on: 'zone:start',
     text: 'The hub cistern. Four counterweights. Drop them and the water lifts you to the surface.',
   });
-  b.plat(0, 0, 2.5, 8, 17);
-  for (const e of [-1, 1]) b.solid({ p: [e * 4.5, 2.5, 2.5], s: [1, 5, 17], mat: 'base' });
-  vault(zn, 0, 5, 2.5, 10, 17, { bay: 4 });
-  wallLantern(zn, 4, 3, 3, -1);
-  wallLantern(zn, -4, 3, 7, 1);
-  b.breakable('barrel', 3.2, 0, -3, {});
-  b.breakable('crate', -3.2, 0, 1, {});
+  b.plat(0, 0, -6.5, 8, 35);
+  for (const e of [-1, 1]) b.solid({ p: [e * 4.5, 2.5, -6.5], s: [1, 5, 35], mat: 'base' });
+  vault(zn, 0, 5, -6.5, 10, 35, { bay: 4 });
+  for (const [x, z, sd] of [
+    [4, -18, -1],
+    [-4, -9, 1],
+    [4, 0, -1],
+    [-4, 7, 1],
+  ] as const)
+    wallLantern(zn, x, 3, z, sd);
+  lightShaft(zn, 0, 0, -13, 9, { w: 1.6, lean: 0.1 });
+  b.breakable('barrel', 3.4, 0, 3, {});
+  b.breakable('crate', -3.4, 0, 6, {});
+  zn.at(0, 0, -10, undefined, 1.2);
   zn.at(0, 0, 9, undefined, 1.2);
 
   // ===== the hub: its pit, its walls with their doors, its vault and grate ============================

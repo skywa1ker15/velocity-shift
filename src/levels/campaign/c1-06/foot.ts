@@ -34,7 +34,7 @@ const FIGHT = 'c1-06-ledge-1';
 const J1 = 'c1-06-junction-1';
 
 export function build(): LevelData {
-  const zn = new Zone({ id: 'c1-06-a', seed: 1601, ground: -14, start: [-4, 0, -19] });
+  const zn = new Zone({ id: 'c1-06-a', seed: 1601, ground: -14, start: [13, 0, -21] });
   const b = zn.b;
   const [F0, F1, F2, F3] = faces(S);
   spireCore(zn, S, 40, { from: -2 });
@@ -51,16 +51,20 @@ export function build(): LevelData {
   zn.noSupport.add(b.solid({ ...faceBox(F0, -6, 26, 0.05, 13, -1, 0), mat: 'base' }));
   b.decor('box', [0, -7, -16.5], [32, 12, 13], 'base');
   for (const [x, z, k] of [
-    [-12, -20, 'crate'],
-    [-11.2, -21, 'crate'],
-    [9, -21.5, 'barrel'],
-    [11, -14, 'urn'],
-    [-13, -12, 'urn'],
+    [-15, -23, 'crate'],
+    [-14.2, -22.8, 'crate'],
+    [15.4, -12, 'barrel'],
+    [15.2, -11, 'urn'],
+    [-15.4, -11.5, 'urn'],
   ] as const)
     b.breakable(k, x, 0, z, {});
-  stall(zn, -12.5, 0, -16, 2.6, 'alt');
+  stall(zn, -15, 0, -18, 2.6, 'alt');
   hut(zn, F0, 4, 0, 4);
   wallLantern(zn, -10.1, 3, -14, -1);
+  // round the foot terrace past the stalls and the hut, then back to the scaffold blocks
+  zn.at(-13, 0, -21, undefined, 1.4);
+  zn.at(-13, 0, -15.5, undefined, 1.4);
+  zn.at(-6, 0, -15.5, undefined, 1.2);
   wp(zn, F0, 6, 4, 0, undefined, 1.4);
   b.prompt([2, 1.5, -13], [6, 4, 4], 'jump', 'Up the scaffold: run at each block and jump');
   climbSteps(zn, F0, 12, 0, 2, { w: W, last: 5.5 });
@@ -118,6 +122,7 @@ export function build(): LevelData {
   junction(zn, F3, 19, 16, J1);
   wp(zn, F3, sEnd + 0.6, W / 2, 16, 'x', 1);
   wp(zn, F3, 21.5, W / 2, 16, 'nx', 1.2);
+  wp(zn, F3, 22.5, W / 2, 16, undefined, 1.2);
   zn.goal({ id: J1, kind: 'switches', ids: [J1], label: 'Reset the three array junctions' });
   zn.comms({
     id: 'c1-06-j1',
@@ -163,6 +168,7 @@ export function build(): LevelData {
   gust(zn, F2, 15.5, 22, W + 0.4, { rest: 2.4, phase: 1.2 });
   wp(zn, F2, 2.5, 1.6, 22, 'g', 1.2);
   wp(zn, F2, 11, 1.6, 22, 'g', 1.2);
+  wp(zn, F2, 12.5, 1.6, 22, undefined, 1.2);
   wp(zn, F2, 21.5, 1.6, 22, undefined, 1.2);
   ledge(zn, F3, 0, 4, 22, W);
   wp(zn, F3, 1.5, W / 2, 22, undefined, 1.2);

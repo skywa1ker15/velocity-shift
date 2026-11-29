@@ -115,8 +115,14 @@ export function ledge(
   if (o.parapet) {
     // a balustrade along the outer edge, and behind its rail an unseen guard too high to vault: a
     // fight on a ledge is not decided by a dodge into the void
-    const pp = faceBox(f, a0 + 0.05, a1 - 0.05, w - 0.3, w - 0.02, y, y + 2.6);
-    b.entity({ type: 'mover', s: pp.s, path: [pp.p], speed: 1, visible: false });
+    // (in short lengths: each is a still mover, and the world's spawners keep clear of movers)
+    const n = Math.max(1, Math.ceil((a1 - a0 - 0.1) / 4));
+    for (let i = 0; i < n; i++) {
+      const u0 = a0 + 0.05 + ((a1 - a0 - 0.1) * i) / n,
+        u1 = a0 + 0.05 + ((a1 - a0 - 0.1) * (i + 1)) / n;
+      const pp = faceBox(f, u0, u1, w - 0.3, w - 0.02, y, y + 2.6);
+      b.entity({ type: 'mover', s: pp.s, path: [pp.p], speed: 1, visible: false });
+    }
     const top = faceBox(f, a0, a1, w - 0.32, w, y + 1.0, y + 1.2);
     b.decor('box', top.p, top.s, 'base');
     for (let a = a0 + 0.5; a < a1 - 0.2; a += 0.9) {

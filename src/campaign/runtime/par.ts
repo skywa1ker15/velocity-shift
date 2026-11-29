@@ -16,9 +16,9 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
   'c1-02': 125,
   // levels-ch1a: measured 2026-11-29 (tests/sim/campaign-levels.test.ts)
   'c1-03': 148,
-  'c1-04': 131,
+  'c1-04': 133,
   'c1-05': 145,
-  'c1-06': 112,
+  'c1-06': 127,
 };
 
 /** Par in seconds for a level: measured when it is built, the starting estimate otherwise. */

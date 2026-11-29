@@ -492,7 +492,7 @@ export function gantry(zn: Zone, o: GantryOpts) {
     b.decor('box', [cx, y + 0.02, o.z0 + 0.8 + k * 1.6], [w - 0.2, 0.04, 0.12], 'dark');
   const outer = inner + o.side * w;
   // an unseen guard behind the outer rail, too high to vault: a fight up here is not lost to a dodge
-  zn.b.entity({ type: 'mover', s: [0.2, 2.6, len], path: [[outer - o.side * 0.1, y + 1.3, cz]], speed: 1, visible: false });
+  guard(zn, outer - o.side * 0.1, y, o.z0, o.z1);
   b.decor('box', [outer - o.side * 0.1, y + 1.05, cz], [0.1, 0.1, len], 'dark');
   b.decor('box', [outer - o.side * 0.1, y + 0.55, cz], [0.06, 0.06, len], 'dark');
   for (let k = 0; k <= Math.floor(len / 4); k++) {
@@ -522,6 +522,25 @@ export function gantry(zn: Zone, o: GantryOpts) {
     ],
   };
   return { y, x: cx, w, floor };
+}
+
+/**
+ * An unseen guard 2.6 m high along x from z0 to z1 at floor height y, in short lengths (each is a
+ * still mover, and the world's spawners keep a mover's surroundings clear).
+ */
+export function guard(zn: Zone, x: number, y: number, z0: number, z1: number) {
+  const n = Math.max(1, Math.ceil((z1 - z0) / 4));
+  for (let i = 0; i < n; i++) {
+    const a = z0 + ((z1 - z0) * i) / n,
+      c = z0 + ((z1 - z0) * (i + 1)) / n;
+    zn.b.entity({
+      type: 'mover',
+      s: [0.2, 2.6, c - a],
+      path: [[x, y + 1.3, (a + c) / 2]],
+      speed: 1,
+      visible: false,
+    });
+  }
 }
 
 /**

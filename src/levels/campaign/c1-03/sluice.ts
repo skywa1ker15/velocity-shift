@@ -10,7 +10,7 @@
 import { stall, wallLantern, washing } from '../../kit/halcyon';
 import { lane, shift } from '../../kit/joins';
 import { shaft } from '../../kit/shaft';
-import { AQ, aqueductPiers, cascade, channel, crumbling, DECK_W } from '../../kit/water';
+import { AQ, aqueductPiers, cascade, channel, crumbling, DECK_W, guard } from '../../kit/water';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { lamps } from './intake';
@@ -73,9 +73,9 @@ export function build(): LevelData {
   for (let k = 0; k < Math.floor((gz1 - gz0) / 1.6); k++)
     b.decor('box', [gcx, gy + 0.02, gz0 + 0.8 + k * 1.6], [gw - 0.2, 0.04, 0.12], 'dark');
   b.decor('box', [inner - gw + 0.1, gy + 1.05, (gz0 + gz1) / 2], [0.1, 0.1, gz1 - gz0], 'dark');
-  b.entity({ type: 'mover', s: [0.2, 2.6, gz1 - gz0], path: [[inner - gw + 0.1, gy + 1.3, (gz0 + gz1) / 2]], speed: 1, visible: false });
+  guard(zn, inner - gw + 0.1, gy, gz0, gz1);
   // and along its inner edge past the drop-in point, where the deck has gone: a rail and its guard
-  b.entity({ type: 'mover', s: [0.2, 2.6, gz1 - z0 - 14], path: [[inner - 0.1, gy + 1.3, (z0 + 14 + gz1) / 2]], speed: 1, visible: false });
+  guard(zn, inner - 0.1, gy, z0 + 14, gz1);
   b.decor('box', [inner - 0.1, gy + 1.05, (z0 + 14 + gz1) / 2], [0.1, 0.1, gz1 - z0 - 14], 'dark');
   for (let pz = z0 + 22; pz < gz1; pz += 18) {
     // a pier standing where its arches fell, its head ragged

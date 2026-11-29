@@ -29,14 +29,18 @@ const FIGHT = 'c1-06-ledge-2';
 const J2 = 'c1-06-junction-2';
 
 export function build(): LevelData {
-  const zn = new Zone({ id: 'c1-06-b', seed: 1602, ground: -70, start: [-6, 0, -S - W / 2] });
+  const zn = new Zone({ id: 'c1-06-b', seed: 1602, ground: -70, start: [-S - W / 2, -0.8, S - 6] });
   const b = zn.b;
   const [F0, F1, F2, F3] = faces(S);
   spireCore(zn, S, 30, { from: -12 });
   zn.campaign.killY = -12;
 
   // ===== the south face: across the gap on a dish arm ================================================
-  ledge(zn, F0, -1, 6, 0, W);
+  // the zone starts round the corner on the west face's ledge
+  ledge(zn, F3, 4, 2 * S + W, -0.8, W);
+  wp(zn, F3, 7, W / 2, -0.8, undefined, 1.2);
+  wp(zn, F3, 2 * S, W / 2, -0.8, undefined, 1.2);
+  ledge(zn, F0, 0, 6, 0, W);
   wp(zn, F0, 4, 1.6, 0, undefined, 1.2);
   dishArm(zn, [0, -0.5, -S - 11], 10, { speed: 0.48, phase: 0.6 });
   b.decor('box', [0, -6.8, -S - 5.5], [0.6, 0.5, 11], 'dark');
@@ -44,16 +48,19 @@ export function build(): LevelData {
   wp(zn, F0, 6.2, 2.4, -0.5, 'w', 0.5);
   wp(zn, F0, 13.6, 2.4, -0.5, undefined, 1.2);
   ledge(zn, F0, 14.5, 2 * S + W, 0, W);
-  wp(zn, F0, 18, W / 2, 0, undefined, 1.2);
+  wp(zn, F0, 15.5, W / 2, 0, undefined, 1.2);
+  wp(zn, F0, 21.5, W / 2, 0, undefined, 1.2);
   dish(zn, -S + 4, 7, -S - 7, Math.PI, 5);
 
   // ===== the east face: the vents ======================================================================
   ledge(zn, F1, 0, 2 * S + W, 0, W + 0.4);
-  cpAt(zn, F1, 1.5, W / 2, 0);
+  cpAt(zn, F1, 4.5, W / 2, 0);
   gust(zn, F1, 7, 0, W + 0.4, { rest: 2.6 });
   gust(zn, F1, 15, 0, W + 0.4, { rest: 2.6, phase: 1.3 });
   wp(zn, F1, 2.5, 1.6, 0, 'g', 1.2);
+  wp(zn, F1, 4.5, 1.6, 0, undefined, 1.2);
   wp(zn, F1, 10.5, 1.6, 0, 'g', 1.2);
+  wp(zn, F1, 12.5, 1.6, 0, undefined, 1.2);
   wp(zn, F1, 21, 1.6, 0, undefined, 1.2);
   // niches in the face to shelter in (decoration on the face)
   for (const a of [4, 11.5, 18.5]) {
@@ -91,8 +98,8 @@ export function build(): LevelData {
     waves: [
       {
         spawns: [
-          { kind: 'stalker', p: [-S - 2, 4, 2], yaw: 0, asleep: true, wake: 9 },
-          { kind: 'stalker', p: [-S - 2, 4, -4], yaw: 0, asleep: true, wake: 9 },
+          { kind: 'stalker', p: [-S - 2, 4, 2], yaw: 0, asleep: true, wake: 3.5 },
+          { kind: 'stalker', p: [-S - 2, 4, -4], yaw: 0, asleep: true, wake: 3.5 },
         ],
       },
       { when: 1, delay: 2, spawns: [{ kind: 'stalker', p: [-S - 2, 4, -9], yaw: 0 }] },
@@ -120,6 +127,7 @@ export function build(): LevelData {
   cpAt(zn, F1, 1, W / 2, 10);
   gust(zn, F1, 12, 10, W + 0.4, { rest: 2.4, phase: 0.7 });
   wp(zn, F1, 6.5, 1.6, 10, 'g', 1.2);
+  wp(zn, F1, 8.5, 1.6, 10, undefined, 1.2);
   wp(zn, F1, 21, 1.6, 10, undefined, 1.2);
   ledge(zn, F2, 0, 5, 10, W);
   wp(zn, F2, 2, W / 2, 10, undefined, 1.2);
