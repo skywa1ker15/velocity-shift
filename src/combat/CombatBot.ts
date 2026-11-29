@@ -261,13 +261,28 @@ export class CombatBot {
     let ux = dx / dist,
       uz = dz / dist;
     // ch1b: cover between it and the target (a core, a machine): round it, as a player goes
-    if (dist > want + 0.35 && this.roundCover(f, p.x, p.z, t.pos.x, t.pos.z, _st)) {
+    // integration: going round is given a limit. Some cover cannot be circled (it stands against a
+    // wall, or the target keeps it between them): after 2.5 s one way it tries the other way, and
+    // after both it goes straight for 3 s (the stall hop takes it over anything low).
+    if (this.roundGiveUp > 0) this.roundGiveUp--;
+    if (this.roundGiveUp === 0 && dist > want + 0.35 && this.roundCover(f, p.x, p.z, t.pos.x, t.pos.z, _st)) {
+      if (++this.roundT > 300) {
+        this.roundT = 0;
+        if (++this.roundFlips >= 2) {
+          this.roundFlips = 0;
+          this.roundDir = 0;
+          this.roundGiveUp = 360;
+        } else this.roundDir = -this.roundDir;
+      }
       const sl = Math.hypot(_st.x - p.x, _st.z - p.z);
       if (sl > 0.05) {
         ux = (_st.x - p.x) / sl;
         uz = (_st.z - p.z) / sl;
       }
-    } else this.roundDir = 0;
+    } else {
+      this.roundDir = 0;
+      this.roundT = 0;
+    }
     if (dist > want + 0.35) {
       mx += ux;
       mz += uz;
@@ -304,6 +319,11 @@ export class CombatBot {
 
   // ch1b: which way it is going round a piece of cover (0: not going round any)
   private roundDir = 0;
+  // integration: how long it has gone round this way, how many times it has turned back, and how
+  // long it now goes straight instead
+  private roundT = 0;
+  private roundFlips = 0;
+  private roundGiveUp = 0;
   /**
    * ch1b: the way round cover that stands between the runner and (tx, tz) on the fight's floors:
    * a point a little further round the cover's circle, always the same way round until the line is
