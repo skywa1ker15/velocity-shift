@@ -103,7 +103,11 @@ export class ZoneRuntime {
     // the exit only counts once the zone's required goals are done
     sim.finishGate = () => this.goalsDone;
     this.off.push(
-      sim.events.on('event', ({ name }) => this.events.add(name)),
+      sim.events.on('event', ({ name }) => {
+        this.events.add(name);
+        // bosses: a story cue may also wait on any level event a script fires (a boss's phase)
+        for (const cue of this.c.comms ?? []) if (cue.on === name && !this.commsShown.has(cue.id)) this.say(cue);
+      }),
       sim.events.on('respawn', () => this.onRespawn()),
     );
     this.refreshDone();

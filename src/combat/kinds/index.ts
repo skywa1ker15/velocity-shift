@@ -6,6 +6,9 @@
 import type { EnemyKind } from '../../campaign/contract';
 import type { EnemyKindDef } from '../types';
 import { bulwark } from './bulwark';
+// bosses: the Chapter 1 mini-boss and boss
+import { gatekeeper } from './gatekeeper';
+import { sable } from './sable';
 import { stalker } from './stalker';
 
 const kinds = new Map<EnemyKind, EnemyKindDef>();
@@ -17,3 +20,5 @@ export const enemyKind = (kind: EnemyKind): EnemyKindDef | undefined => kinds.ge
 
 registerEnemyKind(stalker);
 registerEnemyKind(bulwark);
+registerEnemyKind(sable); // bosses:
+registerEnemyKind(gatekeeper); // bosses:

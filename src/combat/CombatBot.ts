@@ -57,6 +57,8 @@ export class CombatBot {
   target: Enemy | null = null;
   /** Dodges taken and dodges misjudged (human limits only). */
   dodges = 0;
+  // bosses: enemies this bot leaves alone (a boss fought by its own autopilot, combat/bosses/BossBot).
+  exclude: ((e: Enemy) => boolean) | null = null;
   slips = 0;
   private strafe = 1;
   private dashT = 0;
@@ -503,6 +505,7 @@ export class CombatBot {
       bs = Infinity;
     for (const e of cb.enemies) {
       if (!e.alive || e.owner.state !== 'active') continue;
+      if (this.exclude?.(e)) continue; // bosses:
       let s = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) + Math.abs(e.pos.y - p.y) * 2;
       if (e.phase === 'stagger' || e.phase === 'recover') s -= 2.5;
       if (e.guardUp) s += 2;

@@ -19,6 +19,9 @@
  * (CombatBot's `human` option) to measure how fair a fight is.
  */
 import { CombatBot, type CombatBotOpts } from '../../combat/CombatBot';
+// bosses: the Gatekeeper's own autopilot
+import { BossBot } from '../../combat/bosses/BossBot';
+import type { Fight } from '../../combat/Fight';
 import { Bot, type BotResult } from '../../gameplay/Bot';
 import type { Simulation } from '../../gameplay/Simulation';
 import type { InputFrame } from '../../movement/types';
@@ -27,6 +30,9 @@ import type { ZoneRuntime } from './ZoneRuntime';
 export class CampaignBot {
   readonly route: Bot;
   readonly fighter: CombatBot;
+  // bosses: plays a boss fight (the Gatekeeper); null until one is met
+  boss: BossBot | null = null;
+  private bossOpts: CombatBotOpts & { left?: boolean };
   /** Ticks spent fighting, and how many separate fights it took on. */
   fightTicks = 0;
   engagements = 0;
@@ -43,10 +49,11 @@ export class CampaignBot {
   constructor(
     private sim: Simulation,
     private zone: ZoneRuntime | null = null,
-    fighter: CombatBotOpts = {},
+    fighter: CombatBotOpts & { left?: boolean } = {},
   ) {
     this.route = new Bot(sim);
     this.fighter = new CombatBot(sim, fighter);
+    this.bossOpts = fighter;
     // started from a later checkpoint than the zone's first: pick the route up from there
     if (sim.checkpoint > 0 && sim.data.bot.length) this.route.resume();
   }
@@ -71,7 +78,7 @@ export class CampaignBot {
   private blocked(): boolean {
     const cb = this.sim.combat;
     if (!cb || this.sim.dead) return false;
-    for (const f of cb.fights) if (f.state === 'active' && !f.disengaged) return true;
+    for (const f of cb.fights) if (f.state === 'active' && !f.disengaged && !this.passive(f)) return true;
     // holding for the exit: a required `clear` goal whose fight has not started is fought out
     const zone = this.zone;
     if (this.holding && zone && !zone.goalsDone)
@@ -79,6 +86,27 @@ export class CampaignBot {
         if (g.done || g.def.optional || g.def.kind !== 'clear') continue;
         if (cb.fightState(g.def.fight) !== 'clear') return true;
       }
+    return false;
+  }
+
+  // bosses: a running fight whose every enemy is not to be fought now (Sable running her chase
+  // line, a boss in a scripted moment) does not stop the route
+  private passive(f: Fight): boolean {
+    const cb = this.sim.combat!;
+    let any = false;
+    for (const e of cb.enemies) {
+      if (!e.alive || e.owner !== f) continue;
+      any = true;
+      if (!e.def.passive?.(e, cb)) return false;
+    }
+    return any;
+  }
+
+  // bosses: is a Gatekeeper standing in a running fight?
+  private bossFight(): boolean {
+    const cb = this.sim.combat;
+    if (!cb) return false;
+    for (const e of cb.enemies) if (e.alive && e.kind === 'gatekeeper' && e.owner.state === 'active') return true;
     return false;
   }
 
@@ -97,9 +125,15 @@ export class CampaignBot {
         this.fighting = true;
         this.engagements++;
         this.fighter.resume();
+        this.boss?.resume();
       }
       this.fightTicks++;
       this.fighter.seek = this.holding;
+      // bosses: the Gatekeeper is played by its own autopilot (it fights the Stalkers too)
+      if (this.bossFight()) {
+        this.boss ??= new BossBot(sim, this.bossOpts);
+        return this.boss.step();
+      }
       return this.fighter.step();
     }
     if (this.fighting) {
