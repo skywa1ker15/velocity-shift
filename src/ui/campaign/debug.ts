@@ -127,7 +127,8 @@ export function installUiDebug(game: Game): () => void {
       const cur = ui.getState().campaign;
       if (!level || !cur || cur.levelId !== id) return;
       const result = sampleResult(level, quality);
-      const outcome = completeLevel(game.save.data, id, result);
+      // story: as Game does, the chapter's weapon waits for its assembly
+      const outcome = completeLevel(game.save.data, id, result, { holdWeapon: true });
       writeSave(game);
       ui.getState().set({
         campaign: { ...cur, result, outcome },
@@ -221,6 +222,8 @@ export function installUiDebug(game: Game): () => void {
             exitOpen: true,
           };
         else if (e.type === 'comms') snap = { ...snap, comms: { serial: ++commsSerial, cue: e.cue } };
+        // story: a page picked up (the story layer's "page found" note reads `pages`)
+        else if (e.type === 'page') snap = { ...snap, pages: [...snap.pages, e.id] };
       }
       push();
     },

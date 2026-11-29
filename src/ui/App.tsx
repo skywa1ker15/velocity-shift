@@ -32,6 +32,8 @@ import { ChapterLevels } from './campaign/ChapterLevels';
 import { ChapterSelect } from './campaign/ChapterSelect';
 import { connectCampaign } from './campaign/connect';
 import { installUiDebug } from './campaign/debug';
+// story: cinematics, the weapon assembly, the Archive and the trial room (src/ui/story)
+import { StoryLayer } from './story/StoryLayer';
 
 const GameCtx = createContext<Game | null>(null);
 export const useGame = (): Game => useContext(GameCtx)!;
@@ -301,6 +303,7 @@ export function App({ game }: { game: Game | null }) {
       {body}
       {overlay === 'settings' && <SettingsPanel onBack={closeOverlay} />}
       {overlay === 'controls' && <ControlsPanel onBack={closeOverlay} />}
+      {game && <StoryLayer />}
       <Toasts />
       {contextLost && (
         <div className="banner">Graphics context lost — waiting for the browser to restore it…</div>

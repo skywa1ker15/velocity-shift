@@ -41,6 +41,7 @@ import { isBuilt } from '../../levels/campaign';
 import type { ResetScope } from '../../save/SaveSystem';
 
 import { connectCampaignHud } from './hudBridge';
+import { beforeStart } from '../story/flow';
 
 // ----- 1. the flag ------------------------------------------------------------------------------
 /** The one switch: is the campaign shown to players. Off until Chapter 1 is ready to be played. */
@@ -131,10 +132,15 @@ export function startCampaignLevel(game: Game, id: string): void {
     );
   };
   if (typeof game.startCampaignLevel !== 'function') return refused();
-  const started: unknown = game.startCampaignLevel(id);
-  void Promise.resolve(started).then((ok) => {
-    if (ok === false) refused();
-  });
+  const go = () => {
+    const started: unknown = game.startCampaignLevel(id);
+    void Promise.resolve(started).then((ok) => {
+      if (ok === false) refused();
+    });
+  };
+  // story: a level's opening or boss introduction plays first, once (src/ui/story/flow.ts)
+  if (levelState(game.save.data, id, campaignBuilt()) !== 'locked' && beforeStart(game, id, go)) return;
+  go();
 }
 
 /**

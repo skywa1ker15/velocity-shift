@@ -20,6 +20,7 @@ import { Arrow, LockIcon } from '../parts';
 import { CHAPTER_TONE, ChapterArt } from './art';
 import './campaign.css';
 import { campaignBuilt, campaignData, openChapter } from './connect';
+import { openArchive } from '../story/flow';
 import {
   CheckIcon,
   CreditsBadge,
@@ -140,11 +141,24 @@ function ChapterCard({ meta, autofocus }: { meta: ChapterMeta; autofocus: boolea
               </span>
             </>
           )}
-          <span className={`ch-weapon w-${w.state}`} title={`Keystone weapon: ${weapon.name}`}>
+          <span
+            className={`ch-weapon w-${w.state}`}
+            title={
+              w.state === 'waiting'
+                ? `Keystone weapon: ${weapon.name}. Shards missing in ${w.missing.map(levelCode).join(', ')}`
+                : `Keystone weapon: ${weapon.name}`
+            }
+          >
             <WeaponGlyph id={meta.weapon} />
             <span>
               <span className="lbl">
-                {w.state === 'assembled' ? 'Assembled' : w.state === 'waiting' ? 'Shards missing' : 'Weapon'}
+                {w.state === 'assembled'
+                  ? 'Assembled'
+                  : w.state === 'waiting'
+                    ? 'Shards missing'
+                    : w.state === 'ready'
+                      ? 'Ready to assemble'
+                      : 'Weapon'}
               </span>
               <b>{weapon.name}</b>
             </span>
@@ -202,6 +216,14 @@ export function ChapterSelect() {
               <b className="mono-num">{total.percent}%</b>
             </span>
           </div>
+          {/* story: the Archive (pages, sequences, the story so far) */}
+          <Btn
+            className="ghost cs-archive"
+            onClick={() => openArchive(current)}
+            aria-label="Open the Archive"
+          >
+            Archive
+          </Btn>
           <CreditsBadge />
           {next && (
             <Btn className="primary cs-continue" onClick={() => openChapter(next.chapter, next.id)}>

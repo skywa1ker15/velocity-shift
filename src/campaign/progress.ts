@@ -204,14 +204,17 @@ export interface WeaponAssembly {
   /**
    * locked    the final level is not done yet
    * waiting   the final level is done and shards are missing: `missing` says where
+   * ready     story: the final level is done and all ten shards are held, but the assembly has not
+   *           played yet (the game holds the weapon back until it has: campaign/story claimWeapon)
    * assembled the weapon is unlocked
    */
-  state: 'locked' | 'waiting' | 'assembled';
+  state: 'locked' | 'waiting' | 'ready' | 'assembled';
 }
 
 /**
  * A chapter's weapon needs its final level done and all ten of its shards. rewards.ts unlocks the
- * weapon at the moment both hold, so 'waiting' always means shards are missing.
+ * weapon at the moment both hold, unless the caller holds it for its assembly (`holdWeapon`): then
+ * the state is 'ready' until campaign/story claimWeapon. 'waiting' always means shards are missing.
  */
 export function weaponAssembly(save: Save, chapter: ChapterId): WeaponAssembly {
   const weapon = CHAPTER_WEAPON[chapter];
@@ -226,7 +229,7 @@ export function weaponAssembly(save: Save, chapter: ChapterId): WeaponAssembly {
     finalDone,
     shards: levels.length - missing.length,
     missing,
-    state: owned ? 'assembled' : finalDone ? 'waiting' : 'locked',
+    state: owned ? 'assembled' : !finalDone ? 'locked' : missing.length ? 'waiting' : 'ready',
   };
 }
 
