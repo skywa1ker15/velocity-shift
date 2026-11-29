@@ -92,6 +92,11 @@ export class Enemy implements EnemyState {
   t0 = 0;
   t1 = 0;
   n0 = 0;
+  // ch1b: the defended target it is going for (-1: the runner), whether the attack being made is on
+  // that target, and the patrol point it is walking to (-1: not chosen yet). See combat/defence.ts.
+  siege = -1;
+  siegeAtk = false;
+  n1 = -1;
   // the jump across a link, or down from a perch
   private hx0 = 0;
   private hy0 = 0;

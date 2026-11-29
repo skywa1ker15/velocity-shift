@@ -31,6 +31,8 @@ export class Fight {
   readonly memory = new Map<string, number>();
   /** Collider handle per barrier (-1 while open). */
   readonly barriers: number[] = [];
+  // ch1b: a wave of a sequence (FightDef.after): seconds counted since it became due (-1: not due).
+  afterT = -1;
 
   // where the runner is, as this fight's ground enemies see it: the nearest floor point
   goalX = 0;
@@ -86,6 +88,15 @@ export class Fight {
     const inTrigger = !!t && playerInVolume(pl, t.p, t.s);
     if (this.state === 'idle') {
       if (inTrigger) this.start();
+      // ch1b: a wave of a sequence starts its delay after the fight before it is cleared
+      else if (this.def.after && !this.w.sim.dead) {
+        const prev = this.w.fight(this.def.after.fight);
+        if (prev?.state === 'clear') {
+          if (this.afterT < 0) this.afterT = 0;
+          this.afterT += dt;
+          if (this.afterT >= this.def.after.delay) this.start();
+        }
+      }
       return;
     }
     if (this.state !== 'active') return;
@@ -128,6 +139,10 @@ export class Fight {
     this.state = 'active';
     this.disengaged = false;
     this.away = 0;
+    this.afterT = -1;
+    this.w.defence.fightStarted(this); // ch1b:
+    // ch1b: a wave of a sequence is not there before it starts: it arrives now
+    if (this.def.after && this.alive === 0) this.w.spawnWave(this, 0, false);
     this.w.emitFight('start', this.id, this.wave);
     this.w.alertFight(this);
   }
@@ -142,9 +157,12 @@ export class Fight {
   reset() {
     if (this.state !== 'active') return;
     this.attempt++;
+    this.w.defence.fightReset(this); // ch1b:
     this.rewind();
     this.w.emitFight('reset', this.id, 0);
-    this.w.spawnWave(this, 0, true);
+    // ch1b: a wave of a sequence comes again after its delay (from the runner's return)
+    if (this.def.after) this.afterT = 0;
+    else this.w.spawnWave(this, 0, true);
   }
 
   /** A full level restart: as if never seen. */
@@ -153,8 +171,9 @@ export class Fight {
     this.attempt = 0;
     this.memory.clear();
     this.rewind();
+    this.afterT = -1;
     if (was !== 'idle') this.w.emitFight('reset', this.id, 0);
-    this.w.spawnWave(this, 0, true);
+    if (!this.def.after) this.w.spawnWave(this, 0, true); // ch1b: a wave of a sequence arrives when it starts
   }
 
   private rewind() {

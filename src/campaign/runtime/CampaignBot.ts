@@ -37,6 +37,9 @@ export class CampaignBot {
   /** Ticks stopped dead on the ground while the route asks to run (see step). */
   private stall = 0;
   private jumpHold = 0;
+  // ch1b: the level event an `until:` waypoint waits for ('' when none), and level events seen so far
+  private until = '';
+  private readonly firedEvents = new Set<string>();
   private stallX = 0;
   private stallZ = 0;
 
@@ -47,6 +50,7 @@ export class CampaignBot {
   ) {
     this.route = new Bot(sim);
     this.fighter = new CombatBot(sim, fighter);
+    sim.events.on('event', ({ name }) => this.firedEvents.add(name)); // ch1b:
     // started from a later checkpoint than the zone's first: pick the route up from there
     if (sim.checkpoint > 0 && sim.data.bot.length) this.route.resume();
   }
@@ -107,6 +111,17 @@ export class CampaignBot {
       if (pts.length) this.resumeRoute();
     }
 
+    // ch1b: waiting for a level event (fights still get fought: see blocked())
+    if (this.until && !sim.dead) {
+      if (this.zone?.signalled.includes(this.until) || this.firedEvents.has(this.until)) this.until = '';
+      else {
+        const inp = this.route.step();
+        inp.moveZ = 0;
+        inp.moveX = 0;
+        inp.jumpPressed = inp.dashPressed = inp.slidePressed = false;
+        return inp;
+      }
+    }
     if (this.holding && this.zone && !this.zone.goalsDone && !sim.dead) {
       const inp = this.route.step();
       inp.moveZ = 0;
@@ -124,6 +139,8 @@ export class CampaignBot {
         if (tok === 'x') this.swinging = true;
         else if (tok === 'nx') this.swinging = false;
         else if (tok === 'hold') this.holding = true;
+        // ch1b: `until:<event>`: stand here until that level event has fired (a vent opening)
+        else if (tok.startsWith('until:')) this.until = tok.slice(6);
       }
     }
     if (this.swinging && !sim.dead && !sim.sword.attacking) inp.attackPressed = true;

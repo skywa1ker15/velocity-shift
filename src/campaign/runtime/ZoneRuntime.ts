@@ -170,6 +170,12 @@ export class ZoneRuntime {
           for (const g of this.goals)
             if (g.failed && g.def.kind === 'clear' && g.def.untouched && g.def.fight === f.id)
               g.failed = false;
+          // ch1b: an `unseen` goal spoiled by this fight can be tried again once nobody is looking
+          for (const g of this.goals) {
+            const d = g.def;
+            if (g.failed && d.kind === 'unseen' && d.fights.includes(f.id))
+              if (d.fights.every((id) => this.fightState(id) === 'idle')) g.failed = false;
+          }
         }
       }
       // `untouched`: Integrity lost while the fight runs spoils this attempt (said once)
@@ -298,6 +304,20 @@ export class ZoneRuntime {
       case 'custom':
         if (this.events.has('done:' + d.id)) this.finishGoal(g);
         break;
+      // ch1b: passing unnoticed; holding a set of story pages
+      case 'unseen':
+        if (d.fights.some((id) => this.fightState(id) !== 'idle')) {
+          g.failed = true;
+          sim.events.emit('campaign', { type: 'goal-failed', id: d.id });
+        } else if (playerInVolume(sim.player, d.p, d.s)) this.finishGoal(g);
+        break;
+      case 'pages': {
+        let n = 0;
+        for (const id of d.ids) if (this.ownedPages.has(id)) n++;
+        this.progressTo(g, n);
+        if (n >= d.ids.length) this.finishGoal(g);
+        break;
+      }
     }
   }
 
@@ -380,7 +400,7 @@ const ofGoal = (d: GoalDef): number =>
     ? d.count
     : d.kind === 'survive'
       ? d.seconds
-      : d.kind === 'switches'
+      : d.kind === 'switches' || d.kind === 'pages' // ch1b: pages
         ? d.ids.length
         : 1;
 

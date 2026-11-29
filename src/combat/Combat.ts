@@ -51,6 +51,7 @@ import {
   type DifficultyTuning,
   type TokenKind,
 } from './config';
+import { Defence } from './defence'; // ch1b:
 import { Enemy } from './Enemy';
 import { Fight } from './Fight';
 import { Integrity } from './Integrity';
@@ -143,6 +144,8 @@ export class CombatSim implements CombatView {
   private readonly ray = {} as RayHit;
   private offDeath: () => void;
   private offEvent: () => void;
+  /** ch1b: defended targets, patrols and sparking panels (combat/defence.ts). */
+  readonly defence: Defence;
   /** The fights' traps: when each is due to land (-1: not set off) and whether it has this attempt. */
   private readonly traps: { def: TrapDef; fight: Fight; at: number; done: boolean }[] = [];
 
@@ -158,6 +161,7 @@ export class CombatSim implements CombatView {
     this.rack = new WeaponRack({ sim, player: sim.player, combat: this }, opts.weapons, opts.weapon, (e) =>
       sim.events.emit('weapon', e),
     );
+    this.defence = new Defence(this, zone); // ch1b:
     (zone.fights ?? []).forEach((def, i) => this.fights.push(new Fight(this, def, i)));
     for (const f of this.fights)
       for (const w of f.def.waves)
@@ -185,6 +189,7 @@ export class CombatSim implements CombatView {
   dispose() {
     this.offDeath();
     this.offEvent();
+    this.defence.dispose(); // ch1b:
     for (const f of this.fights) f.openBarriers();
   }
 
@@ -200,6 +205,10 @@ export class CombatSim implements CombatView {
   }
   get damageTaken() {
     return this.runner.lost;
+  }
+  // ch1b: the zone's defended targets (CombatView.defended).
+  get defended() {
+    return this.defence.targets;
   }
   fightState(id: string): 'idle' | 'active' | 'clear' {
     return this.fight(id)?.state ?? 'idle';
@@ -227,6 +236,7 @@ export class CombatSim implements CombatView {
     this.tickN = 0;
     this.tokenGap = 0;
     this.weaponsUsed.length = 0;
+    this.defence.restart(); // ch1b:
     for (const f of this.fights) f.restart();
     this.held.melee = this.held.ranged = 0;
     this.rack.restart();
@@ -253,6 +263,7 @@ export class CombatSim implements CombatView {
     if (this.tokenGap > 0) this.tokenGap -= dt;
     this.readRunner(dt);
     for (let i = 0; i < this.fights.length; i++) this.fights[i].update(dt);
+    this.defence.tick(); // ch1b:
     for (let i = 0; i < this.traps.length; i++) {
       const t = this.traps[i];
       if (t.at < 0 || this.time < t.at) continue;
@@ -529,6 +540,8 @@ export class CombatSim implements CombatView {
       knock = b.knock;
 
     // being struck is being found: the fight is on
+    // ch1b: struck by the runner, a besieger turns on them
+    if (b.by !== 'env') e.siege = -1;
     const unaware = !e.aware;
     const statue = e.phase === 'asleep';
     e.aware = true;
@@ -608,6 +621,7 @@ export class CombatSim implements CombatView {
     e.guardUp = false;
     this.dropToken(e);
     e.attack = '';
+    e.siegeAtk = false; // ch1b:
     this.setPhase(e, 'dead', CORPSE_TIME);
     for (const z of e.zones) if (z.slot >= 0) this.targets[z.slot] = null;
     const f = e.owner;
@@ -652,6 +666,7 @@ export class CombatSim implements CombatView {
     if (!e.alive) return;
     this.dropToken(e);
     e.attack = '';
+    e.siegeAtk = false; // ch1b:
     e.hitDone = false;
     e.poise = 0;
     e.staggerChain++;
@@ -825,6 +840,7 @@ export class CombatSim implements CombatView {
   }
 
   private tickWindup(e: Enemy, dt: number) {
+    if (this.defence.siegeWindup(e, dt)) return; // ch1b: an attack on a defended target
     const a = e.def.attacks[e.attack];
     if (e.phaseT < e.phaseDur * a.track) {
       this.leadPoint(e, a, _lead);
@@ -840,6 +856,7 @@ export class CombatSim implements CombatView {
   }
 
   private tickAttack(e: Enemy, dt: number) {
+    if (this.defence.siegeAttack(e)) return; // ch1b: an attack on a defended target
     const a = e.def.attacks[e.attack];
     // a rush still bends a little toward the runner (difficulty sets how hard), never enough to
     // follow a dodge made after the line was fixed
@@ -979,6 +996,8 @@ export class CombatSim implements CombatView {
           else this.alert(e, 0);
           break;
         }
+        // ch1b: a patrol walks its round
+        if (this.defence.patrol(e, dt)) break;
         // back to its post
         const h = e.home;
         const away = Math.hypot(h.x - p.x, h.z - p.z);
@@ -997,8 +1016,10 @@ export class CombatSim implements CombatView {
         if (f.disengaged) {
           this.dropToken(e);
           this.setPhase(e, 'idle');
-        } else if (e.thinking) def.think(e, this, dt);
-        else e.face(rp.x, rp.z, def.turn, dt);
+          // ch1b: a besieger goes for its target instead
+        } else if (e.thinking) {
+          if (!this.defence.siegeThink(e, dt)) def.think(e, this, dt);
+        } else e.face(rp.x, rp.z, def.turn, dt);
         break;
       case 'windup':
         this.tickWindup(e, dt);
@@ -1192,6 +1213,7 @@ export class CombatSim implements CombatView {
     e.prevPos.y = p.y;
     e.prevPos.z = p.z;
     e.dir = e.rng() < 0.5 ? 1 : -1;
+    e.siege = this.defence.indexOf(sp.siege); // ch1b:
     e.addZone('body', 0, def.hitY, 0, def.hitR);
     def.onSpawn?.(e, this);
     e.placeZones();
@@ -1258,6 +1280,10 @@ export class CombatSim implements CombatView {
   }
   private emitIntegrity(type: 'heal' | 'down', amount: number) {
     this.sim.events.emit('integrity', { type, pips: this.runner.pips, max: this.runner.max, amount });
+  }
+  // ch1b: for combat/defence.ts (the same events, from outside this class).
+  emitEnemyEvent(type: EnemyEvent['type'], e: Enemy, more?: Partial<EnemyEvent>) {
+    this.emitEnemy(type, e, more);
   }
   emitFight(type: CombatSimEvents['fight']['type'], id: string, wave: number) {
     this.sim.events.emit('fight', { type, id, wave });
