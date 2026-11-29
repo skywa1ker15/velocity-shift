@@ -97,10 +97,10 @@ const GOALS: GoalDef[] = [
 ];
 
 describe('the campaign flag', () => {
-  it('is off by default, so players do not see an unfinished campaign', () => {
+  it('is on: Chapter 1 is released', () => {
     setCampaignAvailable(null);
-    expect(CAMPAIGN_RELEASED).toBe(false);
-    expect(campaignAvailable()).toBe(false);
+    expect(CAMPAIGN_RELEASED).toBe(true);
+    expect(campaignAvailable()).toBe(true);
   });
 
   it('can be forced on and off, and returns to the default', () => {

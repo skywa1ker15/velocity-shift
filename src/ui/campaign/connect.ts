@@ -45,7 +45,7 @@ import { beforeStart } from '../story/flow';
 
 // ----- 1. the flag ------------------------------------------------------------------------------
 /** The one switch: is the campaign shown to players. Off until Chapter 1 is ready to be played. */
-export const CAMPAIGN_RELEASED = false;
+export const CAMPAIGN_RELEASED = true;
 
 let forced: boolean | null = null;
 

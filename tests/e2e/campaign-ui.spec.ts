@@ -148,10 +148,10 @@ const clipped = (page: Page, root: string, textSel: string, scrollSel: string[])
     [root, textSel, scrollSel] as const,
   );
 
-test('by default the campaign is hidden: the menu is as it was, with the About page renamed', async ({
-  page,
-}) => {
+test('the campaign is released; ?campaign=0 still hides it, leaving the menu as it was', async ({ page }) => {
   await boot(page, '');
+  await expect(page.locator('[data-menu="campaign"]')).toBeVisible();
+  await boot(page, '?campaign=0');
   await expect(page.locator('[data-menu="campaign"]')).toHaveCount(0);
   await expect(page.locator('.menu nav')).not.toContainText(/campaign|trials/i);
   await expect(page.locator('.menu-list >> text=Level Select')).toBeVisible();
@@ -183,10 +183,10 @@ test('by default the campaign is hidden: the menu is as it was, with the About p
   await expect(page.locator('[data-action="reset-all"]')).toHaveText('Reset progress…');
   await page.keyboard.press('Escape');
 
-  // ?campaign=0 forces it off as well; the hook can turn it on without a reload
+  // the hook can turn it on and off without a reload
   await page.evaluate(() => (window as any).__vsUi.campaign(true));
   await expect(page.locator('[data-menu="campaign"]')).toBeVisible();
-  await page.evaluate(() => (window as any).__vsUi.campaign(null));
+  await page.evaluate(() => (window as any).__vsUi.campaign(false));
   await expect(page.locator('[data-menu="campaign"]')).toHaveCount(0);
 });
 
