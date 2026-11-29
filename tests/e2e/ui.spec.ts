@@ -578,10 +578,36 @@ test('HUD: a power-up call-out and a checkpoint split on screen together do not 
     g.debugAdvance(0.5, { moveZ: 1 });
     g.sim.evo.grantPower('blade');
   });
-  await page.waitForSelector('.cp-text');
-  await page.waitForSelector('.callout.evolve');
-  await page.waitForTimeout(350);
-  const b = await boxes(page, ['.cp-text', '.callout.evolve b']);
+  // Both banners live 1.7 s of wall-clock time. Under software rendering a frame can take a third
+  // of a second, so separate Playwright round trips could outlast them: wait, settle and measure
+  // inside the page, in one go, while both are on screen.
+  const b = await page.evaluate(
+    () =>
+      new Promise<Record<string, { x: number; y: number; w: number; h: number } | null>>((res, rej) => {
+        const sels = ['.cp-text', '.callout.evolve b'];
+        const t0 = performance.now();
+        let both = 0;
+        const tick = () => {
+          const els = sels.map((q) => document.querySelector(q));
+          const now = performance.now();
+          if (els.every(Boolean)) {
+            if (!both) both = now;
+            // let the call-out's entrance settle (as the old fixed 350 ms wait did)
+            if (now - both >= 350) {
+              const out: Record<string, { x: number; y: number; w: number; h: number } | null> = {};
+              els.forEach((el, i) => {
+                const r = el!.getBoundingClientRect();
+                out[sels[i]] = { x: r.x, y: r.y, w: r.width, h: r.height };
+              });
+              return res(out);
+            }
+          } else both = 0;
+          if (now - t0 > 20_000) return rej(new Error('the two banners were never on screen together'));
+          requestAnimationFrame(tick);
+        };
+        tick();
+      }),
+  );
   expect(b['.cp-text']).not.toBeNull();
   expect(b['.callout.evolve b']).not.toBeNull();
   expect(overlap(b['.cp-text']!, b['.callout.evolve b']!)).toBe(false);
