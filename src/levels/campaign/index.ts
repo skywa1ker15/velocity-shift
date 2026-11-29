@@ -19,6 +19,12 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
     { id: 'c1-02-b', title: 'Clock Court', env: 'halcyonCivic', load: () => import('./c1-02/clock') },
     { id: 'c1-02-c', title: 'Orchard Court', env: 'halcyonCivic', load: () => import('./c1-02/orchard') },
   ],
+  // ch1b: 1-8 Lockdown (survival)
+  'c1-08': [
+    { id: 'c1-08-a', title: 'Pump Quarter', env: 'halcyonLockdown', load: () => import('./c1-08/pumps') },
+    { id: 'c1-08-b', title: 'Junction Hall', env: 'halcyonLockdown', load: () => import('./c1-08/hall') },
+    { id: 'c1-08-c', title: 'Feeder Line', env: 'halcyonLockdown', load: () => import('./c1-08/feeder') },
+  ],
 };
 
 export const zonesOf = (levelId: string): ZoneEntry[] => campaignZones[levelId] ?? [];

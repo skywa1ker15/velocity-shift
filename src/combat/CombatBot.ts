@@ -27,6 +27,8 @@ import type { CombatSim } from './Combat';
 import type { Enemy } from './Enemy';
 import type { Fight } from './Fight';
 
+// ch1b: scratch for steering round cover
+const _st = { x: 0, z: 0 };
 /** How far it turns its view per tick (a quick but human hand), except for the flick into a dash. */
 const TURN = 0.2;
 /** How far it will go to cut a trap's prop or chain (m). */
@@ -117,7 +119,35 @@ export class CombatBot {
     this.reachFor = 0;
   }
 
+  // ch1b: pressed against something on the floor that is not cover the fight knows of (a dropped
+  // load) and getting nowhere: it jumps it, as a player would.
+  private stallT = 0;
+  private stallX = 0;
+  private stallZ = 0;
+  private hopHold = 0;
   step(): InputFrame {
+    const inp = this.stepInner();
+    const pl = this.sim.player;
+    if (this.hopHold > 0) {
+      this.hopHold--;
+      inp.jumpHeld = true;
+    }
+    if (this.sim.dead || (inp.moveX === 0 && inp.moveZ === 0) || !pl.grounded) this.stallT = 0;
+    else if (this.stallT++ === 0) {
+      this.stallX = pl.pos.x;
+      this.stallZ = pl.pos.z;
+    } else if (this.stallT >= 60) {
+      this.stallT = 0;
+      if (Math.hypot(pl.pos.x - this.stallX, pl.pos.z - this.stallZ) < 0.3 && this.jumpT === 0) {
+        inp.jumpPressed = inp.jumpHeld = true;
+        this.hopHold = 30;
+        this.jumpT = 40;
+      }
+    }
+    return inp;
+  }
+
+  private stepInner(): InputFrame {
     const inp = this.inp,
       sim = this.sim,
       pl = sim.player,
@@ -218,6 +248,8 @@ export class CombatBot {
 
     // ----- the scenery as a weapon: enemies under a trap, its prop or chain in reach: cut it ------
     if (this.trapPlay(f)) return inp;
+    // ch1b: a defended target running low, a repair in reach (a coolant line): cut it
+    if (this.repairPlay()) return inp;
 
     // ----- approach, circle and cut ---------------------------------------------------------------
     this.look(aimYaw, aimPitch);
@@ -226,8 +258,16 @@ export class CombatBot {
     const want = shielded ? 3.0 : Math.min(2.4, 1.6 + z.r);
     let mx = 0,
       mz = 0;
-    const ux = dx / dist,
+    let ux = dx / dist,
       uz = dz / dist;
+    // ch1b: cover between it and the target (a core, a machine): round it, as a player goes
+    if (dist > want + 0.35 && this.roundCover(f, p.x, p.z, t.pos.x, t.pos.z, _st)) {
+      const sl = Math.hypot(_st.x - p.x, _st.z - p.z);
+      if (sl > 0.05) {
+        ux = (_st.x - p.x) / sl;
+        uz = (_st.z - p.z) / sl;
+      }
+    } else this.roundDir = 0;
     if (dist > want + 0.35) {
       mx += ux;
       mz += uz;
@@ -260,6 +300,41 @@ export class CombatBot {
     const airborne = !pl.grounded && pl.state !== MoveState.WallRun && pl.state !== MoveState.Vault;
     if (!shielded || airborne) this.swing(t, eyeDist, aimYaw, aimPitch);
     return inp;
+  }
+
+  // ch1b: which way it is going round a piece of cover (0: not going round any)
+  private roundDir = 0;
+  /**
+   * ch1b: the way round cover that stands between the runner and (tx, tz) on the fight's floors:
+   * a point a little further round the cover's circle, always the same way round until the line is
+   * clear (so it never dithers at a corner). False when nothing is in the way.
+   */
+  private roundCover(f: Fight, x: number, z: number, tx: number, tz: number, out: { x: number; z: number }) {
+    const fl = f.goalFloor;
+    if (fl < 0) return false;
+    const os = f.arena.obstaclesOf[fl];
+    let best = -1,
+      bt = Infinity;
+    for (let k = 0; k < os.length; k++) {
+      const o = os[k];
+      const t = segHit(x, z, tx, tz, o.x0 - 0.3, o.z0 - 0.3, o.x1 + 0.3, o.z1 + 0.3);
+      if (t < bt) {
+        bt = t;
+        best = k;
+      }
+    }
+    if (best < 0) return false;
+    const o = os[best];
+    const ocx = (o.x0 + o.x1) / 2,
+      ocz = (o.z0 + o.z1) / 2;
+    const rad = Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2 + 0.75;
+    const a = Math.atan2(z - ocz, x - ocx),
+      at = Math.atan2(tz - ocz, tx - ocx);
+    if (!this.roundDir) this.roundDir = angleDelta(a, at) >= 0 ? 1 : -1;
+    const na = a + this.roundDir * 0.7;
+    out.x = ocx + Math.cos(na) * rad;
+    out.z = ocz + Math.sin(na) * rad;
+    return true;
   }
 
   private ex = 0;
@@ -389,6 +464,62 @@ export class CombatBot {
   }
   private readonly triedTraps: number[] = [];
 
+  // ch1b: the breakable that repairs a defended target the bot is going for (-1: none), and for how long.
+  private fixAt = -1;
+  private fixFor = 0;
+  /**
+   * ch1b: when a defended target is below half its health and something that repairs it (a breakable
+   * firing one of its repair events) is near, go and cut it (it gives up after a few seconds).
+   */
+  private repairPlay(): boolean {
+    const sim = this.sim,
+      cb = this.combat!,
+      p = sim.player.pos;
+    if (this.fixAt >= 0 && (sim.broken[this.fixAt] || ++this.fixFor > 120 * 4)) this.fixAt = -1;
+    if (this.fixAt < 0 && this.tickN % 15 === 0) {
+      const bs = sim.data.breakables;
+      for (const t of cb.defence.targets) {
+        if (t.frac >= 0.5 || t.health <= 0 || !t.def.repair) continue;
+        let bd = 14;
+        for (let i = 0; i < bs.length; i++) {
+          if (sim.broken[i] || !t.def.repair.some((r) => r.event === bs[i].fires)) continue;
+          const tg = sim.targetOf(i);
+          const d = tg ? Math.hypot(tg.x - p.x, tg.z - p.z) : Infinity;
+          if (d < bd) {
+            bd = d;
+            this.fixAt = i;
+            this.fixFor = 0;
+          }
+        }
+      }
+    }
+    if (this.fixAt < 0) return false;
+    const tg = sim.targetOf(this.fixAt);
+    if (!tg) {
+      this.fixAt = -1;
+      return false;
+    }
+    const pl = sim.player;
+    const dx = tg.x - p.x,
+      dz = tg.z - p.z;
+    const d = Math.hypot(dx, dz) || 1e-3;
+    const eyeY = p.y + pl.height - 0.16;
+    const yaw = Math.atan2(-dx, -dz),
+      pitch = Math.atan2(tg.y - eyeY, d);
+    this.look(yaw, pitch);
+    if (d > 1.6) this.move(dx, dz);
+    if (
+      d < 2.6 &&
+      Math.abs(angleDelta(this.inp.yaw, yaw)) < 0.35 &&
+      !sim.sword.attacking &&
+      this.swingT === 0
+    ) {
+      this.inp.attackPressed = true;
+      this.swingT = 10;
+    }
+    return true;
+  }
+
   /**
    * Human limits: how this attack is judged, once per wind-up. Most are read cleanly; some are
    * seen late (the dodge comes in the last instant), some send the runner the wrong way, and a few
@@ -506,6 +637,8 @@ export class CombatBot {
       let s = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) + Math.abs(e.pos.y - p.y) * 2;
       if (e.phase === 'stagger' || e.phase === 'recover') s -= 2.5;
       if (e.guardUp) s += 2;
+      // ch1b: a defender goes first for what is attacking the thing defended
+      if (e.siege >= 0) s -= e.siegeAtk ? 8 : 5;
       if (e === this.target) s -= 1.5;
       if (s < bs) {
         bs = s;
@@ -573,4 +706,37 @@ export function runCombatBot(sim: Simulation, maxSeconds = 120, onTick?: (tick: 
     if (cb.fights.every((f) => f.state === 'clear')) return (t + 1) / 120;
   }
   return -1;
+}
+
+/** ch1b: where along the segment (0..1) it first enters the box, or Infinity when it misses it. */
+function segHit(
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  bx0: number,
+  bz0: number,
+  bx1: number,
+  bz1: number,
+) {
+  let t0 = 0,
+    t1 = 1;
+  const dx = x1 - x0,
+    dz = z1 - z0;
+  for (const [p, d, lo, hi] of [
+    [x0, dx, bx0, bx1],
+    [z0, dz, bz0, bz1],
+  ]) {
+    if (Math.abs(d) < 1e-9) {
+      if (p < lo || p > hi) return Infinity;
+      continue;
+    }
+    let a = (lo - p) / d,
+      b = (hi - p) / d;
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a);
+    t1 = Math.min(t1, b);
+    if (t0 > t1) return Infinity;
+  }
+  return t0;
 }

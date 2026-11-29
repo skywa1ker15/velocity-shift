@@ -26,9 +26,9 @@ import type { Enemy } from './Enemy';
 import type { Fight } from './Fight';
 
 /** The runner this close to a besieging enemy (flat, m, beyond the two bodies) turns it on them. */
-export const SIEGE_ENGAGE = 1.6;
+export const SIEGE_ENGAGE = 3.2;
 /** Health an attack on a target takes: a light one, a heavy one. */
-export const SIEGE_DAMAGE = { light: 1, heavy: 3 } as const;
+export const SIEGE_DAMAGE = { light: 1, heavy: 2 } as const;
 /** How far short of a target's rim a besieger stands to strike (m). */
 const SIEGE_GAP = 0.25;
 /** A besieger's wind-up, as a multiple of the attack's own (it is in no hurry: a chance to catch it). */

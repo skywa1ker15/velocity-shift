@@ -34,6 +34,9 @@ import { runLevel, type LevelRun } from './campaign-run';
 const DESIGN_MINUTES: Record<string, [number, number]> = {
   'c1-01': [7, 9],
   'c1-02': [8, 10],
+  // ch1b:
+  'c1-08': [7, 9],
+  'c1-09': [10, 12],
 };
 
 const LEVELS = Object.keys(campaignZones);
