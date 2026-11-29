@@ -40,6 +40,10 @@ export interface MenuBreak {
   power: number;
 }
 
+// enemy-view: where a layer that Game.ts does not hand the kit to finds it. The kit registers
+// itself when built, so enemy effects draw through the same pools and comfort rules as the rest.
+export const fxHub: { kit: FxKit | null } = { kit: null };
+
 const UP = new THREE.Vector3(0, 1, 0);
 const _p0 = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -75,6 +79,7 @@ export class FxKit {
     this.carry = d.carry;
     this.eyeDist = d.eyeDist;
     this.density = d.density;
+    fxHub.kit = this; // enemy-view
   }
 
   /** The next value of the variation sequence (0..1). */
