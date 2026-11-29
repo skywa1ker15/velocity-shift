@@ -27,6 +27,7 @@ export function build(): LevelData {
   {
     const z0 = zn.z - 6;
     b.plat(0, 0, z0 + 18, 10, 36);
+    b.solid({ p: [0, 1.7, z0 + 0.4], s: [10, 3.4, 0.8], mat: 'dark' });
     zn.pt(0, 0, z0 + 14);
     zn.pt(0, 0, z0 + 34);
     zn.z = z0 + 36;
@@ -39,6 +40,11 @@ export function build(): LevelData {
     b.breakable('crate', -3, 0, z0 + 9, { yaw: 0.3 });
   }
   (zn.campaign.still ??= []).push({ kind: 'gatekeeper', p: [0, 0, -40], yaw: Math.PI, pose: 'fallen' });
+  // behind: the crown it was falling over, and the Tower under it (decoration), and the north gate
+  // shut behind the runner (the way back is gone)
+  b.decor('box', [0, -0.5, -40], [56, 1, 56], 'base');
+  b.decor('box', [0, (GROUND - 1) / 2, -40], [44, -GROUND - 1, 44], 'base');
+  for (const sx of [-1, 1]) b.decor('box', [sx * 27.6, 0.55, -40], [0.8, 1.1, 56], 'dark');
 
   // ===== B. Down across the hanging stones ================================================================
   // (frozen where they were falling: still bodies, not resting on anything)

@@ -76,9 +76,9 @@ export function build(): LevelData {
       glow: 0.18,
     });
   b.decor('orb', [a.x, a.y + 12.5, a.z + 2], [7, 3, 7], 'glass', { glow: 0.3 });
-  b.decor('ring', [a.x, a.y + 11, a.z + 2], [3.6, 0.3, 3.6], 'accent', { glow: 0.8 });
+  b.decor('ring', [a.x, a.y + 11, a.z + 2], [3.6, 0.3, 3.6], 'accent', { glow: 0.8, r: [Math.PI / 2, 0, 0] });
   // a dry basin in the middle, and the winter trees in their beds
-  b.decor('ring', [a.x, a.y + 0.2, a.z + 2], [3, 0.4, 3], 'base');
+  b.decor('ring', [a.x, a.y + 0.2, a.z + 2], [3, 0.4, 3], 'base', { r: [Math.PI / 2, 0, 0] });
   orchardTree(zn, a.x - 11, a.y, a.z - 12, 4.2, 1);
   orchardTree(zn, a.x + 11, a.y, a.z + 12, 4.6, 2);
   orchardTree(zn, a.x + 11.5, a.y, a.z - 13, 3.8, 3);

@@ -51,9 +51,9 @@ const TITLES: Record<string, string> = {
   gatekeeper: 'Warden of the Signal Tower',
   sable: 'Shiftrunner of the Still',
 };
-/** The colours of their tells: the colossus's ember, Sable's violet. */
-const EMBER = new THREE.Color(0xff7a33);
-const WAVE = new THREE.Color(0xffc27a);
+/** The colours of their tells: the colossus's blows a hot red (it reads on the dusk-lit stone), its waves a pale gold, Sable's violet. */
+const EMBER = new THREE.Color(0xff3048);
+const WAVE = new THREE.Color(0xffe08a);
 const VIOLET = new THREE.Color(0xc39bff);
 const TARGET = new THREE.Color(0xfff1c4);
 /** The bells: hanging this far under their yoke, and how far they drop. */
@@ -275,7 +275,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
         const b = e.boss;
         if (!b || (e.kind !== 'gatekeeper' && e.kind !== 'sable')) continue;
         // the bar shows once the fight is on (not over a statue, not after she has gone)
-        if (b.mode === 'statue' || b.mode === 'wait') continue;
+        if (b.mode === 'statue' || b.mode === 'wait' || e.owner.state === 'idle') continue;
         if (!e.alive && e.kind === 'sable') continue;
         next = {
           kind: e.kind,
@@ -690,8 +690,52 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
       triangles: Math.round(tris),
     };
   };
+  // ----- captures only: a posed figure in front of the camera (nothing is added until called) -----
+  let puppet: SableView | null = null;
+  const harness = {
+    /** Sable `dist` m ahead of the camera on the runner's floor, turned `turn` from facing it, posed. */
+    sable(o: Partial<SableFrame> & { dist?: number; turn?: number; side?: number; dt?: number } = {}) {
+      attach();
+      if (!puppet) {
+        puppet = new SableView();
+        root.add(puppet.group);
+      }
+      const cam = ctx.camera;
+      cam.getWorldDirection(_v).setY(0).normalize();
+      const d = o.dist ?? 4;
+      const floor = sim ? sim.player.pos.y : cam.position.y - 1.6;
+      _w.copy(cam.position).addScaledVector(_v, d);
+      _w.x += -_v.z * (o.side ?? 0);
+      _w.z += _v.x * (o.side ?? 0);
+      const face = Math.atan2(_v.x, _v.z) + (o.turn ?? 0);
+      const f: SableFrame = {
+        ...sableFrame,
+        act: 'stand',
+        phase: 'circle',
+        attack: '',
+        k: 0,
+        mode: 'fight',
+        modeT: 0,
+        speed: 0,
+        vy: 0,
+        ...o,
+        x: _w.x,
+        y: floor,
+        z: _w.z,
+        yaw: face,
+      };
+      // settle the eased parts of the pose
+      for (let i = 0; i < 40; i++) puppet.update(f, (o.dt ?? 1) / 40, true);
+      return [_w.x, floor, _w.z];
+    },
+    clear() {
+      puppet?.dispose();
+      puppet = null;
+    },
+    debug,
+  };
   if (typeof window !== 'undefined')
-    (window as unknown as { __vsBosses?: () => BossDebug }).__vsBosses = debug;
+    (window as unknown as { __vsBosses?: typeof harness }).__vsBosses = harness;
 
   return {
     level(s: Simulation, data: LevelData, menu: boolean) {
@@ -802,6 +846,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
       disposeAll();
       marks.dispose();
       root.removeFromParent();
+      harness.clear();
       if (typeof window !== 'undefined') delete (window as unknown as { __vsBosses?: unknown }).__vsBosses;
     },
   };

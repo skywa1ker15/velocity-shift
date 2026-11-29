@@ -31,6 +31,7 @@ import {
 } from '../core/presentation';
 import { attachCharacter } from '../character/CharacterPresentation';
 import { attachEnemies } from '../character/enemies/EnemyPresentation';
+import { attachBosses } from '../character/bosses/BossPresentation'; // bosses:
 import { attachCombatFx } from '../fx/CombatFx';
 import { attachDestruction } from '../render/DestructionPresentation';
 import { getEnv, type EnvPreset } from '../environment/presets';
@@ -290,6 +291,7 @@ export class Game {
       attachCharacter(this.pctx),
       attachDestruction(this.pctx),
       attachEnemies(this.pctx),
+      attachBosses(this.pctx), // bosses: the Chapter 1 bosses' figures, tells and moments
       // fx: the effects layer draws through the kit and letters through the course's comic director
       attachCombatFx(this.pctx, { kit: this.fx, director: () => this.world.director }),
     ];

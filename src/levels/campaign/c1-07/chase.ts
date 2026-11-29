@@ -291,7 +291,7 @@ function glasshouse(zn: Zone, line: LinePt[]) {
   }
   // the lantern: a raised hatch at the end
   b.plat(x, y, z + 6, 9, 12, { mat: 'dark' });
-  b.decor('ring', [x, y + 0.05, z + 7], [3, 0.1, 3], 'accent', { glow: 0.9 });
+  b.decor('ring', [x, y + 0.05, z + 7], [3, 0.1, 3], 'accent', { glow: 0.9, r: [Math.PI / 2, 0, 0] });
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) b.decor('box', [x + sx * 4, y + 2.5, z + 6 + sz * 5.4], [0.3, 5, 0.3], 'dark');
   b.decor('orb', [x, y + 6, z + 6], [8, 2.4, 11], 'glass', { glow: 0.2 });

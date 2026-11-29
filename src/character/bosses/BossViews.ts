@@ -349,11 +349,12 @@ export class SableView {
       const kick = Math.sin(this.phase + i * Math.PI) * 0.16 * sp * ground;
       const flut = calm ? 0 : Math.sin(this.t * 7.5 + i * 2.1) * 0.06 * sp;
       b[n + '1'].rotation.set(
-        0.15 + stream * 0.75 + fall * 0.9 - rise * 0.3 + kick + flut + sl * 0.5,
+        // (a positive turn about X swings a hanging part forward: the coat streams back, so negative)
+        -(0.15 + stream * 0.75 + fall * 0.9 - rise * 0.3 + kick + flut + sl * 0.5),
         0,
         (i ? 1 : -1) * (0.05 + fall * 0.2),
       );
-      b[n + '2'].rotation.set(0.1 + stream * 0.4 + fall * 0.5 + flut * 1.5, 0, 0);
+      b[n + '2'].rotation.set(-(0.1 + stream * 0.4 + fall * 0.5 + flut * 1.5), 0, 0);
     }
     for (const [n, sx] of [
       ['flapL', -1],
@@ -364,9 +365,9 @@ export class SableView {
         0,
         sx * (0.05 + 0.1 * sp),
       );
-    b.mantle.rotation.set(0.2 * stream + fall * 0.4, 0, -0.05 - 0.1 * stream);
-    b.braid.rotation.set(0.5 + stream * 0.6 + fall * 0.8, 0, Math.sin(this.t * 2.1) * 0.1);
-    b.braid2.rotation.set(0.2 + stream * 0.3, 0, 0);
+    b.mantle.rotation.set(-(0.2 * stream + fall * 0.4), 0, -0.05 - 0.1 * stream);
+    b.braid.rotation.set(-(0.1 + stream * 0.6 + fall * 0.8), 0, calm ? 0 : Math.sin(this.t * 2.1) * 0.1);
+    b.braid2.rotation.set(-(0.15 + stream * 0.3), 0, 0);
     // leaving: a flash of the Still's light and she is gone
     const leaving = f.mode === 'leaving' || f.act === 'shift';
     this.gone = leaving ? Math.min(1, this.gone + dt / 0.5) : Math.max(0, this.gone - dt * 4);
@@ -375,7 +376,7 @@ export class SableView {
     // a wind-up warms her blade's light and her outline: eased, never a strobe
     const want = f.phase === 'windup' ? 0.35 + 0.45 * smooth(k) : 0;
     this.flash = damp(this.flash, want, 14, dt);
-    this.mat.userData.flash.value.set(0.82, 0.62, 1, (calm ? 0.5 : 1) * this.flash * 0.55);
+    this.mat.userData.flash.value.set(0.82, 0.62, 1, (calm ? 0.5 : 1) * this.flash * 0.22);
     this.mat.userData.glowK.value = 1 + this.flash * 1.2;
   }
 

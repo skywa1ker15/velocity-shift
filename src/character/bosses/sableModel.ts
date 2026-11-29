@@ -33,9 +33,9 @@ export interface SableModel {
 
 /** Her palette: coat (plate), bronze (trim), under-layer (dark), violet light. */
 export const SABLE_PALETTE = {
-  plate: 0x2c2335,
+  plate: 0x45355a,
   trim: 0xb48b4e,
-  dark: 0x17131d,
+  dark: 0x261d31,
   light: 0xb07cff,
   stone: 0xc9bb9c,
 };
@@ -415,19 +415,19 @@ export function buildSable(): SableModel {
     ['R', 1],
   ] as const) {
     s.on('tail' + sd + '1')
-      .add(taper(0.2, 0.025, 0.17, 0.025, 0.38, 0, 0), xf(sx * 0.095, 0.82, 0.14), SABLE_PALETTE.plate, COAT)
-      .add(taper(0.19, 0.012, 0.16, 0.012, 0.37), xf(sx * 0.095, 0.82, 0.122), LINING, { noInk: true });
+      .add(taper(0.25, 0.025, 0.22, 0.025, 0.38, 0, 0), xf(sx * 0.11, 0.82, 0.14), SABLE_PALETTE.plate, COAT)
+      .add(taper(0.24, 0.012, 0.21, 0.012, 0.37), xf(sx * 0.11, 0.82, 0.122), LINING, { noInk: true });
     s.on('tail' + sd + '2')
       .add(
-        taper(0.17, 0.025, 0.14, 0.022, 0.34, sx * 0.01, 0),
-        xf(sx * 0.1, 0.47, 0.16),
+        taper(0.22, 0.025, 0.2, 0.022, 0.36, sx * 0.012, 0),
+        xf(sx * 0.115, 0.46, 0.16),
         SABLE_PALETTE.plate,
         COAT,
       )
-      .add(box(0.16, 0.025, 0.028), xf(sx * 0.1, 0.31, 0.16), 0, BRONZE)
-      .add(box(0.15, 0.006, 0.006), xf(sx * 0.1, 0.33, 0.18), 0, LIT(0.7));
+      .add(box(0.21, 0.025, 0.028), xf(sx * 0.115, 0.29, 0.16), 0, BRONZE)
+      .add(box(0.2, 0.006, 0.006), xf(sx * 0.115, 0.31, 0.18), 0, LIT(0.7));
     s.on('flap' + sd).add(
-      taper(0.12, 0.02, 0.1, 0.02, 0.44),
+      taper(0.15, 0.02, 0.13, 0.02, 0.46),
       xf(sx * 0.16, 0.78, -0.08, 0, 0, sx * 0.06),
       SABLE_PALETTE.plate,
       COAT,
