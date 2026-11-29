@@ -21,13 +21,21 @@ export function build(): LevelData {
 
   // ===== A. The potting yard, in by the side door ======================================================
   {
+    // (a long yard of cold frames and potting benches: the way in runs down the middle of it)
     const z0 = zn.z - 6;
-    b.plat(zn.x, zn.y, z0 + 11, 10, 22);
-    zn.pt(0, 0, z0 + 20);
-    zn.z = z0 + 22;
+    b.plat(zn.x, zn.y, z0 + 22, 10, 44);
+    zn.pt(0, 0, z0 + 14);
+    zn.pt(0, 0, z0 + 28);
+    zn.pt(0, 0, z0 + 40);
+    zn.z = z0 + 44;
     b.breakable('crate', zn.x - 3.8, zn.y, z0 + 5, { yaw: 0.3 });
     b.breakable('urn', zn.x + 3.9, zn.y, z0 + 9);
     planter(zn, zn.x - 3.9, zn.y, z0 + 11, 1.4, 3);
+    planter(zn, zn.x + 3.9, zn.y, z0 + 21, 1.4, 4);
+    planter(zn, zn.x - 3.9, zn.y, z0 + 31, 1.4, 5);
+    for (const z of [z0 + 16, z0 + 26, z0 + 36])
+      for (const sx of [-1, 1])
+        b.decor('box', [zn.x + sx * 4.6, zn.y + 0.45, z], [0.8, 0.9, 3.2], 'glass', { glow: 0.12 });
   }
 
   // ===== B. The glasshouse floor: the duel ===============================================================
@@ -109,7 +117,7 @@ export function build(): LevelData {
   });
 
   // ===== C. Out through the orangery ======================================================================
-  lane(zn, 18, 10, { cp: true });
+  lane(zn, 34, 10, { cp: true });
 
   zn.dressing = {
     districts: { colonnade: 1 },

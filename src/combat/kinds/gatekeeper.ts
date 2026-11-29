@@ -1250,3 +1250,124 @@ function place(e: Enemy, z: Enemy['zones'][number] | undefined, x: number, y: nu
   z.oz = -s * dx - c * dz;
   z.oy = y - e.pos.y;
 }
+
+// ----- what its views read --------------------------------------------------------------------------------
+/** A ground marker of where a blow or a shockwave is going to land (world space, on the terrace). */
+export interface GkMark {
+  /** disc / band: a ring from r0 to r1; sweep: the band r0..r1 across `half` radians each side of `yaw`. */
+  shape: 'disc' | 'band' | 'sweep';
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  r0: number;
+  r1: number;
+  half: number;
+  /** 0..1 through the wind-up (the marker fills as the blow comes). */
+  fill: number;
+  /** Sweep: which way the hand travels across the marker (+1 toward its right edge). */
+  dir: number;
+  /** 0..1: 1 for the blow itself, less for what follows it (the wave's reach). */
+  strong: number;
+  attack: string;
+}
+
+export const newGkMark = (): GkMark => ({
+  shape: 'disc',
+  x: 0,
+  y: 0,
+  z: 0,
+  yaw: 0,
+  r0: 0,
+  r1: 0,
+  half: Math.PI,
+  fill: 0,
+  dir: 1,
+  strong: 1,
+  attack: '',
+});
+
+/**
+ * The markers for what it is winding up or delivering and for the shockwaves on their way out.
+ * Fills `out` (grown as needed) and returns how many. Read-only.
+ */
+export function gatekeeperMarks(e: Enemy, out: GkMark[]): number {
+  const st = states.get(e);
+  if (!st || !e.alive) return 0;
+  let n = 0;
+  const next = () => (out[n] ??= newGkMark());
+  const put = (
+    m: GkMark,
+    shape: GkMark['shape'],
+    mx: number,
+    mz: number,
+    r0: number,
+    r1: number,
+    fill: number,
+    strong: number,
+  ) => {
+    toWorld(e, mx, 0, mz, _w);
+    m.shape = shape;
+    m.x = _w.x;
+    m.y = e.pos.y;
+    m.z = _w.z;
+    m.yaw = 0;
+    m.r0 = r0;
+    m.r1 = r1;
+    m.half = Math.PI;
+    m.fill = fill;
+    m.dir = 1;
+    m.strong = strong;
+    m.attack = e.attack;
+    n++;
+  };
+  const winding = e.phase === 'windup';
+  const striking = e.phase === 'attack';
+  if ((winding || striking) && e.attack) {
+    const k = winding ? clamp(e.phaseT / Math.max(e.phaseDur, 1e-3), 0, 1) : 1;
+    if (e.attack === 'stomp' || e.attack === 'slam') {
+      const stompR = e.attack === 'stomp';
+      const fx = stompR ? (st.side > 0 ? st.j[J.arx] : st.j[J.alx]) : st.aimX;
+      const fz = stompR ? (st.side > 0 ? st.j[J.arz] : st.j[J.alz]) : st.aimZ;
+      const R = stompR ? GK_REACH.stomp : GK_REACH.slam;
+      put(next(), 'disc', fx, fz, 0, R, k, 1);
+      put(next(), 'band', fx, fz, R, stompR ? GK_REACH.stompWave : GK_REACH.slamWave, 0, 0.4);
+    } else if (e.attack === 'sweep') {
+      const s = st.side;
+      const a0 = st.turn - s * 1.7,
+        a1 = st.turn + s * 0.75;
+      // through the wind-up the whole path; as it passes, only what is still to come
+      const from = striking ? a0 + (a1 - a0) * ease(e.phaseT / Math.max(e.phaseDur, 1e-3)) : a0;
+      const m = next();
+      put(m, 'sweep', 0, 0, GK_REACH.sweepIn, GK_REACH.sweepOut, k, 1);
+      m.yaw = (from + a1) / 2 + e.yaw;
+      m.half = Math.max(0.05, Math.abs(a1 - from) / 2);
+      // model angle grows to the left; the marker's angle grows to its right
+      m.dir = -s;
+    }
+  }
+  for (const wv of st.waves) {
+    const r = wv.r0 + (wv.r1 - wv.r0) * (wv.t / wv.dur);
+    put(next(), 'band', wv.x, wv.z, Math.max(0, r - GK_REACH.waveBand), r + GK_REACH.waveBand, 1, 1);
+    out[n - 1].attack = 'wave';
+  }
+  return n;
+}
+
+/** The pose of a Gatekeeper drawn standing still: a statue on the crown, or frozen in its fall. */
+export function gatekeeperStillPose(pose: 'statue' | 'fallen', turn: number, out: Float64Array) {
+  standPose(out, turn);
+  if (pose === 'statue') statuePose(out);
+  else {
+    kneelPose(out, turn);
+    fallPose({ kneel: turn }, out, 1);
+    out[J.stone] = 1;
+    out[J.light] = 0;
+  }
+  return out;
+}
+
+/** Bell `i`: seconds until it is hauled back up (0: hanging). */
+export function gatekeeperBells(e: Enemy): readonly number[] {
+  return states.get(e)?.bell ?? [];
+}

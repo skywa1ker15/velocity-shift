@@ -24,10 +24,17 @@ export function build(): LevelData {
 
   // ===== A. The last landing below the crown =========================================================
   {
+    // (the roof walk round the belfry's last turn: open to the drop on one side, the crown ahead)
     const z0 = zn.z - 6;
-    b.plat(0, 0, z0 + 8, 10, 16);
+    b.plat(0, 0, z0 + 23, 10, 46);
     zn.pt(0, 0, z0 + 14);
-    zn.z = z0 + 16;
+    zn.pt(0, 0, z0 + 28);
+    zn.pt(0, 0, z0 + 44);
+    zn.z = z0 + 46;
+    for (const z of [z0 + 10, z0 + 22, z0 + 34]) {
+      b.solid({ p: [-4.6, 0.55, z], s: [0.8, 1.1, 8], mat: 'dark' });
+      b.decor('box', [4.3, 2.2, z], [1.2, 4.4, 1.2], 'base');
+    }
   }
   zn.comms({
     id: 'c1-10-crown',

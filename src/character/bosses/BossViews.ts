@@ -30,6 +30,9 @@ function bonesOf(defs: { name: string; parent: number; p: [number, number, numbe
   return { bones, inv };
 }
 
+const _off = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+
 // ===== the Gatekeeper ========================================================================================
 let gkModel: GatekeeperModel | null = null;
 export const gatekeeperModel = () => (gkModel ??= buildGatekeeper());
@@ -98,9 +101,7 @@ export class GatekeeperView {
       const q = lim.q[sl.bone],
         p = lim.p[sl.bone];
       // the seal's rest joint is at limb joint + c: keep that offset turned with the limb
-      const off = new THREE.Vector3(sl.c[0], sl.c[1], sl.c[2]).applyQuaternion(
-        new THREE.Quaternion(q.x, q.y, q.z, q.w),
-      );
+      const off = _off.set(sl.c[0], sl.c[1], sl.c[2]).applyQuaternion(_q.set(q.x, q.y, q.z, q.w));
       bone.position.set(p.x + off.x, p.y + off.y, p.z + off.z);
       bone.quaternion.set(q.x, q.y, q.z, q.w);
       const want = seals[k] === 'open' ? 1 : 0;
@@ -445,8 +446,8 @@ export class BellView {
     m.castShadow = true;
     this.group.add(m);
   }
-  /** `cut`: its rope is cut (it falls); returns true the frame it lands. */
-  update(x: number, top: number, z: number, cut: boolean, dt: number): boolean {
+  /** Hanging at (x, y, z) (its middle); `cut`: its rope is cut and it drops `drop` metres. True the frame it lands. */
+  update(x: number, y: number, z: number, cut: boolean, dt: number, drop: number): boolean {
     let land = false;
     if (cut) {
       this.drop = Math.min(1, this.drop + dt / 0.6);
@@ -459,7 +460,7 @@ export class BellView {
       if (this.drop <= 0) this.landed = false;
     }
     const fallK = cut ? this.drop * this.drop : smooth(this.drop);
-    this.group.position.set(x, top + 10 - 2.6 * fallK, z);
+    this.group.position.set(x, y - drop * fallK, z);
     this.group.rotation.set(0, 0, cut ? 0.12 * this.drop : 0);
     return land;
   }
