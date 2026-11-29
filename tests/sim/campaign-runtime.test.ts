@@ -4,7 +4,7 @@
  * from zone to zone.
  */
 import { describe, expect, test } from 'vitest';
-import type { CombatView, GoalDef, ZoneCampaign, ZoneEntry } from '../../src/campaign/contract';
+import type { GoalDef, ZoneCampaign, ZoneEntry } from '../../src/campaign/contract';
 import { CampaignSession, zoneMeta, ZoneRuntime } from '../../src/campaign/runtime';
 import { Simulation } from '../../src/gameplay/Simulation';
 import { LevelBuilder } from '../../src/levels/LevelBuilder';
@@ -81,22 +81,19 @@ async function open(data: LevelData) {
   return { sim, zone, events, fired, run, to };
 }
 
-/** A stand-in for the combat layer: fights are whatever the test says they are. */
-type Writable<T> = { -readonly [K in keyof T]: T[K] };
-function fakeCombat(): Writable<CombatView> & { states: Record<string, 'idle' | 'active' | 'clear'> } {
-  const c = {
-    integrity: 5,
-    maxIntegrity: 5,
-    enemies: [],
-    weapon: 'edge' as const,
-    states: {} as Record<string, 'idle' | 'active' | 'clear'>,
-    fightState(id: string) {
-      return c.states[id] ?? 'idle';
-    },
-    defeated: { standard: 0, elite: 0 },
-    damageTaken: 0,
-  };
-  return c;
+/** Defeat every enemy standing in the zone's fights (a blow of the sword's kind, not the scenery's). */
+function defeatAll(sim: Simulation) {
+  const cb = sim.combat!;
+  for (const e of cb.enemies.slice())
+    if (e.alive) cb.damageArea(e.pos.x, e.pos.y + e.def.hitY, e.pos.z, 0.2, { damage: 99, by: 'edge' });
+}
+
+/** Hurt the runner once (a light hit from in front), past any invulnerability left from the last. */
+function hurt(sim: Simulation) {
+  const cb = sim.combat!;
+  cb.runner.invuln = 0;
+  const p = sim.player.pos;
+  return cb.hurtRunner(false, p.x, p.y + 1, p.z + 2);
 }
 
 const FIGHT = {
@@ -163,15 +160,21 @@ describe('zone runtime', () => {
     expect(t.sim.stats.finished).toBe(true);
   });
 
-  test('clear: with no combat layer a fight counts as cleared once its trigger is entered', async () => {
+  test("clear: the fight is the combat layer's: it starts in its trigger and clears when its last enemy falls", async () => {
     const t = await open(
       strip({ fights: [FIGHT], goals: [{ id: 'c', kind: 'clear', fight: 'f1', label: 'Clear it' }] }),
     );
-    expect(t.sim.combat).toBeNull();
+    expect(t.sim.combat).not.toBeNull();
     t.to(15);
     expect(t.zone.fightState('f1')).toBe('idle');
     expect(t.zone.goalsDone).toBe(false);
     t.to(24);
+    expect(t.zone.fightState('f1')).toBe('active');
+    // entering the trigger is not enough any more: the Stalker has to be beaten
+    t.run(0.5, 0);
+    expect(t.zone.goalsDone).toBe(false);
+    defeatAll(t.sim);
+    t.run(0.1, 0);
     expect(t.zone.fightState('f1')).toBe('clear');
     expect(t.zone.goalsDone).toBe(true);
     expect(t.fired).toEqual(
@@ -179,7 +182,7 @@ describe('zone runtime', () => {
     );
   });
 
-  test('clear: with a combat layer its fight state is the authority, and `untouched` needs a clean fight', async () => {
+  test('clear `untouched`: a hit during the fight spoils it (goal-failed), a hit before it does not', async () => {
     const data = strip({
       fights: [FIGHT],
       goals: [
@@ -188,29 +191,56 @@ describe('zone runtime', () => {
       ],
     });
     const t = await open(data);
-    const combat = fakeCombat();
-    t.sim.combat = combat;
-    t.to(30);
-    expect(t.zone.goalsDone).toBe(false); // in the trigger, but the fight has not even started
-    combat.states.f1 = 'active';
+    t.to(24);
+    expect(t.zone.fightState('f1')).toBe('active');
+    expect(hurt(t.sim)).toBe(true);
+    t.run(0.05, 0);
+    expect(t.events).toContain('goal-failed:clean');
+    expect(t.zone.goals[1].failed).toBe(true);
+    defeatAll(t.sim);
     t.run(0.2, 0);
-    combat.damageTaken = 1; // hit during the fight
-    combat.states.f1 = 'clear';
-    t.run(0.2, 0);
+    // the required goal is done and the exit opens; the spoiled one never holds it
     expect(t.zone.goalsDone).toBe(true);
     expect(t.zone.optionalDone).toEqual([]);
 
-    // the same fight taken clean
+    // hurt before the fight: the fight itself is still taken clean
     const u = await open(strip(data.campaign!));
-    const c2 = fakeCombat();
-    u.sim.combat = c2;
-    c2.damageTaken = 2; // lost earlier in the zone: does not count against this fight
-    u.run(0.1, 0);
-    c2.states.f1 = 'active';
-    u.run(0.2, 0);
-    c2.states.f1 = 'clear';
+    u.to(10);
+    hurt(u.sim);
+    u.to(24);
+    expect(u.zone.fightState('f1')).toBe('active');
+    defeatAll(u.sim);
     u.run(0.2, 0);
     expect(u.zone.optionalDone).toEqual(['clean']);
+    expect(u.events).not.toContain('goal-failed:clean');
+  });
+
+  test('clear `untouched`: going down starts a fresh attempt that can still be taken clean', async () => {
+    const t = await open(
+      strip({
+        fights: [FIGHT],
+        goals: [
+          { id: 'c', kind: 'clear', fight: 'f1', label: 'Clear it' },
+          { id: 'clean', kind: 'clear', fight: 'f1', untouched: true, optional: true, label: 'Untouched' },
+        ],
+      }),
+    );
+    t.to(24);
+    hurt(t.sim);
+    t.run(0.05, 0);
+    expect(t.zone.goals[1].failed).toBe(true);
+    // the runner goes down: back at the checkpoint, the fight reset, the attempt forgotten
+    const resets: string[] = [];
+    t.sim.events.on('fight', (e) => resets.push(e.type));
+    t.sim.kill('integrity');
+    t.run(0.6, 0);
+    expect(resets[0]).toBe('reset');
+    expect(t.zone.goals[1].failed).toBe(false);
+    t.to(24);
+    expect(t.zone.fightState('f1')).toBe('active');
+    defeatAll(t.sim);
+    t.run(0.2, 0);
+    expect(t.zone.optionalDone).toEqual(['clean']);
   });
 
   test('destroy: counts tagged objects, with progress', async () => {
@@ -400,6 +430,7 @@ describe('campaign session', () => {
     });
   const zones: ZoneEntry[] = [entryOf('z-a', zoneA), entryOf('z-b', zoneB)];
 
+  /** Play the session's current zone: run for the exit, beating any fight that starts on the way. */
   async function play(session: CampaignSession, extraTicks = 0) {
     await initPhysics();
     const entry = session.entry;
@@ -419,6 +450,7 @@ describe('campaign session', () => {
     for (let i = 0; i < 120 * 30 && !sim.stats.finished; i++) {
       sim.tick(inp);
       session.tick();
+      if (sim.combat!.fights.some((f) => f.state === 'active')) defeatAll(sim);
     }
     return sim;
   }
@@ -457,7 +489,9 @@ describe('campaign session', () => {
     expect(r.pagesFound).toEqual(['p1']);
     expect(r.secretsFound).toEqual(['s1']);
     expect(r.optionalDone).toEqual(['extra']);
-    expect(r.enemies).toEqual({ standard: 0, elite: 0, total: 1 });
+    expect(r.enemies).toEqual({ standard: 1, elite: 0, total: 1 });
+    expect(r.weaponsUsed).toEqual(['edge']);
+    expect(r.envKills).toBe(0);
     expect(r.deaths).toBe(0);
     expect(r.falls).toBe(0);
     expect(r.moveKinds).toBe(0);
@@ -466,16 +500,32 @@ describe('campaign session', () => {
   });
 
   test('falls and deaths are counted apart; Integrity, damage and defeats come from the combat layer', async () => {
-    const s = new CampaignSession('c1-00', zones, {
+    const elite = (): ZoneEntry =>
+      entryOf('z-e', () =>
+        strip({
+          fights: [
+            {
+              ...FIGHT,
+              waves: [
+                {
+                  spawns: [
+                    { kind: 'stalker', p: [0, 0, 35] },
+                    { kind: 'stalker', p: [2, 0, 36], elite: true },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      );
+    const s = new CampaignSession('c1-00', [elite(), zones[1]], {
       difficulty: 'hard',
       weapons: ['edge', 'fangs'],
       weapon: 'fangs',
     });
     await initPhysics();
-    const data = zoneA();
+    const data = (await s.entry.load()).build();
     const sim = new Simulation(zoneMeta('c1-00', 0, s.entry, data), data, { campaign: s.simOptions() });
-    const combat = fakeCombat();
-    sim.combat = combat;
     s.enter(sim, data);
     sim.kill('void');
     const inp = emptyInput();
@@ -486,16 +536,28 @@ describe('campaign session', () => {
     }
     sim.kill('integrity');
     inp.moveZ = 1;
+    let hurtAt = -1;
     for (let i = 0; i < 120 * 30 && !sim.stats.finished; i++) {
       sim.tick(inp);
       s.tick();
+      if (sim.combat!.fights.some((f) => f.state === 'active')) defeatAll(sim);
+      // two light hits close to the exit (hard: a pip each), well inside the regeneration delay
+      if (hurtAt < 0 && sim.player.pos.z > 50) {
+        hurtAt = i;
+        hurt(sim);
+      }
+      if (hurtAt >= 0 && i === hurtAt + 10) hurt(sim);
     }
-    combat.integrity = 3;
-    combat.damageTaken = 2;
-    combat.defeated.standard = 4;
-    combat.defeated.elite = 1;
-    expect(s.snapshot()).toMatchObject({ integrity: 3, maxIntegrity: 5, falls: 1, deaths: 1 });
+    expect(sim.stats.finished).toBe(true);
+    expect(s.snapshot()).toMatchObject({
+      integrity: 3,
+      maxIntegrity: 5,
+      falls: 1,
+      deaths: 1,
+      damageTaken: 2,
+    });
     s.completeZone();
+    // Integrity is carried into the next zone; fangs are not built yet, so the sword is in hand
     expect(s.simOptions()).toEqual({
       difficulty: 'hard',
       integrity: 3,
@@ -503,10 +565,12 @@ describe('campaign session', () => {
       weapon: 'edge',
     });
     sim.dispose();
-    await play(s);
+    const b = await play(s);
+    expect(b.combat!.integrity).toBeGreaterThanOrEqual(3);
     s.completeZone();
     expect(s.result).toMatchObject({ difficulty: 'hard', falls: 1, deaths: 1, damageTaken: 2 });
-    expect(s.result!.enemies).toEqual({ standard: 4, elite: 1, total: 1 });
+    expect(s.result!.enemies).toEqual({ standard: 2, elite: 1, total: 3 });
+    expect(s.result!.shots).toEqual({ fired: 0, hit: 0 });
   });
 
   test('a lost defence restarts the zone; the time already spent still counts', async () => {

@@ -69,12 +69,14 @@ import { ui, type EvoHud } from './store';
 import { EvoView } from '../render/EvoView';
 import { ABILITIES, FLOW_NAMES, FLOW_TIERS, T as EVO_T, SYNERGIES } from '../evolution/abilities';
 import { KINDS, type CollectibleKind, type Rarity } from '../evolution/collectibles';
-import type { Slot } from '../evolution/slots';
+import { routeSlots, type Slot } from '../evolution/slots';
 // world-variety: the composed world at run time (destruction cascades, comic lettering)
 import { WorldRuntime } from '../levels/world/WorldRuntime';
 import { BREAK_PROFILES } from '../levels/world/cascade';
 import type { ComicCategory, Tier } from '../comic/ComicDirector';
 // campaign: levels made of zones (the session, the zone autopilot, the shift veil)
+/** campaign: the moments the capture autopilot can stop at (debugCampaignBot). */
+type CampaignStop = 'fight' | 'windup' | 'hit' | 'defeat' | 'trap' | 'shard' | 'shardNear' | 'exit';
 import type { LevelResult } from '../campaign/contract';
 import {
   buildZone,
@@ -86,6 +88,9 @@ import {
   type CampaignStart,
 } from '../campaign/runtime';
 import { zonesOf } from '../levels/campaign';
+import { campaignSimOptions, hasShard, levelState, setLastWeapon } from '../campaign/progress';
+import { completeLevel, leaveLevel } from '../campaign/rewards';
+import { levelPar } from '../campaign/runtime/par';
 
 const SLOT_FILES = import.meta.glob('../evolution/slots/*.json', { import: 'default' }) as Record<
   string,
@@ -482,8 +487,8 @@ export class Game {
     ambient: (a) => this.renderer.applyAmbient(a.light, a.post),
     screen: (a, b, k) => this.renderer.setScreen(a, b, k),
     cross: (kind, def) => {
-      // campaign: a zone arrives calmly: the front passes with no lens flash, kick or sting
-      if (this.campaignCalm > 0) return;
+      // campaign: a campaign level holds one look; nothing passes over the lens there
+      if (this.campaign) return;
       const fx = this.renderer.universeFx;
       // each transition leaves its own mark on the lens as it passes
       fx.flash = kind === 3 ? 0.9 : kind === 2 || kind === 5 ? 0.25 : 0.6;
@@ -2482,40 +2487,65 @@ export class Game {
    * veil lifts. The simulation does not tick during either, so the shift never counts.
    */
   private campaignShift: { phase: 'load' | 'in'; t: number } | null = null;
-  /** Seconds left in which a universe front passes quietly (a zone arriving). */
-  private campaignCalm = 0;
   private campaignCommsSerial = 0;
   private campaignComms: NonNullable<import('./store').CampaignUi['comms']> | null = null;
   private campaignHudT = 0;
   private campaignAuto: CampaignBot | null = null;
+  /** What finishing the level did to the save (null until the last zone is finished). */
+  private campaignOutcome: import('../campaign/rewards').LevelOutcome | null = null;
   /** Tests: the line the zone autopilot follows ('shard': the zone's shard route). */
   campaignRoute: 'main' | 'shard' = 'main';
-  /** Tests: zones arrive through the shift front (off: the veil alone). */
-  campaignFront = true;
+
+  /** Tests and tools: any built campaign level may start, whatever the save says. */
+  debugCampaignAny = false;
 
   /**
-   * Start a campaign level at its first zone. Returns false when the level has no zones built.
-   * `start`: difficulty and the weapons carried in (defaults: standard, the sword).
+   * Start a campaign level at its first zone. Only a level that is open or done in the save may
+   * start (`debugCampaignAny` lifts that for tests). Returns false when it may not, or when the
+   * level has no zones built. The difficulty and the weapons come from the save
+   * (campaignSimOptions); `start` overrides them (tests).
    */
   async startCampaignLevel(id: string, start: CampaignStart = {}): Promise<boolean> {
     const zones = zonesOf(id);
     if (!zones.length) return false;
+    const state = levelState(this.save.data, id);
+    if (!this.debugCampaignAny && state !== 'open' && state !== 'done') return false;
     this.debugFrozen = false;
     this.abandonRun();
     this.endCampaign();
-    this.campaign = new CampaignSession(id, zones, start);
+    this.campaign = new CampaignSession(id, zones, {
+      ...campaignSimOptions(this.save.data),
+      shardOwned: hasShard(this.save.data, id),
+      ...start,
+    });
+    ui.getState().set({ campaignLeft: null });
     return this.loadZone(true);
+  }
+
+  /**
+   * The level is being left unfinished (the menu, a restart, another level): what the run picked
+   * up is kept (a shard is banked, pages are kept), and the save is written at once.
+   */
+  private leaveCampaignRun() {
+    const cs = this.campaign;
+    if (!cs || cs.result) return;
+    const left = leaveLevel(this.save.data, cs.levelId, { shard: cs.shardHeld, pagesFound: cs.pagesHeld });
+    setLastWeapon(this.save.data, cs.runtime?.sim.combat?.weapon ?? cs.weapon);
+    this.save.save();
+    this.save.flush();
+    ui.getState().set({ campaignLeft: left, saveRev: ui.getState().saveRev + 1 });
   }
 
   /** Leave the campaign run (to the menu, or to a course). */
   private endCampaign() {
     if (!this.campaign) return;
+    this.leaveCampaignRun();
     this.campaign.leave();
     this.campaign = null;
     this.campaignShift = null;
     this.campaignAuto = null;
     this.campaignComms = null;
-    this.campaignCalm = 0;
+    this.campaignOutcome = null;
     this.finishDelay = -1;
     this.campaignVeil.clear();
     ui.getState().set({ campaign: null });
@@ -2561,8 +2591,9 @@ export class Game {
       this.meta = meta;
       this.data = data;
       this.setEnv(meta.env);
-      // every run is an Evolve run; zones place their own pickups (no seeded spawner)
-      const evolve = { seed: this.evoSeed ?? (Math.random() * 2 ** 31) >>> 0, slots: [] as Slot[] };
+      // every run is an Evolve run: a zone's collectibles are seeded along its own line (no slot
+      // file), its power-ups are where the author put them, and what was gained carries on
+      const evolve = { seed: this.evoSeed ?? (Math.random() * 2 ** 31) >>> 0, slots: routeSlots(data) };
       if (token !== this.loadToken) return false;
       this.sim = new Simulation(meta, data, { evolve, campaign: cs.simOptions() });
       cs.enter(this.sim, data);
@@ -2573,13 +2604,13 @@ export class Game {
         this.powerView = new PowerView(this.sim.evo);
         this.renderer.scene.add(this.powerView.group);
       }
-      // the chapter's own look, held: zones do not wander between universes
+      // the chapter's own look, held for the whole level: no planned or random world shifts (those
+      // belong to the Trials), and a zone arrives already in it (the veil covers the swap)
       const home = (
         this.settings.multiverse === 'classic' ? 'anime' : chapterUniverse(cs.levelId)
       ) as UniverseId;
-      const front = !first && this.campaignFront && this.motion.screenFx && home !== 'ink';
       if (!this.mvManual) this.multiverse.enabled = false;
-      this.multiverse.begin(meta.id, this.env, 1, 0, front ? 'ink' : home);
+      this.multiverse.begin(meta.id, this.env, 1, 0, home);
       this.view = new LevelView(data, this.env, this.sim);
       this.view.setDetailRange(tiers[this.renderer.tierName].detailRange);
       this.breaks = new BreakableView(data.breakables, this.env.palette, this.sim);
@@ -2605,18 +2636,6 @@ export class Game {
       this.ghost.load(null);
       this.recorder.reset();
       this.finishDelay = -1;
-      if (front) {
-        // the zone arrives through the game's own shift: colour sweeps out from the runner
-        const pl = this.sim.player;
-        const yaw = this.input.yaw;
-        this.campaignCalm = 14;
-        this.multiverse.shiftTo(
-          home,
-          _v.set(pl.pos.x, pl.pos.y + 1.2, pl.pos.z),
-          0,
-          _n.set(-Math.sin(yaw), 0, -Math.cos(yaw)),
-        );
-      }
       this.audio.playMusic(meta.music);
       if (first) {
         this.mode = 'ready';
@@ -2633,8 +2652,58 @@ export class Game {
     }
   }
 
+  private readonly campaignHit = {
+    at: new THREE.Vector3(),
+    normal: new THREE.Vector3(),
+    along: new THREE.Vector3(),
+  };
+
   /** Zone events → the store (story cues) and small, calm feedback. */
   private wireCampaign(sim: Simulation) {
+    // a blade blow on an enemy reaches the presentation bus as a cut object's does: the cut's mark,
+    // the camera's answer and the slash lettering; one that lands also counts for the comic call-outs
+    const h = this.campaignHit,
+      pl = sim.player;
+    sim.events.on('enemy', (e) => {
+      if (e.type !== 'hit' || e.by !== 'edge') return;
+      const blocked = e.blocked ?? !(e.damage && e.damage > 0);
+      h.at.set(e.at.x, e.at.y + 1, e.at.z);
+      h.along.set(e.dir?.x ?? 0, e.dir?.y ?? 0, e.dir?.z ?? 0);
+      if (h.along.lengthSq() < 1e-6) this.renderer.camera.getWorldDirection(h.along);
+      h.along.normalize();
+      h.normal.set(-h.along.z, 0, h.along.x);
+      if (h.normal.lengthSq() < 1e-6) h.normal.set(1, 0, 0);
+      h.normal.normalize();
+      this.bus.emit('hit', {
+        index: -1,
+        target: 'sentinel',
+        role: 'guardian',
+        mat: blocked ? 'metal' : 'stone',
+        at: h.at,
+        normal: h.normal,
+        along: h.along,
+        power: e.heavy ? 1 : 0.6,
+        strength:
+          this.swordForm !== this.equippedForm
+            ? 3
+            : e.heavy
+              ? (Math.max(2, this.lastStrength) as Strength)
+              : this.lastStrength,
+        form: this.swordForm,
+        by: 'sword',
+        bullseye: false,
+      });
+      if (blocked) return;
+      const hv = Math.hypot(pl.vel.x, pl.vel.z);
+      this.world.director.broke({
+        by: 'sword',
+        pos: [h.at.x, h.at.y, h.at.z],
+        combo: sim.cutChain,
+        air: !pl.grounded && pl.state !== MoveState.WallRun,
+        wall: pl.state === MoveState.WallRun,
+        dir: hv > 0.5 ? [pl.vel.x / hv, pl.vel.z / hv] : [0, 1],
+      });
+    });
     sim.events.on('campaign', (e) => {
       if (e.type === 'comms') this.campaignComms = { serial: ++this.campaignCommsSerial, cue: e.cue };
       else if (e.type === 'shard' || e.type === 'page' || e.type === 'secret') this.audio.collect();
@@ -2665,6 +2734,15 @@ export class Game {
       this.input.enabled = false;
       this.input.exitLock();
       this.audio.silenceLoops();
+      // the save: score, rank, records, rewards and unlocks, written at once
+      this.campaignOutcome = completeLevel(this.save.data, cs.levelId, result, {
+        par: levelPar(cs.levelId),
+        pagesTotal: cs.pagesTotal,
+      });
+      setLastWeapon(this.save.data, cs.weapon);
+      this.save.save();
+      this.save.flush();
+      ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
       this.pushCampaign(true);
       ui.getState().set({ screen: 'campaignResults', prompt: null });
       this.onCampaignResult?.(result);
@@ -2694,7 +2772,10 @@ export class Game {
     const cs = this.campaign;
     if (!cs || this.campaignShift) return;
     const resume = this.mode === 'results' || this.mode === 'paused';
-    this.campaign = cs.restarted();
+    // an unfinished run keeps what it picked up; the new one starts from the save as it is now
+    this.leaveCampaignRun();
+    this.campaignOutcome = null;
+    this.campaign = cs.restarted({ shardOwned: hasShard(this.save.data, cs.levelId) });
     this.finishDelay = -1;
     ui.getState().set({ results: null });
     this.campaignVeil.cover(this.renderer.canvas, this.env.fog.color, this.env.sky.horizon, 0.15);
@@ -2707,7 +2788,6 @@ export class Game {
 
   /** Per frame while a campaign level is up: the shift's phases and the HUD state. */
   private frameCampaign(dt: number) {
-    if (this.campaignCalm > 0) this.campaignCalm -= dt;
     const sh = this.campaignShift;
     if (sh && sh.phase === 'in') {
       sh.t += dt;
@@ -2742,7 +2822,15 @@ export class Game {
       prev.comms === this.campaignComms
     )
       return;
-    ui.getState().set({ campaign: { ...snap, shifting, comms: this.campaignComms, result: cs.result } });
+    ui.getState().set({
+      campaign: {
+        ...snap,
+        shifting,
+        comms: this.campaignComms,
+        result: cs.result,
+        outcome: cs.result ? this.campaignOutcome : null,
+      },
+    });
   }
 
   private campaignBot(sim: Simulation): CampaignBot {
@@ -2772,6 +2860,7 @@ export class Game {
       checkpoint: this.sim?.checkpoint ?? 0,
       runtime: cs.runtime?.debug() ?? null,
       result: cs.result,
+      outcome: this.campaignOutcome,
       universe: this.multiverse.here.id,
     };
   }
@@ -2793,18 +2882,64 @@ export class Game {
    * Tests: let the zone autopilot play up to `seconds` of simulated time through the real zone
    * runtime (stops at the zone's exit). Returns the run's state.
    */
-  debugCampaignBot(seconds = 60) {
+  debugCampaignBot(seconds = 60, stopOn?: CampaignStop) {
     const sim = this.sim;
     if (!sim || !this.campaign) return null;
     const bot = this.campaignBot(sim);
-    for (let i = 0; i < Math.round(seconds / SIM_DT) && !sim.stats.finished; i++) {
+    // captures: stop at a moment worth looking at (see CampaignStop)
+    let hit = false;
+    const offs: (() => void)[] = [];
+    if (stopOn === 'hit' || stopOn === 'defeat' || stopOn === 'trap')
+      offs.push(
+        sim.events.on('enemy', (e) => {
+          if (stopOn === 'hit' && e.type === 'hit' && e.by === 'edge' && !e.blocked) hit = true;
+          if (stopOn === 'defeat' && e.type === 'death' && e.by !== 'env') hit = true;
+          if (stopOn === 'trap' && e.type === 'death' && e.by === 'env') hit = true;
+        }),
+      );
+    if (stopOn === 'shard') offs.push(sim.events.on('campaign', (e) => e.type === 'shard' && (hit = true)));
+    if (stopOn === 'fight') offs.push(sim.events.on('fight', (e) => e.type === 'start' && (hit = true)));
+    // (moments inside a fight are only waited for while it lasts)
+    let over = false;
+    if (stopOn === 'windup' || stopOn === 'hit' || stopOn === 'defeat' || stopOn === 'trap')
+      offs.push(sim.events.on('fight', (e) => e.type === 'clear' && (over = true)));
+    const fin = sim.data.finish.p,
+      sh = sim.data.campaign?.shard?.taken ? null : sim.data.campaign?.shard?.p;
+    const windup = () =>
+      (stopOn === 'windup' &&
+        !!sim.combat?.enemies.some((e) => e.alive && e.phase === 'windup' && e.phaseT > e.phaseDur * 0.55)) ||
+      (stopOn === 'exit' &&
+        !!this.campaign?.runtime?.goalsDone &&
+        Math.hypot(sim.player.pos.x - fin[0], sim.player.pos.z - fin[2]) < 9) ||
+      (stopOn === 'shardNear' &&
+        !!sh &&
+        Math.hypot(sim.player.pos.x - sh[0], sim.player.pos.y + 1 - sh[1], sim.player.pos.z - sh[2]) < 5);
+    for (
+      let i = 0;
+      i < Math.round(seconds / SIM_DT) && !sim.stats.finished && !hit && !over && !windup();
+      i++
+    ) {
       const inp = bot.step();
       this.input.setLook(inp.yaw, inp.pitch);
       sim.tick(inp);
       this.world.tick(sim);
       this.campaign.tick();
     }
-    return this.debugCampaign();
+    for (const f of offs) f();
+    return { ...this.debugCampaign()!, stopped: hit || windup() };
+  }
+
+  /** Tests: what the zone's enemies are doing (ids, kinds, phases, attacks, positions). */
+  debugEnemies() {
+    return (this.sim?.combat?.enemies ?? []).map((e) => ({
+      id: e.id,
+      kind: e.kind,
+      phase: e.phase,
+      attack: e.attack,
+      alive: e.alive,
+      reach: e.reach,
+      pos: [e.pos.x, e.pos.y, e.pos.z],
+    }));
   }
   // ===== end campaign =================================================================
 

@@ -8,20 +8,19 @@
  *     well-formed campaign block (fights, goals, story cues);
  *  2. the main line: the campaign autopilot plays every zone in order through a campaign session
  *     and reaches each exit with all required goals done and without dying, and the session
- *     produces the level's result;
+ *     produces the level's result. Fights are real: the autopilot fights them with the combat
+ *     bot (ordinary inputs), every fight ends cleared and every enemy is beaten;
  *  3. the shard route: the same, taking each zone's shard route: the shard is collected and every
  *     exit is still reached.
  *
  * The autopilot has no special powers (ordinary inputs through the real simulation), so a level it
- * finishes can be finished.
- *
- * INTEGRATOR: with the combat layer merged, fights no longer clear themselves. The autopilot does
- * not fight; give `driveZone` a way to defeat a fight's enemies when the runner enters it (see
- * tests/sim/campaign-run.ts) or these runs will stop at the first court.
+ * finishes can be finished. Its main-line time is the level's par (campaign/runtime/par.ts).
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { FightDef, ZoneCampaign } from '../../src/campaign/contract';
 import { buildZone } from '../../src/campaign/runtime';
+import { normaliseFloor } from '../../src/combat/Arena';
+import { MEASURED_PAR } from '../../src/campaign/runtime/par';
 import { TELEGRAPH_TIME } from '../../src/entities/Entities';
 import { envPresets } from '../../src/environment/presets';
 import { campaignZones, isBuilt, zonesOf } from '../../src/levels/campaign';
@@ -210,8 +209,11 @@ describe.each(LEVELS)('campaign level %s', (id) => {
         for (const fl of f.floors) {
           expect(fl.poly.length, f.id).toBeGreaterThanOrEqual(3);
           expect(convex(fl.poly), `${f.id}/${fl.id} convex`).toBe(true);
-          // counter-clockwise seen from above: the signed area in (x, z) is negative
-          expect(area(fl.poly), `${f.id}/${fl.id} winding`).toBeLessThan(0);
+          // either winding is fine (combat/Arena normaliseFloor puts every outline in order in one
+          // place); what it makes of this one is a real floor, not a sliver or a line
+          const n = normaliseFloor(fl.poly);
+          expect(n.length, `${f.id}/${fl.id}`).toBeGreaterThanOrEqual(3);
+          expect(Math.abs(area(n)), `${f.id}/${fl.id} area`).toBeGreaterThan(2);
         }
         for (const l of f.links ?? []) {
           expect(f.floors.some((fl) => fl.id === l.from) && f.floors.some((fl) => fl.id === l.to), f.id).toBe(
@@ -280,9 +282,14 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       expect(z.finished, z.id).toBe(true);
       expect(z.deaths, z.id).toBe(0);
       expect(z.goalsDone, z.id).toBe(true);
+      // real fights: every one was fought out (not skipped), cleared, every enemy beaten
+      for (const f of z.fights) expect(f.state, `${z.id} ${f.id}`).toBe('clear');
+      expect(z.defeated, z.id).toBe(z.enemies);
+      if (z.fights.length) expect(z.fightSeconds, z.id).toBeGreaterThan(1);
     }
     expect(r.zones).toHaveLength(entries.length);
     const res = r.result!;
+    expect(res.enemies.standard + res.enemies.elite).toBe(res.enemies.total);
     expect(res).not.toBeNull();
     expect(res.levelId).toBe(id);
     expect(res.deaths).toBe(0);
@@ -304,6 +311,7 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       expect(z.finished, z.id).toBe(true);
       expect(z.deaths, z.id).toBe(0);
       expect(z.goalsDone, z.id).toBe(true);
+      for (const f of z.fights) expect(f.state, `${z.id} ${f.id}`).toBe('clear');
     }
     expect(r.zones).toHaveLength(entries.length);
     expect(r.result!.shard).toBe(true);
@@ -312,6 +320,14 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       if (d.campaign!.shard)
         expect(d.campaign!.shardRoute?.length, entries[i].id).toBeGreaterThan(d.bot.length);
     });
+  });
+
+  test('par: the level has a par measured from this run, and it is still right', () => {
+    const t = runs.get(id)!.main.result!.seconds;
+    const par = MEASURED_PAR[id];
+    expect(par, `measure par for ${id}: the autopilot took ${t.toFixed(1)} s`).toBeDefined();
+    // re-measure (campaign/runtime/par.ts) when a level changes by more than a tenth
+    expect(Math.abs(par - t) / t, `${id}: par ${par} s, autopilot ${t.toFixed(1)} s`).toBeLessThan(0.1);
   });
 
   test('the run is deterministic', async () => {
@@ -330,8 +346,7 @@ describe.each(LEVELS)('campaign level %s', (id) => {
     console.log(
       `${id}: autopilot ${t.toFixed(1)} s (${perZone}); design ${est[0]}-${est[1]} min, 40-50% = ${est[0] * 24}-${est[1] * 30} s`,
     );
-    // never longer than a first playthrough, never a fraction of one. (A fight the autopilot
-    // does not have to win takes no time, so combat levels sit low until the combat layer is in.)
+    // never longer than a first playthrough, never a fraction of one
     expect(t).toBeGreaterThan(est[0] * 60 * 0.2);
     expect(t).toBeLessThan(est[1] * 60 * 0.6);
   });

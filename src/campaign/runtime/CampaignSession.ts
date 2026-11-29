@@ -11,6 +11,8 @@
  * Headless and deterministic. The game (app/Game.ts) drives one of these in the browser; the
  * completion tests (tests/sim) drive one directly.
  */
+import type { CombatSim } from '../../combat/Combat';
+import type { EvoCarry } from '../../evolution/Evolution';
 import type { Simulation } from '../../gameplay/Simulation';
 import type { LevelData, LevelMeta } from '../../levels/types';
 import type { CampaignSimOptions, Difficulty, LevelResult, WeaponId, ZoneEntry } from '../contract';
@@ -21,6 +23,9 @@ export interface CampaignStart {
   /** Weapons the runner owns, and the one in hand (defaults: the sword). */
   weapons?: WeaponId[];
   weapon?: WeaponId;
+  // wiring: the level's shard is already owned (found on an earlier run): it is marked `taken` in
+  // its zone (not drawn, not picked up, not reported as found on this run).
+  shardOwned?: boolean;
 }
 
 /** Running totals of a level (see LevelResult). */
@@ -34,6 +39,8 @@ interface Totals {
   enemies: number;
   envKills: number;
   weapons: Set<WeaponId>;
+  shotsFired: number;
+  shotsHit: number;
   moves: Set<string>;
   bestChain: number;
   broken: number;
@@ -51,6 +58,8 @@ const newTotals = (): Totals => ({
   enemies: 0,
   envKills: 0,
   weapons: new Set(),
+  shotsFired: 0,
+  shotsHit: 0,
   moves: new Set(),
   bestChain: 0,
   broken: 0,
@@ -69,7 +78,16 @@ export interface CampaignSnapshot {
   /** Level time so far in seconds (zones' own clocks; shifts do not count). */
   seconds: number;
   objective: Objective | null;
-  goals: { id: string; label: string; optional: boolean; done: boolean; progress: number; of: number }[];
+  goals: {
+    id: string;
+    label: string;
+    optional: boolean;
+    done: boolean;
+    // wiring: a spoiled optional goal (`untouched` after a hit) or a lost defence
+    failed: boolean;
+    progress: number;
+    of: number;
+  }[];
   /** The exit of the current zone is open. */
   exitOpen: boolean;
   shard: boolean;
@@ -80,6 +98,8 @@ export interface CampaignSnapshot {
   weapon: WeaponId;
   deaths: number;
   falls: number;
+  // wiring: pips lost in the level so far
+  damageTaken: number;
 }
 
 /** Chapter defaults for a zone that names no look or music of its own. */
@@ -153,11 +173,15 @@ export class CampaignSession {
   /** Integrity carried between zones (undefined: full). */
   integrity: number | undefined = undefined;
   shard = false;
+  /** Evolve's state carried between zones (abilities, Flux, running power-ups); undefined: fresh. */
+  evo: EvoCarry | undefined = undefined;
   readonly secrets: string[] = [];
   readonly pages: string[] = [];
   readonly comms: string[] = [];
 
   private totals = newTotals();
+  /** Pages each zone holds, by zone index, as the zones are built (for CompleteContext.pagesTotal). */
+  private readonly zonePages = new Map<number, number>();
   private sim: Simulation | null = null;
   private data: LevelData | null = null;
   private off: (() => void)[] = [];
@@ -195,6 +219,10 @@ export class CampaignSession {
   /** Attach to the freshly built simulation of the current zone. */
   enter(sim: Simulation, data: LevelData): ZoneRuntime {
     this.leave();
+    this.zonePages.set(this.zone, data.campaign?.pages?.length ?? 0);
+    // a shard already owned, or already picked up earlier in this run, is not there any more
+    const sh = data.campaign?.shard;
+    if (sh && (this.shard || this.start.shardOwned)) sh.taken = true;
     this.sim = sim;
     this.data = data;
     this.owed = 0;
@@ -204,17 +232,14 @@ export class CampaignSession {
       pages: this.pages,
       comms: this.comms,
     });
+    // Evolve runs on through the level: what was gained in earlier zones is still held
+    if (this.evo) sim.evo?.restore(this.evo);
     const t = this.totals;
     this.off.push(
       sim.events.on('death', ({ reason }) => {
-        // falls respawn the runner as on the courses; anything else is a death
-        if (reason === 'void') t.falls++;
-        else t.deaths++;
-      }),
-      sim.events.on('enemy', (e) => {
-        if (e.type === 'death' && e.by === 'env') t.envKills++;
-        if ((e.type === 'hit' || e.type === 'death') && e.by && e.by !== 'env' && e.by !== 'body')
-          t.weapons.add(e.by);
+        // falls are the combat layer's count (they respawn the runner and cost no pip); anything
+        // else is a death (going down to zero Integrity among them)
+        if (reason !== 'void') t.deaths++;
       }),
       sim.events.on('weapon', (w) => {
         this.weapon = w.to;
@@ -235,6 +260,24 @@ export class CampaignSession {
     if (!rt || !sim) return;
     rt.tick();
     if (rt.failedGoal) this.restartZone();
+  }
+
+  /** Pages in the whole level, once every zone has been built in this run (else undefined). */
+  get pagesTotal(): number | undefined {
+    if (this.zonePages.size < this.zones.length) return undefined;
+    let n = 0;
+    for (const v of this.zonePages.values()) n += v;
+    return n;
+  }
+
+  /** The shard is held in this run (picked up in a finished zone or the current one). */
+  get shardHeld(): boolean {
+    return this.shard || !!this.runtime?.shard;
+  }
+
+  /** Pages found in this run so far, the current zone's included. */
+  get pagesHeld(): string[] {
+    return [...this.pages, ...(this.runtime?.pages.filter((p) => !this.pages.includes(p)) ?? [])];
   }
 
   /** Level time so far: finished zones plus the current zone's clock. */
@@ -271,9 +314,7 @@ export class CampaignSession {
       weaponsUsed: [...t.weapons],
       moveKinds: t.moves.size,
       bestChain: t.bestChain,
-      // INTEGRATOR: ranged weapons do not exist yet; when one does, count its shots here (the
-      // contract has no event for a shot fired).
-      shots: { fired: 0, hit: 0 },
+      shots: { fired: t.shotsFired, hit: t.shotsHit },
       objects: { broken: t.broken, total: t.objects },
       shard: this.shard,
       optionalDone: [...t.optional],
@@ -290,13 +331,18 @@ export class CampaignSession {
     this.owed = 0;
     const combat = sim.combat;
     if (combat) {
-      t.damageTaken += combat.damageTaken;
+      this.bankCombat(combat);
       t.standard += combat.defeated.standard;
       t.elite += combat.defeated.elite;
+      t.envKills += combat.envKills;
+      for (const w of combat.weaponsUsed) t.weapons.add(w);
       this.integrity = combat.integrity;
       this.weapon = combat.weapon;
     }
-    for (const f of data.campaign?.fights ?? []) for (const w of f.waves) t.enemies += w.spawns.length;
+    if (sim.evo) this.evo = sim.evo.carry();
+    // every enemy the zone holds (its fights' waves), whether or not the runner beat them all
+    if (combat) t.enemies += combat.enemyTotal.standard + combat.enemyTotal.elite;
+    else for (const f of data.campaign?.fights ?? []) for (const w of f.waves) t.enemies += w.spawns.length;
     if (st.slashes > 0) t.weapons.add('edge');
     if (st.jumps) t.moves.add('jump');
     if (st.doubleJumps) t.moves.add('doubleJump');
@@ -317,20 +363,31 @@ export class CampaignSession {
     for (const id of rt.commsShown) if (!this.comms.includes(id)) this.comms.push(id);
   }
 
+  /** What the combat layer counted that a zone restart would wipe: falls, pips lost, shots. */
+  private bankCombat(c: CombatSim) {
+    const t = this.totals;
+    t.falls += c.falls;
+    t.damageTaken += c.damageTaken;
+    t.shotsFired += c.shots.fired;
+    t.shotsHit += c.shots.hit;
+  }
+
   /**
    * A defence was lost: the zone starts again from its first checkpoint with what the runner
-   * carried in. The time already spent in it still counts.
+   * carried in. The time already spent in it still counts, and so do its falls and the pips lost.
    */
   private restartZone() {
     const sim = this.sim,
       data = this.data;
     if (!sim || !data) return;
+    if (sim.combat) this.bankCombat(sim.combat);
     this.owed += sim.runTime;
     this.totals.deaths++;
     const started = sim.stats.started;
     this.runtime?.dispose();
     sim.restart();
     if (started) sim.stats.started = true;
+    if (this.evo) sim.evo?.restore(this.evo);
     this.runtime = new ZoneRuntime(sim, data, {
       shard: this.shard,
       secrets: this.secrets,
@@ -356,10 +413,10 @@ export class CampaignSession {
     this.zone = Math.max(0, Math.min(this.zones.length - 1, Math.round(n)));
   }
 
-  /** A fresh session for the same level (a level restart). */
-  restarted(): CampaignSession {
+  /** A fresh session for the same level (a level restart), with `start` changed where given. */
+  restarted(start: Partial<CampaignStart> = {}): CampaignSession {
     this.leave();
-    return new CampaignSession(this.levelId, this.zones, this.start);
+    return new CampaignSession(this.levelId, this.zones, { ...this.start, ...start });
   }
 
   snapshot(): CampaignSnapshot {
@@ -379,18 +436,20 @@ export class CampaignSession {
           label: g.def.label,
           optional: !!g.def.optional,
           done: g.done,
+          failed: g.failed,
           progress: g.progress,
           of: g.of,
         })) ?? [],
       exitOpen: rt?.goalsDone ?? false,
-      shard: this.shard || !!rt?.shard,
+      shard: this.shardHeld,
       secrets: [...this.secrets, ...(rt?.secrets.filter((s) => !this.secrets.includes(s)) ?? [])],
-      pages: [...this.pages, ...(rt?.pages.filter((p) => !this.pages.includes(p)) ?? [])],
+      pages: this.pagesHeld,
       integrity: combat ? combat.integrity : (this.integrity ?? null),
       maxIntegrity: combat ? combat.maxIntegrity : null,
       weapon: combat ? combat.weapon : this.weapon,
       deaths: this.totals.deaths,
-      falls: this.totals.falls,
+      falls: this.totals.falls + (combat?.falls ?? 0),
+      damageTaken: this.totals.damageTaken + (combat?.damageTaken ?? 0),
     };
   }
 }

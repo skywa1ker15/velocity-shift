@@ -6,14 +6,15 @@
  * Ground enemies walk their fight's floors; flyers steer inside its air box. Everything here is
  * allocation-free per tick.
  */
-import type { EnemyKind, EnemyPhase, EnemySpawn, EnemyState } from '../campaign/contract';
+import type { AttackReach, EnemyKind, EnemyPhase, EnemySpawn, EnemyState } from '../campaign/contract';
 import { angleDelta } from '../core/math';
 import type { Arena } from './Arena';
 import type { TokenKind } from './config';
 import type { Fight } from './Fight';
-import type { EnemyKindDef, HitZone } from './types';
+import { reachOfAttack, type EnemyKindDef, type HitZone } from './types';
 
 const _p = { x: 0, z: 0, hit: false };
+const _s = { x: 0, z: 0 };
 
 export class Enemy implements EnemyState {
   // ----- published (EnemyState) ---------------------------------------------------------------
@@ -38,6 +39,12 @@ export class Enemy implements EnemyState {
   hop = 0;
   age = 0;
   stage = 0;
+  /** The ground the attack being wound up or delivered covers (null otherwise): the real numbers. */
+  get reach(): AttackReach | null {
+    if (!this.attack) return null;
+    const a = this.def.attacks[this.attack];
+    return a ? reachOfAttack(this.def, a) : null;
+  }
 
   // ----- simulation only ----------------------------------------------------------------------
   readonly def: EnemyKindDef;
@@ -60,6 +67,10 @@ export class Enemy implements EnemyState {
   attackCd = 0;
   guardPts = 0;
   poise = 0;
+  /** Seconds it cannot be staggered (just back on its feet), and how many staggers came close together. */
+  staggerGuard = 0;
+  staggerChain = 0;
+  staggerFade = 0;
   /** Knockback velocity (decays). */
   kbx = 0;
   kbz = 0;
@@ -173,6 +184,11 @@ export class Enemy implements EnemyState {
         }
       }
     }
+    // round any cover in the way (the fight's obstacles; floors themselves have no holes)
+    if (arena.steer(this.floor, this.pos.x, this.pos.z, tx, tz, this.def.radius, _s)) {
+      tx = _s.x;
+      tz = _s.z;
+    }
     const dx = tx - this.pos.x,
       dz = tz - this.pos.z;
     const d = Math.hypot(dx, dz);
@@ -269,6 +285,12 @@ export class Enemy implements EnemyState {
     this.pos.x = _p.x;
     this.pos.z = _p.z;
     this.blocked = _p.hit;
+    // cover is solid: out of it to the nearest side (and that counts as being held back)
+    if (arena.pushOut(this.floor, this.pos.x, this.pos.z, this.def.radius, _s)) {
+      this.pos.x = _s.x;
+      this.pos.z = _s.z;
+      this.blocked = true;
+    }
   }
 
   /** Move the hit zones with the body. */

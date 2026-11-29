@@ -102,6 +102,30 @@ const KILL_ABSORB = new Set(['hazard', 'lethal']);
 const breakAt = (d: { p: [number, number, number] }) => ({ x: d.p[0], y: d.p[1] + 1, z: d.p[2], r: 0.5 });
 type Family = 'ground' | 'air' | 'dash' | 'wall' | 'combat';
 
+// campaign: what Evolve carries from one zone of a campaign level to the next
+export interface EvoCarry {
+  levels: Partial<Record<AbilityId, number>>;
+  synergies: SynergyId[];
+  flux: number;
+  power: Partial<Record<PowerKind, number>>;
+  aegis: boolean;
+  void: boolean;
+  stats: Evolution['stats'];
+  peakStreak: number;
+}
+
+/** A forward cone for the Crescent's reach on enemies. */
+interface Cone {
+  x: number;
+  y: number;
+  z: number;
+  fx: number;
+  fy: number;
+  fz: number;
+  cos: number;
+}
+const _cone: Cone = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, cos: 1 };
+
 export class Evolution {
   readonly events = new Emitter<EvoEvents>();
   readonly levels = {} as Record<AbilityId, number>;
@@ -170,6 +194,9 @@ export class Evolution {
   private safe: { x: number; y: number; z: number; t: number }[] = [];
   private glyphIdx: number[] = []; // item index for each glyph target
   private airPeak = 0;
+  // campaign: the dash a phantom pass belongs to, and the enemies it has cut
+  private phantomDash = -1;
+  private readonly phantomHit: number[] = [];
 
   // ----- timed power-ups (see powerups.ts) ----------------------------------------------------
   /** Seconds left on each power-up (0 = not running). */
@@ -177,7 +204,16 @@ export class Evolution {
   /** The course's power-up pickups. */
   powerItems: { kind: PowerKind; p: [number, number, number]; taken: boolean }[] = [];
   /** Forward Waves in flight. */
-  readonly waves: { x: number; y: number; z: number; dx: number; dz: number; left: number }[] = [];
+  readonly waves: {
+    x: number;
+    y: number;
+    z: number;
+    dx: number;
+    dz: number;
+    left: number;
+    // campaign: enemies this wave has already cut (each is cut once per wave)
+    hit?: number[];
+  }[] = [];
 
   /** Collect (or extend) a power-up. Different kinds run together; the same kind adds time up to a cap. */
   grantPower(kind: PowerKind, index = -1) {
@@ -218,6 +254,7 @@ export class Evolution {
       w.left -= dt;
       this.areaDepth++;
       this.cutNear(w.x, w.y, w.z, POWER.waveRadius);
+      this.hurtEnemies(w.x, w.y, w.z, POWER.waveRadius, false, (w.hit ??= []));
       this.areaDepth--;
       if (w.left <= 0) this.waves.splice(i, 1);
     }
@@ -638,6 +675,16 @@ export class Evolution {
     });
     const se = this.sim.events;
     se.on('break', ({ index, by }) => this.onBreak(index, by));
+    // campaign: a blade cut that lands on an enemy feeds Flux, Flow and the Kinetic Chain as a cut
+    // object does (the zone's combat layer sends these; courses have none)
+    se.on('enemy', (e) => {
+      if (e.type !== 'hit' || e.by !== 'edge' || e.blocked || !(e.damage && e.damage > 0)) return;
+      if (this.areaDepth > 0) return; // (Evolve's own area cuts are not paid for twice)
+      this.action('cut', 7);
+      this.use('combat');
+      this.addFlux(5 + at(T.siphonFlux, this.levels.siphon) + (this.levels.mirror > 0 ? T.mirrorFlux : 0));
+      this.bumpStreak();
+    });
     se.on('sword', ({ action, combo }) => {
       if (action !== 'slash') return;
       this.use('combat', 0.5);
@@ -1018,11 +1065,13 @@ export class Evolution {
     this.events.emit('shockwave', { x: c.x, y: c.y, z: c.z, r, kind });
     this.areaDepth++;
     this.cutWhere((_x, _y, _z, d) => d < r);
+    // (a landing's ring only jolts; a finisher's, a slam's and Blade Burst's are heavy)
+    this.hurtEnemies(c.x, c.y, c.z, r, kind !== 'land');
     this.areaDepth--;
   }
 
   /** Everything breakable within `r` of a point (Wide Arc, Rift Seal waves). */
-  private cutNear(x: number, y: number, z: number, r: number) {
+  private cutNear(x: number, y: number, z: number, r: number, enemies = false) {
     const sim = this.sim;
     const bs = sim.data.breakables;
     for (let i = 0; i < bs.length; i++) {
@@ -1030,13 +1079,82 @@ export class Evolution {
       const t = sim.targetOf(i);
       if (t && Math.hypot(t.x - x, t.y - y, t.z - z) - t.r < r) sim.cutObject(i, 'sword');
     }
+    if (enemies) this.hurtEnemies(x, y, z, r, false);
+  }
+
+  // ----- campaign: Evolve's area cuts reach a zone's enemies -----------------------------------------
+  /**
+   * The enemies of a campaign zone inside an Evolve area cut take a blow from the blade (the
+   * sword's damage, light or heavy; a raised shield stops a light one as it stops a light cut).
+   * `seen` (a moving cut): enemies already struck by it, who are not struck again. Courses have no
+   * combat layer, so for them this does nothing.
+   */
+  private hurtEnemies(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    heavy: boolean,
+    seen?: number[],
+    cone?: Cone,
+  ) {
+    const cb = this.sim.combat;
+    if (!cb) return;
+    cb.damageArea(x, y, z, r, {
+      damage: heavy ? 2 : 1,
+      heavy,
+      by: 'edge',
+      pierce: false,
+      only: (e) => {
+        if (seen?.includes(e.id)) return false;
+        if (cone) {
+          const dx = e.pos.x - cone.x,
+            dy = e.pos.y + e.def.hitY - cone.y,
+            dz = e.pos.z - cone.z;
+          const l = Math.hypot(dx, dy, dz) || 1;
+          if ((dx * cone.fx + dy * cone.fy + dz * cone.fz) / l <= cone.cos) return false;
+        }
+        seen?.push(e.id);
+        return true;
+      },
+    });
+  }
+
+  /** What a campaign zone hands the next one: abilities, synergies, Flux and running power-ups. */
+  carry(): EvoCarry {
+    return {
+      levels: { ...this.levels },
+      synergies: [...this.synergies],
+      flux: this.flux,
+      power: { ...this.power },
+      aegis: this.aegisReady,
+      void: this.voidReady,
+      stats: { ...this.stats, byKind: { ...this.stats.byKind } },
+      peakStreak: this.peakStreak,
+    };
+  }
+
+  /** Take over what the previous zone carried (call after the zone's run has begun). */
+  restore(c: EvoCarry) {
+    for (const id of ABILITY_IDS) this.levels[id] = c.levels[id] ?? 0;
+    this.synergies.clear();
+    for (const s of c.synergies) this.synergies.add(s);
+    this.flux = c.flux;
+    for (const k of POWER_KINDS) this.power[k] = c.power[k] ?? 0;
+    this.aegisReady = c.aegis;
+    this.voidReady = c.void;
+    this.stats = { ...c.stats, byKind: { ...c.stats.byKind } };
+    this.peakStreak = c.peakStreak;
+    this.apply();
+    for (const k of POWER_KINDS)
+      if (this.power[k] > 0) this.events.emit('effect', { id: 'pw-' + k, on: true });
   }
 
   /** Rift Seal: an energy wave that cuts everything around it. */
   private wave(x: number, y: number, z: number, r: number) {
     this.events.emit('shockwave', { x, y, z, r, kind: 'finisher' });
     this.areaDepth++;
-    this.cutNear(x, y, z, r);
+    this.cutNear(x, y, z, r, true);
     this.areaDepth--;
   }
 
@@ -1097,6 +1215,14 @@ export class Evolution {
       const l = Math.hypot(dx, dy, dz) || 1;
       return (dx * fx + dy * fy + dz * fz) / l > 0.72;
     });
+    _cone.x = c.x;
+    _cone.y = c.y;
+    _cone.z = c.z;
+    _cone.fx = fx;
+    _cone.fy = fy;
+    _cone.fz = fz;
+    _cone.cos = 0.72;
+    this.hurtEnemies(c.x, c.y, c.z, T.crescentReach, false, undefined, _cone);
     this.inCrescent = false;
     this.areaDepth--;
   }
@@ -1424,6 +1550,16 @@ export class Evolution {
         if (sim.broken[i]) continue;
         const t = sim.targetOf(i);
         if (t && Math.hypot(t.x - c.x, t.y - c.y, t.z - c.z) - t.r < 1.8) sim.cutObject(i, 'sword');
+      }
+      // campaign: a phantom dash cuts each enemy it passes through once
+      if (sim.combat) {
+        if (this.phantomDash !== sim.stats.dashes) {
+          this.phantomDash = sim.stats.dashes;
+          this.phantomHit.length = 0;
+        }
+        this.areaDepth++;
+        this.hurtEnemies(c.x, c.y, c.z, 1.8, false, this.phantomHit);
+        this.areaDepth--;
       }
     }
   }

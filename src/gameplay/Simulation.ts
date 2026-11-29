@@ -536,6 +536,30 @@ export class Simulation {
     }
   }
 
+  /**
+   * A blade cut landed: the combo chain, air and wall cuts, and its points. Breaking an object
+   * calls this; so does the combat layer (// wiring:) when the blade lands on an enemy, so cutting
+   * enemies and objects make one chain.
+   */
+  landCut(pts: number) {
+    const st = this.stats;
+    const within = this.lastCutTick >= 0 && st.ticks - this.lastCutTick <= COMBO_WINDOW * 120;
+    this.comboRun = within ? this.comboRun + 1 : 1;
+    this.lastCutTick = st.ticks;
+    if (this.comboRun > st.bestCombo) st.bestCombo = this.comboRun;
+    const wall = this.player.state === MoveState.WallRun;
+    if (wall) st.wallCuts++;
+    else if (!this.player.grounded) st.airCuts++;
+    // chaining, airborne and wall cuts are worth more
+    const mult = 1 + Math.min(this.comboRun - 1, 8) * 0.25 + (wall ? 0.5 : this.player.grounded ? 0 : 0.35);
+    st.cutPoints += Math.round(pts * mult);
+  }
+
+  /** The cut chain running now (cuts within the combo window of each other; 0 before the first). */
+  get cutChain() {
+    return this.comboRun;
+  }
+
   private breakObject(i: number, by: 'sword' | 'body', hit?: SwordHit) {
     if (this.broken[i] || !this.breakPresent[i]) return;
     this.broken[i] = true;
@@ -544,16 +568,7 @@ export class Simulation {
     const pts = CUT_POINTS[this.data.breakables[i].kind] ?? 40;
     if (by === 'sword') {
       st.cuts++;
-      const within = this.lastCutTick >= 0 && st.ticks - this.lastCutTick <= COMBO_WINDOW * 120;
-      this.comboRun = within ? this.comboRun + 1 : 1;
-      this.lastCutTick = st.ticks;
-      if (this.comboRun > st.bestCombo) st.bestCombo = this.comboRun;
-      const wall = this.player.state === MoveState.WallRun;
-      if (wall) st.wallCuts++;
-      else if (!this.player.grounded) st.airCuts++;
-      // chaining, airborne and wall cuts are worth more
-      const mult = 1 + Math.min(this.comboRun - 1, 8) * 0.25 + (wall ? 0.5 : this.player.grounded ? 0 : 0.35);
-      st.cutPoints += Math.round(pts * mult);
+      this.landCut(pts);
     } else {
       st.smashes++;
       st.cutPoints += Math.round(pts * 0.2);
