@@ -117,7 +117,8 @@ describe('Chapter 1, levels 1-3 to 1-6', () => {
     expect(e.filter((x) => x.type === 'mover' && x.pause && !x.on).length).toBeGreaterThanOrEqual(2);
     const j = all('c1-06').flatMap((d) => d.breakables.filter((b) => b.id.startsWith('c1-06-junction-')));
     expect(j.length).toBe(3);
-    const crown = all('c1-06')[2];
+    // length: found by its title (the array ring zone now stands between the arms and the crown)
+    const crown = all('c1-06')[zonesOf('c1-06').findIndex((z) => z.title === 'The Crown')];
     expect(crown.campaign!.shard!.p[1]).toBeGreaterThan(crown.checkpoints[0].p[1] + 10);
   });
 });

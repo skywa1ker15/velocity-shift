@@ -58,6 +58,8 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
   'c1-06': [
     { id: 'c1-06-a', title: "The Spire's Foot", env: 'halcyonSpire', load: () => import('./c1-06/foot') },
     { id: 'c1-06-b', title: 'The Dish Arms', env: 'halcyonSpire', load: () => import('./c1-06/arms') },
+    // length: the array ring, between the arms and the crown
+    { id: 'c1-06-d', title: 'The Array Ring', env: 'halcyonSpire', load: () => import('./c1-06/array') },
     { id: 'c1-06-c', title: 'The Crown', env: 'halcyonSpire', load: () => import('./c1-06/crown') },
   ],
   // ch1b: 1-8 Lockdown (survival)

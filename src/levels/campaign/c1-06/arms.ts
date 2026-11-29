@@ -3,7 +3,7 @@
  *
  * Halfway up, seventy metres over the roofs, the array's dishes turn on their arms. Across the
  * south face's gap on one; the east face's ledge where the vents gust in turns; the north face's
- * scaffold, which drops away under you; three statues on the west ledge round the second junction;
+ * scaffold, which drops away under you; three statues on the west ledge;
  * and up the last blocks to the next stage.
  */
 import {
@@ -14,7 +14,6 @@ import {
   dropScaffold,
   faces,
   gust,
-  junction,
   ledge,
   spireCore,
   wp,
@@ -26,7 +25,6 @@ import { townBelow } from './town';
 
 const W = 3;
 const FIGHT = 'c1-06-ledge-2';
-const J2 = 'c1-06-junction-2';
 
 export function build(): LevelData {
   const zn = new Zone({ id: 'c1-06-b', seed: 1602, ground: -70, start: [-S - W / 2, -0.8, S - 6] });
@@ -107,16 +105,9 @@ export function build(): LevelData {
   });
   wp(zn, F3, 3, 1.9, 4, undefined, 1.4);
   wp(zn, F3, 12, 1.9, 4, undefined, 1.4);
-  junction(zn, F3, 17, 4, J2);
-  wp(zn, F3, 14.5, W / 2, 4, 'x', 1);
-  wp(zn, F3, 20, W / 2, 4, 'nx', 1.2);
-  zn.goal({ id: J2, kind: 'switches', ids: [J2], label: 'Reset the three array junctions (1/3)' });
-  zn.comms({
-    id: 'c1-06-j2',
-    who: 'dess',
-    on: 'goal:' + J2,
-    text: 'Second junction. The array is half awake. One more, at the crown.',
-  });
+  // length: the second junction now hangs on its own island in the array ring (array.ts), reached
+  // only on a dish arm; this ledge keeps its statues
+  wp(zn, F3, 20, W / 2, 4, undefined, 1.2);
 
   // ===== up the south face again to the next stage ===================================================
   ledge(zn, F0, 0, 6, 4, W);
