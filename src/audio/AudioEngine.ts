@@ -9,7 +9,14 @@ import type { Settings } from '../settings/settings';
 
 type Bus = 'sfx' | 'ambience' | 'music' | 'ui';
 
+// enemy-view: where a presentation layer that Game.ts does not hand the engine to finds it.
+// The engine registers itself when built (every method is a no-op until `init()` has run).
+export const audioHub: { engine: AudioEngine | null } = { engine: null };
+
 export class AudioEngine {
+  constructor() {
+    audioHub.engine = this; // enemy-view
+  }
   ctx: AudioContext | null = null;
   private master!: GainNode;
   private buses!: Record<Bus, GainNode>;
@@ -131,7 +138,16 @@ export class AudioEngine {
   }
 
   // ----- voice helpers --------------------------------------------------------------------
-  private tone(bus: Bus, type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
+  private tone(
+    bus: Bus,
+    type: OscillatorType,
+    f0: number,
+    f1: number,
+    dur: number,
+    vol: number,
+    delay = 0,
+    dest?: AudioNode, // enemy-view: a panned destination instead of the bus itself
+  ) {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime + delay;
@@ -143,7 +159,7 @@ export class AudioEngine {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.buses[bus]);
+    o.connect(g).connect(dest ?? this.buses[bus]);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -157,6 +173,7 @@ export class AudioEngine {
     vol: number,
     q = 1,
     delay = 0,
+    dest?: AudioNode, // enemy-view: a panned destination instead of the bus itself
   ) {
     const ctx = this.ctx;
     if (!ctx) return;
@@ -173,7 +190,10 @@ export class AudioEngine {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f).connect(g).connect(this.buses[bus]);
+    src
+      .connect(f)
+      .connect(g)
+      .connect(dest ?? this.buses[bus]);
     src.start(t, this.rnd() * 1.5);
     src.stop(t + dur + 0.02);
   }
@@ -471,6 +491,221 @@ export class AudioEngine {
   }
   uiBack() {
     this.tone('ui', 'triangle', 620, 410, 0.08, 0.12);
+  }
+
+  // ----- enemies and the Keystone shard (enemy-view) ----------------------------------------
+  // Enemy sounds are placed: `near` (0..1) is how close to the listener it happens and `pan`
+  // (-1 left .. 1 right) where, so an attack from off screen is heard on its side.
+  /** A destination on the sfx bus panned to one side (the bus itself when centred or unsupported). */
+  private placed(pan: number): AudioNode | undefined {
+    const ctx = this.ctx;
+    if (!ctx || Math.abs(pan) < 0.06 || typeof ctx.createStereoPanner !== 'function') return undefined;
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan)) * 0.85;
+    p.connect(this.buses.sfx);
+    return p;
+  }
+  /** An enemy's foot coming down. `weight` 0 light (a dry tick of stone) .. 1 heavy (a thud with grit). */
+  enemyStep(weight: number, near: number, pan = 0) {
+    const v = near * (0.05 + 0.2 * weight);
+    if (v < 0.004) return;
+    const d = this.placed(pan);
+    this.burst(
+      'sfx',
+      'lowpass',
+      (1500 - 900 * weight) * this.vary(0.15),
+      180,
+      0.05 + 0.09 * weight,
+      v * 1.3,
+      0.9,
+      0,
+      d,
+    );
+    this.tone(
+      'sfx',
+      'sine',
+      (150 - 80 * weight) * this.vary(),
+      45,
+      0.06 + 0.12 * weight,
+      v * (0.5 + weight),
+      0,
+      d,
+    );
+    if (weight < 0.5) this.tone('sfx', 'triangle', 2100 * this.vary(0.1), 1500, 0.03, v * 0.35, 0, d);
+  }
+  /** A statue waking: the stone cracks, crumbles, and a low note rises as its light comes on. */
+  enemyWake(weight: number, near: number, pan = 0) {
+    const v = near * (0.5 + 0.3 * weight);
+    if (v < 0.004) return;
+    const d = this.placed(pan);
+    this.burst('sfx', 'highpass', 5200 * this.vary(0.1), 1800, 0.06, 0.34 * v, 1.2, 0, d);
+    this.burst('sfx', 'bandpass', 1500 - 500 * weight, 280, 0.38 + 0.2 * weight, 0.36 * v, 0.9, 0.03, d);
+    this.burst('sfx', 'highpass', 3600, 2400, 0.05, 0.16 * v, 1, 0.16, d);
+    this.tone('sfx', 'sine', 62 - 14 * weight, 124 - 28 * weight, 0.55, 0.3 * v, 0.05, d);
+    this.tone('sfx', 'triangle', 330 - 110 * weight, 660 - 220 * weight, 0.3, 0.07 * v, 0.28, d);
+  }
+  /** It has seen you: a short two-note bark, lower for the heavy ones. */
+  enemyAlert(weight: number, near: number, pan = 0) {
+    const v = near * 0.14;
+    if (v < 0.004) return;
+    const d = this.placed(pan);
+    const f = 470 - 280 * weight;
+    this.tone('sfx', 'square', f * this.vary(0.03), f * 0.98, 0.07, v, 0, d);
+    this.tone('sfx', 'square', f * 1.34, f * 1.36, 0.11, v, 0.08, d);
+  }
+  /** The warning that an attack is being wound up: each attack has its own. */
+  enemyTell(attack: string, near: number, pan = 0) {
+    const v = Math.max(0.25, near);
+    const d = this.placed(pan);
+    switch (attack) {
+      case 'lunge': // a blade drawn back: a rising hiss with a thin rising note in it
+        this.burst('sfx', 'bandpass', 1700, 6400, 0.4, 0.2 * v, 3, 0, d);
+        this.tone('sfx', 'triangle', 520, 1040, 0.38, 0.09 * v, 0, d);
+        break;
+      case 'sweep': // two quick scrapes
+        this.burst('sfx', 'bandpass', 2200, 5200, 0.14, 0.17 * v, 3, 0, d);
+        this.burst('sfx', 'bandpass', 2600, 6200, 0.18, 0.19 * v, 3, 0.16, d);
+        this.tone('sfx', 'triangle', 660, 990, 0.3, 0.07 * v, 0, d);
+        break;
+      case 'bash': // stone and plate hauled back: a low rising groan over grinding grit
+        this.tone('sfx', 'sawtooth', 68, 136, 0.5, 0.17 * v, 0, d);
+        this.tone('sfx', 'sine', 51, 102, 0.5, 0.24 * v, 0, d);
+        this.burst('sfx', 'lowpass', 380, 950, 0.48, 0.2 * v, 1.2, 0, d);
+        break;
+      case 'slam': // two deep pulses
+        this.tone('sfx', 'sine', 58, 52, 0.16, 0.3 * v, 0, d);
+        this.tone('sfx', 'sine', 78, 70, 0.26, 0.3 * v, 0.2, d);
+        this.burst('sfx', 'lowpass', 300, 700, 0.4, 0.16 * v, 1, 0, d);
+        break;
+      default:
+        this.tone('sfx', 'square', 300, 450, 0.3, 0.09 * v, 0, d);
+        this.burst('sfx', 'bandpass', 900, 2600, 0.3, 0.12 * v, 1.5, 0, d);
+    }
+  }
+  /** The attack let go. */
+  enemyAttack(attack: string, near: number, pan = 0) {
+    if (near < 0.02) return;
+    const d = this.placed(pan);
+    if (attack === 'bash' || attack === 'slam') {
+      this.tone('sfx', 'sine', 110, 40, 0.24, 0.42 * near, 0, d);
+      this.burst('sfx', 'lowpass', 1300, 160, 0.22, 0.34 * near, 0.8, 0, d);
+      this.tone('sfx', 'square', 392 * this.vary(0.03), 380, 0.16, 0.05 * near, 0.02, d);
+    } else {
+      this.burst('sfx', 'bandpass', 900, 5200, 0.2, 0.3 * near, 1.4, 0, d);
+      this.tone('sfx', 'triangle', 1480 * this.vary(0.04), 1420, 0.22, 0.05 * near, 0.03, d);
+    }
+  }
+  /** A blow reaching an enemy: by what, and whether its shield or armour took it. */
+  enemyHit(by: string, blocked: boolean, near: number, pan = 0) {
+    const v = Math.max(0.3, near);
+    const d = this.placed(pan);
+    if (blocked) {
+      // plate: a hard clang that rings, nothing breaking
+      this.tone('sfx', 'square', 830 * this.vary(0.04), 800, 0.2, 0.09 * v, 0, d);
+      this.tone('sfx', 'triangle', 1245 * this.vary(0.04), 1215, 0.42, 0.08 * v, 0, d);
+      this.burst('sfx', 'highpass', 5200, 2600, 0.07, 0.18 * v, 1, 0, d);
+      this.tone('sfx', 'sine', 150, 90, 0.08, 0.16 * v, 0, d);
+      return;
+    }
+    switch (by) {
+      case 'fangs': // two quick bites
+        this.burst('sfx', 'bandpass', 2600 * this.vary(0.1), 900, 0.07, 0.26 * v, 2, 0, d);
+        this.burst('sfx', 'bandpass', 3000 * this.vary(0.1), 1000, 0.07, 0.24 * v, 2, 0.06, d);
+        this.tone('sfx', 'sine', 170, 90, 0.1, 0.2 * v, 0, d);
+        break;
+      case 'caster': // a charge going to ground
+        this.tone('sfx', 'sawtooth', 1500, 160, 0.14, 0.1 * v, 0, d);
+        this.burst('sfx', 'bandpass', 5000, 900, 0.16, 0.24 * v, 1.2, 0, d);
+        break;
+      case 'breaker': // a hammer on stone
+        this.tone('sfx', 'sine', 82, 34, 0.34, 0.46 * v, 0, d);
+        this.burst('sfx', 'lowpass', 1600, 140, 0.34, 0.42 * v, 0.7, 0, d);
+        this.burst('sfx', 'highpass', 3200, 1800, 0.07, 0.14 * v, 1, 0.05, d);
+        break;
+      case 'lash': // a whip crack
+        this.burst('sfx', 'highpass', 7000, 2600, 0.06, 0.32 * v, 1, 0, d);
+        this.tone('sfx', 'triangle', 980, 420, 0.1, 0.1 * v, 0.01, d);
+        break;
+      case 'gauntlets': // a fist with the air behind it
+        this.tone('sfx', 'sine', 130, 48, 0.2, 0.4 * v, 0, d);
+        this.burst('sfx', 'bandpass', 700, 2200, 0.12, 0.2 * v, 1, 0, d);
+        break;
+      case 'line': // a clean bright ring
+        this.tone('sfx', 'sine', 1760, 1740, 0.3, 0.1 * v, 0, d);
+        this.tone('sfx', 'triangle', 2640, 2600, 0.22, 0.06 * v, 0.02, d);
+        this.burst('sfx', 'highpass', 6000, 3000, 0.08, 0.16 * v, 1, 0, d);
+        break;
+      case 'env':
+      case 'body': // a dull knock
+        this.tone('sfx', 'sine', 95, 45, 0.16, 0.3 * v, 0, d);
+        this.burst('sfx', 'lowpass', 900, 180, 0.14, 0.26 * v, 0.8, 0, d);
+        break;
+      default: // the sword: steel biting stone, a chip flying
+        this.burst('sfx', 'bandpass', 2100 * this.vary(0.1), 520, 0.13, 0.3 * v, 1.6, 0, d);
+        this.tone('sfx', 'sine', 118 * this.vary(), 56, 0.18, 0.26 * v, 0, d);
+        this.tone('sfx', 'triangle', 930 * this.vary(0.05), 900, 0.3, 0.045 * v, 0.02, d);
+        this.burst('sfx', 'highpass', 3400, 1900, 0.06, 0.1 * v, 1, 0.05, d);
+    }
+  }
+  /** A shield torn or beaten off: plate shearing, a falling ring, a thump as it lands. */
+  guardBreak(near: number, pan = 0) {
+    const v = Math.max(0.35, near);
+    const d = this.placed(pan);
+    this.tone('sfx', 'square', 320, 84, 0.34, 0.12 * v, 0, d);
+    this.burst('sfx', 'bandpass', 2600, 380, 0.5, 0.4 * v, 1.1, 0, d);
+    this.tone('sfx', 'triangle', 1760, 1320, 0.62, 0.08 * v, 0.03, d);
+    this.tone('sfx', 'triangle', 2217, 1661, 0.5, 0.05 * v, 0.05, d);
+    this.tone('sfx', 'sine', 78, 36, 0.3, 0.4 * v, 0.02, d);
+  }
+  /** An enemy breaking apart: stone giving way, chips, and its light running down and out. */
+  enemyDefeat(weight: number, near: number, pan = 0) {
+    const v = Math.max(0.3, near);
+    const d = this.placed(pan);
+    this.burst(
+      'sfx',
+      'lowpass',
+      1700 - 500 * weight,
+      120,
+      0.42 + 0.3 * weight,
+      (0.36 + 0.14 * weight) * v,
+      0.8,
+      0,
+      d,
+    );
+    this.tone('sfx', 'sine', 96 - 38 * weight, 34, 0.36 + 0.24 * weight, (0.3 + 0.2 * weight) * v, 0, d);
+    this.tone('sfx', 'triangle', 660 - 220 * weight, 110, 0.46, 0.09 * v, 0.02, d);
+    this.burst('sfx', 'highpass', 3400, 1700, 0.09, 0.14 * v, 1, 0.07, d);
+    this.burst('sfx', 'highpass', 3000, 1500, 0.08, 0.1 * v, 1, 0.19, d);
+  }
+  /** The runner takes a blow: a body thud and a short sour note. */
+  runnerHit(heavy: boolean) {
+    const k = heavy ? 1.25 : 1;
+    this.tone('sfx', 'sine', 150, 46, 0.22 * k, 0.5);
+    this.burst('sfx', 'lowpass', 1000, 150, 0.2 * k, 0.4, 0.8);
+    this.tone('sfx', 'square', 233, 220, 0.14, 0.07);
+    this.tone('sfx', 'square', 247, 233, 0.16, 0.06, 0.015);
+    if (heavy) this.tone('sfx', 'sawtooth', 110, 55, 0.3, 0.1, 0.03);
+  }
+  /** A pip of Integrity coming back: a soft rising pair. */
+  integrityPip() {
+    this.tone('ui', 'sine', 587, 600, 0.16, 0.12);
+    this.tone('ui', 'sine', 880, 895, 0.24, 0.12, 0.09);
+    this.tone('ui', 'triangle', 1760, 1770, 0.2, 0.03, 0.1);
+  }
+  /**
+   * A Keystone shard taken: the fold (air drawn in), then a glassy figure that climbs as the line
+   * of light flies to the counter. Each chapter's shard has its own root note.
+   */
+  shardCollect(chapter = 1) {
+    const root = [587, 587, 523, 494, 659, 784, 440][chapter] ?? 587;
+    this.burst('ui', 'bandpass', 2400, 9000, 0.26, 0.1, 2.2);
+    this.tone('ui', 'sine', root * 0.5, root, 0.24, 0.1);
+    [1, 1.5, 2, 3].forEach((k, i) => {
+      const t = 0.2 + i * 0.085;
+      this.tone('ui', 'sine', root * k, root * k * 1.004, i === 3 ? 0.9 : 0.3, 0.13, t);
+      this.tone('ui', 'triangle', root * k * 2, root * k * 2.01, i === 3 ? 0.6 : 0.16, 0.035, t);
+    });
+    this.burst('ui', 'highpass', 6000, 10000, 0.6, 0.045, 0.7, 0.46);
   }
 
   // ----- music ----------------------------------------------------------------------------

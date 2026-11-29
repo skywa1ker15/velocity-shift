@@ -71,7 +71,13 @@ export interface ZoneCampaign {
    */
   goals?: GoalDef[];
   /** The level's Keystone shard, if it is in this zone. */
-  shard?: { p: Vec3Tuple };
+  shard?: {
+    p: Vec3Tuple;
+    // enemy-view: optional. True when this shard is already owned (found on an earlier run, or
+    // earlier in this run before the zone was rebuilt): the view then draws nothing. Set by
+    // whoever builds the zone's LevelData for play; absent means "still there".
+    taken?: boolean;
+  };
   /** Secret areas (entering the box finds it) and collectible story pages. */
   secrets?: { id: string; p: Vec3Tuple; s: Vec3Tuple }[];
   pages?: { id: string; p: Vec3Tuple }[];
@@ -165,6 +171,17 @@ export interface FightDef {
 export type EnemyPhase =
   'asleep' | 'idle' | 'alert' | 'pursue' | 'circle' | 'windup' | 'attack' | 'recover' | 'stagger' | 'dead';
 
+// enemy-view: the area an attack covers on the ground, measured from the enemy's position along
+// its facing. Presentation draws the wind-up's ground marker from it.
+//  - 'lane': a straight strip `range` metres long and `width` metres wide (a lunge, a charge)
+//  - 'arc':  a sector of radius `range`, `width` radians wide in total, centred on the facing
+//  - 'ring': a circle of radius `range` round the enemy; `width` is the band's thickness in metres
+export interface AttackReach {
+  shape: 'lane' | 'arc' | 'ring';
+  range: number;
+  width: number;
+}
+
 /** What presentation may read about an enemy. Written only by the combat simulation. */
 export interface EnemyState {
   readonly id: number;
@@ -201,6 +218,10 @@ export interface EnemyState {
   readonly aim?: { x: number; y: number; z: number };
   /** Boss stage, counted from 0 (always 0 for ordinary enemies). */
   readonly stage?: number;
+  // enemy-view: optional. The reach of the attack being wound up or delivered (null / absent
+  // otherwise). When absent, presentation falls back to its own table per kind and attack id
+  // (character/enemies/spec.ts), which is only right if the simulation uses the same numbers.
+  readonly reach?: AttackReach | null;
 }
 
 /** Simulation events the combat layer emits (merged into SimEvents). */
@@ -214,11 +235,14 @@ export interface CombatSimEvents {
     by?: WeaponId | 'env' | 'body';
     dir?: { x: number; y: number; z: number };
     damage?: number;
+    // enemy-view: optional, for 'hit': true when the shield or armour took the blow (guard was
+    // spent, not health). Presentation shows a blocked hit differently from a landed one. When
+    // absent, a hit with `damage` of 0 is read as blocked.
+    blocked?: boolean;
     /** For 'tell' and 'attack': the attack id. */
     attack?: string;
-    // combat: for 'hit': the blow was heavy; a raised guard stopped it (then `damage` is 0).
+    // combat: for 'hit': the blow was heavy.
     heavy?: boolean;
-    blocked?: boolean;
     // combat: for 'tell': how long the wind-up lasts, in seconds (always at least 0.4).
     seconds?: number;
   };
