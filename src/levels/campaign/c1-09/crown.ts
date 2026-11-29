@@ -1,5 +1,5 @@
 /**
- * 1-9 THE LONG STAIR — zone 3: the Crown Stair.
+ * 1-9 THE LONG STAIR — zone 4: the Crown Stair.
  *
  * The top of the archive, under the crown. The third reading room is off the east wall; the crown
  * door in the north wall is barred, and a Bulwark stands guard in front of it with two Stalkers on
@@ -29,7 +29,7 @@ const SEAL = `${LEVEL}-seal-3`;
 const GUARD = `${LEVEL}-guard`;
 
 export function build(): LevelData {
-  const zn = new Zone({ id: 'c1-09-c', seed: 1903, ground: GROUND.crown });
+  const zn = new Zone({ id: 'c1-09-d', seed: 1903, ground: GROUND.crown });
   const b = zn.b;
 
   // ===== A. The last bridge: broken in the middle ====================================================

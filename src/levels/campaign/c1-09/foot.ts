@@ -27,6 +27,7 @@ import { dressTower, GROUND, LEVEL, PAGES } from './common';
 
 const SEAL = `${LEVEL}-seal-1`;
 const FIGHT = `${LEVEL}-landing`;
+const FIGHT2 = `${LEVEL}-turn`;
 
 export function build(): LevelData {
   const zn = new Zone({ id: 'c1-09-a', seed: 1901, ground: GROUND.foot });
@@ -214,7 +215,42 @@ export function build(): LevelData {
       },
     ],
   });
+  // a second pair, higher up, on the landing where the stair turns along the near wall
+  zn.fight({
+    id: FIGHT2,
+    floors: [
+      {
+        id: 'landing',
+        y: T.y + 21,
+        poly: [
+          [T.x - 9.8, T.z - 9.8],
+          [T.x - 7.4, T.z - 9.8],
+          [T.x - 7.4, T.z - 7.4],
+          [T.x - 9.8, T.z - 7.4],
+        ],
+      },
+      {
+        id: 'flight',
+        y: T.y + 21,
+        poly: [
+          [T.x - 7.4, T.z - 9.8],
+          [T.x - 4.4, T.z - 9.8],
+          [T.x - 4.4, T.z - 7.4],
+          [T.x - 7.4, T.z - 7.4],
+        ],
+      },
+    ],
+    waves: [
+      {
+        spawns: [
+          { kind: 'stalker', p: T.at(-8.6, -8.6, 21), yaw: Math.PI, asleep: true, wake: 6 },
+          { kind: 'stalker', p: T.at(-6.2, -8.6, 21), yaw: Math.PI, asleep: true, wake: 6 },
+        ],
+      },
+    ],
+  });
   zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Get past the guardians on the stair' });
+  zn.goal({ id: FIGHT2, kind: 'clear', fight: FIGHT2, label: 'Get past the guardians on the stair' });
   zn.goal({ id: SEAL, kind: 'destroy', tag: SEAL, count: 1, label: 'Take the first seal-key' });
   zn.comms({
     id: 'c1-09-key1',
