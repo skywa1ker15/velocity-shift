@@ -20,6 +20,7 @@ import { Arrow, LockIcon } from '../parts';
 import { CHAPTER_TONE, ChapterArt } from './art';
 import './campaign.css';
 import { campaignBuilt, campaignData, openChapter } from './connect';
+import { openArchive } from '../story/flow';
 import {
   CheckIcon,
   CreditsBadge,
@@ -202,6 +203,14 @@ export function ChapterSelect() {
               <b className="mono-num">{total.percent}%</b>
             </span>
           </div>
+          {/* story: the Archive (pages, sequences, the story so far) */}
+          <Btn
+            className="ghost cs-archive"
+            onClick={() => openArchive(current)}
+            aria-label="Open the Archive"
+          >
+            Archive
+          </Btn>
           <CreditsBadge />
           {next && (
             <Btn className="primary cs-continue" onClick={() => openChapter(next.chapter, next.id)}>
