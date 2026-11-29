@@ -278,7 +278,8 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       // bosses: a boss's own moments ('boss:<fight>:<what>', fired by its kind) count for its fights
       const bossMoment = (on: string) => /^boss:/.test(on) && fights.has(on.split(':')[1]);
       for (const cue of c.comms ?? [])
-        if (cue.on && cue.on !== 'zone:start') expect(moments.has(cue.on) || bossMoment(cue.on), cue.id).toBe(true);
+        if (cue.on && cue.on !== 'zone:start')
+          expect(moments.has(cue.on) || bossMoment(cue.on), cue.id).toBe(true);
     });
     expect(shards, 'one Keystone shard per level').toBe(1);
   });
@@ -293,7 +294,13 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       // real fights: every one was fought out (not skipped), cleared, every enemy beaten
       for (const f of z.fights) expect(f.state, `${z.id} ${f.id}`).toBe('clear');
       expect(z.defeated, z.id).toBe(z.enemies);
-      if (z.fights.length) expect(z.fightSeconds, z.id).toBeGreaterThan(1);
+      // (bosses: a chase is run, not fought: a zone whose only fights are chases has no fighting)
+      const chase = built
+        .get(id)!
+        [r.zones.indexOf(z)]?.campaign?.fights?.every((f) =>
+          f.waves.every((w) => w.spawns.every((s) => s.role === 'chase')),
+        );
+      if (z.fights.length && !chase) expect(z.fightSeconds, z.id).toBeGreaterThan(1);
     }
     expect(r.zones).toHaveLength(entries.length);
     const res = r.result!;

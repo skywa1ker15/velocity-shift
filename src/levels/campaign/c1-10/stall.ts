@@ -29,6 +29,12 @@ export function build(): LevelData {
     b.plat(0, 0, z0 + 10, 10, 20);
     zn.pt(0, 0, z0 + 18);
     zn.z = z0 + 20;
+    // the walk's parapet, broken where the crown's edge fell away
+    for (const sx of [-1, 1]) {
+      b.solid({ p: [sx * 4.6, 0.55, z0 + 5], s: [0.8, 1.1, 8], mat: 'dark' });
+      b.solid({ p: [sx * 4.6, 0.55, z0 + 16.5], s: [0.8, 1.1, 5], mat: 'dark' });
+    }
+    b.breakable('crate', -3, 0, z0 + 9, { yaw: 0.3 });
   }
   (zn.campaign.still ??= []).push({ kind: 'gatekeeper', p: [0, 0, -40], yaw: Math.PI, pose: 'fallen' });
 
@@ -98,6 +104,14 @@ export function build(): LevelData {
   {
     const z1 = zn.z + 6;
     b.plat(zn.x, zn.y - 0.4, z1 + 9, 10, 18);
+    // the roof's chimneys and its parapet, all stopped as they were
+    for (const [cx, cz] of [
+      [-3.4, z1 + 6],
+      [3.6, z1 + 12],
+    ])
+      b.solid({ p: [zn.x + cx, zn.y - 0.4 + 1.3, cz], s: [1.2, 2.6, 1.2], mat: 'base' });
+    for (const sx of [-1, 1])
+      b.solid({ p: [zn.x + sx * 4.6, zn.y - 0.4 + 0.55, z1 + 10], s: [0.8, 1.1, 14], mat: 'dark' });
     zn.at(zn.x, prev.y, prev.edge, 'j', 0.8);
     zn.y -= 0.4;
     zn.z = z1;

@@ -20,9 +20,11 @@ export function build(): LevelData {
   const b = zn.b;
 
   // ===== A. The potting yard, in by the side door ======================================================
-  lane(zn, 16, 10);
   {
-    const z0 = zn.z - 16;
+    const z0 = zn.z - 6;
+    b.plat(zn.x, zn.y, z0 + 11, 10, 22);
+    zn.pt(0, 0, z0 + 20);
+    zn.z = z0 + 22;
     b.breakable('crate', zn.x - 3.8, zn.y, z0 + 5, { yaw: 0.3 });
     b.breakable('urn', zn.x + 3.9, zn.y, z0 + 9);
     planter(zn, zn.x - 3.9, zn.y, z0 + 11, 1.4, 3);
