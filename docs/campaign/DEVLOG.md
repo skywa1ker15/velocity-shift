@@ -18,3 +18,5 @@ Newest first. One entry per milestone or significant decision.
   - Evolve abilities do not hurt enemies; enemy cuts do not feed the sword's combo statistics.
   - Weapon keys (1–7, alternate attack) are not in the Settings rebinding page yet.
   - No projectile system yet (needed for the Lancer and the Arc Caster in Chapter 2).
+- **Enemy and shard presentation** merged (`campaign/enemy-view` @ `0bc2fba`): one skinned mesh per enemy (about 1,650–1,900 triangles, 1 draw call), animation from `EnemyState`, ground and edge tells, hit, guard-break and defeat effects, sounds, the Keystone shard. 45 new tests. Driven only by puppets so far.
+- To do when combat and views meet (Chapter 1 combat pass): the simulation must fill `EnemyState.reach` so ground markers match real attacks (the view's defaults are lunge 5.5 m × 1.3 m, bash 2.8 m arc); set `blocked` on hit events; hold `alert` about 0.7 s after waking; statue stone colour to be tuned for Halcyon.
