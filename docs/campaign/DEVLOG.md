@@ -76,3 +76,15 @@ Newest first. One entry per milestone or significant decision.
 - Pars re-measured: 1-8 191 s, 1-10 201 s.
 - Checks: typecheck, lint, 1,334 unit tests, full browser suite (73 + the 5 updated tests re-run green, 17 in the touched specs).
 - **Open items**: weapon tiers, flourishes and runner outfits are catalogued but not sold (no models yet); the Mason and Skitter reuse the Bulwark and Stalker rigs at new sizes and palettes rather than their own models; difficulty measured only by bots; no human playtest.
+
+## 2026-11-29 night · Gatekeeper model and visual redesign (Chapter 1 final boss; no Chapter 2)
+
+- **New model** (`character/bosses/gatekeeperModel.ts`) from the owner's reference sheet: a hunched gunmetal mech-golem with a low domed helm and orange V visor, huge rounded pauldrons with orange port rings, four exhaust stacks on the back, a blue chest core with a molten Y crack, a blue-lit spine, red cables, gauntlet forearms with twin glowing canister packs, three hooked talons and a thumb per claw, thick legs with molten cracks and round knee ports, tread feet. 35 bones (the 15 rig bones plus 4 stacks and 16 talon bones), one mesh, ~36,000 triangles (budget `GK_TRIANGLE_BUDGET` 40,000; was under 12,000).
+- **Rounded forms** after owner feedback ("too blocky"): `chamfer` is now a rounded box (a box grown by a sphere, cut by rings of planes), limbs read as cylinders, shoulders and helm as domes; round parts use 12–18 sides.
+- **Materials**: the cel look is kept rather than physically based maps; variety from three tones, painted metal, soot and cable, and two emissive colours (`lit2`, `GLOW2`, `uLight2`, palette `light2`).
+- **Animation on top of the rig** (`GatekeeperView.update` with `GkDrive`): stacks follow the chest and shudder in a wind-up or vent; talons flex at rest, clench in a wind-up, splay on a palm-down, roar or stagger; glow breathes slowly, rises in phase 3, flares on a hit. No strobing.
+- **Effects**: glow sprites (core, visor, wrists, stack throats), four electric arcs that crawl smoothly along the gauntlets, embers from the stacks, vent puffs on wake, phase changes, quake and fall (`BossPresentation.ventGk`), a hit flare on a seal cut.
+- **Fight unchanged**: colliders, timings, telegraphs and the camera are untouched; the model sits inside `GK_BOXES` (test `inside === 0`).
+- Fixes found on the way: a spread `push(...)` in `ink.ts` overflowed the stack on a big figure; faces whose first three corners are collinear got a zero normal (NaN in bloom, a white rectangle on screen) — `partGeometry` now uses the outline's normal and drops faces with no area.
+- Debug: `__vs.debugOrbit` frames the camera on a point for captures.
+- Checks: typecheck, lint, unit suite 1,336 passed; full browser suite (see commit). In-game captures of every view, the intro, sweep, stomp and slam tells, the roar, rest, stagger and fall. Automated only; no human playtest.

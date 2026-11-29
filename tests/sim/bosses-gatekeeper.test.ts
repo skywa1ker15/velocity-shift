@@ -17,7 +17,7 @@ import {
   gatekeeperStillPose,
   newGkMark,
 } from '../../src/combat/kinds/gatekeeper';
-import { buildGatekeeper } from '../../src/character/bosses/gatekeeperModel';
+import { buildGatekeeper, GK_TRIANGLE_BUDGET } from '../../src/character/bosses/gatekeeperModel';
 import { gatekeeperArena } from './boss-arena';
 
 interface Run {
@@ -120,7 +120,20 @@ describe('the Gatekeeper', () => {
     expect(j[J.py]).toBeCloseTo(GK.standY, 1);
     const m1 = buildGatekeeper(),
       m2 = buildGatekeeper();
-    expect(m1.triangles).toBeLessThan(12000);
+    // the redesign (ch1 boss pass): a far richer mech, still one draw call; the budget is
+    // the redesign's own, about the triangles of the arena's own bells and props
+    expect(m1.triangles).toBeLessThan(GK_TRIANGLE_BUDGET);
+    expect(m1.triangles).toBeGreaterThan(12000);
+    // four exhaust stacks on the back, four talons on each claw (a thumb each), and the lights
+    expect(m1.stacks).toHaveLength(4);
+    expect(m1.talons).toHaveLength(8);
+    expect(m1.talons.filter((t) => t.thumb)).toHaveLength(2);
+    expect(m1.talons.filter((t) => t.side > 0)).toHaveLength(4);
+    for (const st of m1.stacks) expect(st.mouth.every(Number.isFinite)).toBe(true);
+    expect(m1.lights.wrists).toHaveLength(2);
+    // every bone the geometry is skinned to exists
+    const bi = m1.geometry.getAttribute('skinIndex');
+    if (bi) for (let i = 0; i < bi.array.length; i++) expect(bi.array[i]).toBeLessThan(m1.bones.length);
     // deterministic: the same build twice
     const p1 = m1.geometry.getAttribute('position').array,
       p2 = m2.geometry.getAttribute('position').array;

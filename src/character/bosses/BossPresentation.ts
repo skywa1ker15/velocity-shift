@@ -45,7 +45,7 @@ import { applyPalette, createEnemyMaterial, type EnemyMaterial } from '../enemie
 import { nearness } from '../enemies/spec';
 import { TickAlpha } from '../enemies/tickAlpha';
 import { BossMarks } from './BossMarks';
-import { BellView, GatekeeperView, SableView, type SableFrame } from './BossViews';
+import { BellView, GatekeeperView, SableView, type GkDrive, type SableFrame } from './BossViews';
 
 const TITLES: Record<string, string> = {
   gatekeeper: 'Warden of the Signal Tower',
@@ -332,6 +332,8 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
         sound('gkWake', at.x, at.y + 20, at.z);
         intro(fight);
         shake(0.35, 1.6);
+        // boss redesign: the stacks light as it wakes
+        ventGk(e, 1);
         break;
       case 'again':
         sound('gkWake', at.x, at.y + 20, at.z);
@@ -344,13 +346,17 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
         if (e?.kind === 'gatekeeper') {
           sound('gkRoar', at.x, at.y + 24, at.z);
           shake(0.4, 1.4);
+          ventGk(e, 1);
         } else sound('sableShift', at.x, at.y + 1, at.z);
         break;
       case 'quake':
         sound('gkQuake', at.x, at.y, at.z);
         quake(e);
+        ventGk(e, 0.35);
         break;
       case 'seal':
+        // boss redesign: the cut answers through its seams
+        if (e) gks.get(e.id)?.view.hurt();
         sound('gkSeal', sim.player.pos.x, sim.player.pos.y + 1, sim.player.pos.z);
         ctx.cameraFx.beat({ stop: 0.06 });
         break;
@@ -361,6 +367,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
       case 'fall':
         sound('gkFall', at.x, at.y + 15, at.z);
         shake(0.5, 2.6);
+        ventGk(e, 1.2);
         break;
       case 'stall':
         // the Stall takes it: everything holds for a beat, then the colour runs out of the stone
@@ -429,6 +436,21 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
     }
   };
 
+  const gkDrive: GkDrive = { windup: 0, attack: '', mode: 'statue', phase: 0, calm: false };
+  const mouths = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  /** boss redesign: the stacks vent, with smoke from their mouths. */
+  const ventGk = (e: Enemy | undefined, k: number) => {
+    if (!e) return;
+    const slot = gks.get(e.id);
+    if (!slot) return;
+    slot.view.vent(k);
+    const kit = fxHub.kit;
+    if (!kit) return;
+    slot.view.group.updateMatrixWorld(true);
+    const n = slot.view.mouths(mouths);
+    for (let i = 0; i < n; i++) kit.puffs(mouths[i], calm() ? 2 : Math.round(3 + 4 * k), 1.6 + k, 1.8);
+  };
+
   // ----- each frame -------------------------------------------------------------------------------
   const frameGk = (e: Enemy, slot: GkSlot, a: number, dt: number) => {
     const b = e.boss!;
@@ -439,7 +461,13 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
     const x = e.prevPos.x + (e.pos.x - e.prevPos.x) * a,
       y = e.prevPos.y + (e.pos.y - e.prevPos.y) * a,
       z = e.prevPos.z + (e.pos.z - e.prevPos.z) * a;
-    slot.view.update(pj.length === GK_J ? pj : j, j, a, x, y, z, e.yaw, slot.seals, dt);
+    // boss redesign: what it is doing drives the talons, the stacks and the lights
+    gkDrive.windup = e.phase === 'windup' ? clamp01(e.phaseT / Math.max(e.phaseDur, 0.01)) : 0;
+    gkDrive.attack = e.attack;
+    gkDrive.mode = b.mode;
+    gkDrive.phase = b.phase;
+    gkDrive.calm = calm();
+    slot.view.update(pj.length === GK_J ? pj : j, j, a, x, y, z, e.yaw, slot.seals, dt, gkDrive);
     // a wind-up warms the stone round its light; eased, never a strobe
     const want = e.phase === 'windup' ? 0.25 + 0.5 * clamp01(e.phaseT / Math.max(e.phaseDur, 0.01)) : 0;
     slot.warm += (want - slot.warm) * (1 - Math.exp(-dt * 8));

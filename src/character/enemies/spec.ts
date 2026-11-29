@@ -33,6 +33,8 @@ export interface EnemyPalette {
   light: number;
   /** The colour the whole figure takes while it stands asleep as a statue. */
   stone: number;
+  /** bosses: a second light (enemyMaterial `lit2`); default: `light`. */
+  light2?: number;
 }
 
 export interface KindSpec {

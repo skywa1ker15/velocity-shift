@@ -187,8 +187,9 @@ export class PartBuilder {
         for (let i = pc.i0; i < pc.i1; i += 3)
           hullTris.push(hullIndex[this.idx[i]], hullIndex[this.idx[i + 2]], hullIndex[this.idx[i + 1]]);
       }
-      this.pos.push(...hp);
-      this.nor.push(...hn);
+      // (a loop, not a spread: a big figure's hull overflows the call stack as arguments)
+      for (let i = 0; i < hp.length; i++) this.pos.push(hp[i]);
+      for (let i = 0; i < hn.length; i++) this.nor.push(hn[i]);
       for (let i = n; i < h; i++) {
         this.col.push(0, 0, 0);
         this.info.push(1, 0);
@@ -206,7 +207,7 @@ export class PartBuilder {
           this.skinW[src * 4 + 3],
         );
       }
-      this.idx.push(...hullTris);
+      for (let i = 0; i < hullTris.length; i++) this.idx.push(hullTris[i]);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));

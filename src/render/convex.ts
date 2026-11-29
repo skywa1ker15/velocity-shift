@@ -193,7 +193,21 @@ export function partGeometry(part: ConvexPart, which: 'all' | 'caps' | 'skin' = 
   part.faces.forEach((f, fi) => {
     const isCap = part.caps?.has(fi) ?? false;
     if ((which === 'caps' && !isCap) || (which === 'skin' && isCap)) return;
-    const fn = norm(cross(sub(f[1], f[0]), sub(f[2], f[0])));
+    let c = cross(sub(f[1], f[0]), sub(f[2], f[0]));
+    if (Math.hypot(c[0], c[1], c[2]) < 1e-9) {
+      // the first three corners lie in a line (a finely cut face): the whole outline's normal
+      c = [0, 0, 0];
+      for (let i = 0; i < f.length; i++) {
+        const a = f[i],
+          b = f[(i + 1) % f.length];
+        c[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        c[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        c[2] += (a[0] - b[0]) * (a[1] + b[1]);
+      }
+      // nothing left of it: a face with no area draws nothing
+      if (Math.hypot(c[0], c[1], c[2]) < 1e-12) return;
+    }
+    const fn = norm(c);
     for (let i = 1; i + 1 < f.length; i++) {
       for (const p of [f[0], f[i], f[i + 1]]) {
         pos.push(p[0] - o[0], p[1] - o[1], p[2] - o[2]);

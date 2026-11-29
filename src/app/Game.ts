@@ -2000,6 +2000,19 @@ export class Game {
     this.stickers.update(fxDt, this.renderer.camera);
     this.sparks.update(fxDt);
     this.renderer.dashFx = this.motion.screenFx ? this.dashFx * Math.min(1, this.motion.intensity) : 0;
+    // captures only: an orbit camera round a point (the hands are hidden while it is used)
+    const orb = this.debugOrbit;
+    if (orb) {
+      const cam = this.renderer.camera;
+      cam.position.set(
+        orb.x + Math.sin(orb.yaw) * Math.cos(orb.pitch) * orb.dist,
+        orb.y + Math.sin(orb.pitch) * orb.dist,
+        orb.z + Math.cos(orb.yaw) * Math.cos(orb.pitch) * orb.dist,
+      );
+      cam.lookAt(orb.x, orb.y, orb.z);
+      cam.updateMatrixWorld();
+      this.renderer.viewScene.visible = false;
+    } else this.renderer.viewScene.visible = true;
     this.renderer.render(this.time, dt, this.rig.feet);
 
     if (playing) {
@@ -2560,6 +2573,8 @@ export class Game {
 
   /** Tests and tools: any built campaign level may start, whatever the save says. */
   debugCampaignAny = false;
+  /** Captures only: look at a point from an orbit (world point, yaw round it, pitch, distance). */
+  debugOrbit: { x: number; y: number; z: number; yaw: number; pitch: number; dist: number } | null = null;
 
   /**
    * Start a campaign level at its first zone. Only a level that is open or done in the save may

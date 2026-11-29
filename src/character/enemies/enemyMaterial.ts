@@ -15,7 +15,16 @@
  */
 import * as THREE from 'three';
 import { createCharacterMaterial, type CharacterMaterial } from '../../render/ink';
+import type { PartOpts } from '../../render/ink';
 import type { EnemyPalette } from './spec';
+
+/**
+ * bosses: a second light colour. A part painted `lit2(k)` glows in the material's `light2` (the
+ * Gatekeeper's blue core beside its orange seams) instead of the palette's light. Encoded in the
+ * same glow channel, offset by 10, so every other figure is untouched.
+ */
+export const GLOW2 = 10;
+export const lit2 = (glow: number): PartOpts => ({ glow: GLOW2 + glow, noInk: true });
 
 export interface EnemyMaterial extends CharacterMaterial {
   userData: CharacterMaterial['userData'] & {
@@ -29,6 +38,8 @@ export interface EnemyMaterial extends CharacterMaterial {
      * duel range against dusk-lit stone.
      */
     rim: { value: THREE.Vector4 };
+    /** bosses: the second light colour (see `lit2`); defaults to the palette's light. */
+    light2: { value: THREE.Color };
   };
 }
 
@@ -38,7 +49,8 @@ export function createEnemyMaterial(): EnemyMaterial {
   const stoneCol = { value: new THREE.Color(0xb9a98c) };
   const flash = { value: new THREE.Vector4(1, 1, 1, 0) };
   const rim = { value: new THREE.Vector4(1, 1, 1, 0) };
-  Object.assign(mat.userData, { stone, stoneCol, flash, rim });
+  const light2 = { value: new THREE.Color(1, 1, 1) };
+  Object.assign(mat.userData, { stone, stoneCol, flash, rim, light2 });
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     base.call(mat, shader, renderer);
@@ -46,6 +58,7 @@ export function createEnemyMaterial(): EnemyMaterial {
     shader.uniforms.uStoneCol = stoneCol;
     shader.uniforms.uFlash = flash;
     shader.uniforms.uRim = rim;
+    shader.uniforms.uLight2 = light2;
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -53,7 +66,17 @@ export function createEnemyMaterial(): EnemyMaterial {
 uniform float uStone;
 uniform vec3 uStoneCol;
 uniform vec4 uFlash;
-uniform vec4 uRim;`,
+uniform vec4 uRim;
+uniform vec3 uLight2;`,
+      )
+      // the second light: glow values from GLOW2 up are drawn in uLight2
+      .replace(
+        'totalEmissiveRadiance += uAccent * max(vInfo.y, 0.0) * 1.6 * uGlowK;',
+        `{
+  float g2 = vInfo.y > ${GLOW2 - 0.5} ? vInfo.y - ${GLOW2.toFixed(1)} : 0.0;
+  float g1 = vInfo.y > ${GLOW2 - 0.5} ? 0.0 : max(vInfo.y, 0.0);
+  totalEmissiveRadiance += (uAccent * g1 + uLight2 * g2) * 1.6 * uGlowK;
+}`,
       )
       // statue stone: the paint gives way to one stone colour that keeps a little of each
       // surface's own value, so plates still read as plates
@@ -88,5 +111,6 @@ export function applyPalette(mat: EnemyMaterial, p: EnemyPalette) {
   u.trim.value.set(p.trim);
   u.glove.value.set(p.dark);
   u.accent.value.set(p.light);
+  u.light2.value.set(p.light2 ?? p.light);
   u.stoneCol.value.set(p.stone);
 }
