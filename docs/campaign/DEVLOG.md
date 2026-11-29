@@ -45,3 +45,9 @@ Newest first. One entry per milestone or significant decision.
 - Unit suite on the merged foundations: 1,162 passed, 16 skipped, after the hook-timeout fix.
 - The session's server restarted at about 09:15 and stopped the three Chapter 1 specialists; all three were resumed from their transcripts with their worktrees intact.
 - **Browser suite not yet verified.** A run reached 21 of 47 with one failure (the Fangs test, which then passed alone in 1.7 min against a 2 min limit); a second run had the menu and play-flow tests time out at 2 min. The machine is at load ~12 on 2 cores with three specialists running their own browsers, so these results say nothing about the code. The full browser suite will be run on a quiet machine before anything is pushed.
+- **Chapter 1 levels A** reported (`campaign/ch1-a` @ `3cc05b2`, not yet merged): 1-3 Aqueduct Run, 1-4 The Undercroft, 1-5 Market of Echoes, 1-6 Signal Climb, and a density pass on 1-1 and 1-2 (`kit/density.ts`). New kit files water, cistern, bazaar, spire, density; `src/entities/campaignEntities.ts` (staged movers, surges and gusts, carried objects, stasis pockets). Heaviest zone 93 draw calls / 118k triangles on low.
+- Open items from it, for the Chapter 1 review:
+  - **Length.** Autopilot times 1-3 147 s (on target); 1-4 133 s, 1-5 144 s, 1-6 126 s and 1-2 124 s are 26–33% of the design estimate against the 40–50% target. Needs more content (not distance) in those levels.
+  - **Difficulty.** The human-limits bot wins every fight on standard and hard, losing 0–1.3 pips; hard is not clearly harder. A combat tuning pass is required (enemy hit rates, hard-mode damage, aggression, group pressure) before Chapter 1 ships.
+  - Visual: the aqueduct channel reads as a long uniform teal corridor; the surge wave is a plain box; light shafts are hard rods.
+  - Stallholders stay posed when freed; no captures of the new mechanisms in motion.
