@@ -222,6 +222,8 @@ export function installUiDebug(game: Game): () => void {
             exitOpen: true,
           };
         else if (e.type === 'comms') snap = { ...snap, comms: { serial: ++commsSerial, cue: e.cue } };
+        // story: a page picked up (the story layer's "page found" note reads `pages`)
+        else if (e.type === 'page') snap = { ...snap, pages: [...snap.pages, e.id] };
       }
       push();
     },

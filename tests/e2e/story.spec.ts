@@ -76,6 +76,16 @@ test('the opening plays once before 1-1, can be skipped, and is recorded', async
   await page.click('.lvd-start');
   expect(await starts()).toEqual(['c1-01', 'c1-01']);
   await expect(page.locator('.pp')).toHaveCount(0);
+  // Reduce Motion: a replay holds its camera still
+  await page.evaluate(() => (window as any).__vs.updateSettings({ reduceMotion: true }));
+  await story(page, 'play', 'c1-open');
+  await expect(page.locator('.pp.pp-still')).toBeVisible();
+  await page.waitForTimeout(600);
+  expect(
+    await page.locator('.pp-cam').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--t')),
+  ).toBe('0.5');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pp')).toHaveCount(0);
 });
 
 test('the Archive lists the pages found, and the missing ones as blanks naming their level', async ({

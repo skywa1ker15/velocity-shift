@@ -23,7 +23,7 @@ import type { Game } from '../../app/Game';
 import { ui } from '../../app/store';
 import type { ChapterId } from '../../campaign/contract';
 import type { LevelOutcome } from '../../campaign/rewards';
-import { beforeLevel, claimWeapon, hasSeen, markSeen } from '../../campaign/story';
+import { beforeLevel, chapterStory, claimWeapon, hasSeen, markSeen } from '../../campaign/story';
 import { previewing } from '../campaign/connect';
 
 export type StoryView =
@@ -101,8 +101,11 @@ export function playAssembly(game: Game, chapter: ChapterId, then: (trial: boole
   });
 }
 
+/** Open the Archive at a chapter; one whose story is not written yet opens the latest that is. */
 export function openArchive(chapter: ChapterId = 1) {
-  story.getState().set({ kind: 'archive', chapter });
+  let c = chapter;
+  while (c > 1 && !chapterStory(c)) c = (c - 1) as ChapterId;
+  story.getState().set({ kind: 'archive', chapter: c });
 }
 
 export function closeStory() {
