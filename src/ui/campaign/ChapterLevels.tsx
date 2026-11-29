@@ -114,7 +114,16 @@ function LevelRow({
           : `${level.minutes[0]}–${level.minutes[1]} min`}
       </span>
       <span className="lvr-rank">{state === 'done' ? <RankPlate rank={rec.bestRank} /> : null}</span>
-      <span className="lvr-shard" title={rec.shard ? 'Keystone shard found' : 'Keystone shard not found'}>
+      <span
+        className="lvr-shard"
+        title={
+          rec.shard
+            ? rec.seeker
+              ? 'Keystone shard held, found where it hid'
+              : 'Keystone shard held; its hiding place is still to find'
+            : 'Keystone shard: unlocks when the level is finished'
+        }
+      >
         <ShardIcon held={rec.shard} />
       </span>
       <span className={`lvr-state st-${state}`}>
@@ -193,7 +202,12 @@ function LevelDetail({
           <li className={rec.shard ? 'on shard' : 'shard'}>
             <ShardIcon held={rec.shard} />
             <span>Keystone shard</span>
-            <b>{rec.shard ? 'Found' : 'Missing'}</b>
+            <b>{rec.shard ? 'Held' : 'Missing'}</b>
+          </li>
+          <li className={rec.seeker ? 'on shard' : 'shard'}>
+            <ShardIcon held={rec.seeker} />
+            <span>Seeker: find it where it hides</span>
+            <b>{rec.seeker ? 'Found' : rec.done ? 'Still hidden' : 'Not yet'}</b>
           </li>
           {level.optional.map((o) => {
             const done = rec.objectives.includes(o.id);

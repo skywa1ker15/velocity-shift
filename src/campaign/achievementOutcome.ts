@@ -7,11 +7,15 @@ import type { LevelOutcome } from './rewards';
 
 export function withAchievements(o: LevelOutcome, earned: readonly Earned[]): LevelOutcome {
   if (!earned.length) return o;
-  const lines = earned.map((e) => ({
-    kind: 'achievement' as const,
-    label: `Achievement: ${e.def.name}`,
-    credits: e.credits,
-  }));
+  // one line on the Credits list (the results list the achievements themselves under Unlocked)
+  const total = earned.reduce((n, e) => n + e.credits, 0);
+  const lines = [
+    {
+      kind: 'achievement' as const,
+      label: earned.length > 1 ? `Achievements × ${earned.length}` : `Achievement: ${earned[0].def.name}`,
+      credits: total,
+    },
+  ];
   const extra = lines.reduce((n, l) => n + l.credits, 0);
   return {
     ...o,

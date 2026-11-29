@@ -338,8 +338,12 @@
 
 /* the results' Keystone row: held, and the Seeker find */
 .cr-shard .seek {
-  display: block;
-  font-size: 12px;
+  margin-left: 0.6em;
+  font-size: 0.55em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-style: normal;
+  text-transform: none;
   color: var(--dim);
 }
 .cr-shard .seek.on {
@@ -1008,4 +1012,13 @@
 .shop-item:focus .pr,
 .shop-item:focus .rar {
   color: rgba(18, 16, 12, 0.85) !important;
+}
+
+/* a long Credits list (a boss, a chapter's end) packs its lines so the card never scrolls */
+.cr-lines.dense {
+  gap: 0.05em;
+}
+.cr-lines.dense li {
+  font-size: 0.84em;
+  line-height: 1.25;
 }

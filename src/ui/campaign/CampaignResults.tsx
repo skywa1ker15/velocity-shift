@@ -393,14 +393,16 @@ function ResultsCard({ o }: { o: LevelOutcome }) {
               <ShardIcon held />
               <div>
                 <span className="lbl">Keystone shard</span>
-                <b>{o.shard === 'held' ? 'Held' : 'Unlocked'}</b>
-                <span className={'seek' + (o.seeker === 'missed' ? '' : ' on')}>
-                  {o.seeker === 'found'
-                    ? 'Seeker: found where it hid'
-                    : o.seeker === 'held'
-                      ? 'Seeker find made before'
-                      : 'Seeker find still open'}
-                </span>
+                <b>
+                  {o.shard === 'held' ? 'Held' : 'Unlocked'}
+                  <span className={'seek' + (o.seeker === 'missed' ? '' : ' on')}>
+                    {o.seeker === 'found'
+                      ? 'Seeker: found where it hid'
+                      : o.seeker === 'held'
+                        ? 'Seeker'
+                        : ''}
+                  </span>
+                </b>
                 {o.seeker === 'missed' && o.shardHint && <span className="hint">Hint: {o.shardHint}</span>}
               </div>
             </div>
@@ -441,7 +443,7 @@ function ResultsCard({ o }: { o: LevelOutcome }) {
           {/* ----- Credits and unlocks ----- */}
           <section className={'cr-pay' + (shown(AT.credits) ? ' show' : '')}>
             <h3>Credits</h3>
-            <ul className="cr-lines">
+            <ul className={'cr-lines' + (o.rewards.length > 9 ? ' dense' : '')}>
               {o.rewards.map((r, i) => (
                 <li
                   key={r.kind + r.label}

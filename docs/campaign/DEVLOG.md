@@ -63,3 +63,16 @@ Newest first. One entry per milestone or significant decision.
 - Chapter 1 polish wave started (each in its own worktree from `integrate/ch1`): story layer and weapon assembly (`campaign/story`); combat tuning and effects polish (`campaign/ch1-polish`); length and content pass for 1-2, 1-4, 1-5, 1-6, 1-7, 1-9, 1-10 (`campaign/ch1-length`).
 - **Story layer** merged into `integrate/ch1` (`campaign/story` @ `89a3caf` → `6dd213f`): `src/campaign/story/ch1.ts` holds all Chapter 1 comms, pages, panel sequences and "story so far" (`applyStory` swaps text in by id at zone build); panel cinematics player with 19 original SVG panels (opening, Sable and Gatekeeper intros, ending), the Archive, the Twin Fangs assembly over a real-model turntable, a safe trial room, missing-shard feedback, weapon state `'ready'` until the assembly fires or is skipped. 1,324 unit tests and 4 story browser tests passed on its branch.
 - Second server restart at ~12:55 UTC stopped the polish and length specialists; both resumed from their transcripts. The interface navigation test was updated now that all ten Chapter 1 levels are built.
+
+## 2026-11-29 evening · Progression milestone (Chapter 1 refinement; no Chapter 2)
+
+- **Keystone shards unlock on finishing a level** (save v5). The hidden shard stays in the level as the **Seeker** find (+150 once); unlocking pays 200 once. A results beat shows the shard rising into the chapter socket. Migration: finished levels gain their shard; an old found shard counts as a Seeker find; nothing is paid twice.
+- **Campaign achievements**: framework `campaign/achievements.ts` (tiers paying 100/250/500/1,000 Credits once, lifetime counters in `campaign.stats`), Chapter 1 config `achievements-ch1.ts`; 37 in all (levels, chapter, combat, collection, mastery, one secret). New tab on the Achievements screen; tiered toasts.
+- **Shop** (main menu and results): weapons as categories (locked ones shown locked), live 3D preview, Finishes / Effects / Trails, confirmation, owned and equipped states. Finishes are palette swaps of the real models; effects use the blade aura; trails colour sword and Fangs strokes. Cosmetic only.
+- **Armoury** and an intro-card weapon choice; the choice is saved and in hand at the start.
+- **Enemies**: Skitter (small, fast pack, one hit) and Mason (heavy, slam shockwave that a jump clears, stone front halves light blows, double damage in its opening). Encounter pass `levels/campaign/encounters.ts` introduces them across 1-3 → 1-10. Standard: enemies commit sooner (engage 0.75), token gap 0.18. Evolve carries at most 10 ability levels across a zone shift.
+- **Wrong-way warning** from each zone's authored route, off in exploration/puzzle/boss/survival levels and during fights and shifts.
+- 1-4 The Undercroft brightened (owner request).
+- Pars re-measured: 1-8 191 s, 1-10 201 s.
+- Checks: typecheck, lint, 1,334 unit tests, full browser suite (73 + the 5 updated tests re-run green, 17 in the touched specs).
+- **Open items**: weapon tiers, flourishes and runner outfits are catalogued but not sold (no models yet); the Mason and Skitter reuse the Bulwark and Stalker rigs at new sizes and palettes rather than their own models; difficulty measured only by bots; no human playtest.

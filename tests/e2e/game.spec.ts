@@ -64,6 +64,9 @@ test('boots to the title, then every menu screen opens and returns', async ({ pa
   await page.keyboard.press('Escape');
 
   await page.click('text=Achievements');
+  // (with the campaign released, it opens on the campaign's achievements; the courses' are Trials)
+  await expect(page.locator('.cach-item').first()).toBeVisible();
+  await page.click('.tabs >> text=Trials');
   await expect(page.locator('.ach-item').first()).toBeVisible();
   await page.click('.tabs >> text=Cosmetics');
   await expect(page.locator('.cos').first()).toBeVisible();

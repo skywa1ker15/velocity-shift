@@ -342,9 +342,9 @@ test('level select: the four level states, the next level, replay, and Start cal
   await expect(detail).toContainText('Reach the upper sluice before the spans fall.');
   await expect(detail).toContainText('6–8 min');
   await expect(detail).toContainText('3/10');
-  await expect(detail.locator('.lvd-checks .shard')).toContainText('Missing');
+  await expect(detail.locator('.lvd-checks .shard').first()).toContainText('Missing');
   await expect(detail.locator('.lvd-earn')).toContainText('First completion');
-  await expect(detail.locator('.lvd-earn .total')).toContainText('1,400');
+  await expect(detail.locator('.lvd-earn .total')).toContainText('1,500');
   await expect(page.locator('.lvd-start')).toHaveText(/Start/);
 
   // Enter on the next level starts it through the game
@@ -358,7 +358,7 @@ test('level select: the four level states, the next level, replay, and Start cal
   await expect(detail.locator('.lvd-state')).toContainText('Done');
   await expect(detail.locator('.lvd-facts')).toContainText(/\d\d:\d\d\.\d\d/);
   await expect(detail.locator('.lvd-facts .rank-plate')).toHaveText(/^(D|C|B|A|S|S\+)$/);
-  await expect(detail.locator('.lvd-checks .shard')).toContainText('Found');
+  await expect(detail.locator('.lvd-checks .shard').first()).toContainText('Held');
   await expect(page.locator('.lvd-start')).toHaveText(/Replay/);
   await page.click('.lvd-start');
   expect(await starts()).toEqual(['c1-03', 'c1-01']);
@@ -383,8 +383,8 @@ test('level select: the four level states, the next level, replay, and Start cal
   const wpn = page.locator('.wpn');
   await expect(wpn).toHaveAttribute('data-state', 'locked');
   await expect(wpn).toContainText('Twin Fangs');
-  await expect(wpn.locator('.slot.held')).toHaveCount(1);
-  await expect(wpn.locator('.slot.missing')).toHaveCount(9);
+  await expect(wpn.locator('.slot.held')).toHaveCount(2); // (finishing a level holds its shard)
+  await expect(wpn.locator('.slot.missing')).toHaveCount(8);
 
   // chapter finished with two shards out: the weapon waits, and a missing slot leads to its level
   await preview(page, { save: 'waiting', built: 'two-chapters' });
@@ -529,26 +529,28 @@ test('results: a sample outcome is shown in full, counts up once, can be skipped
   await expect(card.locator('.cr-tally')).toContainText('Enemies defeated');
   await expect(card.locator('.cr-tally')).toContainText('Objects destroyed');
   await expect(card.locator('.cr-shard')).toHaveAttribute('data-shard', 'found');
-  await expect(card.locator('.cr-shard')).toContainText('Found');
+  await expect(card.locator('.cr-shard')).toContainText('Seeker: found');
   await expect(card.locator('.cr-objs li')).toHaveCount(4); // two objectives, secrets, pages
   await expect(card.locator('.cr-lines li')).toHaveCount(o.rewards.length);
   await expect(card.locator('.cr-lines li').first()).toContainText('+' + fmt(o.rewards[0].credits));
   await expect(card.locator('.cr-sum .earned')).toContainText('+' + fmt(o.credits));
   await expect(card.locator('.cr-sum .balance')).toContainText(fmt(o.balance));
   await expect(card.locator('[data-unlock="next"]')).toContainText('1-4 · The Undercroft');
-  await expect(card.locator('.cr-shop')).toBeDisabled();
-  await expect(card.locator('.cr-shop')).toContainText(/coming soon/i);
+  await expect(card.locator('.cr-shop')).toBeEnabled();
+  await expect(card.locator('.cr-shop')).toContainText('Shop');
 
   // a new outcome plays its own reveal; any key finishes it at once
   const byKey = await openOutcome(page, 'missed', 'key');
   const missed = byKey.o;
   expect(byKey.doneAtOpen, 'a new outcome starts its own reveal').toBe(false);
   expect(byKey.doneAfterMs!, 'a key press finishes the reveal at once').toBeLessThan(1500);
-  await expect(card.locator('.cr-shard')).toHaveAttribute('data-shard', 'missed');
+  // (finishing unlocks the shard; what was missed is its Seeker find)
+  await expect(card.locator('.cr-shard')).toHaveAttribute('data-shard', 'unlocked');
+  await expect(card.locator('.cr-shard')).toHaveAttribute('data-seeker', 'missed');
   await expect(card).toHaveClass(/is-done/);
   await expect(card.locator('.cr-sum .balance')).toContainText(fmt(missed.balance));
   await expect(card.locator('.cr-shard .hint')).toContainText(missed.shardHint);
-  await expect(card.locator('.cr-shard')).toContainText('Missed');
+  await expect(card.locator('.cr-shard')).toContainText('Unlocked');
 
   // what a chapter's last level unlocks
   const byClick = await openOutcome(page, 'chapter-waiting', 'click');
@@ -558,7 +560,7 @@ test('results: a sample outcome is shown in full, counts up once, can be skipped
   await expect(card.locator('[data-unlock="ch"]')).toContainText('Chapter 1 complete');
   await expect(card.locator('[data-unlock="open"]')).toContainText('Chapter 2 opened');
   await expect(card.locator('[data-unlock="ww"]')).toContainText('Twin Fangs waits for its shards');
-  await expect(card.locator('[data-unlock="ww"]')).toContainText('1-4, 1-7, 1-10');
+  await expect(card.locator('[data-unlock="ww"]')).toContainText('1-4, 1-7');
   await expect(card.locator('[data-reward="boss"]')).toContainText('+600');
   await expect(card.locator('[data-reward="chapter"]')).toContainText('+1,000');
   await page.evaluate(() => (window as any).__vsUi.outcome('chapter-weapon'));
@@ -664,7 +666,7 @@ test('settings: difficulty, export and import by code, and reset behind a typed 
   await page.click('.tabs >> text=Data');
   await page.click('[data-action="export-code"]');
   const box = page.locator('textarea[aria-label="Your progress code"]');
-  await expect(box).toHaveValue(/^VS4\.[0-9a-f]{8}\.[A-Za-z0-9_-]+$/);
+  await expect(box).toHaveValue(/^VS5\.[0-9a-f]{8}\.[A-Za-z0-9_-]+$/);
   const code = await box.inputValue();
   await expect(page.locator('.cset-note.ok')).toContainText(/Progress code (copied|ready)/);
   expect(code).toBe(await page.evaluate(() => (window as any).__vs.save.exportCode()));
