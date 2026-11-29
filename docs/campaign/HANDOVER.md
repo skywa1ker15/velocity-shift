@@ -21,6 +21,9 @@ Update this at every milestone and before any session ends.
 | Chapter 1 levels B | `cw-ch1b`   | `campaign/ch1-b`      | 1-8, 1-9, defend goals, patrols                                                               |
 | Chapter 1 bosses   | `cw-bosses` | `campaign/ch1-bosses` | Sable and 1-7, the Gatekeeper and 1-10, boss bar and intros                                   |
 
+## Owner instruction (2026-11-29)
+When Chapter 1 is complete: switch the campaign on (`CAMPAIGN_RELEASED = true`), run the full checks, deploy, and **stop**. The owner will play Chapter 1 and say what to work on next. Do not start the shop, the hub or Chapter 2 before that.
+
 ## Next steps
 
 1. Merge `campaign/ui`; connect it (`connect.ts`); run the full unit and browser suites on `integrate/m1`; fast-forward `main`, push, verify the deployment with the campaign entry still hidden. That closes M1.

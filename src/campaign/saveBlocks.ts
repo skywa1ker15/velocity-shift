@@ -243,7 +243,12 @@ function campaignBlock(raw: unknown): CampaignSave {
     const allShards = ch.levels.every((id) => levels[id]?.shard);
     if (allDone && !chaptersDone.includes(ch.id)) chaptersDone.push(ch.id);
     if (allShards && !shardSets.includes(ch.id)) shardSets.push(ch.id);
-    if (allShards && levels[ch.levels[ch.levels.length - 1]]?.done) owned.add(CHAPTER_WEAPON[ch.id]);
+    // story: a weapon is owned once its assembly has been shown (or skipped): a lost list puts back
+    // the weapons whose assembly is recorded; one never shown stays ready to assemble (progress.ts)
+    const weapon = CHAPTER_WEAPON[ch.id];
+    const shown = !Array.isArray(c.storySeen) || c.storySeen.includes(`assembly:${weapon}`);
+    if (allShards && levels[ch.levels[ch.levels.length - 1]]?.done && (owned.has(weapon) || shown))
+      owned.add(weapon);
   }
   const weapons = WEAPON_IDS.filter((w) => owned.has(w));
   return {

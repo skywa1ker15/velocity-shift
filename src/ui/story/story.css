@@ -1,0 +1,726 @@
+/* The story layer: panel cinematics, the assembly, the Archive, the trial room's card and banner.
+   The campaign screens' look: dark ink-blue boards, the orange accent, paper captions with a hard
+   ink shadow, italic display type. Nothing here flashes; Reduce Motion (.pp-still) stills it. */
+
+.pp,
+.asm,
+.arc {
+  --ink: #14171f;
+  --paper: #fff3d6;
+  --accent: #ffb648;
+  --board: #0d1222;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  color: #eef1f8;
+  font-family: inherit;
+}
+
+/* ---------- the panel player ---------- */
+.pp-full {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(255, 182, 72, 0.07), transparent 60%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 9px), var(--board);
+  animation: ppIn 0.35s ease-out both;
+}
+@keyframes ppIn {
+  from {
+    opacity: 0;
+  }
+}
+.pp-head {
+  padding: 2.2vh 3vw 1vh;
+}
+.pp-kicker {
+  display: block;
+  font-family: var(--display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.pp-head h2 {
+  margin: 0.15em 0 0;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(1.4rem, 2.6vw, 2.2rem);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-shadow: 3px 3px 0 var(--ink);
+}
+.pp-skip,
+.pp-next {
+  font-family: var(--display);
+  font-weight: 800;
+  font-style: italic;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #eef1f8;
+  background: #1a2135;
+  border: 2.5px solid #000;
+  box-shadow: 3px 3px 0 #000;
+  padding: 0.55em 1em;
+  cursor: pointer;
+  transform: skewX(-8deg);
+}
+.pp-skip:hover,
+.pp-next:hover,
+.pp-skip:focus-visible,
+.pp-next:focus-visible {
+  background: var(--accent);
+  color: var(--ink);
+  outline: none;
+}
+.pp kbd,
+.asm kbd,
+.arc kbd,
+.trial-card kbd {
+  margin-left: 0.5em;
+  padding: 0.05em 0.4em;
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: 0.78em;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.8;
+}
+.pp-full .pp-skip {
+  position: absolute;
+  top: 2.6vh;
+  right: 3vw;
+}
+.pp-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0 3vw;
+  cursor: pointer;
+  min-height: 0;
+}
+.pp-panel {
+  position: relative;
+  margin: 0;
+  width: min(100%, calc((100vh - 10rem) * 2));
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  background: #222;
+  border: 5px solid #000;
+  box-shadow: 10px 10px 0 #000;
+  animation: ppPanelIn 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@keyframes ppPanelIn {
+  from {
+    opacity: 0;
+    transform: translateX(3%);
+  }
+}
+.pp-panel::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  z-index: 1;
+  border: 3px solid var(--paper);
+  pointer-events: none;
+}
+.pp-caption,
+.pp-line {
+  z-index: 2;
+}
+.pp-cam {
+  position: absolute;
+  inset: -3%;
+  transform-origin: 50% 50%;
+  transform: translate(
+      calc((var(--fx) + (var(--tx) - var(--fx)) * var(--t)) * 1%),
+      calc((var(--fy) + (var(--ty) - var(--fy)) * var(--t)) * 1%)
+    )
+    scale(calc(var(--fz) + (var(--tz) - var(--fz)) * var(--t)));
+  will-change: transform;
+}
+.pp-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pp-cam .pl {
+  transform: translateX(calc((var(--t) - 0.5) * var(--pan) * var(--d) * -14px));
+}
+.pp-caption {
+  position: absolute;
+  left: 2.2%;
+  top: 4%;
+  max-width: 44%;
+  padding: 0.6em 0.9em;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(0.72rem, 1.25vw, 1.05rem);
+  line-height: 1.32;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: #ffe9a8;
+  border: 3px solid #000;
+  box-shadow: 5px 5px 0 #000;
+  animation: ppCap 0.45s 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.2) both;
+}
+@keyframes ppCap {
+  from {
+    opacity: 0;
+    transform: translateY(-0.6em);
+  }
+}
+.pp-line {
+  position: absolute;
+  right: 2.6%;
+  bottom: 6%;
+  max-width: 50%;
+  margin: 0;
+  padding: 0.7em 1em 0.75em;
+  font-weight: 650;
+  font-size: clamp(0.8rem, 1.35vw, 1.12rem);
+  line-height: 1.35;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid #000;
+  box-shadow: 5px 5px 0 #000;
+  animation: ppCap 0.45s 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.2) both;
+  --who: var(--accent);
+}
+.pp-line b {
+  position: absolute;
+  left: 0.7em;
+  top: -1.15em;
+  padding: 0.05em 0.7em 0.1em;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 0.66em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: var(--who);
+  border: 2.5px solid #000;
+  transform: skewX(-10deg);
+}
+.pp-line span {
+  display: block;
+}
+.pp-line.who-dess {
+  --who: #ffb648;
+}
+.pp-line.who-sable {
+  --who: #ff6fae;
+}
+.pp-line.who-curator {
+  --who: #ffffff;
+  background: #eef2f8;
+}
+.pp-line.who-kite {
+  --who: #5dffb0;
+}
+.pp-line.who-bram {
+  --who: #7cc4ff;
+}
+.pp-line.who-chorus {
+  --who: #c98bff;
+}
+.pp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  padding: 1.4vh 3vw 2.4vh;
+}
+.pp-pips {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pp-pips li {
+  width: 2.2rem;
+  height: 0.5rem;
+  background: #2a3250;
+  border: 2px solid #000;
+  transform: skewX(-20deg);
+}
+.pp-pips li.done {
+  background: #8a6a3a;
+}
+.pp-pips li.now {
+  background: var(--accent);
+}
+
+/* the inset variant: small panels over the assembly's turntable */
+.pp-inset {
+  position: absolute;
+  inset: auto auto 7vh 3vw;
+  width: min(40vw, 560px);
+  z-index: 2;
+}
+.pp-inset .pp-stage {
+  display: block;
+  padding: 0;
+}
+.pp-inset .pp-panel {
+  width: 100%;
+  box-shadow: 7px 7px 0 #000;
+}
+.pp-inset .pp-caption {
+  max-width: 80%;
+  font-size: clamp(0.64rem, 0.95vw, 0.86rem);
+}
+.pp-inset .pp-skip {
+  position: fixed;
+  top: 2.6vh;
+  right: 3vw;
+}
+.pp-inset .pp-foot {
+  justify-content: flex-start;
+  padding: 1rem 0 0;
+}
+
+/* Reduce Motion: no camera, no slides; panels fade */
+.pp-still .pp-cam,
+.pp-still .pp-cam .pl {
+  transform: none;
+}
+.pp-still .pp-panel,
+.pp-still .pp-caption,
+.pp-still .pp-line {
+  animation-name: ppIn;
+}
+
+/* ---------- the assembly ---------- */
+.asm {
+  background:
+    radial-gradient(ellipse at 62% 52%, rgba(255, 201, 77, 0.18), transparent 55%),
+    radial-gradient(circle at 50% 120%, #1b2440, transparent 60%), #0a0e1a;
+  animation: ppIn 0.4s ease-out both;
+}
+.asm-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.asm-head {
+  position: relative;
+  z-index: 2;
+}
+.asm-card {
+  position: absolute;
+  right: 5vw;
+  bottom: 9vh;
+  z-index: 2;
+  width: min(36vw, 480px);
+  padding: 1.4rem 1.6rem 1.5rem;
+  background: rgba(13, 18, 34, 0.92);
+  border: 3px solid #000;
+  outline: 2px solid var(--accent);
+  outline-offset: -8px;
+  box-shadow: 9px 9px 0 #000;
+  animation: ppPanelIn 0.5s 0.2s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.asm-glyph {
+  float: right;
+  width: 4.2rem;
+  height: 4.2rem;
+  margin: -0.2rem -0.2rem 0 1rem;
+  color: var(--accent);
+}
+.asm-glyph svg {
+  width: 100%;
+  height: 100%;
+}
+.asm-form {
+  font-family: var(--display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.asm-name,
+.arc-h {
+  display: block;
+  padding: 0;
+  color: #eef1f8;
+  background: none;
+  border: 0;
+  transform: none;
+}
+.asm-name {
+  margin: 0.15em 0 0.35em;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: clamp(1.8rem, 3.4vw, 2.8rem);
+  line-height: 1;
+  text-transform: uppercase;
+  text-shadow: 4px 4px 0 #000;
+}
+.asm-line {
+  margin: 0 0 0.7em;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.asm-special {
+  margin: 0 0 1.1em;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: #c3c9da;
+}
+.asm-special b {
+  color: #eef1f8;
+  margin-right: 0.3em;
+}
+.asm-buttons {
+  display: flex;
+  gap: 0.8rem;
+}
+.asm-buttons .btn,
+.arc .btn,
+.trial-card .btn {
+  font-family: var(--display);
+  font-weight: 800;
+  font-style: italic;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.7em 1.2em;
+  color: #eef1f8;
+  background: #1a2135;
+  border: 2.5px solid #000;
+  box-shadow: 3px 3px 0 #000;
+  cursor: pointer;
+}
+.asm-try,
+.trial-start {
+  background: var(--accent) !important;
+  color: var(--ink) !important;
+}
+.asm-buttons .btn:focus-visible,
+.arc .btn:focus-visible,
+.trial-card .btn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ---------- the Archive ---------- */
+.arc {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.022) 0 2px, transparent 2px 9px), var(--board);
+  animation: ppIn 0.3s ease-out both;
+}
+.arc-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.6rem;
+  padding: 2.4vh 3vw 1.6vh;
+  border-bottom: 2px solid #000;
+}
+.arc-head h2 {
+  margin: 0.1em 0 0;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 2rem;
+  text-transform: uppercase;
+  text-shadow: 3px 3px 0 #000;
+}
+.arc-tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+.arc-tab {
+  display: grid;
+  min-width: 5.6rem;
+  padding: 0.4em 0.7em;
+  text-align: left;
+  color: #c3c9da;
+  background: #151b2e;
+  border: 2px solid #000;
+  cursor: pointer;
+}
+.arc-tab b {
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 1rem;
+}
+.arc-tab span {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.arc-tab.on {
+  color: var(--ink);
+  background: var(--accent);
+}
+.arc-tab:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.arc-body {
+  display: grid;
+  grid-template-columns: minmax(18rem, 30%) 1fr;
+  gap: 2.4vw;
+  padding: 2.4vh 3vw 3vh;
+  min-height: 0;
+  overflow: auto;
+}
+.arc-h {
+  margin: 0 0 0.8rem;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.arc-h4,
+.arc-sofar h4 {
+  margin: 1.2rem 0 0.5rem;
+  font-family: var(--display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.arc-sofar {
+  padding: 0.2rem 1.1rem 0.9rem;
+  background: #131a2c;
+  border: 2px solid #000;
+  box-shadow: 4px 4px 0 #000;
+}
+.arc-sofar p {
+  margin: 0 0 0.6em;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.arc-dim {
+  color: #8f97ad;
+  font-size: 0.84rem;
+}
+.arc-seqs {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.arc-seqs li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.8rem;
+  align-items: center;
+  padding: 0.6rem 0.8rem;
+  background: #131a2c;
+  border: 2px solid #000;
+}
+.arc-seqs li.unseen {
+  background: transparent;
+  border-style: dashed;
+  border-color: #3a4260;
+}
+.arc-seq-kind {
+  grid-column: 1;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8f97ad;
+}
+.arc-seqs li b {
+  grid-column: 1;
+  font-size: 0.92rem;
+}
+.arc-seqs li .arc-replay,
+.arc-seqs li > .arc-dim {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.arc-seqs li > .arc-dim {
+  max-width: 11rem;
+  font-size: 0.74rem;
+  text-align: right;
+}
+.arc-level {
+  margin-bottom: 1.3rem;
+}
+.arc-level h4 {
+  margin: 0 0 0.55rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.arc-code {
+  display: inline-block;
+  margin-right: 0.4em;
+  padding: 0.05em 0.5em;
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 0.8em;
+  color: var(--ink);
+  background: var(--accent);
+  border: 2px solid #000;
+  transform: skewX(-8deg);
+}
+.arc-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.9rem;
+}
+.arc-card {
+  position: relative;
+  padding: 0.8rem 1rem 0.9rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2.5px solid #000;
+  box-shadow: 5px 5px 0 #000;
+}
+.arc-card.k-ledger {
+  background: #f4e7c4;
+  background-image: repeating-linear-gradient(transparent 0 1.32rem, rgba(20, 23, 31, 0.12) 1.32rem 1.4rem);
+}
+.arc-card.k-notice {
+  background: #ffe1d0;
+}
+.arc-card.k-tag,
+.arc-card.k-log {
+  background: #e3efe8;
+}
+.arc-kind {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.arc-card h5 {
+  margin: 0.2em 0 0.4em;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+.arc-card p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.arc-card.missing {
+  color: #8f97ad;
+  background: transparent;
+  border: 2.5px dashed #3a4260;
+  box-shadow: none;
+}
+
+/* ---------- the trial room ---------- */
+.trial-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 40;
+  width: min(34rem, 90vw);
+  padding: 1.6rem 1.8rem;
+  color: #eef1f8;
+  background: rgba(13, 18, 34, 0.94);
+  border: 3px solid #000;
+  outline: 2px solid #ffb648;
+  outline-offset: -8px;
+  box-shadow: 9px 9px 0 #000;
+  transform: translate(-50%, -50%);
+}
+.trial-card h2 {
+  margin: 0.15em 0 0.4em;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 900;
+  font-size: 2rem;
+  text-transform: uppercase;
+  text-shadow: 3px 3px 0 #000;
+}
+.trial-card p {
+  margin: 0 0 0.8em;
+  line-height: 1.4;
+}
+.trial-keys {
+  margin: 0 0 1.2em;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35em;
+  font-size: 0.92rem;
+}
+.trial-keys kbd {
+  margin: 0 0.3em 0 0;
+}
+.trial-buttons {
+  display: flex;
+  gap: 0.8rem;
+}
+.trial-banner,
+.page-note {
+  position: fixed;
+  left: 50%;
+  top: 12vh;
+  z-index: 30;
+  transform: translateX(-50%) skewX(-8deg);
+  padding: 0.45em 1.1em;
+  font-size: 0.86rem;
+  color: #14171f;
+  background: #fff3d6;
+  border: 2.5px solid #000;
+  box-shadow: 4px 4px 0 #000;
+  pointer-events: none;
+}
+.trial-banner b {
+  font-family: var(--display);
+  font-style: italic;
+  text-transform: uppercase;
+  margin-right: 0.4em;
+}
+.page-note {
+  top: auto;
+  bottom: 22vh;
+  display: grid;
+  justify-items: center;
+  gap: 0.1em;
+  animation: ppCap 0.4s cubic-bezier(0.2, 0.9, 0.25, 1.2) both;
+}
+.page-note span,
+.page-note i {
+  font-size: 0.66rem;
+  font-weight: 800;
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-cam,
+  .pp-cam .pl {
+    transform: none !important;
+  }
+  .pp *,
+  .asm *,
+  .arc *,
+  .page-note {
+    animation-duration: 0.01s !important;
+  }
+}
+
+/* the Archive's entry on chapter select (campaign.css styles the header's other buttons) */
+.cs .btn.cs-archive {
+  flex: none;
+  font-size: 0.92em;
+  letter-spacing: 0.14em;
+}

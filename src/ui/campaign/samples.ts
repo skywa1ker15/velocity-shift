@@ -10,6 +10,7 @@ import type { Difficulty, LevelResult } from '../../campaign/contract';
 import { CAMPAIGN_LEVELS, campaignLevel, defaultPar, type CampaignLevelMeta } from '../../campaign/levels';
 import type { Built } from '../../campaign/progress';
 import { completeLevel, type LevelOutcome } from '../../campaign/rewards';
+import { levelPages } from '../../campaign/story';
 import { defaultCampaignBlocks, type CampaignBlocks } from '../../campaign/saveBlocks';
 
 export type RunQuality = 'rough' | 'fair' | 'good' | 'perfect';
@@ -46,7 +47,8 @@ export function sampleResult(
       { length: Math.min(level.secrets, [0, 1, 1, 2][q]) },
       (_, i) => `${level.id}-s${i + 1}`,
     ),
-    pagesFound: q >= 1 ? [`${level.id}-p1`] : [],
+    // story: the level's first real page where it has one (the Archive shows it)
+    pagesFound: q >= 1 ? [levelPages(level.id)[0]?.id ?? `${level.id}-p1`] : [],
     ...over,
   };
 }

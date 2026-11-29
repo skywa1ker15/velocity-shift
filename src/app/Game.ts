@@ -78,7 +78,7 @@ import type { ComicCategory, Tier } from '../comic/ComicDirector';
 // campaign: levels made of zones (the session, the zone autopilot, the shift veil)
 /** campaign: the moments the capture autopilot can stop at (debugCampaignBot). */
 type CampaignStop = 'fight' | 'windup' | 'hit' | 'defeat' | 'trap' | 'shard' | 'shardNear' | 'exit';
-import type { LevelResult } from '../campaign/contract';
+import type { LevelResult, ZoneEntry } from '../campaign/contract';
 import {
   buildZone,
   CampaignBot,
@@ -2524,14 +2524,38 @@ export class Game {
     return this.loadZone(true);
   }
 
+  // story: a weapon's trial room (src/ui/story/trial.ts): one short zone run as a campaign session
+  // that is not a level. It is never scored and banks nothing. Reaching its exit calls `onDone`;
+  // leaving it any other way (the menu, another level) just ends it.
+  private campaignTrial: { onDone: () => void } | null = null;
+  async startCampaignTrial(
+    id: string,
+    zones: ZoneEntry[],
+    start: CampaignStart,
+    onDone: () => void,
+  ): Promise<boolean> {
+    if (!zones.length) return false;
+    this.debugFrozen = false;
+    this.abandonRun();
+    this.endCampaign();
+    this.campaign = new CampaignSession(id, zones, { ...campaignSimOptions(this.save.data), ...start });
+    this.campaignTrial = { onDone };
+    ui.getState().set({ campaignLeft: null });
+    return this.loadZone(true);
+  }
+
   /**
    * The level is being left unfinished (the menu, a restart, another level): what the run picked
    * up is kept (a shard is banked, pages are kept), and the save is written at once.
    */
   private leaveCampaignRun() {
     const cs = this.campaign;
-    if (!cs || cs.result) return;
-    const left = leaveLevel(this.save.data, cs.levelId, { shard: cs.shardHeld, pagesFound: cs.pagesHeld });
+    if (!cs || cs.result || this.campaignTrial) return; // story: a trial room banks nothing
+    const left = leaveLevel(this.save.data, cs.levelId, {
+      shard: cs.shardHeld,
+      pagesFound: cs.pagesHeld,
+      holdWeapon: true, // story: a weapon made ready waits for its assembly
+    });
     setLastWeapon(this.save.data, cs.runtime?.sim.combat?.weapon ?? cs.weapon);
     this.save.save();
     this.save.flush();
@@ -2544,6 +2568,7 @@ export class Game {
     this.leaveCampaignRun();
     this.campaign.leave();
     this.campaign = null;
+    this.campaignTrial = null; // story:
     this.campaignShift = null;
     this.campaignAuto = null;
     this.campaignComms = null;
@@ -2730,6 +2755,16 @@ export class Game {
       sim = this.sim;
     if (!cs || !sim || this.campaignShift) return;
     const step = cs.completeZone();
+    // story: a trial room's exit ends the trial; nothing is scored
+    if (step === 'done' && this.campaignTrial) {
+      const trial = this.campaignTrial;
+      this.mode = 'results';
+      this.input.enabled = false;
+      this.input.exitLock();
+      this.audio.silenceLoops();
+      trial.onDone();
+      return;
+    }
     if (step === 'done') {
       const result = cs.result!;
       this.mode = 'results';
@@ -2740,6 +2775,7 @@ export class Game {
       this.campaignOutcome = completeLevel(this.save.data, cs.levelId, result, {
         par: levelPar(cs.levelId),
         pagesTotal: cs.pagesTotal,
+        holdWeapon: true, // story: the weapon is owned once its assembly has played (campaign/story)
       });
       setLastWeapon(this.save.data, cs.weapon);
       this.save.save();

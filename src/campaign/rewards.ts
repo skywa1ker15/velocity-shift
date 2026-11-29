@@ -174,6 +174,10 @@ export interface CompleteContext {
   pagesTotal?: number;
   /** Which levels exist in this build, for `next.state`. Default: levels/campaign isBuilt. */
   built?: Built;
+  // story: the chapter's weapon is not unlocked here but held for its assembly (the game passes
+  // true): `unlocked.weapon` then means "the assembly is ready to play", and the weapon is owned
+  // once campaign/story claimWeapon runs (after the assembly plays or is skipped).
+  holdWeapon?: boolean;
 }
 
 type Save = CampaignBlocks;
@@ -209,7 +213,13 @@ function pay(save: Save, rewards: RewardLine[]): number {
  * After a shard was banked or a level finished: pay the all-ten-shards reward once, and unlock the
  * chapter's weapon once its final level is done and all ten shards are held.
  */
-function settleChapter(save: Save, chapter: ChapterId, rewards: RewardLine[]): WeaponId | null {
+function settleChapter(
+  save: Save,
+  chapter: ChapterId,
+  rewards: RewardLine[],
+  // story: true when the weapon waits for its assembly (claimed by campaign/story claimWeapon)
+  hold = false,
+): WeaponId | null {
   const c = save.campaign;
   const levels = chapterLevels(chapter);
   if (shardCount(save, chapter) < levels.length) return null;
@@ -219,6 +229,9 @@ function settleChapter(save: Save, chapter: ChapterId, rewards: RewardLine[]): W
   }
   const weapon = CHAPTER_WEAPON[chapter];
   if (hasWeapon(save, weapon) || !c.levels[levels[levels.length - 1].id]?.done) return null;
+  // story: a held weapon stays 'ready' (progress.weaponAssembly) until its assembly is shown, and
+  // every run that settles the chapter meanwhile reports it as ready to assemble
+  if (hold) return weapon;
   c.weapons.push(weapon);
   return weapon;
 }
@@ -352,8 +365,14 @@ export function completeLevel(
     }
   } else if (first && after && after.chapter === meta.chapter) unlocked.level = after.id;
 
-  unlocked.weapon = settleChapter(save, meta.chapter, rewards);
-  if (first && meta.index === LEVELS_PER_CHAPTER && !hasWeapon(save, CHAPTER_WEAPON[meta.chapter]))
+  unlocked.weapon = settleChapter(save, meta.chapter, rewards, ctx.holdWeapon);
+  if (
+    first &&
+    meta.index === LEVELS_PER_CHAPTER &&
+    !hasWeapon(save, CHAPTER_WEAPON[meta.chapter]) &&
+    !unlocked.weapon && // story: a held weapon is ready, not waiting
+    missingShards(save, meta.chapter).length > 0
+  )
     unlocked.weaponWaiting = {
       weapon: CHAPTER_WEAPON[meta.chapter],
       missing: missingShards(save, meta.chapter),
@@ -395,7 +414,8 @@ export function completeLevel(
 export function leaveLevel(
   save: Save,
   level: string | CampaignLevelMeta,
-  kept: { shard: boolean; pagesFound?: readonly string[] },
+  // story: `holdWeapon` as in CompleteContext
+  kept: { shard: boolean; pagesFound?: readonly string[]; holdWeapon?: boolean },
 ): LeaveOutcome {
   const meta = resolve(level);
   const rewards: RewardLine[] = [];
@@ -411,7 +431,7 @@ export function leaveLevel(
       rec.shard = true;
       shard = 'found';
       rewards.push({ kind: 'shard', label: 'Keystone shard', credits: CREDITS.shard });
-      weapon = settleChapter(save, meta.chapter, rewards);
+      weapon = settleChapter(save, meta.chapter, rewards, kept.holdWeapon);
     }
   }
   const credits = pay(save, rewards);

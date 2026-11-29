@@ -18,6 +18,7 @@ import { useUi } from '../../app/store';
 import type { ChapterId } from '../../campaign/contract';
 import { campaignLevel, chapterMeta } from '../../campaign/levels';
 import type { LevelOutcome } from '../../campaign/rewards';
+import { weaponAssembly } from '../../campaign/progress';
 import { RANK_AT } from '../../campaign/scoring';
 import { weaponMeta } from '../../campaign/weapons';
 import { keyLabel } from '../../input/bindings';
@@ -25,7 +26,7 @@ import { Btn, useGame } from '../App';
 import { Arrow } from '../parts';
 import './campaign.css';
 import { chapterStyle } from './ChapterSelect';
-import { campaignBuilt, leaveToChapter, startCampaignLevel } from './connect';
+import { campaignBuilt, campaignData, leaveToChapter, startCampaignLevel } from './connect';
 import {
   CheckIcon,
   clock,
@@ -85,6 +86,10 @@ function useReveal(length: number, still: boolean): number {
 function Unlocks({ o }: { o: LevelOutcome }) {
   const built = campaignBuilt();
   const u = o.unlocked;
+  // story: the Keystone as it stands now (its assembly may have played since the run ended)
+  const game = useGame();
+  useUi((s) => s.saveRev);
+  const keystone = weaponAssembly(campaignData(game), o.level.chapter);
   const rows: {
     key: string;
     kind: string;
@@ -119,23 +124,27 @@ function Unlocks({ o }: { o: LevelOutcome }) {
   }
   if (u.weapon) {
     const w = weaponMeta(u.weapon);
+    const assembled = keystone.weapon === u.weapon && keystone.state === 'assembled';
     rows.push({
       key: 'w',
       kind: 'weapon',
       icon: 'weapon',
-      title: `${w.name}: ready to assemble`,
-      text: `All ten shards held. ${w.form}.`,
+      title: assembled ? `${w.name} assembled` : `${w.name}: ready to assemble`,
+      text: assembled ? `All ten shards held. ${w.form}, in your hands.` : `All ten shards held. ${w.form}.`,
     });
   }
-  if (u.weaponWaiting) {
-    const w = weaponMeta(u.weaponWaiting.weapon);
-    const where = u.weaponWaiting.missing.map(levelCode).join(', ');
+  // story: while the chapter's final level is done and shards are missing, every result in that
+  // chapter says where they are, not only the run that finished the final level
+  const waiting = u.weaponWaiting ?? (!u.weapon && keystone.state === 'waiting' ? keystone : null);
+  if (waiting) {
+    const w = weaponMeta(waiting.weapon);
+    const where = waiting.missing.map(levelCode).join(', ');
     rows.push({
       key: 'ww',
       kind: 'waiting',
       icon: 'shard',
       title: `${w.name} waits for its shards`,
-      text: `Still missing in ${where}.`,
+      text: `Keystone ${keystone.shards} of 10. Still missing in ${where}.`,
     });
   }
   if (u.allShards)
@@ -155,7 +164,7 @@ function Unlocks({ o }: { o: LevelOutcome }) {
       text: 'Every level stays open to replay.',
     });
   if (!rows.length) return <p className="cr-none">Nothing new opened on this run.</p>;
-  const weapon = u.weapon ?? u.weaponWaiting?.weapon;
+  const weapon = u.weapon ?? waiting?.weapon;
   return (
     // four or more (the campaign's last level): one line each, so the column needs no scrolling
     <ul className={'cr-unlocks' + (rows.length >= 4 ? ' dense' : '')}>
