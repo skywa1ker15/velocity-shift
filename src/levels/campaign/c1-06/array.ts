@@ -226,27 +226,23 @@ export function build(): LevelData {
   cpAt(zn, F0, 1.5, W / 2, 16);
   armCrossing(zn, F0, 10, 16, { phase: 3.4, speed: 0.4 });
   ledge(zn, F0, 14.5, 2 * S + W, 16, W);
+  wp(zn, F0, 21.5, W / 2, 16, undefined, 1.2);
   dish(zn, -S + 10, 23, -S - 13, Math.PI, 7);
 
   // ===== the east face: up the last blocks; the north and west faces to the crown's stair ======================
   ledge(zn, F1, 0, 5, 16, W);
   wp(zn, F1, 2, W / 2, 16, undefined, 1.2);
   climbSteps(zn, F1, 8, 16, 3, { w: W, depth: 4.5, last: 6 });
-  ledge(zn, F2, 0, 2 * S + W, 22, W + 0.4);
+  ledge(zn, F2, 0, 2 * S + W, 22, W);
   cpAt(zn, F2, 1.5, W / 2, 22);
-  gust(zn, F2, 8, 22, W + 0.4, { rest: 2.4, phase: 0.3 });
-  gust(zn, F2, 16, 22, W + 0.4, { rest: 2.4, phase: 1.5 });
   wp(zn, F2, 3, W / 2, 22, undefined, 1.2);
-  wp(zn, F2, 4.5, 1.6, 22, 'g', 1.2);
-  wp(zn, F2, 6.5, 1.6, 22, undefined, 1.2);
-  wp(zn, F2, 12.5, 1.6, 22, 'g', 1.2);
-  wp(zn, F2, 14.5, 1.6, 22, undefined, 1.2);
   wp(zn, F2, 21.5, W / 2, 22, undefined, 1.2);
   // the last arm of the ring, over the west face's gap to the crown's stair
   ledge(zn, F3, 0, 4, 22, W);
   cpAt(zn, F3, 1.5, W / 2, 22);
   armCrossing(zn, F3, 8, 22, { phase: 1.9, speed: 0.44 });
   ledge(zn, F3, 12.5, 2 * S, 22, W);
+  wp(zn, F3, 19.5, W / 2, 22, undefined, 1.2);
   dish(zn, S + 3, 30, S + 3, Math.PI / 2, 6);
   dish(zn, -S - 3, 28, -S - 2, -Math.PI / 2, 5);
 
