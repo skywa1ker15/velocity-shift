@@ -11,19 +11,20 @@
  */
 import { campaignLevel, defaultPar } from '../levels';
 
+// length: c1-02, c1-04..c1-07, c1-09 and c1-10 measured again after the length pass (2026-11-29)
 export const MEASURED_PAR: Readonly<Record<string, number>> = {
   'c1-01': 184,
-  'c1-02': 125,
+  'c1-02': 204,
   // levels-ch1a: measured 2026-11-29 (tests/sim/campaign-levels.test.ts)
   'c1-03': 148,
-  'c1-04': 133,
-  'c1-05': 119,
-  'c1-06': 112,
+  'c1-04': 244,
+  'c1-05': 214,
+  'c1-06': 208,
   'c1-08': 185, // ch1b:
-  'c1-09': 160, // ch1b:
+  'c1-09': 246, // ch1b:
   // bosses:
-  'c1-07': 93,
-  'c1-10': 137,
+  'c1-07': 162,
+  'c1-10': 214,
 };
 
 /** Par in seconds for a level: measured when it is built, the starting estimate otherwise. */
