@@ -120,7 +120,7 @@ export function build(): LevelData {
       const qx = fx - sx * 2.45,
         qz = fz - sz * 2.45;
       b.decor('box', [qx, y + 1.4, qz], [0.5, 0.25, 0.5], 'accent', { glow: 0.9 });
-      b.decor('box', [qx, y + 1.4 + (FH + 6 - 1.4) / 2, qz], [0.08, FH + 6 - 1.4, 0.08], 'dark');
+      // (the rope itself, up to the yoke, is drawn by the boss's view: it parts when cut)
       ropes.push([qx - sx * 0.35, y + 1.4, qz - sz * 0.35, 'rope']);
       // where the Stalkers stand before they drop in, and the jump down
       const id = 'frame' + k++;
