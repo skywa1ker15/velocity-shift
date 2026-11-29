@@ -32,23 +32,18 @@ import { Gait } from './Gait';
 import { MoveState } from '../movement/types';
 import type { Strength, SwordForm } from '../core/presentation';
 import { createCharacterMaterial, lathe, PartBuilder, xf, type CharacterMaterial } from '../render/ink';
-import {
-  bladeDir,
-  DRAW_TIME,
-  drawDir,
-  readyDir,
-  SHEATHE_TIME,
-  Slash,
-  SLASHES,
-  SwordPhase,
-  windupOf,
-  type Sword,
-} from '../gameplay/Sword';
-import { SWORD } from './SwordModel';
+import type { Sword } from '../gameplay/Sword';
+import type { WeaponId } from '../campaign/contract';
+import { SWITCH_TIME } from '../combat/config';
+import type { WeaponRack } from '../combat/Weapon';
+import type { FangsWeapon } from '../combat/weapons/fangs';
 import { SwordRig } from './SwordRig';
 import { buildArm, type ArmRig, type FingerRig } from './ArmRig';
-import { swingHilt } from '../fx/SlashFx';
 import { characterHub } from './hub';
+import { FANG } from './FangsModel';
+import { FangsView } from './weapons/FangsView';
+import { SwordView } from './weapons/SwordView';
+import type { BodyFrame, Stow, WeaponView } from './weapons/WeaponView';
 import { outfit } from './outfit';
 import { box, taper } from './shapes';
 
@@ -118,12 +113,8 @@ const _q2 = new THREE.Quaternion();
 const _q3 = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _v4 = new THREE.Vector3();
-const smooth01 = (x: number) => {
-  const t = clamp(x, 0, 1);
-  return t * t * (3 - 2 * t);
-};
-/** How much harder a stroke of each strength is acted (index = strength). */
-const WEIGHT = [1, 1, 1.45, 1.8];
+const _tw0 = new THREE.Vector3();
+const _ps0 = new THREE.Vector3();
 
 /** Solve a two-bone chain: returns the elbow/knee position in `out`. */
 function solveTwoBone(
@@ -155,11 +146,6 @@ function solveTwoBone(
 }
 const _s1 = new THREE.Vector3();
 const _s2 = new THREE.Vector3();
-const _sb = new THREE.Vector3();
-const _se = new THREE.Vector3();
-const _sz = new THREE.Vector3();
-const _sx = new THREE.Vector3();
-const _sh = new THREE.Vector3();
 const _sa = new THREE.Vector3();
 const _sr = new THREE.Vector3();
 const _sg = new THREE.Vector3();
@@ -230,9 +216,6 @@ const UPPER = 0.29,
   THIGH = 0.46,
   SHIN = 0.47;
 
-/** Direction of the carried blade in view space (see SwordPhase.Ready). */
-const CARRY: [number, number, number] = [0.34, 0.85, -0.4];
-
 export class Body {
   private arms: Arm[] = [];
   private legs: Leg[] = [];
@@ -268,15 +251,8 @@ export class Body {
   private lateral = 0;
   private geos: THREE.BufferGeometry[] = [];
   private skeletons: THREE.Skeleton[] = [];
-  private sword: Sword | null = null;
-  /** The sword: one skinned mesh that changes form (see SwordRig). */
-  readonly swordRig: SwordRig;
   /** The camera that draws the arms, noted when it first renders them (for `bladeWorld`). */
   private viewCam: THREE.PerspectiveCamera | null = null;
-  /** Camera-space blade direction and tip of the drawn sword (for effects). */
-  readonly bladeTip = new THREE.Vector3();
-  readonly bladeBase = new THREE.Vector3();
-  swordShown = false;
   /** World position of the trailing hand / feet for particle effects. */
   readonly contact = new THREE.Vector3();
 
@@ -284,16 +260,35 @@ export class Body {
     this.mat = createCharacterMaterial({ view: true });
     this.buildArms();
     this.buildLegs();
-    this.swordRig = new SwordRig({ ink: 0.0028, view: true });
-    this.swordRig.group.visible = false;
     // (an arm is on screen whenever the body is, so the camera is known before the sword is drawn)
     this.arms[0].rig.mesh.onBeforeRender = (_r, _s, camera) => {
       this.viewCam = camera as THREE.PerspectiveCamera;
     };
-    this.armRoot.add(this.swordRig.group);
+    for (const v of this.views) this.armRoot.add(v.group);
     viewScene.add(this.armRoot);
     worldScene.add(this.bodyRoot);
     characterHub.body = this;
+  }
+
+  // ----- the sword (the first weapon view) --------------------------------------------------
+  /** The sword: one skinned mesh that changes form (see SwordRig). */
+  get swordRig(): SwordRig {
+    return this.edge.rig;
+  }
+  /** The sword is drawn and on show. */
+  get swordShown() {
+    return this.edge.shown;
+  }
+  /** Camera-space blade base and tip of the drawn sword (for effects). */
+  get bladeTip() {
+    return this.edge.bladeTip;
+  }
+  get bladeBase() {
+    return this.edge.bladeBase;
+  }
+  /** 0..1 how hard the current stroke is swinging (drives the off-hand and effects). */
+  get swordSwing() {
+    return this.edge.swing;
   }
 
   // ----- sword form (driven by the character layer from the `swordForm` event) ---------------
@@ -314,17 +309,17 @@ export class Body {
   }
   /** A sword power-up is running: strokes are acted at full weight from the wind-up on. */
   setPowered(on: boolean) {
-    this.powered = on;
+    this.edge.powered = on;
   }
   /** The `slash` event: the authoritative strength of the stroke that just opened. */
   onSlash(serial: number, strength: Strength) {
-    if (serial === this.atkSerial) this.atkWeight = WEIGHT[strength];
+    this.edge.onSlash(serial, strength);
   }
 
   /** The blade line in the hands camera's own space (for effects drawn over the view, on the blade). */
   bladeView(base: THREE.Vector3, tip: THREE.Vector3): boolean {
-    if (!this.swordShown || !this.armRoot.visible) return false;
-    const g = this.swordRig.group;
+    if (!this.edge.shown || !this.armRoot.visible) return false;
+    const g = this.edge.rig.group;
     g.updateWorldMatrix(true, false);
     base.copy(SwordRig.BASE).applyMatrix4(g.matrixWorld);
     tip.copy(SwordRig.TIP).applyMatrix4(g.matrixWorld);
@@ -343,8 +338,8 @@ export class Body {
    * Returns false while the sword is not drawn.
    */
   bladeWorld(camera: THREE.PerspectiveCamera, base: THREE.Vector3, tip: THREE.Vector3): boolean {
-    if (!this.swordShown || !this.armRoot.visible) return false;
-    const g = this.swordRig.group;
+    if (!this.edge.shown || !this.armRoot.visible) return false;
+    const g = this.edge.rig.group;
     g.updateWorldMatrix(true, false);
     base.copy(SwordRig.BASE).applyMatrix4(g.matrixWorld);
     tip.copy(SwordRig.TIP).applyMatrix4(g.matrixWorld);
@@ -366,24 +361,44 @@ export class Body {
     return true;
   }
 
+  /**
+   * The line of fang `i` (0 right, 1 left) in the hands camera's own space, as `bladeView` gives
+   * the sword's. False while the Fangs are not on show.
+   */
+  weaponLineView(i: 0 | 1, base: THREE.Vector3, tip: THREE.Vector3): boolean {
+    if (!this.armRoot.visible || !this.fangs.line(i, base, tip)) return false;
+    const m = this.fangs.meshOf(i);
+    m.updateWorldMatrix(true, false);
+    base.set(0, 0, 0).applyMatrix4(m.matrixWorld);
+    tip.set(0, FANG.bladeLength, 0).applyMatrix4(m.matrixWorld);
+    const v = this.viewCam;
+    if (v) {
+      v.updateMatrixWorld();
+      base.applyMatrix4(v.matrixWorldInverse);
+      tip.applyMatrix4(v.matrixWorldInverse);
+    }
+    return true;
+  }
+
   /** The simulation's sword, whose state drives the sword arm (null: no sword). */
   setSword(sw: Sword | null) {
-    this.sword = sw;
+    this.edge.sword = sw;
   }
   /** Evolve: how strongly the accent trims and fingertips glow (1 = normal). */
   setGlow(k: number) {
     this.mat.userData.glowK.value = k;
-    this.swordRig.setGlow(k);
+    for (const v of this.views) v.setGlow(k);
   }
   setAccent(hex: number) {
     this.mat.userData.accent.value.set(hex);
-    this.swordRig.setAccent(hex);
+    for (const v of this.views) v.setAccent(hex);
   }
   /** Per-level sleeve / glove / trim colours so the hands contrast with the surfaces around them. */
   setPalette(h: { sleeve: number; glove: number; trim: number }) {
     this.mat.userData.sleeve.value.set(h.sleeve);
     this.mat.userData.glove.value.set(h.glove);
     this.mat.userData.trim.value.set(h.trim);
+    this.fangs.setPalette(h);
   }
   setVisible(v: boolean) {
     this.armRoot.visible = v;
@@ -829,7 +844,7 @@ export class Body {
 
     this.updateArms(pl, st, speed, grounded, dt, camRoll);
     this.updateLegs(pl, st, speed, grounded, feet, dt, yaw, pitch);
-    this.swordRig.update(dt);
+    this.edge.rig.update(dt);
   }
 
   // ----- arm pose layers -------------------------------------------------------------------
@@ -859,7 +874,7 @@ export class Body {
   };
   setMotion(m: MotionProfile) {
     this.motion = m;
-    this.swordRig.setIntensity(m.intensity);
+    for (const v of this.views) v.setMotion(m);
   }
 
   private updateArms(
@@ -897,28 +912,29 @@ export class Body {
     this.carryRun = this.stateW[POSE_RUN] / sum;
     this.idleW = this.stateW[POSE_IDLE] / sum;
     this.landK = grounded ? landK : 0;
-    const swordArm = this.swordPose(dt, sp);
+    const view = this.poseWeapon(dt);
     for (const a of this.arms) {
       const s = a.side;
       const t = a.target;
-      if (s > 0 && swordArm) {
-        // the sword hand: pose comes from the blade (see swordPose), only the IK runs here
-        t.copy(this.swordWrist);
-        a.tCurl = 1.05;
+      const grip = view ? view.grips[s > 0 ? 0 : 1] : null;
+      if (view && grip && grip.held) {
+        // a hand the weapon holds: its pose comes from the weapon (see weapons/*View), only the IK runs here
+        t.copy(grip.wrist);
+        a.tCurl = grip.curl;
         a.tSplay = 0;
         a.tRoll = 0;
         a.tBend = 0;
-        a.tPole = 0.5;
-        a.spring.k = this.swordStiff;
-        a.spring.d = this.swordDamp * Math.sqrt(this.swordStiff);
+        a.tPole = grip.pole;
+        a.spring.k = grip.stiff;
+        a.spring.d = grip.damp * Math.sqrt(grip.stiff);
         a.spring.update(t, dt);
         a.curl = damp(a.curl, a.tCurl, 22, dt);
         a.splay = damp(a.splay, 0, 22, dt);
         a.pole = damp(a.pole, a.tPole, 10, dt);
         this.solveArm(a);
-        a.hand.quaternion.copy(this.swordHandQ);
+        a.hand.quaternion.copy(grip.q);
         this.finishHand(a);
-        this.placeSword(a);
+        view.place(s, a.hand);
         continue;
       }
 
@@ -970,41 +986,9 @@ export class Body {
         t.x -= this.lateral * 0.045 * sway;
         a.tRoll += this.lateral * 0.35 * sway;
       }
-      // the free hand acts the stroke too: it comes in to guard while the blade is cocked, then
-      // whips out of the blade's way and back to the hip as the cut goes through
-      if (swordArm) {
-        const tv = this.travel;
-        const wgt = this.atkWeight * this.actK;
-        const c = this.atkCoil * wgt;
-        const f = this.atkFollow * wgt;
-        if (c > 0.001) {
-          t.x += 0.045 * c;
-          t.y += 0.03 * c;
-          t.z -= 0.05 * c;
-          a.tCurl = lerp(a.tCurl, 0.3, Math.min(1, c));
-          a.tSplay = Math.max(a.tSplay, 0.5 * Math.min(1, c));
-        }
-        if (f > 0.001) {
-          const up = Math.max(0, tv.y);
-          t.x += (tv.x * 0.06 - 0.03 - up * 0.05) * f;
-          t.y += (up * 0.07 - Math.max(0, -tv.y) * 0.03 - 0.015) * f;
-          t.z += (0.09 - up * 0.04) * f;
-          const k = Math.min(1, f);
-          // rising cuts throw the hand open for balance; the rest clench it at the hip
-          a.tCurl = lerp(a.tCurl, up > 0.4 ? 0.08 : 0.95, k);
-          a.tSplay = Math.max(a.tSplay, up > 0.4 ? k : 0);
-          a.tRoll += tv.x * 0.5 * k;
-          stiff = Math.max(stiff, 260);
-        }
-        // drawing and sheathing: the hand goes to the scabbard strap at the chest
-        const d = this.drawK * this.actK;
-        if (d > 0.001) {
-          t.x += 0.07 * d;
-          t.y += 0.05 * d;
-          t.z += 0.05 * d;
-          a.tCurl = lerp(a.tCurl, 0.9, d);
-        }
-      }
+      // a free hand while a weapon is out acts its strokes too (the sword's off hand guards, then
+      // whips out of the blade's way and back to the hip as the cut goes through)
+      if (view && view.overlay) stiff = view.overlay(s, t, a, stiff);
       // out of a slide: the hands drive forward and up as the body rises
       if (ti !== POSE_SLIDE && this.exitT < 0.3) {
         const ek = 1 - this.exitT / 0.3;
@@ -1069,7 +1053,7 @@ export class Body {
       Math.sin(this.phase) * 0.022 * swayK,
       -camRoll * 0.45 + Math.cos(this.phase) * 0.014 * swayK + Math.sin(this.t * 0.45) * 0.005 * idle,
     );
-    // the sword stroke turns the shoulders and torso on top of that (see swordPose)
+    // the weapon's stroke turns the shoulders and torso on top of that (see poseWeapon)
     this.armRoot.quaternion.multiply(this.swingQ);
   }
 
@@ -1304,305 +1288,160 @@ export class Body {
     d.rotation.x = -a.curl * 0.45;
   }
 
-  // ----- sword arm ------------------------------------------------------------------------
-  private swordWrist = new THREE.Vector3();
-  private swordHandQ = new THREE.Quaternion();
-  private swordQ = new THREE.Quaternion();
-  private swordStiff = 900;
-  /** Spring damping of the sword hand as a multiple of sqrt(stiffness): below ~2 it overshoots. */
-  private swordDamp = 1.7;
-  /** How much of the body's pose is slide / run / idle right now (the carried sword follows it). */
+  // ----- the weapon in hand (see weapons/WeaponView.ts) -------------------------------------
+  /** How much of the body's pose is slide / run / idle right now (a carried weapon follows it). */
   private carrySlide = 0;
   private carryRun = 0;
   private idleW = 1;
   private landK = 0;
-  // ---- acting a stroke (see the file header) ----
-  /** The attack being acted (Sword.serial), and how heavily (WEIGHT[strength]). */
-  private atkSerial = -1;
-  private atkWeight = 1;
-  private powered = false;
-  /** Blade travel of the attack, camera space: cocked position to follow-through. */
-  private travel = new THREE.Vector3(-1, 0, 0);
-  /** 0..1 envelopes: wind-up coil, the cut and its follow-through, and draw / sheathe. */
-  private atkCoil = 0;
-  private atkFollow = 0;
-  private drawK = 0;
-  /** Comfort scale for the acted motion (Reduce Motion keeps a little of it). */
-  private actK = 1;
   /** Shoulders and torso: pitch, yaw, roll (radians) and a small shift of the whole upper body. */
   private twist = new Spring3(260, 18);
-  private twistT = new THREE.Vector3();
   private push = new Spring3(260, 20);
-  private pushT = new THREE.Vector3();
   private swingQ = new THREE.Quaternion();
-  /** 0..1 how hard the current stroke is swinging (drives the off-hand and effects). */
-  swordSwing = 0;
-  private bd: [number, number, number] = [0, 0, 0];
-  private bd2: [number, number, number] = [0, 0, 0];
+  private turnInv = new THREE.Quaternion();
+  private torsoSet = false;
+  /** The weapon views, by weapon (the sword is always there). */
+  private readonly edge = new SwordView();
+  private readonly fangs = new FangsView();
+  private readonly views: WeaponView[] = [this.edge, this.fangs];
+  /** The campaign's weapon rack (null on the courses: the sword alone, as it always was). */
+  private rack: WeaponRack | null = null;
+  /** The view acting this frame, and the switch as it sees it. */
+  private active: WeaponView | null = null;
+  private stow: Stow = { away: 0, drawing: false };
+  private stowing: Stow | null = null;
+  private switchTo: WeaponId | null = null;
+  private switchFromShown = true;
+  /** What a view reads of the body (live getters, no copies). */
+  private readonly frame: BodyFrame = (() => {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const b = this;
+    return {
+      get t() {
+        return b.t;
+      },
+      get phase() {
+        return b.phase;
+      },
+      get sp() {
+        return b.cx.sp;
+      },
+      get sway() {
+        return b.sway;
+      },
+      get lateral() {
+        return b.lateral;
+      },
+      get rise() {
+        return b.cx.rise;
+      },
+      get fall() {
+        return b.cx.fall;
+      },
+      get breathe() {
+        return b.cx.breathe;
+      },
+      get slide() {
+        return b.carrySlide;
+      },
+      get run() {
+        return b.carryRun;
+      },
+      get idle() {
+        return b.idleW;
+      },
+      get land() {
+        return b.landK;
+      },
+      get accel() {
+        return b.gait.accel;
+      },
+      get motion() {
+        return b.motion;
+      },
+      torso: (tw: THREE.Vector3, ps: THREE.Vector3, k: number, ratio: number, dt: number) =>
+        b.driveTorso(tw, ps, k, ratio, dt),
+      get turnInv() {
+        return b.turnInv;
+      },
+      get pushed() {
+        return b.push.p;
+      },
+    };
+  })();
 
-  /**
-   * Work out where the sword is this frame (camera space): blade direction, hilt position and
-   * edge direction, then the hand orientation that holds it and the wrist target for the IK.
-   * Returns false while the sword is on the back.
-   */
-  private swordPose(dt: number, sp: number): boolean {
-    const sw = this.sword;
-    this.actK = clamp(this.motion.intensity, 0.3, 1.15);
-    if (!sw || sw.phase === SwordPhase.Sheathed) {
-      this.swordRig.group.visible = false;
-      this.swordShown = false;
-      this.swordSwing = 0;
-      this.atkCoil = this.atkFollow = this.drawK = 0;
-      this.settleSwing(dt, 150, 0.8);
-      return false;
-    }
-    const b = this.bd,
-      e = this.bd2;
-    const ak = this.motion.armSway;
-    const land = this.landK;
-    let w = 0; // 0 = resting guard hilt, 1 = swinging arc hilt
-    let visible = true;
-    let reach = 0; // 0..1 how far behind the shoulder the hand is (drawing / sheathing)
-    let swing = 0;
-    let coil = 0;
-    let follow = 0;
-    let draw = 0;
-    let lead = 0; // metres the hilt runs ahead along the blade's travel
-    let flare = 0; // metres the hilt arcs out to the side while drawing
-    this.swordStiff = 700;
-    this.swordDamp = 1.7;
-    const tw = this.twistT.set(0, 0, 0);
-    const ps = this.pushT.set(0, 0, 0);
-    let bodyK = 150,
-      bodyD = 0.8;
-    switch (sw.phase) {
-      case SwordPhase.Drawing:
-      case SwordPhase.Sheathing: {
-        const drawing = sw.phase === SwordPhase.Drawing;
-        let k = drawing ? sw.t / DRAW_TIME : 1 - sw.t / SHEATHE_TIME;
-        k = clamp(k, 0, 1);
-        drawDir(clamp((k - 0.25) / 0.75, 0, 1), b);
-        reach = 1 - clamp(k / 0.45, 0, 1);
-        visible = k > 0.28;
-        e[0] = 0;
-        e[1] = 0;
-        e[2] = -1;
-        // the shoulder turns toward the hilt and the hilt travels a wide arc out to the side;
-        // putting it away starts with a short flick of the blade down and out
-        const arc = Math.sin(k * Math.PI);
-        draw = arc;
-        flare = 0.07 * arc * ak;
-        if (!drawing) {
-          const fl = Math.sin(clamp((1 - k) / 0.38, 0, 1) * Math.PI) * ak;
-          b[0] += 0.3 * fl;
-          b[1] -= 0.55 * fl;
-          b[2] -= 0.45 * fl;
-        }
-        tw.set(0.03 * arc, -0.085 * arc, -0.035 * arc);
-        ps.set(0.006 * arc, 0.008 * arc, 0.01 * arc);
-        // a loose, slightly under-damped hand: the blade arrives with a little settle
-        this.swordStiff = 520;
-        this.swordDamp = drawing ? 1.25 : 1.5;
-        bodyK = 190;
-        bodyD = 0.75;
-        break;
-      }
-      case SwordPhase.Ready: {
-        // carried upright and tipped a little forward, so the blade (and whatever form it has
-        // taken) stands in the right of the view; the simulation's own guard direction, back over
-        // the shoulder, would leave only the hilt on screen. Strokes still start from the
-        // simulation's pose: the hand springs across in the wind-up.
-        const r = CARRY;
-        void readyDir;
-        // the carried blade follows the body: tip lifts on the way up, drops when falling, points
-        // low and forward in a slide, lags behind a fast look, dips with a landing, and is never
-        // quite still when standing
-        const drift = this.idleW * ak;
-        b[0] =
-          r[0] - this.sway.x * 1.5 * ak + this.lateral * 0.08 * ak + Math.sin(this.t * 0.9) * 0.02 * drift;
-        b[1] =
-          r[1] +
-          (this.cx.rise * 0.12 - this.cx.fall * 0.16 - this.carrySlide * 0.25) * ak -
-          land * 0.3 +
-          Math.sin(this.t * 1.3 + 1) * 0.014 * drift;
-        b[2] = r[2] + this.carrySlide * 0.15 * ak - land * 0.18;
-        e[0] = 0;
-        e[1] = 0.2;
-        e[2] = -1;
-        this.swordDamp = 1.3;
-        break;
-      }
-      case SwordPhase.Attack: {
-        const p = sw.pose,
-          sl = SLASHES[p.kind];
-        const wu = windupOf(p);
-        if (sw.serial !== this.atkSerial) {
-          // a new stroke: note which way the blade will travel, and how heavy it is until the
-          // `slash` event says for certain (finishers, quick-draws and aerial cuts are heavy;
-          // anything swung during a sword power-up is special)
-          this.atkSerial = sw.serial;
-          bladeDir(p, wu, b);
-          bladeDir(p, wu + sl.active, e);
-          this.travel.set(e[0] - b[0], e[1] - b[1], e[2] - b[2]).normalize();
-          this.atkWeight =
-            WEIGHT[
-              this.powered ? 3 : p.kind === Slash.Vertical || p.kind === Slash.Aerial || p.fromSheath ? 2 : 1
-            ];
-        }
-        bladeDir(p, sw.t, b);
-        bladeDir(p, sw.t + 0.012, e);
-        e[0] -= b[0];
-        e[1] -= b[1];
-        e[2] -= b[2];
-        if (Math.hypot(e[0], e[1], e[2]) < 1e-4) {
-          e[0] = 0;
-          e[1] = 0;
-          e[2] = -1;
-        }
-        const tr = sw.t - wu - sl.active;
-        const wgt = this.atkWeight;
-        const act = this.actK;
-        // heavy strokes hang in the follow-through longer before the arm comes home
-        const hang = sl.recover * (0.7 + (wgt - 1) * 0.25);
-        w = sw.t < wu ? clamp(sw.t / (wu * 0.8), 0, 1) : tr < 0 ? 1 : 1 - smooth01(tr / hang);
-        swing = sw.t < wu ? 0 : tr < 0 ? 1 : 1 - clamp(tr / (sl.recover * 0.6), 0, 1);
-        if (p.fromSheath && sw.t < wu * 0.45) {
-          reach = 1 - sw.t / (wu * 0.45);
-          visible = sw.t > wu * 0.2;
-        }
-        const tv = this.travel;
-        if (sw.t < wu) {
-          // ANTICIPATION: everything goes the other way first
-          coil = 1 - (1 - sw.t / wu) ** 2;
-          lead = -0.05 * coil * wgt;
-          tw.set(-tv.y * 0.05, tv.x * 0.1, -tv.x * 0.045).multiplyScalar(coil * wgt * act);
-          ps.set(-tv.x * 0.012, -tv.y * 0.012 + 0.006, 0.014).multiplyScalar(coil * wgt * act);
-          // (wind-ups last well under a tenth of a second: the coil has to be quick to be seen)
-          bodyK = 2400;
-          bodyD = 0.85;
-          this.swordStiff = 1700;
-        } else if (tr < 0) {
-          // THE CUT: shoulders and torso go through with the blade; the body drops and lunges
-          follow = 1;
-          lead = 0.035 * wgt;
-          tw.set(tv.y * 0.085, -tv.x * 0.15, tv.x * 0.07).multiplyScalar(wgt * act);
-          ps.set(tv.x * 0.022, tv.y * 0.02 - 0.012 * wgt, -0.03 * wgt).multiplyScalar(act);
-          bodyK = 620;
-          bodyD = 0.8;
-          this.swordStiff = 1700;
-        } else {
-          // FOLLOW-THROUGH AND RECOVERY: the springs carry the turn past its mark and bring it
-          // home; the heavier the stroke, the softer (slower) the spring
-          const k = clamp(tr / sl.recover, 0, 1);
-          follow = 1 - smooth01(k / 0.75);
-          lead = 0.05 * wgt * (1 - smooth01(k / 0.6));
-          const hold = 1 - smooth01(k / 0.45);
-          tw.set(tv.y * 0.05, -tv.x * 0.08, tv.x * 0.04).multiplyScalar(hold * wgt * act);
-          ps.set(tv.x * 0.012, tv.y * 0.012 - 0.01 * wgt, -0.012 * wgt).multiplyScalar(hold * act);
-          bodyK = 150 / wgt;
-          bodyD = 0.5;
-          this.swordStiff = lerp(1100, 480, k) / (0.6 + 0.4 * wgt);
-          this.swordDamp = 1.2;
-        }
-        break;
-      }
-    }
-    this.swordSwing = swing;
-    this.atkCoil = coil;
-    this.atkFollow = follow;
-    this.drawK = draw;
-    this.twist.k = this.push.k = bodyK;
-    this.twist.d = this.push.d = 2 * bodyD * Math.sqrt(bodyK);
+  /** The campaign zone's weapon rack (null: the sword alone). */
+  setRack(r: WeaponRack | null) {
+    this.rack = r;
+    this.switchTo = null;
+  }
+  /** The weapon the body shows in hand (or is switching to). */
+  get weapon(): WeaponId {
+    return this.active?.id ?? 'edge';
+  }
+  /** The Fangs' view (effects read their blade lines). */
+  get fangsView(): FangsView {
+    return this.fangs;
+  }
+
+  /** Drive the shoulders and torso this frame (a view calls it once, through its BodyFrame). */
+  private driveTorso(tw: THREE.Vector3, ps: THREE.Vector3, k: number, ratio: number, dt: number) {
+    this.torsoSet = true;
+    this.twist.k = this.push.k = k;
+    this.twist.d = this.push.d = 2 * ratio * Math.sqrt(k);
     this.twist.update(tw, dt);
     this.push.update(ps, dt);
     const tp = this.twist.p;
     this.swingQ.setFromEuler(_e.set(tp.x, tp.y, tp.z));
-    // the blade's direction is the simulation's; the turn of the body must not bend it, so the
-    // direction is expressed in the turned body's frame
-    _q3.copy(this.swingQ).invert();
-    _sb.set(b[0], b[1], b[2]).normalize().applyQuaternion(_q3);
-    // edge: perpendicular to the blade, along its travel
-    _se.set(e[0], e[1], e[2]).applyQuaternion(_q3);
-    _se.addScaledVector(_sb, -_se.dot(_sb));
-    if (_se.lengthSq() < 1e-8) _se.set(0, 0, -1).addScaledVector(_sb, _sb.z);
-    _se.normalize();
-    _sz.crossVectors(_se, _sb);
-    _m.makeBasis(_se, _sb, _sz);
-    this.swordQ.setFromRotationMatrix(_m);
-    // the hand: its -X runs up the blade, +Y (knuckles) along the edge
-    _sx.copy(_sb).negate();
-    _m.makeBasis(_sx, _se, _sz);
-    this.swordHandQ.setFromRotationMatrix(_m);
+    this.turnInv.copy(this.swingQ).invert();
+  }
 
-    // where the hilt is: resting low at the right, or carried on an arc around the chest
-    const bob = Math.sin(this.phase * 2) * 0.012 * sp;
-    // the carried hilt keeps the stride's rhythm, tucks low and back in a slide, rides up and down
-    // with the arc, hangs back when pushing off and leads when braking, lags the look, breathes
-    // when standing and sinks with a landing
-    _sh.set(
-      0.27 +
-        (Math.sin(this.phase) * 0.012 * sp * this.carryRun - this.carrySlide * 0.03 + this.sway.x * 0.5) * ak,
-      -0.3 +
-        bob +
-        (this.cx.rise * 0.03 - this.cx.fall * 0.02 - this.carrySlide * 0.05 + this.sway.y * 0.5) * ak +
-        this.cx.breathe * this.idleW -
-        land * 0.07,
-      -0.37 + (this.carrySlide * 0.06 + this.gait.accel * 0.03) * ak - land * 0.03,
-    );
-    this.bd[0] = b[0];
-    this.bd[1] = b[1];
-    this.bd[2] = b[2];
-    const bl = Math.hypot(b[0], b[1], b[2]) || 1;
-    this.bd[0] /= bl;
-    this.bd[1] /= bl;
-    this.bd[2] /= bl;
-    swingHilt(this.bd, _sa);
-    _sh.lerp(_sa, w);
-    // the hilt draws back against the cut, then runs ahead of it (less so downward: a chop that
-    // ran on would leave the view), and the arm commits: it reaches forward through the cut and
-    // the follow-through, which the forward shoulder now allows
-    if (lead !== 0) {
-      _v4.copy(this.travel);
-      if (_v4.y < 0) _v4.y *= 0.35;
-      _sh.addScaledVector(_v4, lead * this.actK);
+  private viewOf(id: WeaponId): WeaponView | null {
+    for (const v of this.views) if (v.id === id) return v;
+    return null;
+  }
+
+  /**
+   * Pick the view that acts this frame and pose it. On a course (no rack) that is the sword. A
+   * weapon switch is the old view's stow over the first half of the rack's switch and the new
+   * view's draw over the second. Returns the active view if it holds or shows anything.
+   */
+  private poseWeapon(dt: number): WeaponView | null {
+    const r = this.rack;
+    let view: WeaponView | null = this.edge;
+    this.stowing = null;
+    if (r) {
+      this.fangs.weapon = (r.weaponOf('fangs') as FangsWeapon | undefined) ?? null;
+      const cur = this.viewOf(r.current);
+      if (r.pending) {
+        if (this.switchTo !== r.pending) {
+          // a switch has begun: was the weapon going away on show? (a sheathed sword has nothing to put away)
+          this.switchTo = r.pending;
+          this.switchFromShown = !!cur && cur.shown;
+        }
+        const u = clamp(1 - r.switchLeft / SWITCH_TIME, 0, 1);
+        if (u < 0.5) {
+          view = this.switchFromShown ? cur : null;
+          this.stow.away = u / 0.5;
+          this.stow.drawing = false;
+        } else {
+          view = this.viewOf(r.pending);
+          this.stow.away = 1 - (u - 0.5) / 0.5;
+          this.stow.drawing = true;
+        }
+        this.stowing = this.stow;
+      } else {
+        this.switchTo = null;
+        view = cur;
+      }
     }
-    const commit = follow * Math.min(1.5, this.atkWeight) * this.actK;
-    _sh.z -= 0.06 * commit;
-    _sh.y += 0.03 * commit;
-    _sh.x += flare;
-    _sh.y += flare * 0.4;
-    // drawing: the hand reaches back over the shoulder to the hilt
-    if (reach > 0) _sh.lerp(_sr.set(0.2, 0.06, 0.08), reach);
-    // (the hilt target is in the eye's frame too: carry it into the turned body's)
-    _sh.sub(this.push.p).applyQuaternion(_q3);
-    // grip point → wrist
-    _sg.set(0, 0.075, -0.024).applyQuaternion(this.swordHandQ);
-    this.swordWrist.copy(_sh).sub(_sg);
-    this.swordRig.group.visible = visible;
-    this.swordShown = visible;
-    return true;
-  }
-
-  /** No stroke to act: let the shoulders and torso come back to rest. */
-  private settleSwing(dt: number, k: number, ratio: number) {
-    this.twist.k = this.push.k = k;
-    this.twist.d = this.push.d = 2 * ratio * Math.sqrt(k);
-    this.twist.update(this.twistT.set(0, 0, 0), dt);
-    this.push.update(this.pushT.set(0, 0, 0), dt);
-    const tp = this.twist.p;
-    this.swingQ.setFromEuler(_e.set(tp.x, tp.y, tp.z));
-  }
-
-  private placeSword(a: Arm) {
-    // follow the actual (sprung) hand so blade and fist never separate
-    _sg.set(0, 0.075, -0.024).applyQuaternion(a.hand.quaternion);
-    _sh.copy(a.hand.position).add(_sg);
-    const g = this.swordRig.group;
-    g.quaternion.copy(this.swordQ);
-    _sb.set(0, 1, 0).applyQuaternion(this.swordQ);
-    g.position.copy(_sh).addScaledVector(_sb, -SWORD.grip);
-    this.bladeBase.copy(g.position);
-    this.bladeTip.copy(g.position).addScaledVector(_sb, SWORD.bladeLength);
+    for (const v of this.views) if (v !== view) v.hide();
+    this.active = view;
+    this.torsoSet = false;
+    const on = view ? view.pose(dt, this.frame, this.stowing) : false;
+    // (no view this frame: the shoulders come back to rest)
+    if (!this.torsoSet) this.driveTorso(_tw0.set(0, 0, 0), _ps0.set(0, 0, 0), 150, 0.8, dt);
+    return on ? view : null;
   }
 
   private updateLegs(
@@ -1748,7 +1587,7 @@ export class Body {
     for (const sk of this.skeletons) sk.dispose();
     this.mat.dispose();
     this.shadowMat.dispose();
-    this.swordRig.dispose();
+    for (const v of this.views) v.dispose();
     this.armRoot.removeFromParent();
     this.bodyRoot.removeFromParent();
     if (characterHub.body === this) characterHub.body = null;

@@ -286,6 +286,20 @@ export interface CombatSimEvents {
   };
   fight: { type: 'start' | 'wave' | 'clear' | 'reset'; id: string; wave?: number };
   weapon: { type: 'switch'; from: WeaponId; to: WeaponId };
+  // fangs: a weapon other than the sword began an attack, and which move it was ('cut', 'flurry',
+  // 'crossfall', …). For statistics: `weaponsUsed` and move variety (LevelResult.moveKinds).
+  weaponUse: { weapon: WeaponId; move: string; air: boolean };
+  // fangs: a weapon's blow glanced off what it cannot cut: a raised shield, armour, or a stone or
+  // metal object. `enemy` is the enemy's id (0 for an object), `index` the breakable's (-1 for an
+  // enemy). Presentation shows a glance (spark, ring) instead of a hit.
+  glance: {
+    weapon: WeaponId;
+    on: 'shield' | 'armour' | 'stone' | 'metal';
+    at: { x: number; y: number; z: number };
+    dir: { x: number; y: number; z: number };
+    enemy: number;
+    index: number;
+  };
 }
 
 /** Simulation events the zone runtime emits (merged into SimEvents). */

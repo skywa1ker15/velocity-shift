@@ -92,6 +92,22 @@ export const SLASH_PROFILES: Record<SlashKind, SlashProfile> = {
   },
 };
 
+// fangs: the Twin Fangs' trail, one per cut and one per hand: lighter than any sword stroke (thin,
+// short, quick to fade), a sharp belly early in the cut and a long thin tail.
+export const FANG_PROFILE: SlashProfile = {
+  width: 0.42,
+  belly: 0.38,
+  taper: 0.9,
+  lead: 0.1,
+  follow: 0.45,
+  reach: 0.62,
+  ring: 0,
+  hot: 0.7,
+  streak: 0.35,
+};
+/** fangs: seconds a Fangs trail lingers after its cut (a light sword stroke lingers 0.22). */
+export const FANG_LINGER = 0.14;
+
 /** What one swing draws: the profile scaled by strength, reach and form. */
 export interface SlashShape {
   profile: SlashProfile;
