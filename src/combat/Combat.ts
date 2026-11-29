@@ -164,7 +164,8 @@ export class CombatSim implements CombatView {
         for (const sp of w.spawns) {
           if (!enemyKind(sp.kind)) {
             if (!this.unbuilt.includes(sp.kind)) this.unbuilt.push(sp.kind);
-          } else if (sp.tally === false) continue; // bosses: an escape, not an enemy to beat
+          } else if (sp.tally === false)
+            continue; // bosses: an escape, not an enemy to beat
           else if (sp.elite) this.enemyTotal.elite++;
           else this.enemyTotal.standard++;
         }

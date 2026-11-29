@@ -5,6 +5,8 @@
  * shown as not yet available. Metadata for all sixty levels lives in campaign/levels.ts.
  */
 import type { ZoneEntry } from '../../campaign/contract';
+// bosses: Halcyon at dusk and stalled (1-7, 1-10)
+import '../../environment/presets-bosses';
 
 export const campaignZones: Record<string, ZoneEntry[]> = {
   // 1-1 Last Delivery (traversal)
@@ -18,6 +20,12 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
     { id: 'c1-02-a', title: 'Fountain Court', env: 'halcyonCivic', load: () => import('./c1-02/fountain') },
     { id: 'c1-02-b', title: 'Clock Court', env: 'halcyonCivic', load: () => import('./c1-02/clock') },
     { id: 'c1-02-c', title: 'Orchard Court', env: 'halcyonCivic', load: () => import('./c1-02/orchard') },
+  ],
+  // bosses: 1-7 Sable (chase and duel)
+  'c1-07': [
+    { id: 'c1-07-a', title: 'Bell Roofs', env: 'halcyonDusk', load: () => import('./c1-07/roofs') },
+    { id: 'c1-07-b', title: 'The Cathedral Roof', env: 'halcyonDusk', load: () => import('./c1-07/chase') },
+    { id: 'c1-07-c', title: 'The Glasshouse', env: 'halcyonDusk', load: () => import('./c1-07/glasshouse') },
   ],
 };
 

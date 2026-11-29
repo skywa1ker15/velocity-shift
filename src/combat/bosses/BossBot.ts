@@ -210,8 +210,7 @@ export class BossBot {
     r: number,
     up: number,
   ): boolean {
-    const pl = this.sim.player,
-      p = pl.pos;
+    const pl = this.sim.player;
     // the runner's own speed away from a point (model space): a ring chasing a runner who flees it
     // arrives later than its own speed says
     const c = Math.cos(g.yaw),
@@ -306,8 +305,7 @@ export class BossBot {
     }
     if (g.attack === 'sweep') {
       if (r > GK_REACH.sweepOut + 1.5 || up > 2.5) return false;
-      const a0 = st.turn - s * 1.7,
-        a1 = st.turn + s * 0.75;
+      const a0 = st.turn - s * 1.7;
       const pa = Math.atan2(-_m.x, -_m.z);
       const along = angleDelta(a0, pa) * s;
       // outside the arc it covers: nothing to do

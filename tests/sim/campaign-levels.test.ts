@@ -34,6 +34,9 @@ import { runLevel, type LevelRun } from './campaign-run';
 const DESIGN_MINUTES: Record<string, [number, number]> = {
   'c1-01': [7, 9],
   'c1-02': [8, 10],
+  // bosses:
+  'c1-07': [6, 8],
+  'c1-10': [8, 10],
 };
 
 const LEVELS = Object.keys(campaignZones);
@@ -269,8 +272,13 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       for (const e of d.entities)
         if (e.on && /^(goal:|goals-done|fight:|shard)/.test(e.on))
           expect(moments.has(e.on), `${zid} ${e.on}`).toBe(true);
+      // bosses: entities waiting on a boss's moment wait on a fight of this zone
+      for (const e of d.entities)
+        if (e.on && /^boss:/.test(e.on)) expect(fights.has(e.on.split(':')[1]), `${zid} ${e.on}`).toBe(true);
+      // bosses: a boss's own moments ('boss:<fight>:<what>', fired by its kind) count for its fights
+      const bossMoment = (on: string) => /^boss:/.test(on) && fights.has(on.split(':')[1]);
       for (const cue of c.comms ?? [])
-        if (cue.on && cue.on !== 'zone:start') expect(moments.has(cue.on), cue.id).toBe(true);
+        if (cue.on && cue.on !== 'zone:start') expect(moments.has(cue.on) || bossMoment(cue.on), cue.id).toBe(true);
     });
     expect(shards, 'one Keystone shard per level').toBe(1);
   });

@@ -42,25 +42,34 @@ interface ChaseTune {
 }
 export const CHASE: Record<Difficulty, ChaseTune> = {
   story: { vmin: 7, vmax: 10.4, near: 12, far: 28, max: 56, grace: 1.6 },
-  standard: { vmin: 8.2, vmax: 11.6, near: 10, far: 25, max: 42, grace: 1.1 },
-  hard: { vmin: 9, vmax: 12.3, near: 9, far: 22, max: 33, grace: 0.8 },
+  standard: { vmin: 8.2, vmax: 11.6, near: 10, far: 25, max: 46, grace: 1.1 },
+  hard: { vmin: 9, vmax: 12.3, near: 9, far: 22, max: 36, grace: 0.8 },
 };
 /** The "stay close" objective's distance (docs/campaign/03, 1-7). */
 export const CLOSE = 20;
 /** She waits at the start of her line until the runner is this near (or this long has passed). */
-const START_GAP = 26;
+const START_GAP = 18;
 const START_WAIT = 6;
 /** At the end of her line she leaves once the runner is this near (or after this long). */
 const END_NEAR = 15;
 const END_WAIT = 7;
-const PAUSE = 1.0;
+const PAUSE = 1.6;
 
 // ----- the duel -----------------------------------------------------------------------------------
 /** Health at which she yields (a fraction of her full health). */
 export const YIELD_AT = 0.5;
 /** Duel distances: the ring she circles at, and where each attack is chosen. */
-const RING = 4.2;
-const DODGE: Record<Difficulty, number> = { story: 0.08, standard: 0.22, hard: 0.42 };
+const RING = 3.7;
+/** Half-angle of the arc in front of her that her blade covers when she is on guard. */
+export const GUARD_ARC = 0.95;
+/**
+ * On guard: in her stance and through her wind-ups (the tell is the stance shifting). Her openings
+ * are the recovery after each move, and a stagger.
+ */
+export const onGuard = (e: Enemy) => e.phase === 'pursue' || e.phase === 'circle' || e.phase === 'windup';
+/** Blows she takes in one opening before she is out of it (difficulty). */
+const OPENING: Record<Difficulty, number> = { story: 3, standard: 2, hard: 1 };
+const DODGE: Record<Difficulty, number> = { story: 0.08, standard: 0.28, hard: 0.45 };
 
 const melee = (id: string, o: Partial<AttackDef>): AttackDef => ({
   id,
@@ -81,29 +90,30 @@ const melee = (id: string, o: Partial<AttackDef>): AttackDef => ({
 });
 // the dash-cut: she sinks into her stance, blade back along her line, and goes through
 const dash = melee('dash', {
-  tell: 0.66,
-  track: 0.72,
+  tell: 0.56,
+  track: 0.82,
   active: 0.24,
   dash: 24,
   reach: 0.8,
   arc: 0.9,
   high: 1.3,
   recover: 0.9,
-  cooldown: 1.7,
+  cooldown: 1.3,
   knock: 5,
-  home: 0.6,
+  home: 0.9,
   turnBoost: 1.3,
 });
 // three cuts: two light, the third heavy and wider
 const flurry = melee('flurry', {
-  tell: 0.52,
+  tell: 0.46,
   active: 0.16,
   dash: 5,
   reach: 1.3,
   arc: 1.1,
   recover: 0.1,
-  cooldown: 2.2,
+  cooldown: 1.8,
   knock: 3,
+  track: 0.85,
 });
 const flurry2 = melee('flurry2', {
   tell: 0.4,
@@ -112,31 +122,33 @@ const flurry2 = melee('flurry2', {
   reach: 1.3,
   arc: 1.1,
   recover: 0.1,
-  cooldown: 2.2,
+  cooldown: 1.8,
   knock: 3,
+  track: 0.85,
 });
 const flurry3 = melee('flurry3', {
-  tell: 0.56,
+  tell: 0.5,
   active: 0.2,
   dash: 6,
   reach: 1.5,
   arc: 1.3,
   recover: 1.05,
-  cooldown: 2.2,
+  cooldown: 1.8,
   heavy: true,
   knock: 7,
+  track: 0.85,
 });
 // a leap: she crouches, springs and comes down blade first where the runner stood
 const leap = melee('leap', {
-  tell: 0.86,
-  track: 0.6,
+  tell: 0.76,
+  track: 0.72,
   active: 0.5,
   dash: 14,
   reach: 1.1,
   arc: 1.4,
   high: 2.8,
   recover: 1.25,
-  cooldown: 3,
+  cooldown: 2.4,
   heavy: true,
   knock: 8,
   lift: 4,
@@ -144,27 +156,31 @@ const leap = melee('leap', {
 });
 // from three-quarters health: a low sliding kick (a jump clears it)
 const sweep = melee('sweep', {
-  tell: 0.56,
+  tell: 0.5,
   active: 0.4,
   dash: 14,
   reach: 0.5,
   arc: 1.0,
   high: 0.75,
   recover: 0.95,
-  cooldown: 2.2,
+  cooldown: 1.8,
   knock: 4,
+  track: 0.8,
 });
 // the answer to two parries in a row
 const riposte = melee('riposte', {
-  tell: 0.44,
-  track: 0.8,
-  active: 0.18,
-  dash: 8,
-  reach: 1.2,
-  arc: 1.2,
+  // (fast and wide: a blade that keeps hammering on her guard is answered, and that is the lesson)
+  tell: 0.4,
+  track: 0.9,
+  active: 0.16,
+  dash: 9,
+  reach: 1.7,
+  arc: 1.5,
+  high: 2.1,
   recover: 0.75,
-  cooldown: 1.5,
+  cooldown: 1.2,
   knock: 4,
+  home: 1.5,
 });
 
 // ----- per-enemy state ------------------------------------------------------------------------------
@@ -190,6 +206,13 @@ interface SableState {
   from: V3;
   to: V3;
   finishing: boolean;
+  /** Obstacles she drops behind her (a chase): where each lands, its size, and when it does. */
+  drops: { x: number; y: number; z: number; w: number; h: number; d: number; at: number; handle: number }[];
+  nextDrop: number;
+  /** Blows that landed in the current opening, when it began, and a back-dash owed. */
+  openHits: number;
+  openT: number;
+  escape: boolean;
   readonly boss: { -readonly [K in keyof BossState]: BossState[K] };
 }
 
@@ -204,8 +227,8 @@ const _w: V3 = { x: 0, y: 0, z: 0 };
 
 export const sable: EnemyKindDef = {
   kind: 'sable',
-  health: 14,
-  eliteHealth: 20,
+  health: 24,
+  eliteHealth: 30,
   radius: 0.4,
   height: 1.8,
   hitY: 1.0,
@@ -221,11 +244,10 @@ export const sable: EnemyKindDef = {
   alertTime: 2.6,
   wakeTime: 0.9,
   spawnTime: 0.6,
-  poise: 2.6,
-  staggerTime: 0.38,
-  heavyStagger: 0.62,
+  poise: 4.5,
+  staggerTime: 0.3,
+  heavyStagger: 0.45,
   mass: 1,
-  guard: { points: 1e9, arc: 0.95, breakStagger: 0, shove: false },
   attacks: { dash, flurry, flurry2, flurry3, leap, sweep, riposte },
 
   onSpawn(e, w) {
@@ -245,6 +267,11 @@ export const sable: EnemyKindDef = {
       from: { x: 0, y: 0, z: 0 },
       to: { x: 0, y: 0, z: 0 },
       finishing: false,
+      drops: [],
+      nextDrop: 0,
+      openHits: 0,
+      openT: -9,
+      escape: false,
       boss: {
         name: 'Sable',
         mode: role === 'chase' ? 'chase' : 'intro',
@@ -261,7 +288,25 @@ export const sable: EnemyKindDef = {
     states.set(e, st);
     e.boss = st.boss;
     if (role === 'chase') {
-      const raw = e.spawn.line ?? [[e.pos.x, e.pos.y, e.pos.z]];
+      const all = e.spawn.line ?? [[e.pos.x, e.pos.y, e.pos.z]];
+      // points tagged 'obstacle:w:h:d' are not her path: they are where what she drops lands
+      const raw = all.filter((p) => !p[3]?.startsWith('obstacle'));
+      for (const p of all)
+        if (p[3]?.startsWith('obstacle')) {
+          const [w0, h0, d0] = p[3].split(':').slice(1).map(Number);
+          st.drops.push({
+            x: p[0],
+            y: p[1],
+            z: p[2],
+            w: w0 || 3,
+            h: h0 || 1.1,
+            d: d0 || 1.2,
+            at: -1,
+            handle: -1,
+          });
+        }
+      // a restart takes away what an earlier attempt dropped
+      clearDrops(w, e.owner.id);
       const line = (st.line = new ChaseLine(raw));
       // a restart: she begins a little way ahead of the checkpoint the runner is coming back to
       const sim = w.sim;
@@ -299,10 +344,9 @@ export const sable: EnemyKindDef = {
     );
   },
 
-  guardUp(e) {
-    const st = states.get(e);
-    if (!st || st.role === 'chase') return false;
-    return e.phase === 'pursue' || e.phase === 'circle';
+  // (no shield: her guard is her blade, and her own resolve parries with it; see `onGuard`)
+  guardUp() {
+    return false;
   },
 
   think(e, w, dt) {
@@ -315,9 +359,19 @@ export const sable: EnemyKindDef = {
     const st = states.get(e);
     if (!st || st.role === 'chase' || st.mode !== 'fight') return '';
     if (a.id === 'flurry') return 'flurry2';
+    // on hard a dash-cut that misses turns straight into a second one
+    if (a.id === 'dash' && w.difficulty === 'hard' && !e.hitDone && e.n0 === 0 && e.rng() < 0.5) {
+      e.n0 = -1;
+      return 'dash';
+    }
     if (a.id === 'flurry2') return 'flurry3';
     // from three-quarters health a dash-cut runs straight into the flurry when it lands close
-    if (a.id === 'dash' && e.boss!.phase >= 1 && e.owner.reach && w.player.pos && e.rng() < 0.4) {
+    if (
+      a.id === 'dash' &&
+      (e.boss!.phase >= 1 || w.difficulty === 'hard') &&
+      e.owner.reach &&
+      e.rng() < (w.difficulty === 'hard' ? 0.8 : 0.4)
+    ) {
       const d = Math.hypot(w.player.pos.x - e.pos.x, w.player.pos.z - e.pos.z);
       if (d < 2.6) return 'flurry';
     }
@@ -338,16 +392,31 @@ export const sable: EnemyKindDef = {
       r.blocked = true;
       return;
     }
+    // her guard is a parry, not a shield: a blow from in front, however heavy, meets her blade
+    if (!r.blocked && onGuard(e) && w.frontal(e, b.fx, b.fz, GUARD_ARC)) {
+      r.blocked = true;
+      r.damage = 0;
+    }
     if (r.blocked) {
       // a parry: two in a row and she answers at once
       e.n0++;
-      if (e.n0 >= 2) {
+      // (on hard a single parried blow is answered)
+      if (e.n0 >= (w.difficulty === 'hard' ? 1 : 2)) {
         e.attackCd = 0;
         e.t0 = 1;
       }
       return;
     }
-    if (r.damage > 0) e.n0 = 0;
+    if (r.damage > 0) {
+      e.n0 = 0;
+      // an opening lasts two blows: then she is out of it, back on guard
+      const now = w.time;
+      if (now - st.openT > 1.3) {
+        st.openT = now;
+        st.openHits = 0;
+      }
+      if (++st.openHits >= OPENING[w.difficulty]) st.escape = true;
+    }
     const floor = Math.ceil(e.maxHealth * YIELD_AT);
     if (e.health - r.damage <= floor) {
       r.damage = Math.max(0, e.health - floor);
@@ -382,7 +451,12 @@ function tickChase(e: Enemy, st: SableState, w: CombatSim, dt: number) {
     sim = w.sim;
   // the runner's place along her line
   if (!sim.dead) st.ks = line.project(pl.pos.x, pl.pos.y, pl.pos.z, st.ks, 25, 60);
-  const gap = st.s - st.ks;
+  // metres behind her along her line (a runner not yet on it: how far they are from its start too)
+  let gap = st.s - st.ks;
+  if (st.ks < 0.5) {
+    const p0 = line.pts[0];
+    gap += Math.hypot(pl.pos.x - p0.x, pl.pos.y - p0.y, pl.pos.z - p0.z);
+  }
   const f = e.owner;
   e.perched = true;
   e.vel.x = e.vel.y = e.vel.z = 0;
@@ -393,7 +467,8 @@ function tickChase(e: Enemy, st: SableState, w: CombatSim, dt: number) {
     case 'wait': {
       st.act = 'stand';
       faceRunner(e, w, dt);
-      const ready = !sim.dead && (gap < START_GAP || (st.modeT > START_WAIT && pl.speed > 1));
+      const near = Math.hypot(pl.pos.x - e.pos.x, pl.pos.y - e.pos.y, pl.pos.z - e.pos.z);
+      const ready = !sim.dead && (near < START_GAP || (st.modeT > START_WAIT && near < 45));
       if (ready) {
         setMode(st, 'run');
         if (f.state === 'idle') f.start();
@@ -423,7 +498,13 @@ function tickChase(e: Enemy, st: SableState, w: CombatSim, dt: number) {
         if (p.s > st.s || st.fired.has(i)) continue;
         st.fired.add(i);
         for (const t of p.tags) if (t.startsWith('fire:')) sim.fire(t.slice(5));
-        if (p.tags.includes('wait') && st.paused !== i) {
+        // she knocks something down behind her: it lands a moment later where its point says
+        if (p.tags.includes('drop') && st.nextDrop < st.drops.length) {
+          st.drops[st.nextDrop++].at = w.time + DROP_FALL;
+          sim.fire(`boss:${f.id}:drop`);
+        }
+        // (a runner right on her heels gets no pause: she never lets them by)
+        if (p.tags.includes('wait') && st.paused !== i && gap > 7) {
           st.paused = i;
           st.s = p.s;
           setMode(st, 'pause');
@@ -477,6 +558,7 @@ function tickChase(e: Enemy, st: SableState, w: CombatSim, dt: number) {
         e.turnTo(Math.atan2(-(_w.x - _v.x), -(_w.z - _v.z)), 12, dt);
     }
   }
+  landDrops(st, w, f.id);
   // the meter (only once she is off: a runner still finding their feet is not judged)
   if (st.mode === 'run' || st.mode === 'pause' || st.mode === 'end') {
     if (!sim.dead) {
@@ -494,6 +576,40 @@ function tickChase(e: Enemy, st: SableState, w: CombatSim, dt: number) {
   m.gap = Math.max(0, gap);
   m.max = tune.max;
   m.warn = clamp((gap - tune.max * 0.65) / (tune.max * 0.35), 0, 1);
+}
+
+/** Seconds between her knocking an obstacle down and it landing (and becoming solid). */
+export const DROP_FALL = 0.45;
+const dropped = new WeakMap<CombatSim, Map<string, number[]>>();
+
+/** What has landed becomes solid, unless the runner is standing where it lands (then it waits). */
+function landDrops(st: SableState, w: CombatSim, fight: string) {
+  for (const o of st.drops) {
+    if (o.at < 0 || o.handle >= 0 || w.time < o.at) continue;
+    const p = w.player.pos;
+    const clear =
+      Math.abs(p.x - o.x) > o.w / 2 + 0.5 ||
+      Math.abs(p.z - o.z) > o.d / 2 + 0.5 ||
+      p.y > o.y + o.h + 0.05 ||
+      p.y + w.player.height < o.y;
+    if (!clear) continue;
+    o.handle = w.sim.physics.addBox(
+      { x: o.x, y: o.y + o.h / 2, z: o.z },
+      { x: o.w / 2, y: o.h / 2, z: o.d / 2 },
+    );
+    let map = dropped.get(w);
+    if (!map) dropped.set(w, (map = new Map()));
+    let list = map.get(fight);
+    if (!list) map.set(fight, (list = []));
+    list.push(o.handle);
+  }
+}
+
+function clearDrops(w: CombatSim, fight: string) {
+  const list = dropped.get(w)?.get(fight);
+  if (!list) return;
+  for (const h of list) w.sim.physics.removeBox(h);
+  list.length = 0;
 }
 
 function faceRunner(e: Enemy, w: CombatSim, dt: number) {
@@ -529,6 +645,21 @@ function tickDuel(e: Enemy, st: SableState, w: CombatSim, dt: number) {
       break;
     case 'fight':
       if (e.t1 > 0) e.t1 -= dt;
+      if (st.escape && e.phase !== 'windup' && e.phase !== 'attack') {
+        // out of the opening: a dash back off the runner's blade, guard up, and she comes again
+        st.escape = false;
+        st.openHits = 0;
+        const rp = w.player.pos;
+        const dx = e.pos.x - rp.x,
+          dz = e.pos.z - rp.z;
+        const d = Math.hypot(dx, dz) || 1;
+        e.kbx += (dx / d) * 11;
+        e.kbz += (dz / d) * 11;
+        w.dropToken(e);
+        e.attack = '';
+        w.setPhase(e, 'circle');
+        e.attackCd = Math.min(e.attackCd, 0.55);
+      }
       st.act =
         e.phase === 'windup' || e.phase === 'attack' ? 'attack' : e.phase === 'stagger' ? 'stagger' : 'guard';
       break;
@@ -612,7 +743,7 @@ function duelThink(e: Enemy, st: SableState, w: CombatSim, dt: number) {
   if (e.attackCd <= 0 && f.reach && e.hop <= 0 && e.angleTo(rp.x, rp.z) < 0.7) {
     let pick = '';
     if (e.t0 > 0) pick = 'riposte';
-    else if (pd < 2.6) pick = 'flurry';
+    else if (pd < 3.3) pick = 'flurry';
     else if (pd < 7.2) {
       const r = e.rng();
       pick = phase >= 1 && r < 0.25 ? 'sweep' : pd > 4.4 && r < 0.45 ? 'leap' : 'dash';
@@ -663,6 +794,21 @@ function publish(e: Enemy, st: SableState) {
   } else {
     const line = st.line!;
     b.total = b.progress = line.length > 0 ? clamp(st.s / line.length, 0, 1) : 0;
+    // what she has dropped, for her view to draw (falling, then lying where it landed)
+    if (b.targets.length !== st.drops.length)
+      b.targets = st.drops.map((o) => ({
+        tag: `drop:${o.w}:${o.h}:${o.d}`,
+        x: o.x,
+        y: o.y,
+        z: o.z,
+        open: false,
+        done: false,
+      }));
+    for (let i = 0; i < st.drops.length; i++) {
+      const t = b.targets[i] as { done: boolean; open: boolean };
+      t.open = st.drops[i].at >= 0;
+      t.done = st.drops[i].handle >= 0;
+    }
   }
 }
 

@@ -1121,8 +1121,7 @@ function colliders(e: Enemy, st: GkState, w: CombatSim) {
       else for (const b of [B.thighR, B.shinR, B.footR]) on(b, false);
       return;
     case 'stagger': {
-      const t = st.modeT,
-        hold = STAGGER[w.difficulty];
+      const t = st.modeT;
       if (t >= T.down - 0.15 && t < st.modeDur) {
         // kneeling, and while it rises (it lifts whoever is on it): its back, rear leg and arms
         all(true);
@@ -1208,7 +1207,7 @@ function publish(e: Enemy, st: GkState, w: CombatSim) {
   // the bar: seal cuts in this phase, and over the fight
   const need = (tags: string[]) => tags.reduce((a, t) => a + SEAL_HP[t], 0);
   const left = (tags: string[]) => tags.reduce((a, t) => a + st.hp[t], 0);
-  let progress = 0;
+  let progress: number;
   if (st.phase === 0) progress = 1 - left(ANKLES) / need(ANKLES);
   else if (st.phase === 1) progress = 1 - Math.min(st.hp.shoulderR, st.hp.shoulderL) / 3;
   else progress = 1 - st.hp.crown / 3;

@@ -6,7 +6,14 @@
  * Ground enemies walk their fight's floors; flyers steer inside its air box. Everything here is
  * allocation-free per tick.
  */
-import type { AttackReach, BossState, EnemyKind, EnemyPhase, EnemySpawn, EnemyState } from '../campaign/contract';
+import type {
+  AttackReach,
+  BossState,
+  EnemyKind,
+  EnemyPhase,
+  EnemySpawn,
+  EnemyState,
+} from '../campaign/contract';
 import { angleDelta } from '../core/math';
 import type { Arena } from './Arena';
 import type { TokenKind } from './config';
