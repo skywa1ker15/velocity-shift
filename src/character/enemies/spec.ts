@@ -81,10 +81,10 @@ export const KIND_SPECS: Record<ViewKind, KindSpec> = {
       // wiring: these match what the combat simulation's attacks cover (combat/types.ts
       // reachOfAttack; tests/sim/campaign-wiring.test.ts keeps them equal). The simulation sends
       // its own `reach`, so these only serve puppets and anything drawn without a simulation.
-      // the dive: a lane 6.75 m long, as wide as the two bodies and its claws
-      lunge: { shape: 'lane', range: 6.75, width: 2.35 },
+      // the dive: a lane 6.85 m long, as wide as the two bodies and its claws
+      lunge: { shape: 'lane', range: 6.85, width: 2.55 }, // ch1-polish: claws 0.7
       // the perfected Stalker's second dive
-      relunge: { shape: 'lane', range: 6.15, width: 2.35 },
+      relunge: { shape: 'lane', range: 6.25, width: 2.55 },
       // a wide cut in place (puppets only: no simulated Stalker uses it yet)
       sweep: { shape: 'arc', range: 2.6, width: 2.4 },
     },

@@ -46,6 +46,7 @@ import { Puppets, type PuppetStep } from './puppet';
 import type { EnemyModel } from './rig';
 import { isViewKind, KIND_SPECS, reachOf, type ViewKind } from './spec';
 import { TickAlpha } from './tickAlpha';
+import { HolderViews } from './HolderView'; // ch1-polish:
 
 /** Figures on screen at once (the simulation thinks for 8, 12 in swarms), and broken ones still falling. */
 export const MAX_VIEWS = 16;
@@ -204,6 +205,7 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
   };
   const make = (kind: ViewKind, elite: boolean): EnemyView => {
     const v = new EnemyView(model(kind, elite), root, host);
+    v.eye = ctx.eye; // ch1-polish: loose pieces keep out of the eye
     root.add(v.group);
     all.push(v);
     return v;
@@ -598,11 +600,14 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
     models.clear();
   };
 
+  // ch1-polish: 1-5's frozen stallholders, and their release when freed
+  const holders = new HolderViews(ctx);
   return {
     level(s: Simulation, data: LevelData, menu: boolean) {
       // courses and the menu backdrop have no campaign block: nothing here runs for them
       const zone = menu ? undefined : data.campaign;
       if (!zone) return;
+      holders.level(data); // ch1-polish:
       sim = s;
       estimate.reset();
       lastPips = s.combat ? s.combat.integrity : -1;
@@ -642,6 +647,7 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
       for (const f of off) f();
       off = [];
       sim = null;
+      holders.clear(); // ch1-polish:
       puppets.clear();
       harnessShard = false;
       shard?.dispose();
@@ -652,6 +658,7 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
       detach();
     },
     frame(dt: number) {
+      holders.frame(dt); // ch1-polish:
       const enemies = sim?.combat?.enemies;
       if (!shard && !puppets.active && !slots.size && !(enemies && enemies.length)) {
         // nothing to draw (every course, most frames): let any last screen cue run out, do nothing else
@@ -685,6 +692,7 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
     dispose() {
       for (const f of off) f();
       off = [];
+      holders.clear(); // ch1-polish:
       shard?.dispose();
       shard = null;
       disposeViews();

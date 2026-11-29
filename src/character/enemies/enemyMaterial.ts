@@ -23,6 +23,12 @@ export interface EnemyMaterial extends CharacterMaterial {
     stoneCol: { value: THREE.Color };
     /** rgb = tint, a = amount (0..1). */
     flash: { value: THREE.Vector4 };
+    /**
+     * ch1-polish: a light round the whole silhouette, rgb = colour, a = strength (0: none, the
+     * default, so every figure that does not set it looks as before). Sable uses it to read at
+     * duel range against dusk-lit stone.
+     */
+    rim: { value: THREE.Vector4 };
   };
 }
 
@@ -31,20 +37,23 @@ export function createEnemyMaterial(): EnemyMaterial {
   const stone = { value: 0 };
   const stoneCol = { value: new THREE.Color(0xb9a98c) };
   const flash = { value: new THREE.Vector4(1, 1, 1, 0) };
-  Object.assign(mat.userData, { stone, stoneCol, flash });
+  const rim = { value: new THREE.Vector4(1, 1, 1, 0) };
+  Object.assign(mat.userData, { stone, stoneCol, flash, rim });
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     base.call(mat, shader, renderer);
     shader.uniforms.uStone = stone;
     shader.uniforms.uStoneCol = stoneCol;
     shader.uniforms.uFlash = flash;
+    shader.uniforms.uRim = rim;
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
 uniform float uStone;
 uniform vec3 uStoneCol;
-uniform vec4 uFlash;`,
+uniform vec4 uFlash;
+uniform vec4 uRim;`,
       )
       // statue stone: the paint gives way to one stone colour that keeps a little of each
       // surface's own value, so plates still read as plates
@@ -59,7 +68,12 @@ uniform vec4 uFlash;`,
       // the tint goes over everything but the ink, last of all
       .replace(
         '#include <opaque_fragment>',
-        `if (vInfo.x < 0.5) outgoingLight = mix(outgoingLight, uFlash.rgb, uFlash.a);
+        `if (vInfo.x < 0.5 && uRim.a > 0.0) {
+  // ch1-polish: the silhouette's own light, stepped like the rest of the toon light
+  float rimE = 1.0 - abs(dot(normalize(vViewPosition), normal));
+  outgoingLight += uRim.rgb * uRim.a * (step(0.42, rimE) * 0.55 + step(0.62, rimE) * 0.45);
+}
+if (vInfo.x < 0.5) outgoingLight = mix(outgoingLight, uFlash.rgb, uFlash.a);
 #include <opaque_fragment>`,
       );
   };

@@ -74,12 +74,13 @@ export function build(): LevelData {
   // ===== the south face: out to the junction island on the arm ======================================
   ledge(zn, F0, 0, 3, 0, W);
   cpAt(zn, F0, 1, W / 2, 0);
-  armCrossing(zn, F0, 7, 0, { phase: 1.1 });
+  armCrossing(zn, F0, 7, 0, { phase: 3.0 });
   // the island: scaffold decking on outriggers, the junction cabinet, the climb off it
-  ledge(zn, F0, 11.5, 19.5, 0, W, { mat: 'dark' });
+  ledge(zn, F0, 11.5, 2 * S + W, 0, W, { mat: 'dark' });
   junction(zn, F0, 16, 0, J2);
   wp(zn, F0, 14.4, W / 2, 0, 'x', 1);
   wp(zn, F0, 17.4, W / 2, 0, 'nx', 1);
+  wp(zn, F0, 21.5, W / 2, 0, undefined, 1.2);
   zn.goal({ id: J2, kind: 'switches', ids: [J2], label: 'Reset the three array junctions (1/3)' });
   // (moved here from the dish arms with its junction)
   zn.comms({
@@ -88,12 +89,14 @@ export function build(): LevelData {
     on: 'goal:' + J2,
     text: 'Second junction. The array is half awake. One more, at the crown.',
   });
-  climbSteps(zn, F0, 19.5, 0, 2, { w: W, depth: 1.75, last: 1.75 });
+  // round the corner, the junction's own service lift up off the island
+  ledge(zn, F1, 0, 4.4, 0, W, { mat: 'dark' });
+  lift(zn, F1, 7, 0, 4, { off: 4 });
   dish(zn, -S + 2, 6, -S - 6, Math.PI, 5);
 
   // ===== the east face: the keepers on their ledge ==================================================
-  ledge(zn, F1, 0, 2 * S + W, 4, W + 0.8, { parapet: true });
-  cpAt(zn, F1, 1.5, W / 2, 4);
+  ledge(zn, F1, 9.6, 2 * S + W, 4, W + 0.8, { parapet: true });
+  cpAt(zn, F1, 11, W / 2, 4);
   zn.fight({
     id: FIGHT,
     floors: [
@@ -101,19 +104,19 @@ export function build(): LevelData {
         id: 'east-ledge',
         y: 4,
         poly: [
-          [S + 0.3, -S + 0.6],
-          [S + W + 0.5, -S + 0.6],
+          [S + 0.3, -S + 9.9],
+          [S + W + 0.5, -S + 9.9],
           [S + W + 0.5, S + W - 0.6],
           [S + 0.3, S + W - 0.6],
         ],
       },
     ],
-    trigger: { p: [S + 1.9, 5.5, -S + 3], s: [3.8, 4, 3] },
+    trigger: { p: [S + 1.9, 5.5, -S + 12], s: [3.8, 4, 3] },
     waves: [
       {
         spawns: [
-          { kind: 'stalker', p: [S + 2, 4, -S + 9], yaw: Math.PI, asleep: true, wake: 4 },
-          { kind: 'stalker', p: [S + 2, 4, -S + 14], yaw: Math.PI, asleep: true, wake: 4 },
+          { kind: 'stalker', p: [S + 2, 4, -S + 15], yaw: Math.PI, asleep: true, wake: 4 },
+          { kind: 'stalker', p: [S + 2, 4, -S + 18], yaw: Math.PI, asleep: true, wake: 4 },
         ],
       },
       {
@@ -124,10 +127,18 @@ export function build(): LevelData {
           { kind: 'stalker', p: [S + 2, 4, S + 1.5], yaw: Math.PI, from: 'hard' },
         ],
       },
+      {
+        when: 0,
+        delay: 1.5,
+        spawns: [
+          { kind: 'stalker', p: [S + 2, 4, -S + 11], yaw: Math.PI },
+          { kind: 'bulwark', p: [S + 2, 4, S - 2], yaw: Math.PI },
+          { kind: 'stalker', p: [S + 2.6, 4, S + 1], yaw: Math.PI },
+        ],
+      },
     ],
   });
-  wp(zn, F1, 4, 1.9, 4, undefined, 1.4);
-  wp(zn, F1, 12, 1.9, 4, undefined, 1.4);
+  wp(zn, F1, 13, 1.9, 4, undefined, 1.4);
   wp(zn, F1, 21, W / 2, 4, undefined, 1.2);
 
   // ===== the north face: the north arm over the gap, the vents ==========================================
@@ -221,13 +232,21 @@ export function build(): LevelData {
   ledge(zn, F1, 0, 5, 16, W);
   wp(zn, F1, 2, W / 2, 16, undefined, 1.2);
   climbSteps(zn, F1, 8, 16, 3, { w: W, depth: 4.5, last: 6 });
-  ledge(zn, F2, 0, 2 * S + W, 22, W);
+  ledge(zn, F2, 0, 2 * S + W, 22, W + 0.4);
   cpAt(zn, F2, 1.5, W / 2, 22);
-  hut(zn, F2, 12, 22, 1.4);
+  gust(zn, F2, 8, 22, W + 0.4, { rest: 2.4, phase: 0.3 });
+  gust(zn, F2, 16, 22, W + 0.4, { rest: 2.4, phase: 1.5 });
   wp(zn, F2, 3, W / 2, 22, undefined, 1.2);
+  wp(zn, F2, 4.5, 1.6, 22, 'g', 1.2);
+  wp(zn, F2, 6.5, 1.6, 22, undefined, 1.2);
+  wp(zn, F2, 12.5, 1.6, 22, 'g', 1.2);
+  wp(zn, F2, 14.5, 1.6, 22, undefined, 1.2);
   wp(zn, F2, 21.5, W / 2, 22, undefined, 1.2);
-  ledge(zn, F3, 0, 2 * S, 22, W);
-  wp(zn, F3, 3, W / 2, 22, undefined, 1.2);
+  // the last arm of the ring, over the west face's gap to the crown's stair
+  ledge(zn, F3, 0, 4, 22, W);
+  cpAt(zn, F3, 1.5, W / 2, 22);
+  armCrossing(zn, F3, 8, 22, { phase: 1.9, speed: 0.44 });
+  ledge(zn, F3, 12.5, 2 * S, 22, W);
   dish(zn, S + 3, 30, S + 3, Math.PI / 2, 6);
   dish(zn, -S - 3, 28, -S - 2, -Math.PI / 2, 5);
 

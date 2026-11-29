@@ -8,6 +8,7 @@
 import type { CampaignSimEvents, CampaignSimOptions, CombatSimEvents } from '../campaign/contract';
 // combat: the campaign's combat layer (created only for level data with a `campaign` block)
 import { CombatSim } from '../combat/Combat';
+import type { WeaponId } from '../campaign/contract'; // ch1-polish:
 import { Emitter } from '../core/events';
 import { SIM_DT } from '../core/loop';
 import { quatFromEuler, wrapAngle, type Vec3Tuple } from '../core/math';
@@ -51,6 +52,8 @@ export interface RunStats {
   slashes: number;
   cuts: number;
   smashes: number;
+  // ch1-polish: objects cut by a weapon other than the sword (the Twin Fangs); not sword cuts.
+  weaponCuts: number;
   /** Sword mastery: longest run of blade cuts each within COMBO_WINDOW of the last, cuts made in the air / on a wall, and points. */
   bestCombo: number;
   airCuts: number;
@@ -100,6 +103,7 @@ export const newStats = (): RunStats => ({
   slashes: 0,
   cuts: 0,
   smashes: 0,
+  weaponCuts: 0, // ch1-polish:
   bestCombo: 0,
   airCuts: 0,
   wallCuts: 0,
@@ -333,6 +337,20 @@ export class Simulation {
     this.events.emit('death', { reason });
   }
 
+  // ch1-polish: a trap set again for a fight's next wave (combat/Combat.ts): its trigger (the
+  // breakable that fires `name`) is put back, the mechanism it set off returns to where it waits,
+  // and the event may fire again. Campaign fights only; nothing in a course calls it.
+  rearmEvent(name: string) {
+    this.fired.delete(name);
+    const bs = this.data.breakables ?? [];
+    for (let i = 0; i < bs.length; i++)
+      if (bs[i].fires === name && this.broken[i]) {
+        this.broken[i] = false;
+        this.targets[i] = this.targetsLive[i];
+      }
+    for (const e of this.entities) if (e.def.on === name) e.reset(this.physics, true);
+  }
+
   fire(name: string) {
     if (this.fired.has(name)) return;
     this.fired.add(name);
@@ -442,8 +460,9 @@ export class Simulation {
     this.targets[this.targetsLive.length + j] = t;
   }
   /** Break breakable `i` (Evolve area cuts use this as well as the blade and the body). */
-  cutObject(i: number, by: 'sword' | 'body', hit?: SwordHit) {
-    this.breakObject(i, by, hit);
+  // ch1-polish: `weapon`: the blade that cut it ('edge', the sword, when not given)
+  cutObject(i: number, by: 'sword' | 'body', hit?: SwordHit, weapon: WeaponId = 'edge') {
+    this.breakObject(i, by, hit, weapon);
   }
 
   private lastCutTick = -1;
@@ -562,14 +581,16 @@ export class Simulation {
     return this.comboRun;
   }
 
-  private breakObject(i: number, by: 'sword' | 'body', hit?: SwordHit) {
+  private breakObject(i: number, by: 'sword' | 'body', hit?: SwordHit, weapon: WeaponId = 'edge') {
     if (this.broken[i] || !this.breakPresent[i]) return;
     this.broken[i] = true;
     this.targets[i] = null;
     const st = this.stats;
     const pts = CUT_POINTS[this.data.breakables[i].kind] ?? 40;
     if (by === 'sword') {
-      st.cuts++;
+      // ch1-polish: another weapon's cut is not a sword cut in the statistics
+      if (weapon === 'edge') st.cuts++;
+      else st.weaponCuts++;
       this.landCut(pts);
     } else {
       st.smashes++;

@@ -32,10 +32,12 @@ export interface SableModel {
 }
 
 /** Her palette: coat (plate), bronze (trim), under-layer (dark), violet light. */
+// ch1-polish: the coat and under-layer a step lighter (0x45355a, 0x261d31 before): at duel range in
+// the dusk she read as a dark hole; she is still the darkest figure in the square
 export const SABLE_PALETTE = {
-  plate: 0x45355a,
-  trim: 0xb48b4e,
-  dark: 0x261d31,
+  plate: 0x6a5590,
+  trim: 0xc39a58,
+  dark: 0x33284a,
   light: 0xb07cff,
   stone: 0xc9bb9c,
 };

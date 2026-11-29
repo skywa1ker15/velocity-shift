@@ -161,6 +161,16 @@ export function ascent(zn: Zone) {
           { kind: 'stalker', x: 0, z: 10, from: 'hard' },
         ],
       },
+      {
+        // length: the watch's relief, up the bell ropes from below while the last of them stand
+        when: 1,
+        delay: 2,
+        spawns: [
+          { kind: 'bulwark', x: -6, z: 9 },
+          { kind: 'stalker', x: 6, z: 9 },
+          { kind: 'stalker', x: 0, z: -2, asleep: true, wake: 14 },
+        ],
+      },
     ],
     line: [
       [1.5, -8],
@@ -211,8 +221,9 @@ export function ascent(zn: Zone) {
       waves: [
         {
           spawns: [
-            { kind: 'stalker', p: [x - 2, y, z0 + 14], yaw: 0, asleep: true, wake: 9 },
-            { kind: 'stalker', p: [x + 2.5, y, z0 + 19], yaw: 0, asleep: true, wake: 9 },
+            { kind: 'stalker', p: [x - 2, y, z0 + 14], yaw: 0, asleep: true, wake: 12 },
+            { kind: 'stalker', p: [x + 2.5, y, z0 + 19], yaw: 0, asleep: true, wake: 14 },
+            { kind: 'bulwark', p: [x, y, z0 + 22], yaw: 0, asleep: true, wake: 16 },
           ],
         },
         {
@@ -221,6 +232,7 @@ export function ascent(zn: Zone) {
           spawns: [
             { kind: 'stalker', p: [x - 3, y, z0 + 28], yaw: 0 },
             { kind: 'bulwark', p: [x + 1, y, z0 + 30], yaw: 0 },
+            { kind: 'stalker', p: [x - 1, y, z0 + 31], yaw: 0 },
           ],
         },
       ],
@@ -230,6 +242,10 @@ export function ascent(zn: Zone) {
     zn.pt(0, 0, z0 + L - 1.5, undefined, 1.2);
     zn.z = z0 + L;
   }
+  // the crown's service hoist, up past the corbels, and its rotten catwalk
+  lane(zn, 6, 8);
+  shaft(zn, { mode: 'lift', height: 10, w: 9 });
+  c.collapseRun(3);
   // the pinnacle stair: round the inside of the last pinnacle to the crown walk
   lane(zn, 6, 8);
   shaft(zn, { mode: 'ledges', ledges: 5, w: 9 });

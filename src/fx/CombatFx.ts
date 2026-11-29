@@ -43,6 +43,8 @@ import { paletteOf, type FormName, type FormPalette } from './forms';
 import { Sprite } from './Fx';
 import type { FxKit } from './FxKit';
 import { ImpactFx, type Detail } from './ImpactFx';
+import { CoreFx } from './CoreFx'; // ch1-polish:
+import { HazardFx } from './HazardFx'; // ch1-polish:
 import { FangsFx } from './FangsFx';
 import { swingHilt } from './SlashFx';
 
@@ -106,6 +108,10 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
   ctx.viewScene.add(aura.mesh);
   // fangs: the Twin Fangs' trails, X-cut, hits, glances, sounds and power aura (fx/FangsFx.ts)
   const fangs = new FangsFx(ctx, kit, impact, deps.director);
+  // ch1-polish: campaign hazards drawn as cel effects (fx/HazardFx.ts) and a defended target's view
+  // and sounds (fx/CoreFx.ts)
+  const hazards = new HazardFx(kit, ctx.scene);
+  const cores = new CoreFx(kit, ctx.scene, ctx.eye);
 
   let sim: Simulation | null = null;
   let menu = false;
@@ -390,7 +396,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
   kit.debug = () => {
     dbg.strokes = kit.slash.debugLive();
     dbg.sprites = kit.stickers.liveCount;
-    return Object.assign(dbg, { fangs: fangs.dbg }); // fangs:
+    return Object.assign(dbg, { fangs: fangs.dbg, hazards: hazards.dbg, cores: cores.dbg }); // fangs: ch1-polish:
   };
 
   // ===== helpers that read the simulation (presentation only) ================================================
@@ -455,17 +461,21 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
   }
 
   return {
-    level(s, _data, isMenu) {
+    level(s, data, isMenu) {
       sim = s;
       menu = isMenu;
       swing.live = false;
       impact.clear();
       fangs.level(s, isMenu); // fangs:
+      hazards.level(s, data, isMenu); // ch1-polish:
+      cores.level(s, data, isMenu); // ch1-polish:
     },
     clear() {
       sim = null;
       swing.live = false;
       fangs.clear(); // fangs:
+      hazards.clear(); // ch1-polish:
+      cores.clear(); // ch1-polish:
       aura.clear();
       impact.clear();
       kit.clear();
@@ -476,6 +486,8 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
       impact.now = now;
       followSwing(dt);
       fangs.frame(dt, time); // fangs:
+      hazards.frame(dt); // ch1-polish:
+      cores.frame(dt); // ch1-polish:
       // ----- the blade's aura -----
       const form = menu ? 'base' : ctx.form();
       const has =

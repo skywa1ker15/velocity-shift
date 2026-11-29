@@ -146,6 +146,15 @@ export class CombatSim implements CombatView {
   private offEvent: () => void;
   /** ch1b: defended targets, patrols and sparking panels (combat/defence.ts). */
   readonly defence: Defence;
+  /** ch1-polish: the fight whose trap entry last landed, by shared event; fights starting over. */
+  private readonly trapUsedBy = new Map<string, Fight>();
+  private readonly trapRetry = new Set<string>();
+  /** ch1-polish: traps whose event several fights share (a hall's waves), by event. */
+  private readonly trapShared = new Map<
+    string,
+    { def: TrapDef; fight: Fight; at: number; done: boolean }[]
+  >();
+  private offFight: () => void;
   /** The fights' traps: when each is due to land (-1: not set off) and whether it has this attempt. */
   private readonly traps: { def: TrapDef; fight: Fight; at: number; done: boolean }[] = [];
 
@@ -183,8 +192,26 @@ export class CombatSim implements CombatView {
       for (const def of f.def.traps ?? []) this.traps.push({ def, fight: f, at: -1, done: false });
     this.offEvent = this.traps.length
       ? sim.events.on('event', ({ name }) => {
+          // ch1-polish: a trap shared by several fights (a hall's waves) is sprung for the fight that
+          // is running (or, before any runs, for the first that has it), not once for each
+          const shared = this.trapShared.get(name);
+          const pick = shared
+            ? (shared.find((t) => t.fight.state === 'active' && !t.done) ?? shared.find((t) => !t.done))
+            : null;
           for (const t of this.traps)
-            if (t.def.event === name && !t.done && t.at < 0) t.at = this.time + Math.max(0, t.def.delay);
+            if (t.def.event === name && !t.done && t.at < 0 && (!pick || t === pick))
+              t.at = this.time + Math.max(0, t.def.delay);
+        })
+      : () => {};
+    // ch1-polish: traps shared by several fights are set again for each one as it starts
+    for (const t of this.traps) {
+      const n = this.traps.filter((q) => q.def.event === t.def.event);
+      if (n.length > 1) this.trapShared.set(t.def.event, n);
+    }
+    this.offFight = this.trapShared.size
+      ? sim.events.on('fight', (e) => {
+          if (e.type === 'start') this.rearmShared(e.id);
+          else if (e.type === 'reset') this.trapRetry.add(e.id);
         })
       : () => {};
   }
@@ -192,6 +219,7 @@ export class CombatSim implements CombatView {
   dispose() {
     this.offDeath();
     this.offEvent();
+    this.offFight(); // ch1-polish:
     this.defence.dispose(); // ch1b:
     for (const f of this.fights) f.openBarriers();
   }
@@ -272,6 +300,7 @@ export class CombatSim implements CombatView {
       if (t.at < 0 || this.time < t.at) continue;
       t.at = -1;
       t.done = true;
+      if (this.trapShared.has(t.def.event)) this.trapUsedBy.set(t.def.event, t.fight); // ch1-polish:
       this.springTrap(t.def);
     }
 
@@ -458,6 +487,31 @@ export class CombatSim implements CombatView {
       n++;
     }
     return n;
+  }
+
+  /**
+   * ch1-polish: fight `id` has started. A trap it shares with other fights (the same chain or drum,
+   * one wave after another) that was used up by an earlier one is set again for it: its trigger is
+   * put back and its mechanism reset (Simulation.rearmEvent), so each wave has the hall's traps.
+   */
+  private rearmShared(id: string) {
+    const retry = this.trapRetry.delete(id);
+    for (const [event, list] of this.trapShared) {
+      const mine = list.find((t) => t.fight.id === id);
+      if (!mine) continue;
+      // a trap on its fuse lands as it would
+      if (list.some((t) => t.at >= 0)) continue;
+      // set again only when an earlier wave used it up (not when it was this fight's own trap that
+      // set it going), or when this wave starts over after the runner went down
+      const by = this.trapUsedBy.get(event);
+      if (!by || (by === mine.fight && !retry) || (by !== mine.fight && by.state !== 'clear')) continue;
+      for (const t of list) {
+        t.done = t !== mine;
+        t.at = -1;
+      }
+      this.trapUsedBy.delete(event);
+      this.sim.rearmEvent(event);
+    }
   }
 
   /** A fight starts over: its traps can be set off again (if the level puts them back). */
@@ -699,7 +753,9 @@ export class CombatSim implements CombatView {
     if (e.wantSince < 0 || e.wantTick < this.tickN - 1 || e.wantKind !== kind) e.wantSince = this.time;
     e.wantKind = kind;
     e.wantTick = this.tickN;
-    if (this.held[kind] >= TOKENS[kind] || this.tokenGap > 0) return false;
+    // ch1-polish: the difficulty may allow fewer melee attackers at once (never more)
+    const cap = kind === 'melee' ? Math.min(TOKENS.melee, this.tune.melee) : TOKENS[kind];
+    if (this.held[kind] >= cap || this.tokenGap > 0) return false;
     const es = this.enemies;
     for (let i = 0; i < es.length; i++) {
       const o = es[i];
@@ -785,10 +841,16 @@ export class CombatSim implements CombatView {
    * where they would be then (or, when it would not, where they will be at the end of `within`).
    * The runner's velocity is counted at the difficulty's `lead` (0 on a standing target).
    */
-  intercept(e: Enemy, a: AttackDef, delay: number, out: { x: number; z: number }, within = a.active): number {
+  intercept(
+    e: Enemy,
+    a: AttackDef,
+    delay: number,
+    out: { x: number; z: number },
+    within = this.activeOf(e, a),
+  ): number {
     const k = this.tune.lead;
     const reach = e.def.radius + RUNNER_R + a.reach;
-    const s = a.dash;
+    const s = this.dashOf(e, a);
     for (let t = 0; t <= within + 1e-9; t += 1 / 60) {
       this.predictRunner(delay + t, k, out);
       if (Math.hypot(out.x - e.pos.x, out.z - e.pos.z) <= s * t + reach) return t;
@@ -801,7 +863,21 @@ export class CombatSim implements CombatView {
   canReach(e: Enemy, a: AttackDef): boolean {
     if (a.dash <= 0) return true;
     const tell = Math.max(MIN_TELL, a.tell * this.tune.tell);
-    return this.intercept(e, a, tell, _lead, a.active * 1.05) >= 0;
+    return this.intercept(e, a, tell, _lead, this.activeOf(e, a) * 1.05) >= 0;
+  }
+
+  /**
+   * ch1-polish: a rush's speed and its time as delivered on this difficulty (`rush`: the same ground
+   * covered, sooner). Custom attacks and bosses keep their own numbers.
+   */
+  rushOf(e: Enemy, a: AttackDef): number {
+    return a.custom || a.dash <= 0 || e.boss ? 1 : this.tune.rush;
+  }
+  dashOf(e: Enemy, a: AttackDef): number {
+    return a.dash * this.rushOf(e, a);
+  }
+  activeOf(e: Enemy, a: AttackDef): number {
+    return a.active / this.rushOf(e, a);
   }
 
   /**
@@ -821,7 +897,7 @@ export class CombatSim implements CombatView {
       out.z = p.z;
       return;
     }
-    this.intercept(e, a, Math.max(0, e.phaseDur - e.phaseT), out, Math.max(a.active, 0.2));
+    this.intercept(e, a, Math.max(0, e.phaseDur - e.phaseT), out, Math.max(this.activeOf(e, a), 0.2));
     let lx = out.x - p.x,
       lz = out.z - p.z;
     const ll = Math.hypot(lx, lz);
@@ -858,7 +934,7 @@ export class CombatSim implements CombatView {
       this.aim(e, a);
     }
     if (e.phaseT < e.phaseDur) return;
-    this.setPhase(e, 'attack', a.active);
+    this.setPhase(e, 'attack', this.activeOf(e, a));
     this.emitEnemy('attack', e, { attack: e.attack });
     a.release?.(e, this);
   }
@@ -873,12 +949,14 @@ export class CombatSim implements CombatView {
       // themself would drag the line in behind them)
       const p = this.player.pos;
       const d = Math.hypot(p.x - e.pos.x, p.z - e.pos.z);
-      this.predictRunner(a.dash > 0 ? d / a.dash : 0, this.tune.lead, _lead);
+      const dash = this.dashOf(e, a);
+      this.predictRunner(dash > 0 ? d / dash : 0, this.tune.lead, _lead);
       e.face(_lead.x, _lead.z, a.home * this.tune.home, dt);
     }
     if (a.dash > 0) {
-      e.vel.x = e.fx * a.dash;
-      e.vel.z = e.fz * a.dash;
+      const dash = this.dashOf(e, a);
+      e.vel.x = e.fx * dash;
+      e.vel.z = e.fz * dash;
       e.wish(e.vel.x, e.vel.z);
     }
     a.during?.(e, this, dt);
@@ -896,7 +974,8 @@ export class CombatSim implements CombatView {
     e.attackCd = a.cooldown * this.tune.cooldown * (0.85 + 0.3 * e.rng());
     // the rush ends where the attack ends
     e.vel.x = e.vel.z = 0;
-    this.setPhase(e, 'recover', a.recover);
+    // ch1-polish: the difficulty scales the opening after an attack
+    this.setPhase(e, 'recover', a.recover * this.tune.recover);
   }
 
   /** Is the runner inside this melee attack right now? */

@@ -233,7 +233,19 @@ export class CampaignBot {
       if (Math.hypot(pl.pos.x - this.stallX, pl.pos.z - this.stallZ) < 0.3 && this.jumpHold <= 0) {
         inp.jumpPressed = true;
         this.jumpHold = 36;
-      }
+        // ch1-polish: hopping has not freed it twice running (something too tall across the line,
+        // a load dropped where a fight ended): it steps aside, one way then the other, and goes on
+        if (++this.stallFails >= 3) {
+          this.stallFails = 0;
+          this.aside = 50;
+          this.asideDir = -this.asideDir;
+        }
+      } else this.stallFails = 0;
+    }
+    if (this.aside > 0 && !sim.dead) {
+      this.aside--;
+      inp.moveX = this.asideDir;
+      inp.moveZ = 0.35;
     }
     if (this.jumpHold > 0) {
       // (held, for the full height)
@@ -242,6 +254,11 @@ export class CampaignBot {
     }
     return inp;
   }
+
+  // ch1-polish: failed hops in a row, and the sidestep that follows (ticks left, which way)
+  private stallFails = 0;
+  private aside = 0;
+  private asideDir = 1;
 
   /**
    * After a fight: on along the route from where the runner now stands. Never back past the
