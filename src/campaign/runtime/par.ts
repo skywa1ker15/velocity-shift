@@ -22,7 +22,7 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
   'c1-08': 168, // ch1b: ch1-polish: re-measured after the combat tuning (was 185)
   'c1-09': 160, // ch1b:
   // bosses:
-  'c1-07': 93,
+  'c1-07': 103, // ch1-polish: re-measured (was 93)
   'c1-10': 112, // ch1-polish: re-measured after the combat tuning (was 137)
 };
 
