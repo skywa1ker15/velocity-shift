@@ -244,6 +244,12 @@ export class CampaignSession {
       sim.events.on('weapon', (w) => {
         this.weapon = w.to;
       }),
+      // a weapon used at all counts (not only one that hits an enemy), and each of its moves is
+      // a move kind of its own for the rank's variety
+      sim.events.on('weaponUse', (e) => {
+        t.weapons.add(e.weapon);
+        t.moves.add(e.weapon + ':' + e.move);
+      }),
     );
     // past the first zone the run is already under way: the clock does not wait for a key
     if (this.zone > 0 && !sim.stats.started) {

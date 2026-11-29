@@ -34,6 +34,11 @@ export class CampaignBot {
   private swinging = false;
   private holding = false;
   private deaths = 0;
+  /** Ticks stopped dead on the ground while the route asks to run (see step). */
+  private stall = 0;
+  private jumpHold = 0;
+  private stallX = 0;
+  private stallZ = 0;
 
   constructor(
     private sim: Simulation,
@@ -123,6 +128,26 @@ export class CampaignBot {
     }
     if (this.swinging && !sim.dead && !sim.sword.attacking) inp.attackPressed = true;
     // (the ordinary bot's own swings, when asked for, stand)
+    // something new across the line (a toppled column, a dropped lamp): stopped dead on the ground
+    // while trying to run on, it jumps it, as a player would
+    // (measured over half a second: pressed against it, the body can jitter on the spot)
+    const pl = sim.player;
+    if (sim.dead || (inp.moveZ === 0 && inp.moveX === 0)) this.stall = 0;
+    else if (this.stall++ === 0) {
+      this.stallX = pl.pos.x;
+      this.stallZ = pl.pos.z;
+    } else if (this.stall >= 60) {
+      this.stall = 0;
+      if (Math.hypot(pl.pos.x - this.stallX, pl.pos.z - this.stallZ) < 0.3 && this.jumpHold <= 0) {
+        inp.jumpPressed = true;
+        this.jumpHold = 36;
+      }
+    }
+    if (this.jumpHold > 0) {
+      // (held, for the full height)
+      this.jumpHold--;
+      inp.jumpHeld = true;
+    }
     return inp;
   }
 

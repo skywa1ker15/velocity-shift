@@ -557,12 +557,12 @@ describe('campaign session', () => {
       damageTaken: 2,
     });
     s.completeZone();
-    // Integrity is carried into the next zone; fangs are not built yet, so the sword is in hand
+    // Integrity and the weapon in hand (the Fangs) are carried into the next zone
     expect(s.simOptions()).toEqual({
       difficulty: 'hard',
       integrity: 3,
       weapons: ['edge', 'fangs'],
-      weapon: 'edge',
+      weapon: 'fangs',
     });
     sim.dispose();
     const b = await play(s);
@@ -598,6 +598,23 @@ describe('campaign session', () => {
     expect(sim.player.pos.z).toBeLessThan(1);
     expect(s.seconds).toBeGreaterThanOrEqual(spent);
     expect(s.runtime!.goals[0].failed).toBe(false);
+  });
+
+  test('a weapon counts as used when it is used, and each of its moves is a move kind', async () => {
+    const s = new CampaignSession('c1-00', [entryOf('z', () => strip({}))], {
+      weapons: ['edge', 'fangs'],
+    });
+    await initPhysics();
+    const data = (await s.entry.load()).build();
+    const sim = new Simulation(zoneMeta('c1-00', 0, s.entry, data), data, { campaign: s.simOptions() });
+    s.enter(sim, data);
+    sim.events.emit('weaponUse', { weapon: 'fangs', move: 'flurry', air: false });
+    sim.events.emit('weaponUse', { weapon: 'fangs', move: 'crossfall', air: true });
+    sim.events.emit('weaponUse', { weapon: 'fangs', move: 'flurry', air: false });
+    s.completeZone();
+    expect(s.result!.weaponsUsed).toEqual(['fangs']);
+    expect(s.result!.moveKinds).toBe(2);
+    sim.dispose();
   });
 
   test('a restarted session is fresh', async () => {

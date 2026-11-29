@@ -379,3 +379,26 @@ describe('Evolve runs through a campaign level', () => {
       }
   });
 });
+
+describe('the campaign autopilot', () => {
+  test('stopped dead by something newly across its line (a toppled column), it jumps it', async () => {
+    await initPhysics();
+    const b = new LevelBuilder();
+    b.spawnCheckpoint(0, 0, 0, FWD);
+    b.plat(0, 0, 30, 10, 70, { dress: false });
+    b.data.finish = { p: [0, 3, 58], s: [10, 6, 3] };
+    b.bot([0, 0, 6], [0, 0, 56]);
+    // a fallen column lying across the whole floor, as a trap leaves one
+    b.solid({ p: [0, 0.5, 30], s: [10, 1, 1.1], mat: 'base' });
+    b.data.campaign = { ground: -20 };
+    const data = b.data;
+    const sim = new Simulation(
+      zoneMeta('c1-00', 0, { id: 'j', load: async () => ({ build: () => data }) }, data),
+      data,
+    );
+    const r = runCampaignBot(sim, 30);
+    expect(r.finished).toBe(true);
+    sim.dispose();
+  });
+});
+import { runCampaignBot } from '../../src/campaign/runtime';
