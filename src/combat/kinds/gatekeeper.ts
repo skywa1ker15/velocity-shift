@@ -201,6 +201,12 @@ interface GkState {
   finishing: boolean;
   /** The wardens' fight (phase two), if the zone has one. */
   wardens: Fight | null;
+  /**
+   * ch1-polish: a phase changed while the runner was up on the body (the seal on the shoulder was
+   * just cut): nothing of it is solid until they are back down, so a limb rising through them
+   * cannot fling them off the Tower; they drop.
+   */
+  rider: boolean;
 }
 
 const states = new WeakMap<Enemy, GkState>();
@@ -373,6 +379,7 @@ export const gatekeeper: EnemyKindDef = {
       },
       finishing: false,
       wardens: null,
+      rider: false,
     };
     for (const s of GK_SEALS)
       st.targets.push({ tag: s.tag, x: 0, y: 0, z: 0, open: false, done: hp[s.tag] === 0 });
@@ -677,6 +684,12 @@ function nextPhase(e: Enemy, st: GkState, w: CombatSim, phase: number) {
   st.waves.length = 0;
   setMode(st, 'roar', T.roar);
   w.setPhase(e, 'recover', T.roar + 0.1);
+  // ch1-polish: whoever is up on it drops straight down (their run along the arm is stopped)
+  const pl = w.player;
+  if (pl.pos.y - e.pos.y > 1.5) {
+    st.rider = true;
+    pl.launch(pl.vel.x * 0.15, Math.min(0, pl.vel.y), pl.vel.z * 0.15, false);
+  }
 }
 
 function startShuffle(e: Enemy, st: GkState, w: CombatSim, dir: number) {
@@ -1109,6 +1122,11 @@ function colliders(e: Enemy, st: GkState, w: CombatSim) {
     // fallen and frozen: stone
     all(true);
     return;
+  }
+  // ch1-polish: a runner it carried when the phase changed: nothing solid until they are down
+  if (st.rider) {
+    if (w.player.pos.y - e.pos.y > 1.2 && st.mode === 'roar') return;
+    st.rider = false;
   }
   switch (st.mode) {
     case 'statue':

@@ -33,6 +33,25 @@ const UP = new THREE.Vector3(0, 1, 0);
 const WHITE = new THREE.Color(0xffffff);
 const STEEL = new THREE.Color(0xcfe6ff);
 const HURT = new THREE.Color(0xff3b30);
+/** ch1-polish: dust from a break is never thrown closer to the eye than this (m, times its size). */
+export const DUST_CLEAR = 1.6;
+const _push = new THREE.Vector3();
+/** `at`, or (when nearer the eye than `r`) the point `r` from the eye along the line through it, in `out`. */
+export function clearOfEye(
+  at: THREE.Vector3,
+  eye: THREE.Vector3,
+  r: number,
+  out: THREE.Vector3,
+): THREE.Vector3 {
+  const d = at.distanceTo(eye);
+  if (d >= r) return at;
+  if (d < 1e-3) return out.copy(eye).setY(eye.y + r);
+  return out
+    .copy(at)
+    .sub(eye)
+    .multiplyScalar(r / d)
+    .add(eye);
+}
 const _p = new THREE.Vector3();
 const _q = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -475,6 +494,7 @@ export class EnemyFx {
   }
 
   broke(at: THREE.Vector3, ground: number, spec: KindSpec, light: THREE.Color, elite: boolean) {
+    // (`at` is replaced below by a copy when it is too near the eye; the caller's vector is kept)
     this.note('death');
     const e = this.hear(at, this.ear);
     this.audio?.enemyDefeat(spec.weight, e.near, e.pan);
@@ -483,6 +503,9 @@ export class EnemyFx {
     if (!kit || e.near <= 0) return;
     const calm = this.calm;
     const big = 1 + 0.9 * spec.weight;
+    // ch1-polish: a figure broken from inside it (a Crossfall) does not burst in the lens: the
+    // dust and glints are thrown from a point pushed out to DUST_CLEAR from the eye
+    at = clearOfEye(at, this.ctx.eye, DUST_CLEAR * big, _push);
     // its light goes out in one small burst; dust rolls off the floor; the dust hangs a moment
     if (!calm) kit.burst(at, 1.1 * big, light, false);
     kit.glints(at, calm ? 3 : 6 + (elite ? 4 : 0), 2.2, Math.min(0.34, kit.eyeDist(at) * 0.1), light, 1);

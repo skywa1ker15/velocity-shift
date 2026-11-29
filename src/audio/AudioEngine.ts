@@ -768,6 +768,32 @@ export class AudioEngine {
    * A Keystone shard taken: the fold (air drawn in), then a glassy figure that climbs as the line
    * of light flies to the counter. Each chapter's shard has its own root note.
    */
+  // ch1-polish: a defended target's sounds (1-8's junction core): struck, repaired, put back, lost.
+  /** The core: `near` 0..1 by distance, `pan` -1..1; `left` 0..1 its health after the change. */
+  coreSound(kind: 'hit' | 'repair' | 'restore' | 'lost', near = 1, pan = 0, left = 1) {
+    const v = Math.max(0.3, near);
+    const d = this.placed(pan);
+    switch (kind) {
+      case 'hit': // a clang on its casing and the hum inside it dipping (lower the less is left)
+        this.burst('sfx', 'bandpass', 1900, 700, 0.18, 0.32 * v, 3, 0, d);
+        this.tone('sfx', 'square', 300 + 260 * left, 170 + 160 * left, 0.22, 0.07 * v, 0, d);
+        this.tone('sfx', 'sine', 120, 82, 0.34, 0.16 * v, 0.02, d);
+        break;
+      case 'repair': // coolant hissing in and the hum climbing back
+        this.burst('sfx', 'highpass', 2600, 5200, 0.55, 0.1 * v, 0.8, 0, d);
+        this.tone('sfx', 'sine', 330, 495, 0.5, 0.1 * v, 0.05, d);
+        this.tone('sfx', 'triangle', 660, 990, 0.42, 0.05 * v, 0.12, d);
+        break;
+      case 'restore': // the wave starts over: a soft settle back to what it was
+        this.tone('sfx', 'sine', 392, 440, 0.35, 0.07 * v, 0, d);
+        break;
+      case 'lost': // the hum dying under a deep thump
+        this.tone('sfx', 'sawtooth', 220, 40, 1.1, 0.12 * v, 0, d);
+        this.burst('sfx', 'lowpass', 900, 160, 0.8, 0.34 * v, 1, 0, d);
+        this.tone('sfx', 'sine', 60, 30, 0.9, 0.3 * v, 0.03, d);
+        break;
+    }
+  }
   // bosses: the Gatekeeper's and Sable's sounds (synthesised like everything here; no files).
   /** One of the bosses' sounds, `near` 0..1 by distance, `pan` -1..1. */
   bossSound(id: BossSound, near = 1, pan = 0) {

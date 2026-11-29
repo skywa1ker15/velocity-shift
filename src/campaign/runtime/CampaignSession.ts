@@ -377,7 +377,7 @@ export class CampaignSession {
     if (st.airCuts) t.moves.add('airCut');
     if (st.wallCuts) t.moves.add('wallCut');
     t.bestChain = Math.max(t.bestChain, st.bestCombo);
-    t.broken += st.cuts + st.smashes;
+    t.broken += st.cuts + st.smashes + (st.weaponCuts ?? 0); // ch1-polish: the Fangs' cuts too
     t.objects += data.breakables.length;
     for (const id of rt.optionalDone) t.optional.add(id);
     // bosses: the zone's level-wide rules are judged when the level is done
