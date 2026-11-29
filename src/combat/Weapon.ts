@@ -135,6 +135,26 @@ export class WeaponRack {
     }
   }
 
+  // fangs: presentation reads the state of the weapon in hand (its first-person view poses from it)
+  /** The rack's instance of a weapon (undefined when it is not on the rack). */
+  weaponOf(id: WeaponId): Weapon | undefined {
+    return this.weapons.get(id);
+  }
+
+  // fangs: tests and debug only: put a built weapon on the rack mid-zone (as if carried in).
+  /** Add a built weapon to the rack. Returns false if it is not built or already there. */
+  grant(id: WeaponId): boolean {
+    if (this.weapons.has(id)) return false;
+    const make = factories.get(id);
+    if (!make) return false;
+    const w = make();
+    this.weapons.set(id, w);
+    this.list.push(w);
+    this.owned.push(id);
+    this.owned.sort((a, b) => WEAPON_IDS.indexOf(a) - WEAPON_IDS.indexOf(b));
+    return true;
+  }
+
   /** Respawn: every weapon back to rest; a switch in progress completes at once. */
   respawn() {
     if (this.pending) {

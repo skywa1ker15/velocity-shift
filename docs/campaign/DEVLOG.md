@@ -10,6 +10,7 @@ Newest first. One entry per milestone or significant decision.
 - Added `src/campaign/contract.ts` (shared types), `LevelData.campaign`, `Simulation.combat` and `Simulation.finishGate` (both inert for courses).
 
 ## 2026-11-29 · M1 specialists reporting
+
 - **Campaign core and save** merged (`campaign/core` @ `a5dad26`): 60 level entries, progression, scoring, rewards, 119-item catalogue, save version 4. 190 new tests.
 - **Combat simulation** merged (`campaign/combat` @ `be14ddb`): Integrity, enemy framework, Stalker, Bulwark, fights, weapon interface, combat bots. 104 new tests; a per-tick hash of all ten courses is identical to `main`.
 - Known issues to carry into the Chapter 1 balance pass:
@@ -20,3 +21,16 @@ Newest first. One entry per milestone or significant decision.
   - No projectile system yet (needed for the Lancer and the Arc Caster in Chapter 2).
 - **Enemy and shard presentation** merged (`campaign/enemy-view` @ `0bc2fba`): one skinned mesh per enemy (about 1,650–1,900 triangles, 1 draw call), animation from `EnemyState`, ground and edge tells, hit, guard-break and defeat effects, sounds, the Keystone shard. 45 new tests. Driven only by puppets so far.
 - To do when combat and views meet (Chapter 1 combat pass): the simulation must fill `EnemyState.reach` so ground markers match real attacks (the view's defaults are lunge 5.5 m × 1.3 m, bash 2.8 m arc); set `blocked` on hit events; hold `alert` about 0.7 s after waking; statue stone colour to be tuned for Halcyon.
+- **Zone runtime, level kit and levels 1-1, 1-2** merged (`campaign/levels` @ `e93e2e7`): `ZoneRuntime`, `CampaignSession`, zone shift, kit (zone, arena, rooms, shaft, joins, traverse, supports, dressing, halcyon), completion tests. Autopilot times: 1-1 181.6 s, 1-2 109.6 s (fights stubbed). Heaviest zone: 50 draw calls, 63,006 triangles on low (the heaviest course is 345 and 358,016).
+- First merged build (`integrate/m1` @ `58908a2`): a campaign level starts and real enemies fight and are drawn; one browser test fails because the traversal autopilot does not fight. Wiring and a first combat pass are assigned (`campaign/m1-wiring`), and the Twin Fangs with the weapon view pattern (`campaign/fangs`). The campaign interface (`campaign/ui`) is still in progress.
+- Review of the level captures: Halcyon reads as its own place (sandstone, tiled roofs, teal shutters, arcades, bell towers), but the play surfaces are wide, flat and bare. Level authors from here on must build denser play spaces: narrower streets, height changes, stalls, steps, clutter and breakables along the line, landmarks close to the path. Levels 1-1 and 1-2 need the same pass.
+- Decisions for the wiring pass: campaign zones keep one fixed look per chapter (no random world shifts mid-level); the Evolve layer stays on in zones with its state carried between them.
+
+## 2026-11-29 05:40 UTC · Specialists interrupted and restarted
+
+- All three running specialists (wiring, Twin Fangs, interface) stopped at the same moment on a model usage limit (the limit resets 2026-12-01 10:00 UTC). Wiring and Fangs had produced nothing; the interface specialist left about 7,700 uncommitted lines in `cw-ui`.
+- All three restarted on the other available model, continuing in the same worktrees (`cw-wiring`, `cw-fangs`, `cw-ui`). The interface specialist continues from the existing work.
+- Lesson for the rest of the project: specialists should commit work in progress on their own branch at sensible points, so an interruption loses as little as possible.
+- **Twin Fangs** merged (`campaign/fangs` @ `521873c` → `integrate/m1` @ `31d5bf9`): weapon view pattern (`src/character/weapons/WeaponView.ts`; the sword's view matches the old body to float precision), Fangs simulation (alternating cuts, flurry, Crossfall with refund on kill, glance off shields, stone and metal), paired blades in first and third person, effects, sounds, lettering, power-ups on any weapon. First person with the Fangs: 8,640 triangles, 11 draws.
+- Open items from the Fangs: a Crossfall kill briefly puts the eye inside the enemy's break-apart (enemy view should skip pieces near the eye); Fangs cuts on objects count as sword breaks; the third-person cut pose reads weakly from behind; no mastery or flourish yet (shop scope).
+- Integration fixes on `integrate/m1` (`9491dc3`): the v3→v4 migration test now expects the player's bindings kept plus defaults for the new weapon keys; the course-composition test's setup timeout raised to 60 s (it builds all nine courses and timed out under load).

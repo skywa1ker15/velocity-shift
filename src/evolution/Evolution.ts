@@ -260,6 +260,14 @@ export class Evolution {
     }
   }
 
+  // fangs: a weapon other than the sword swung (campaign zones): the weapon power-ups (Forward Wave,
+  // Blade Burst) answer it as they answer a sword slash, whichever weapon is in hand.
+  /** A swing of the weapon in hand that is not the sword. */
+  weaponSlash() {
+    this.use('combat', 0.5);
+    this.powerSlash();
+  }
+
   /** A slash while Forward Wave / Blade Burst run. */
   private powerSlash() {
     const pl = this.sim.player;

@@ -43,7 +43,7 @@ VELOCITY: SHIFT is a browser first-person movement game: TypeScript, three.js 0.
 
 ## Git
 
-- Commit on your own branch when the work is complete and the checks pass. Do NOT push, merge or deploy.
+- Commit on your own branch when the work is complete and the checks pass, and also commit work in progress at sensible points (prefix the message "WIP:") so an interruption loses little. Do NOT push, merge or deploy.
 - End every commit message with exactly:
   ```
   Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>

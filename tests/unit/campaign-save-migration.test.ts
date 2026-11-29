@@ -257,7 +257,9 @@ describe('a version 3 save', () => {
     expect(s.equipped).toEqual(raw.equipped);
     expect(s.totals).toEqual(raw.totals);
     expect(s.seenPrompts).toEqual(raw.seenPrompts);
-    expect(s.bindings).toEqual(raw.bindings);
+    // every binding the player had is kept; actions added since (the campaign's weapon keys)
+    // arrive with their defaults
+    expect(s.bindings).toEqual({ ...defaultBindings, ...raw.bindings });
     expect(s.settings).toEqual({ ...defaultSettings, ...raw.settings });
     expect(bestsMergedOnLoad(raw)).toEqual([]);
   });

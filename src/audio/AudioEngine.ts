@@ -317,6 +317,59 @@ export class AudioEngine {
     this.burst('sfx', 'highpass', 5200, 3200, dur * 0.6, 0.06 + power * 0.05, 0.7);
     if (kind === 1) this.tone('sfx', 'sine', 140, 60, 0.18, 0.18); // the finisher has weight
   }
+  // fangs: the Twin Fangs' own sounds (paired, light, quick)
+  /** One fang through the air: a short thin swish, panned to its hand; a flurry's are smaller still. */
+  fangSwish(hand: number, flurry: boolean) {
+    const d = this.placed(hand * 0.35);
+    const base = (hand > 0 ? 3300 : 3700) * this.vary(0.08);
+    const v = flurry ? 0.11 : 0.16;
+    const dur = flurry ? 0.06 : 0.085;
+    this.burst('sfx', 'bandpass', base, base * 0.45, dur, v, 2.2, 0, d);
+    this.burst('sfx', 'highpass', 6800, 4200, dur * 0.6, v * 0.35, 0.8, 0, d);
+  }
+  /** Crossfall: a rush forward, the two blades scissoring through. */
+  crossfall() {
+    this.burst('sfx', 'lowpass', 600, 2400, 0.22, 0.22, 0.8);
+    this.burst('sfx', 'bandpass', 2400 * this.vary(0.06), 900, 0.1, 0.2, 2, 0.12);
+    this.burst('sfx', 'bandpass', 2900 * this.vary(0.06), 1100, 0.1, 0.2, 2, 0.16);
+    this.tone('sfx', 'triangle', 1900, 2300, 0.12, 0.04, 0.14);
+  }
+  /** A blade turned aside: a thin bright ring off plate or stone, nothing breaking. */
+  fangGlance(on: string, pan = 0) {
+    const d = this.placed(pan);
+    const stone = on === 'stone';
+    this.tone(
+      'sfx',
+      'triangle',
+      (stone ? 1500 : 2300) * this.vary(0.04),
+      stone ? 1300 : 2200,
+      stone ? 0.14 : 0.32,
+      0.07,
+      0,
+      d,
+    );
+    this.tone(
+      'sfx',
+      'sine',
+      (stone ? 2200 : 3450) * this.vary(0.04),
+      stone ? 2000 : 3400,
+      0.22,
+      0.04,
+      0.01,
+      d,
+    );
+    this.burst('sfx', 'highpass', stone ? 3000 : 6000, stone ? 1500 : 3500, 0.05, 0.14, 1, 0, d);
+  }
+  /** Both fangs out of their hip sheaths (two short scrapes), and back in (two clicks). */
+  fangsDraw() {
+    this.burst('sfx', 'bandpass', 3000 * this.vary(0.08), 6000, 0.12, 0.09, 3);
+    this.burst('sfx', 'bandpass', 3300 * this.vary(0.08), 6400, 0.12, 0.09, 3, 0.05);
+  }
+  fangsStow() {
+    this.tone('sfx', 'square', 320, 260, 0.04, 0.05);
+    this.tone('sfx', 'square', 300, 240, 0.04, 0.05, 0.05);
+  }
+
   /** The blade going through something, by material. */
   cut(mat: string, power: number) {
     const v = 0.6 + power * 0.4;
