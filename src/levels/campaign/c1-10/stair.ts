@@ -12,6 +12,7 @@ import { giantSteps } from '../../kit/traverse';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 import { GROUND } from './tower';
+import { ascent } from './ascent';
 
 export function build(): LevelData {
   const zn = new Zone({ id: 'c1-10-a', seed: 11001, ground: GROUND });
@@ -44,6 +45,8 @@ export function build(): LevelData {
   // ===== C. Where the stair has fallen: along the Tower's flank ============================================
   c.wallChain();
   c.stairs(4);
+  // length: the ascent to the crown (the buttress, the gargoyles, the belfry and its watch, the louvres)
+  ascent(zn);
   {
     const z0 = zn.z;
     lane(zn, 26, 10, { cp: true });
