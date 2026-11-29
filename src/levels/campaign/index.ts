@@ -35,12 +35,21 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
   // levels-ch1a: 1-4 The Undercroft (exploration and puzzle)
   'c1-04': [
     { id: 'c1-04-a', title: 'The Well Stair', env: 'halcyonCistern', load: () => import('./c1-04/well') },
+    // length: the painted galleries, between the well stair and the flooded galleries
+    {
+      id: 'c1-04-e',
+      title: 'The Painted Galleries',
+      env: 'halcyonCistern',
+      load: () => import('./c1-04/painted'),
+    },
     {
       id: 'c1-04-b',
       title: 'The Flooded Galleries',
       env: 'halcyonCistern',
       load: () => import('./c1-04/flooded'),
     },
+    // length: the sluice locks, between the galleries and the hub
+    { id: 'c1-04-d', title: 'The Sluice Locks', env: 'halcyonCistern', load: () => import('./c1-04/locks') },
     { id: 'c1-04-c', title: 'The Hub', env: 'halcyonCistern', load: () => import('./c1-04/hub') },
   ],
   // levels-ch1a: 1-5 Market of Echoes (combat and destruction)

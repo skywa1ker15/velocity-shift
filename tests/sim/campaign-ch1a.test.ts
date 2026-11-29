@@ -64,7 +64,8 @@ describe('Chapter 1, levels 1-3 to 1-6', () => {
   });
 
   test('1-4 The Undercroft: four counterweights raise the water in stages; a key is carried; the fifth branch opens on the drain', () => {
-    const hub = all('c1-04')[2];
+    // length: found by its title (the sluice locks now stand between the galleries and the hub)
+    const hub = all('c1-04')[zonesOf('c1-04').findIndex((z) => z.title === 'The Hub')];
     const water = hub.entities.find((x) => x.type === 'mover' && x.stages && x.mat === 'glass');
     expect(water).toBeDefined();
     if (water?.type === 'mover') {
