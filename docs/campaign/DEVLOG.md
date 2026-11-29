@@ -10,6 +10,7 @@ Newest first. One entry per milestone or significant decision.
 - Added `src/campaign/contract.ts` (shared types), `LevelData.campaign`, `Simulation.combat` and `Simulation.finishGate` (both inert for courses).
 
 ## 2026-11-29 · M1 specialists reporting
+
 - **Campaign core and save** merged (`campaign/core` @ `a5dad26`): 60 level entries, progression, scoring, rewards, 119-item catalogue, save version 4. 190 new tests.
 - **Combat simulation** merged (`campaign/combat` @ `be14ddb`): Integrity, enemy framework, Stalker, Bulwark, fights, weapon interface, combat bots. 104 new tests; a per-tick hash of all ten courses is identical to `main`.
 - Known issues to carry into the Chapter 1 balance pass:
@@ -20,3 +21,7 @@ Newest first. One entry per milestone or significant decision.
   - No projectile system yet (needed for the Lancer and the Arc Caster in Chapter 2).
 - **Enemy and shard presentation** merged (`campaign/enemy-view` @ `0bc2fba`): one skinned mesh per enemy (about 1,650–1,900 triangles, 1 draw call), animation from `EnemyState`, ground and edge tells, hit, guard-break and defeat effects, sounds, the Keystone shard. 45 new tests. Driven only by puppets so far.
 - To do when combat and views meet (Chapter 1 combat pass): the simulation must fill `EnemyState.reach` so ground markers match real attacks (the view's defaults are lunge 5.5 m × 1.3 m, bash 2.8 m arc); set `blocked` on hit events; hold `alert` about 0.7 s after waking; statue stone colour to be tuned for Halcyon.
+- **Zone runtime, level kit and levels 1-1, 1-2** merged (`campaign/levels` @ `e93e2e7`): `ZoneRuntime`, `CampaignSession`, zone shift, kit (zone, arena, rooms, shaft, joins, traverse, supports, dressing, halcyon), completion tests. Autopilot times: 1-1 181.6 s, 1-2 109.6 s (fights stubbed). Heaviest zone: 50 draw calls, 63,006 triangles on low (the heaviest course is 345 and 358,016).
+- First merged build (`integrate/m1` @ `58908a2`): a campaign level starts and real enemies fight and are drawn; one browser test fails because the traversal autopilot does not fight. Wiring and a first combat pass are assigned (`campaign/m1-wiring`), and the Twin Fangs with the weapon view pattern (`campaign/fangs`). The campaign interface (`campaign/ui`) is still in progress.
+- Review of the level captures: Halcyon reads as its own place (sandstone, tiled roofs, teal shutters, arcades, bell towers), but the play surfaces are wide, flat and bare. Level authors from here on must build denser play spaces: narrower streets, height changes, stalls, steps, clutter and breakables along the line, landmarks close to the path. Levels 1-1 and 1-2 need the same pass.
+- Decisions for the wiring pass: campaign zones keep one fixed look per chapter (no random world shifts mid-level); the Evolve layer stays on in zones with its state carried between them.
