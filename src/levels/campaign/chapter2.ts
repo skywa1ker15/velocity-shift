@@ -61,4 +61,12 @@ export const chapter2Zones: Record<string, ZoneEntry[]> = {
     { id: 'c2-09-b', title: 'The Memory Rooms', env: 'marenVault', load: () => import('./c2-09/rooms') },
     { id: 'c2-09-c', title: 'The Inner Vault', env: 'marenVault', load: () => import('./c2-09/inner') },
   ],
+  // 2-10 Tidemother (boss)
+  'c2-10': [
+    { id: 'c2-10-a', title: 'The Amphitheatre Steps', env: 'marenStorm', load: () => import('./c2-10/steps') },
+    { id: 'c2-10-b', title: 'The Intakes', env: 'marenStorm', load: () => import('./c2-10/intakes') },
+    { id: 'c2-10-c', title: 'The Rising', env: 'marenStorm', load: () => import('./c2-10/rising') },
+    { id: 'c2-10-d', title: 'The Vortex', env: 'marenStorm', load: () => import('./c2-10/vortex') },
+    { id: 'c2-10-e', title: 'The Rain Stops', env: 'marenClear', load: () => import('./c2-10/clear') },
+  ],
 };

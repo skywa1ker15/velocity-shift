@@ -351,6 +351,11 @@ export class Simulation {
     for (const e of this.entities) if (e.def.on === name) e.reset(this.physics, true);
   }
 
+  // chapter 2 (maren): whether a level event has fired in this attempt (a boss reading its targets)
+  hasFired(name: string): boolean {
+    return this.fired.has(name);
+  }
+
   fire(name: string) {
     if (this.fired.has(name)) return;
     this.fired.add(name);

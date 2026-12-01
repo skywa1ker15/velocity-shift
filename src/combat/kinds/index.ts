@@ -16,6 +16,7 @@ import { skitter } from './skitter';
 // chapter 2 (maren): the Lancer (ranged) and the Skimmer (flyer)
 import { lancer } from './lancer';
 import { skimmer } from './skimmer';
+import { tidemother } from './tidemother';
 
 const kinds = new Map<EnemyKind, EnemyKindDef>();
 
@@ -30,5 +31,6 @@ registerEnemyKind(skitter);
 registerEnemyKind(mason);
 registerEnemyKind(lancer); // chapter 2 (maren)
 registerEnemyKind(skimmer); // chapter 2 (maren)
+registerEnemyKind(tidemother); // chapter 2 (maren): the boss
 registerEnemyKind(sable); // bosses:
 registerEnemyKind(gatekeeper); // bosses:

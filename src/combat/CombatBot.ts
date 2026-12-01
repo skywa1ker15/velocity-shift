@@ -697,6 +697,7 @@ export class CombatBot {
     for (const e of cb.enemies) {
       if (!e.alive || e.owner.state !== 'active') continue;
       if (this.exclude?.(e)) continue; // bosses:
+      if (e.def.passive?.(e, cb)) continue; // chapter 2 (maren): a boss not to be fought (the Tidemother)
       let s = Math.hypot(e.pos.x - p.x, e.pos.z - p.z) + Math.abs(e.pos.y - p.y) * 2;
       if (e.phase === 'stagger' || e.phase === 'recover') s -= 2.5;
       if (e.guardUp) s += 2;
@@ -739,7 +740,7 @@ export class CombatBot {
       if (a.custom) {
         // chapter 2 (maren): a line shot (the Lancer's) or a dive (the Skimmer's): the line from it
         // to its aim; once it holds still, a runner near it steps off it
-        const lineKind = e.def.kind === 'lancer' || e.def.kind === 'skimmer';
+        const lineKind = e.def.kind === 'lancer' || e.def.kind === 'skimmer' || e.def.kind === 'tidemother';
         if (!lineKind || !a.shape) continue;
         const left = e.phase === 'windup' ? e.phaseDur - e.phaseT : 0;
         if (e.phase === 'windup' && e.phaseT < e.phaseDur * a.track * 0.8 && left > 0.45) continue;
