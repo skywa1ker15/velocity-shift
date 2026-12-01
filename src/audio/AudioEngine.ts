@@ -389,6 +389,40 @@ export class AudioEngine {
     this.tone('sfx', 'square', 300, 240, 0.04, 0.05, 0.05);
   }
 
+  // chapter 2 (maren): the Arc Caster's sounds, and the new Wardens'
+  /** A bolt: a short bright snap with a falling zap under it. */
+  casterBolt() {
+    this.tone('sfx', 'square', 1800 * this.vary(0.05), 420, 0.09, 0.07);
+    this.burst('sfx', 'highpass', 5200, 2600, 0.06, 0.1, 0.9);
+  }
+  /** The Arc released: a crackling chain, one crack per jump. */
+  casterArc(jumps: number) {
+    this.tone('sfx', 'sawtooth', 900 * this.vary(0.05), 160, 0.28, 0.08);
+    for (let i = 0; i < Math.max(1, jumps); i++)
+      this.burst('sfx', 'bandpass', 3400 * this.vary(0.1), 1800, 0.07, 0.12, 2.4, 0.06 + i * 0.07);
+  }
+  /** The cell charging the Arc: a rising hum (played once as the hold starts). */
+  casterCharge() {
+    this.tone('sfx', 'sine', 220, 660, 0.5, 0.05);
+  }
+  /** A click with an empty cell. */
+  casterEmpty() {
+    this.tone('sfx', 'square', 260, 240, 0.03, 0.04);
+  }
+  /** A Lancer painting its line (a thin rising whine), and its shot (a hard crack down the line). */
+  lancerPaint(pan = 0) {
+    this.tone('sfx', 'sine', 900, 1500, 1.1, 0.03, 0, this.placed(pan));
+  }
+  lancerShot(pan = 0) {
+    const d = this.placed(pan);
+    this.tone('sfx', 'square', 1300 * this.vary(0.05), 300, 0.14, 0.09, 0, d);
+    this.burst('sfx', 'highpass', 4200, 1800, 0.1, 0.12, 0.9, 0, d);
+  }
+  /** A Skimmer folding into a dive: a wind rush. */
+  skimmerDive(pan = 0) {
+    this.burst('sfx', 'bandpass', 700 * this.vary(0.08), 1600, 0.45, 0.14, 1.4, 0, this.placed(pan));
+  }
+
   /** The blade going through something, by material. */
   cut(mat: string, power: number) {
     const v = 0.6 + power * 0.4;

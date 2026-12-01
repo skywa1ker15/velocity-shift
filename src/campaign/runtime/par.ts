@@ -28,7 +28,7 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
   // chapter 2 (maren)
   'c2-01': 115,
   'c2-02': 124,
-  'c2-03': 122,
+  'c2-03': 113,
   'c2-04': 123,
   'c2-05': 120,
   'c2-06': 156,

@@ -47,6 +47,7 @@ import { ImpactFx, type Detail } from './ImpactFx';
 import { CoreFx } from './CoreFx'; // ch1-polish:
 import { HazardFx } from './HazardFx'; // ch1-polish:
 import { FangsFx } from './FangsFx';
+import { CasterFx } from './CasterFx';
 import { swingHilt } from './SlashFx';
 
 /** What the effects layer needs beyond the presentation context. */
@@ -109,6 +110,8 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
   ctx.viewScene.add(aura.mesh);
   // fangs: the Twin Fangs' trails, X-cut, hits, glances, sounds and power aura (fx/FangsFx.ts)
   const fangs = new FangsFx(ctx, kit, impact, deps.director);
+  // chapter 2 (maren): the Arc Caster's bolts and arcs (fx/CasterFx.ts)
+  const caster = new CasterFx(ctx);
   // ch1-polish: campaign hazards drawn as cel effects (fx/HazardFx.ts) and a defended target's view
   // and sounds (fx/CoreFx.ts)
   const hazards = new HazardFx(kit, ctx.scene);
@@ -469,6 +472,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
       swing.live = false;
       impact.clear();
       fangs.level(s, isMenu); // fangs:
+      caster.level(s, isMenu); // chapter 2 (maren)
       hazards.level(s, data, isMenu); // ch1-polish:
       cores.level(s, data, isMenu); // ch1-polish:
     },
@@ -476,6 +480,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
       sim = null;
       swing.live = false;
       fangs.clear(); // fangs:
+      caster.clear(); // chapter 2 (maren)
       hazards.clear(); // ch1-polish:
       cores.clear(); // ch1-polish:
       aura.clear();
@@ -488,6 +493,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
       impact.now = now;
       followSwing(dt);
       fangs.frame(dt, time); // fangs:
+      caster.frame(dt); // chapter 2 (maren)
       hazards.frame(dt); // ch1-polish:
       cores.frame(dt); // ch1-polish:
       // ----- the blade's aura -----
@@ -562,6 +568,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
     dispose() {
       aura.dispose();
       fangs.dispose(); // fangs:
+      caster.dispose(); // chapter 2 (maren)
     },
   };
 }

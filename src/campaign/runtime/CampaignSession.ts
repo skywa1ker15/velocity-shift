@@ -100,6 +100,8 @@ export interface CampaignSnapshot {
   integrity: number | null;
   maxIntegrity: number | null;
   weapon: WeaponId;
+  // chapter 2 (maren): whole charges in the Arc Caster's cell (null or absent when it is not on the rack)
+  cell?: number | null;
   deaths: number;
   falls: number;
   // wiring: pips lost in the level so far
@@ -477,6 +479,7 @@ export class CampaignSession {
       integrity: combat ? combat.integrity : (this.integrity ?? null),
       maxIntegrity: combat ? combat.maxIntegrity : null,
       weapon: combat ? combat.weapon : this.weapon,
+      cell: casterCell(combat),
       deaths: this.totals.deaths,
       falls: this.totals.falls + (combat?.falls ?? 0),
       damageTaken: this.totals.damageTaken + (combat?.damageTaken ?? 0),
@@ -506,4 +509,10 @@ export function temperCarry(c: EvoCarry, cap = EVO_CARRY_CAP): EvoCarry {
     levels[top as keyof typeof levels] = (levels[top as keyof typeof levels] ?? 0) - 1;
   }
   return { ...c, levels };
+}
+
+// chapter 2 (maren): whole charges in the Arc Caster's cell, for the HUD
+function casterCell(combat: { rack: { weaponOf(id: 'caster'): unknown } } | null | undefined): number | null {
+  const w = combat?.rack.weaponOf('caster') as { charges: number } | undefined;
+  return w ? Math.floor(w.charges + 1e-6) : null;
 }

@@ -75,7 +75,7 @@ export function build(): LevelData {
   }
 
   // ===== B. The third barge, under the blockade bridges: cut the boarding lines ==================
-  const RIDE = 110;
+  const RIDE = 66;
   {
     const z0 = zn.z;
     const x = zn.x;
@@ -87,7 +87,7 @@ export function build(): LevelData {
     for (const e of [-1, 1]) b.decor('box', [x + e * 7, 0.2, moor + RIDE / 2], [1.4, 4.8, RIDE + 10], 'base');
     // the two blockade bridges: four lines hang from each, down to deck height
     let n = 0;
-    for (const bz of [moor + 36, moor + 72]) {
+    for (const bz of [moor + 22, moor + 48]) {
       footbridge(zn, x, bz, 9, 0, 4.2);
       for (const [lx, lz] of [
         [-1.4, -0.9],
@@ -108,7 +108,7 @@ export function build(): LevelData {
     zn.at(x - 1, 0, moor + 0.5, `x+until:${arrive}`, 1.5);
     zn.at(x, 0, moor + 1, 'nx', 1.5);
     zn.z = moor + RIDE + 6;
-    lane(zn, 10, 10, { mat: 'dark' });
+    lane(zn, 10, 10, { cp: true, mat: 'dark' });
     piles(zn, zn.x, -0.5, zn.z - 5, 9, 9);
   }
 

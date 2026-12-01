@@ -37,6 +37,8 @@ import type { WeaponId } from '../campaign/contract';
 import { SWITCH_TIME } from '../combat/config';
 import type { WeaponRack } from '../combat/Weapon';
 import type { FangsWeapon } from '../combat/weapons/fangs';
+import type { CasterWeapon } from '../combat/weapons/caster';
+import { CasterView } from './weapons/CasterView';
 import { SwordRig } from './SwordRig';
 import { buildArm, type ArmRig, type FingerRig } from './ArmRig';
 import { characterHub } from './hub';
@@ -1308,7 +1310,9 @@ export class Body {
   /** The weapon views, by weapon (the sword is always there). */
   private readonly edge = new SwordView();
   private readonly fangs = new FangsView();
-  private readonly views: WeaponView[] = [this.edge, this.fangs];
+  // chapter 2 (maren): the Arc Caster
+  private readonly caster = new CasterView();
+  private readonly views: WeaponView[] = [this.edge, this.fangs, this.caster];
   /** The campaign's weapon rack (null on the courses: the sword alone, as it always was). */
   private rack: WeaponRack | null = null;
   /** The view acting this frame, and the switch as it sees it. */
@@ -1417,6 +1421,7 @@ export class Body {
     this.stowing = null;
     if (r) {
       this.fangs.weapon = (r.weaponOf('fangs') as FangsWeapon | undefined) ?? null;
+      this.caster.weapon = (r.weaponOf('caster') as CasterWeapon | undefined) ?? null; // chapter 2 (maren)
       const cur = this.viewOf(r.current);
       if (r.pending) {
         if (this.switchTo !== r.pending) {

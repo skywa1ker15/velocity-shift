@@ -37,6 +37,7 @@ export function build(): LevelData {
       if (kind === 's') b.decor('box', [zn.x, y + 2.6, z], [8, 0.2, 2], 'alt', { r: [0.25, 0, 0] });
     },
   });
+  zn.checkpoint(zn.z - 2);
 
   // ===== B. Where the floor went: over the lifted café terrace ======================================
   {

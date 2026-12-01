@@ -168,6 +168,8 @@ export interface CampaignHudState {
   /** The level's Keystone shard: not found, found on this run, or held from an earlier one. */
   shard: 'none' | 'found' | 'held';
   weapon: WeaponId;
+  // chapter 2 (maren): whole charges in the Arc Caster's cell (null without it)
+  cell?: number | null;
   /** Story captions waiting their turn; the first is the one on screen. */
   captions: CampaignCaption[];
   /** Captions accepted so far this level (document 01 allows eight). */

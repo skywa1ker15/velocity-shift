@@ -83,7 +83,7 @@ export function build(): LevelData {
     zn.at(x, y, z1 - 15, undefined, 1.2);
     zn.at(x, y + 6.6, z1 - 1.4, undefined, 1.2);
     for (let k = 0; k < 4; k++) weed(zn, x + (k % 2 ? 1 : -1) * (W / 2 - 0.2), y + 3, z0 + 8 + k * 11, 2.2, 4);
-    zn.comms({ id: 'c2-03-fill', who: 'bram', on: FILL, text: 'That is the sluice. Hold on to something. Up we go.' });
+    zn.comms({ id: 'c2-03-fill', who: 'bram', at: { p: [s[0], y + 2, s[2] - 1], s: [6, 4, 4] }, text: 'That is the sluice. Hold on to something. Up we go.' });
     zn.x = x;
     zn.y = y + LIFT;
     zn.z = z1 + 1.5;

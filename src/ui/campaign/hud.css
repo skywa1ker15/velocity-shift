@@ -412,3 +412,22 @@
 .c-wrongway.c-still {
   animation: none;
 }
+
+/* chapter 2 (maren): the Arc Caster's cell, one pip a charge (no flashing: pips simply fill) */
+.c-weapon .c-cell {
+  display: flex;
+  gap: 2px;
+  margin-left: 0.4em;
+  align-self: flex-end;
+}
+.c-weapon .c-cell i {
+  width: 5px;
+  height: 11px;
+  border-radius: 1px;
+  background: rgba(143, 233, 255, 0.18);
+  box-shadow: 0 0 0 1px rgba(4, 5, 9, 0.7);
+  transition: background-color 0.12s;
+}
+.c-weapon .c-cell i.on {
+  background: #8fe9ff;
+}

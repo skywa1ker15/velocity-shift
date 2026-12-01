@@ -185,6 +185,14 @@ export function CampaignVitals() {
           <small>{w.form}</small>
           <b>{w.name}</b>
         </span>
+        {hud.weapon === 'caster' && hud.cell != null && (
+          // chapter 2 (maren): the Arc Caster's cell, one pip a charge
+          <span className="c-cell" role="meter" aria-label="Cell charges" aria-valuemin={0} aria-valuemax={8} aria-valuenow={hud.cell}>
+            {Array.from({ length: 8 }, (_, i) => (
+              <i key={i} className={i < hud.cell! ? 'on' : ''} />
+            ))}
+          </span>
+        )}
       </div>
       <div
         className={'c-integrity' + (low ? ' low' : '') + (hud.integrity === 0 ? ' down' : '')}
