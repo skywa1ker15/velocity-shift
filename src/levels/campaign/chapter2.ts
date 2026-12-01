@@ -43,4 +43,10 @@ export const chapter2Zones: Record<string, ZoneEntry[]> = {
     { id: 'c2-06-b', title: 'The Long Fall', env: 'marenDeep', load: () => import('./c2-06/fall') },
     { id: 'c2-06-c', title: 'The Bottom Grate', env: 'marenDeep', load: () => import('./c2-06/bottom') },
   ],
+  // 2-7 Lighthouse Protocol (puzzle and combat)
+  'c2-07': [
+    { id: 'c2-07-a', title: 'The Breakwater', env: 'marenHarbour', load: () => import('./c2-07/breakwater') },
+    { id: 'c2-07-b', title: 'The Lamp Room', env: 'marenHarbour', load: () => import('./c2-07/lamp') },
+    { id: 'c2-07-c', title: 'The Mirror Towers', env: 'marenHarbour', load: () => import('./c2-07/towers') },
+  ],
 };
