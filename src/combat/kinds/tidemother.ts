@@ -33,7 +33,7 @@ import { newBlow, type AttackDef, type EnemyKindDef } from '../types';
 export const TIDE_RANGE = 70;
 export const TIDE_HIT = 0.8;
 /** Its intake mouth: up from where it stands, forward toward the runner (m). */
-export const TIDE_MOUTH = { up: 9.5, fwd: 2.4 };
+export const TIDE_MOUTH = { up: 21, fwd: 2.4 };
 /** Seconds between beams, by phase. Phase three has none (it is going down the vortex). */
 const BEAM_GAP = [3.6, 6.5, 0];
 /** Seconds from the first hose cut in which all three must be cut for the optional. */
@@ -153,7 +153,7 @@ export const tidemother: EnemyKindDef = {
   health: 60,
   eliteHealth: 60,
   radius: 3.2,
-  height: 14,
+  height: 24,
   hitY: 6,
   hitR: 3.4,
   mover: 'ground',
