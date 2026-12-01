@@ -24,4 +24,11 @@ export const chapter2Zones: Record<string, ZoneEntry[]> = {
     { id: 'c2-03-b', title: 'The Blockade', env: 'maren', load: () => import('./c2-03/blockade') },
     { id: 'c2-03-c', title: 'The Lock', env: 'maren', load: () => import('./c2-03/lock') },
   ],
+  // 2-4 Frozen Wave (exploration)
+  'c2-04': [
+    { id: 'c2-04-a', title: 'The Still Street', env: 'marenPlated', load: () => import('./c2-04/street') },
+    { id: 'c2-04-b', title: 'Inside the Wave', env: 'marenPlated', load: () => import('./c2-04/inside') },
+    { id: 'c2-04-d', title: 'The Drowned Arcade', env: 'marenPlated', load: () => import('./c2-04/arcade') },
+    { id: 'c2-04-c', title: 'The Crest', env: 'marenPlated', load: () => import('./c2-04/crest') },
+  ],
 };
