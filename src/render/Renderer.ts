@@ -7,6 +7,7 @@
  * WebGL2 is the baseline; the class is the only place that touches THREE.WebGLRenderer, so a
  * WebGPURenderer can be swapped in later.
  */
+import { lightningAt } from '../fx/Rain';
 import * as THREE from 'three';
 import {
   BloomEffect,
@@ -29,6 +30,7 @@ import { NO_SCREEN, type ScreenLook } from '../multiverse/universes';
 import { worldUniforms } from './WorldMaterial';
 import { tiers, type Tier, type TierName } from './quality';
 
+const _storm = new THREE.Color(0xdfe9ff);
 const _white = new THREE.Color(1, 1, 1);
 const _grey = new THREE.Color(0.35, 0.35, 0.38);
 
@@ -234,6 +236,7 @@ export class Renderer {
     this.hemi.color.set(l.skyAmbient);
     this.hemi.groundColor.set(l.groundAmbient);
     this.hemi.intensity = l.ambient;
+    this.stormBase = l.ambient;
     // the hands are lit by a neutralised version of the level light, so the glove palette stays
     // true (a magenta sun would otherwise turn cream gloves pink)
     this.viewSun.color.set(l.sun).lerp(_white, 0.55);
@@ -266,6 +269,22 @@ export class Renderer {
     this.applyEnvPost();
   }
 
+  // chapter 2 (maren): the far lightning swell lifts the sky light and pales the fog
+  private stormBase = 1;
+  private stormK = 0;
+  /** Comfort: Reduce Motion softens the lightning (set by the game from its settings). */
+  stormScale = 1;
+  private readonly stormFog = new THREE.Color();
+  /** 0 … 1: how much of a lightning swell is in the air now (see fx/Rain.lightningAt). */
+  setStorm(k: number) {
+    this.stormK = k;
+    this.hemi.intensity = this.stormBase * (1 + 1.1 * k);
+    if (this.env) {
+      this.stormFog.set(this.env.fog.color);
+      worldUniforms.uFogColor.value.copy(this.stormFog).lerp(_storm, k * 0.45);
+    }
+  }
+
   /** The universe's own glow; the Director's visual intensity scales it a little. */
   glowBase = 1;
 
@@ -276,11 +295,13 @@ export class Renderer {
     this.hemi.color.set(l.skyAmbient);
     this.hemi.groundColor.set(l.groundAmbient);
     this.hemi.intensity = l.ambient;
+    this.stormBase = l.ambient;
     this.viewSun.color.set(l.sun).lerp(_white, 0.55);
     this.viewSun.intensity = l.sunIntensity * 1.1;
     this.viewHemi.color.set(l.skyAmbient).lerp(_white, 0.45);
     this.viewHemi.groundColor.set(l.groundAmbient).lerp(_grey, 0.4);
     this.viewHemi.intensity = l.ambient * 1.6;
+    this.setStorm(this.stormK);
     worldUniforms.uSunPower.value =
       Math.max(this.sun.color.r, this.sun.color.g, this.sun.color.b) * l.sunIntensity;
     this.post = post;
@@ -340,6 +361,9 @@ export class Renderer {
     if (this.contextLost) return;
     worldUniforms.uTime.value = time;
     this.sky.update(time, this.camera);
+    // chapter 2 (maren): far lightning on a fixed schedule, scaled by the comfort settings
+    const storm = this.env?.rain?.lightning ?? 0;
+    if (storm > 0) this.setStorm(lightningAt(time) * storm * this.stormScale);
 
     // shadow frustum follows the player, snapped to shadow-map texels to avoid shimmering
     if (this.sun.castShadow) {

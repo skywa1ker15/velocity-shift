@@ -38,6 +38,9 @@ import type { Slot } from './slots';
 import { POWER, POWERS, POWER_KINDS, noPowers } from './powerups';
 import type { PowerKind } from '../levels/types';
 
+/** Chapter 2: how much of the slide's friction wet slate takes away at full wetness. */
+export const WET_SLIDE = 0.4;
+
 export interface EvoEvents {
   pickup: { index: number; kind: CollectibleKind };
   upgrade: { id: AbilityId; level: number; evolution?: string };
@@ -459,6 +462,9 @@ export class Evolution {
       fr = pl.speed < ceiling ? -T.kineticAccel : 0;
     }
     if (this.has('railgun') && pl.speed > 15) fr = Math.min(fr, 0);
+    // chapter 2 (maren): wet slate — slides run longer
+    const wet = this.sim.data.campaign?.wet ?? 0;
+    if (wet > 0 && fr > 0) fr *= 1 - WET_SLIDE * wet;
     c.slideFriction = fr;
     c.slideBoost = base.slideBoost + at(T.glideBoost, L.glide);
     c.jumpVelocity = base.jumpVelocity + at(T.springJump, L.spring);

@@ -266,7 +266,7 @@ describe('attack reach', () => {
     // an attack id this layer has never heard of still gets the kind's usual marker
     expect(reachOf({ kind: 'bulwark', attack: 'something-new' })).toEqual(KIND_SPECS.bulwark.attacks.bash);
     // kinds with no view yet have no marker
-    expect(reachOf({ kind: 'lancer', attack: 'shot' })).toBeNull();
+    expect(reachOf({ kind: 'forgehand', attack: 'shot' })).toBeNull();
   });
 });
 

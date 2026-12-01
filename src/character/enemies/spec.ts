@@ -6,10 +6,11 @@
 import type { AttackReach, EnemyKind, EnemyState } from '../../campaign/contract';
 
 /** The kinds this layer can draw today. Others are ignored until their model exists. */
-export type ViewKind = 'stalker' | 'bulwark' | 'skitter' | 'mason';
-export const VIEW_KINDS: readonly ViewKind[] = ['stalker', 'bulwark', 'skitter', 'mason'];
+// chapter 2 (maren): the Lancer and the Skimmer have models of their own (ch2Models.ts)
+export type ViewKind = 'stalker' | 'bulwark' | 'skitter' | 'mason' | 'lancer' | 'skimmer';
+export const VIEW_KINDS: readonly ViewKind[] = ['stalker', 'bulwark', 'skitter', 'mason', 'lancer', 'skimmer'];
 export const isViewKind = (k: EnemyKind): k is ViewKind =>
-  k === 'stalker' || k === 'bulwark' || k === 'skitter' || k === 'mason';
+  k === 'stalker' || k === 'bulwark' || k === 'skitter' || k === 'mason' || k === 'lancer' || k === 'skimmer';
 
 /**
  * progression: kinds drawn with another kind's rig at another size (the Skitter is a small, low
@@ -21,6 +22,9 @@ export const VIEW_BASE: Record<ViewKind, 'stalker' | 'bulwark'> = {
   bulwark: 'bulwark',
   skitter: 'stalker',
   mason: 'bulwark',
+  // chapter 2 (maren): own models; the Lancer stands on the Stalker's skeleton
+  lancer: 'stalker',
+  skimmer: 'stalker',
 };
 
 /** The four colours a Warden is painted from, and the colour of its light. */
@@ -188,6 +192,59 @@ KIND_SPECS.mason = {
   },
   defaultAttack: 'slam',
   scale: 1.45,
+};
+
+// chapter 2 (maren): the Lancer: rain-dark slate and brass, a cold sea-green light; the Skimmer:
+// gunmetal and pale steel, a hot magenta light so it reads against the storm sky.
+const LANCER: EnemyPalette = {
+  plate: 0x3c4a5c,
+  trim: 0xc8a96a,
+  dark: 0x1a1f28,
+  light: 0x58ffd0,
+  stone: 0x8d98a6,
+};
+const SKIMMER: EnemyPalette = {
+  plate: 0x4a4f5c,
+  trim: 0xd6dde8,
+  dark: 0x1c1e26,
+  light: 0xff4fa0,
+  stone: 0x8d98a6,
+};
+KIND_SPECS.lancer = {
+  ...KIND_SPECS.stalker,
+  weight: 0.4,
+  height: 2.1,
+  radius: 0.42,
+  chest: 1.5,
+  topSpeed: 6.5,
+  stride: [0.95, 0.28, 3.0],
+  ink: 0.014,
+  palette: LANCER,
+  elitePalette: { ...ELITE, light: 0x9ffff0 },
+  attacks: {
+    // (as combat/kinds/lancer.ts reaches: the line is its own; tests keep them equal)
+    shot: { shape: 'lane', range: 44, width: 1.24 },
+    reshot: { shape: 'lane', range: 44, width: 1.24 },
+    jab: { shape: 'arc', range: 2.46, width: 1.8 },
+  },
+  defaultAttack: 'shot',
+};
+KIND_SPECS.skimmer = {
+  ...KIND_SPECS.stalker,
+  weight: 0.15,
+  height: 0.6,
+  radius: 0.55,
+  chest: 0.3,
+  topSpeed: 10,
+  stride: [1, 0.3, 3],
+  ink: 0.013,
+  palette: SKIMMER,
+  elitePalette: { ...ELITE, light: 0xff9fd0 },
+  attacks: {
+    dive: { shape: 'lane', range: 12, width: 2.1 },
+    redive: { shape: 'lane', range: 12, width: 2.1 },
+  },
+  defaultAttack: 'dive',
 };
 
 /** The reach to draw for an enemy winding up or attacking: the simulation's, else the kind's default. */

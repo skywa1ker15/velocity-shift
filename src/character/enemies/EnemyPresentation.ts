@@ -34,6 +34,7 @@ import type {
 import { clamp01 } from '../../core/math';
 import type { PresentationCtx, PresentationModule } from '../../core/presentation';
 import { EnemyFx, Tell } from '../../fx/EnemyFx';
+import { LineTellFx, newLineTell, type LineTell } from '../../fx/LineTellFx';
 import { Sprite } from '../../fx/Fx';
 import { fxHub } from '../../fx/FxKit';
 import type { Simulation } from '../../gameplay/Simulation';
@@ -142,6 +143,8 @@ interface Slot {
   view: EnemyView | null;
   tell: Tell;
   seen: number;
+  // chapter 2 (maren): the painted line or dive line of a Lancer or a Skimmer
+  line: LineTell;
 }
 
 const _v = new THREE.Vector3();
@@ -154,6 +157,9 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
   const root = new THREE.Group();
   root.name = 'enemies';
   const fx = new EnemyFx(ctx);
+  // chapter 2 (maren): the Lancer's line and shot, the Skimmer's dive line (one mesh for all)
+  const lines = new LineTellFx();
+  root.add(lines.mesh);
   const models = new Map<string, EnemyModel>();
   const pool = new Map<string, EnemyView[]>();
   const all: EnemyView[] = [];
@@ -240,7 +246,7 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
       const v = take(s.kind, s.elite);
       if (!v) return;
       v.begin(s.id);
-      slots.set(s.id, (slot = { view: v, tell: new Tell(), seen: stamp }));
+      slots.set(s.id, (slot = { view: v, tell: new Tell(), seen: stamp, line: newLineTell() }));
     }
     slot.seen = stamp;
     const v = slot.view;
@@ -250,6 +256,29 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
     v.group.visible = !far;
     const live = s.alive && !v.dead;
     const p = s.phaseDur > 0 ? clamp01(s.phaseT / s.phaseDur) : 0;
+    // chapter 2 (maren): a line in the air instead of a marker on the ground
+    const lined = (s.kind === 'lancer' && (s.attack === 'shot' || s.attack === 'reshot')) || s.kind === 'skimmer';
+    if (lined && s.aim) {
+      const lancer = s.kind === 'lancer';
+      const from = lancer ? v.markWorld(v.model.marks.weapon, _e) : v.chestWorld(_e);
+      _d.set(s.aim.x, s.aim.y, s.aim.z);
+      // held: past the share of the wind-up during which the line still follows
+      const held = s.phase === 'windup' && p > (lancer ? 0.55 : 0.6);
+      lines.line(
+        slot.line,
+        live && s.phase === 'windup',
+        held,
+        live && s.phase === 'attack',
+        lancer,
+        from,
+        _d,
+        v.lightColor,
+        ctx.eye,
+        clock,
+        dt,
+        calm,
+      );
+    }
     fx.tell(
       slot.tell,
       live && s.phase === 'windup',
@@ -259,7 +288,7 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
       v.group.position.y,
       v.group.position.z,
       v.facing,
-      reachOf(s),
+      lined ? null : reachOf(s),
       v.chestWorld(_d),
       v.lightColor,
       dt,
@@ -677,6 +706,7 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
       stamp++;
       const calm = fx.calm;
       fx.begin(dt);
+      lines.begin();
       if (enemies && sim) {
         const alpha = estimate.update(sim.time, sim.dt, dt);
         for (let i = 0; i < enemies.length; i++) show(enemies[i], alpha, dt, calm);
@@ -686,6 +716,7 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
         for (const p of puppets.list) show(p, puppets.alpha, dt, calm);
       }
       sweep(dt);
+      lines.end();
       frameShard(dt, calm);
       fx.end();
     },
@@ -697,6 +728,7 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
       shard = null;
       disposeViews();
       fx.dispose();
+      lines.dispose();
       detach();
       if (typeof window !== 'undefined')
         delete (window as unknown as { __vsEnemies?: EnemyHarness }).__vsEnemies;

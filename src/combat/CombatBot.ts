@@ -734,9 +734,33 @@ export class CombatBot {
     for (const e of cb.enemies) {
       if (!e.alive || !e.attack || (e.phase !== 'windup' && e.phase !== 'attack')) continue;
       const a = e.def.attacks[e.attack];
-      if (a.custom) continue;
       // a player notices a wind-up only after their reaction time
       if (e.phase === 'windup' && e.phaseT * 120 < this.reactTicks) continue;
+      if (a.custom) {
+        // chapter 2 (maren): a line shot (the Lancer's) or a dive (the Skimmer's): the line from it
+        // to its aim; once it holds still, a runner near it steps off it
+        const lineKind = e.def.kind === 'lancer' || e.def.kind === 'skimmer';
+        if (!lineKind || !a.shape) continue;
+        const left = e.phase === 'windup' ? e.phaseDur - e.phaseT : 0;
+        if (e.phase === 'windup' && e.phaseT < e.phaseDur * a.track * 0.8 && left > 0.45) continue;
+        const lx = e.aim.x - e.pos.x,
+          lz = e.aim.z - e.pos.z;
+        const ll = Math.hypot(lx, lz);
+        if (ll < 0.05) continue;
+        const ux = lx / ll,
+          uz = lz / ll;
+        const ox = p.x - e.pos.x,
+          oz = p.z - e.pos.z;
+        const along = ox * ux + oz * uz,
+          across = Math.abs(ox * -uz + oz * ux);
+        if (along < -1 || along > a.shape.range + 2 || across > a.shape.width / 2 + 1.1) continue;
+        if (left < bt) {
+          bt = left;
+          best = e;
+          wide = false;
+        }
+        continue;
+      }
       const left = e.phase === 'windup' ? e.phaseDur - e.phaseT : 0;
       // ch1-polish: (the rush as it is delivered on this difficulty: what a player sees it do)
       const dash = cb.dashOf(e, a);

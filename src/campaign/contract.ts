@@ -98,6 +98,12 @@ export interface ZoneCampaign {
   // ch1b: floor panels that spark on a cycle: live while the entity `entity` (a mover) stands at the
   // top of its travel. A live panel costs a runner on it a pip and stings an enemy on it.
   sparks?: SparkDef[];
+  // chapter 2 (maren): optional. Level events that fire once all of their `all` events have fired.
+  relays?: { all: string[]; fires: string }[];
+  // chapter 2 (maren): optional. 0 … 1: wet slate underfoot (slides run longer, evolution/Evolution).
+  wet?: number;
+  // chapter 2 (maren): optional. The ground is water (dressing lays a dark water plane, not a street).
+  water?: boolean;
   // bosses: optional. A boss drawn standing still in this zone, with no enemy and no collision: the
   // Gatekeeper as the statue over the crown stair, or frozen mid-fall once the Stall has taken it.
   // `p` is where its feet stand, `yaw` its facing (0 = -Z); presentation only.
@@ -129,6 +135,10 @@ export interface SparkDef {
   entity: string;
   p: Vec3Tuple;
   s: Vec3Tuple;
+  // chapter 2 (maren): optional. 'rod': a lightning rod (the strike is drawn from the sky down to
+  // `top`, the rod's tip) rather than a floor panel.
+  look?: 'rod';
+  top?: number;
 }
 
 export interface CommsCue {

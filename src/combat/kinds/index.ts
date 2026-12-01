@@ -13,6 +13,9 @@ import { stalker } from './stalker';
 // progression: Chapter 1's pack hunter and heavy
 import { mason } from './mason';
 import { skitter } from './skitter';
+// chapter 2 (maren): the Lancer (ranged) and the Skimmer (flyer)
+import { lancer } from './lancer';
+import { skimmer } from './skimmer';
 
 const kinds = new Map<EnemyKind, EnemyKindDef>();
 
@@ -25,5 +28,7 @@ registerEnemyKind(stalker);
 registerEnemyKind(bulwark);
 registerEnemyKind(skitter);
 registerEnemyKind(mason);
+registerEnemyKind(lancer); // chapter 2 (maren)
+registerEnemyKind(skimmer); // chapter 2 (maren)
 registerEnemyKind(sable); // bosses:
 registerEnemyKind(gatekeeper); // bosses:

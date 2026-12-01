@@ -29,6 +29,7 @@ import { barPart, taperPart } from '../figures';
 import { triangles } from '../shapes';
 import { at, CLOTH, DARK, flat, ink, lit, PLATE, Sculpt, TRIM, type EnemyModel } from './rig';
 import { KIND_SPECS, VIEW_BASE, type ViewKind } from './spec';
+import { buildLancer, buildSkimmer } from './ch2Models';
 
 const PI = Math.PI;
 const C = 0xffffff; // parts are painted by their PartOpts, not by this colour
@@ -50,7 +51,7 @@ const bar = (a: P3, b: P3, w: number, d: number, w1 = w, d1 = d, side?: P3): Con
 const prism = (n: number, r: number, h: number, m: ReturnType<typeof at>, rTop = r, phase = 0): ConvexPart =>
   prismPart(n, r, h, C, m, undefined, undefined, rTop, phase);
 
-function finish(
+export function finish(
   kind: ViewKind,
   elite: boolean,
   s: Sculpt,
@@ -443,6 +444,9 @@ export function buildBulwark(elite = false): EnemyModel {
 }
 
 export const buildEnemy = (kind: ViewKind, elite: boolean): EnemyModel => {
+  // chapter 2 (maren): own models
+  if (kind === 'lancer') return buildLancer(elite);
+  if (kind === 'skimmer') return buildSkimmer(elite);
   const m = VIEW_BASE[kind] === 'stalker' ? buildStalker(elite) : buildBulwark(elite);
   // progression: a kind drawn on another's rig keeps the rig and takes its own name (spec, poses)
   return kind === m.kind ? m : { ...m, kind };

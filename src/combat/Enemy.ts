@@ -101,6 +101,9 @@ export class Enemy implements EnemyState {
   t0 = 0;
   t1 = 0;
   n0 = 0;
+  // chapter 2 (maren): more scratch for a kind's own think (the Lancer's second shot, the Skimmer's strafe)
+  n2 = 0;
+  t2 = 0;
   // ch1b: the defended target it is going for (-1: the runner), whether the attack being made is on
   // that target, and the patrol point it is walking to (-1: not chosen yet). See combat/defence.ts.
   siege = -1;

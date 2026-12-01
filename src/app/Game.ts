@@ -37,6 +37,7 @@ import { attachCombatFx } from '../fx/CombatFx';
 import { attachDestruction } from '../render/DestructionPresentation';
 import { getEnv, type EnvPreset } from '../environment/presets';
 import { Motes, Sparks, Sprite, Stickers } from '../fx/Fx';
+import { Rain } from '../fx/Rain';
 import { worldUniforms } from '../render/WorldMaterial';
 import { Director } from '../multiverse/Director';
 import { Scenery } from '../multiverse/Scenery';
@@ -202,6 +203,7 @@ export class Game {
   private streakAcc = 0;
   private streakSeq = 0;
   private motes: Motes | null = null;
+  private rain: Rain | null = null;
   private view: LevelView | null = null;
   private data: LevelData | null = null;
   private env: EnvPreset = getEnv('awakening');
@@ -386,6 +388,7 @@ export class Game {
     });
     this.renderer.setHazardAlt(s.colorblind);
     this.renderer.universeFx.intensity = s.shiftIntensity * (s.reduceMotion ? 0.3 : 1);
+    this.renderer.stormScale = s.reduceMotion ? 0.35 : 1;
     this.renderer.universeFx.setLook(...this.renderer.screenLook);
     if (this.loop) this.loop.fpsCap = s.fpsCap;
     this.audio.applySettings(s);
@@ -482,6 +485,8 @@ export class Game {
     this.sim = null;
     this.motes?.dispose();
     this.motes = null;
+    this.rain?.dispose();
+    this.rain = null;
     this.data = null;
     this.meta = null;
     this.ghost.load(null);
@@ -937,6 +942,15 @@ export class Game {
     this.motes.setViewportHeight(window.innerHeight);
     this.motes.points.visible = this.settings.particles > 0.05;
     this.renderer.scene.add(this.motes.points);
+    // chapter 2 (maren): rain
+    this.rain?.dispose();
+    this.rain = null;
+    if (env.rain) {
+      const n = Math.round(env.rain.count * this.renderer.tier.particles * Math.max(0.25, this.settings.particles));
+      this.rain = new Rain(n, env.rain);
+      this.renderer.scene.add(this.rain.lines);
+    }
+    this.renderer.setStorm(0);
   }
 
   private setEnv(id: string) {

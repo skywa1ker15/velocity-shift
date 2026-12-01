@@ -8,6 +8,8 @@ import type { ZoneEntry } from '../../campaign/contract';
 // bosses: Halcyon at dusk and stalled (1-7, 1-10)
 import '../../environment/presets-bosses';
 import { mixEncounters } from './encounters';
+// chapter 2 (maren): Undertow's levels
+import { chapter2Zones } from './chapter2';
 
 export const campaignZones: Record<string, ZoneEntry[]> = {
   // 1-1 Last Delivery (traversal)
@@ -111,6 +113,7 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
     { id: 'c1-10-b', title: 'The Crown', env: 'halcyonDusk', load: () => import('./c1-10/crown') },
     { id: 'c1-10-c', title: 'The Stall', env: 'halcyonStall', load: () => import('./c1-10/stall') },
   ],
+  ...chapter2Zones,
 };
 
 // progression: every zone is built through the encounter pass (encounters.ts), which brings the

@@ -251,7 +251,8 @@ export function dressZone(
       shape: 'box',
       p: [(x0 + x1) / 2, ground - 1, (z0 + z1) / 2],
       s: [x1 - x0 + 2 * M, 2, z1 - z0 + 2 * M],
-      mat: 'base',
+      // chapter 2 (maren): a drowned city stands in black water, not on a street
+      mat: d.campaign?.water ? 'dark' : 'base',
     });
   }
   return stats;

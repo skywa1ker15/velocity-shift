@@ -3,6 +3,8 @@
  * This is the "Dreamlike Brutalism" art direction expressed as data (docs/ART_DIRECTION.md).
  */
 
+import type { RainPreset } from '../fx/Rain';
+
 export interface EnvPreset {
   id: string;
   sky: {
@@ -40,6 +42,8 @@ export interface EnvPreset {
   streak: number;
   /** Phase B art direction: per-level identity layered on the shared inked shader. */
   look: LookPreset;
+  /** Chapter 2 (Maren): falling rain and far lightning (fx/Rain). Absent: dry. */
+  rain?: RainPreset;
 }
 
 export interface LookPreset {

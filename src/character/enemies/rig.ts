@@ -52,6 +52,8 @@ export interface EnemyModel {
   radii: number[];
   /** Each bone's thinnest rest axis (0 x, 1 y, 2 z) and half its extent along it: a piece at rest lies on that face. */
   thin: { axis: number; half: number }[];
+  // chapter 2 (maren): optional. A flyer: no feet to plant (the Skimmer).
+  air?: boolean;
 }
 
 /** Position and Euler rotation as a matrix (for placing a part). */
