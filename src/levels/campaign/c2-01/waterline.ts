@@ -11,6 +11,7 @@ import { densify } from '../../kit/density';
 import { lane } from '../../kit/joins';
 import { gaslamp, marenTown, piles, weed } from '../../kit/maren';
 import { wallZ } from '../../kit/parts';
+import { hurdleRun } from '../../kit/traverse';
 import { Zone } from '../../kit/zone';
 import type { LevelData } from '../../types';
 
@@ -41,7 +42,7 @@ export function build(): LevelData {
     weed(zn, zn.x - 3.6, zn.y - 0.4, z0 + 4, 1.4);
   }
   c.gaps(3, 3.2);
-  c.hurdles(2);
+  hurdleRun(zn, { pattern: 'js' });
   zn.corner(1, 10);
 
   // ===== C. The drowned terrace: the storm drain under it ===========================================

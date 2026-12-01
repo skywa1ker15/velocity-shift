@@ -119,6 +119,8 @@ export interface MoverDef extends EntityBase {
    * within `r` metres (default 1.8) of `socket` it is set there and fires the level event `fires`.
    */
   carry?: { socket: Vec3Tuple; fires: string; r?: number };
+  /** chapter 2 (maren): a ride (a barge): back at path[0], waiting for `on` again, after a respawn. */
+  ride?: boolean;
 }
 
 /** A group of boxes rotating around an axis through `p`. */

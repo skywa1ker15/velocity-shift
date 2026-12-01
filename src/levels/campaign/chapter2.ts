@@ -12,4 +12,16 @@ export const chapter2Zones: Record<string, ZoneEntry[]> = {
     { id: 'c2-01-b', title: 'The Wire Quarter', env: 'maren', load: () => import('./c2-01/wires') },
     { id: 'c2-01-c', title: 'The Waterline', env: 'maren', load: () => import('./c2-01/waterline') },
   ],
+  // 2-2 The Stacks (puzzle)
+  'c2-02': [
+    { id: 'c2-02-a', title: 'The Reading Halls', env: 'marenStacks', load: () => import('./c2-02/halls') },
+    { id: 'c2-02-b', title: 'The Map Room', env: 'marenStacks', load: () => import('./c2-02/maproom') },
+    { id: 'c2-02-c', title: 'The Rotunda', env: 'marenStacks', load: () => import('./c2-02/rotunda') },
+  ],
+  // 2-3 Ferryman's Run (moving traversal)
+  'c2-03': [
+    { id: 'c2-03-a', title: 'The Quay Cut', env: 'maren', load: () => import('./c2-03/cut') },
+    { id: 'c2-03-b', title: 'The Blockade', env: 'maren', load: () => import('./c2-03/blockade') },
+    { id: 'c2-03-c', title: 'The Lock', env: 'maren', load: () => import('./c2-03/lock') },
+  ],
 };

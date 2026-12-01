@@ -219,7 +219,7 @@ const ROWS: Record<ChapterId, Row[]> = {
       name: 'The Stacks', kind: 'puzzle', minutes: [10, 13], difficulty: 4,
       description: "Maren's great library is half under water, and its catalogue may say who the Curator was.",
       objective: 'Open three sluices to drain the rotunda and reach the catalogue.',
-      optional: [['cards', 'Find the six catalogue cards'], ['order', 'Drain the halls in the wrong order to find the hidden reading room']],
+      optional: [['cards', 'Find the six catalogue cards'], ['order', 'Find the hidden reading room off the middle gallery']],
       hint: 'In the map-room ceiling, while the water is still high.',
     },
     {

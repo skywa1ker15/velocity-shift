@@ -128,7 +128,9 @@ export abstract class Entity {
   abstract update(ctx: EntityCtx, phys: PhysicsWorld): void;
   /** Called on respawn (`full` = whole level restart). */
   reset(_phys: PhysicsWorld, full: boolean) {
-    if (full) {
+    // chapter 2 (maren): a ride (a barge) goes back to its mooring on a respawn too, so a runner who
+    // falls off is never left without it
+    if (full || (this.def.type === 'mover' && this.def.ride)) {
       this.active = !this.def.on;
       this.startTime = 0;
     }
