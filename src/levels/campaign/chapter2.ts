@@ -49,4 +49,10 @@ export const chapter2Zones: Record<string, ZoneEntry[]> = {
     { id: 'c2-07-b', title: 'The Lamp Room', env: 'marenHarbour', load: () => import('./c2-07/lamp') },
     { id: 'c2-07-c', title: 'The Mirror Towers', env: 'marenHarbour', load: () => import('./c2-07/towers') },
   ],
+  // 2-8 Flood Line (timed escape)
+  'c2-08': [
+    { id: 'c2-08-a', title: 'The Breach', env: 'maren', load: () => import('./c2-08/breach') },
+    { id: 'c2-08-b', title: 'The Stairwells', env: 'maren', load: () => import('./c2-08/stairwells') },
+    { id: 'c2-08-c', title: 'The High Quarter', env: 'maren', load: () => import('./c2-08/high') },
+  ],
 };

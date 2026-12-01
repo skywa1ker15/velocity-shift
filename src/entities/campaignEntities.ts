@@ -111,7 +111,8 @@ export class StagedMover extends Mover {
   /** Back at the start only on a whole-level restart: a respawn keeps the stage reached. */
   override reset(phys: PhysicsWorld, full: boolean) {
     super.reset(phys, full);
-    if (!full) return;
+    // chapter 2 (maren): a staged ride (a flood tide) also goes back down on a respawn
+    if (!full && !this.def.ride) return;
     this.dist = 0;
     this.target = 0;
     this.locate();
