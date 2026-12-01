@@ -1,0 +1,238 @@
+/**
+ * The run pass: what makes a campaign run feel like a Trial run, applied to every zone as it is
+ * built (index.ts), after the zone's own geometry and fights.
+ *
+ *  - the world is filled: more district structures along both sides of the line, in the chapter's
+ *    own districts, so no stretch of a run is empty;
+ *  - the world moves: slabs and stones drift up and down well off the line;
+ *  - things to smash through: clusters of crates, barrels, urns and fences beside and on the line
+ *    (breakables never block: running into them or cutting them breaks them);
+ *  - gravity: low-gravity pockets on long flat stretches (jump in them and you float);
+ *  - world flips: on some long straights the world turns over once around the runner as they pass;
+ *  - special abilities: power-ups along the line (blade, wave, burst, haste, sky);
+ *  - comic words that burst at each surprise.
+ *
+ * Seeded by the zone, so a zone is the same every time it is built (deterministic), but every zone
+ * is different from the next. Nothing here sits on a fight's floor or the route's jumps.
+ */
+import { dressZone } from '../kit/dressing';
+import type { DistrictId } from '../world/districts';
+import type { BreakableKind, LevelData, PowerKind } from '../types';
+import type { Vec3Tuple } from '../../core/math';
+
+/** A small seeded random number generator (mulberry32). */
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const hash = (s: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+
+const DISTRICTS: Record<string, Partial<Record<DistrictId, number>>> = {
+  '1': { rooftops: 1, colonnade: 0.6, metropolis: 0.3 },
+  '2': { ruins: 1, drift: 0.5, rooftops: 0.4 },
+  '3': { foundry: 1, machine: 0.8, scaffold: 0.5 },
+  '4': { canyon: 1, expanse: 0.6, drift: 0.4 },
+  '5': { colonnade: 1, expanse: 0.7, ruins: 0.3 },
+  '6': { drift: 1, ruins: 0.6, scaffold: 0.5, machine: 0.3 },
+};
+const SMASH: BreakableKind[][] = [
+  ['crate', 'crate', 'barrel'],
+  ['urn', 'urn', 'crate'],
+  ['fence', 'barrel', 'crate'],
+  ['container', 'crate'],
+  ['barrier', 'crate', 'urn'],
+];
+const POWERS: PowerKind[] = ['haste', 'sky', 'blade', 'wave', 'burst'];
+const LOWG = ['ZERO-G!', 'FLOAT!', 'WEIGHTLESS!', 'LIFT-OFF!'];
+const FLIP = ['WORLD FLIP!', 'UPSIDE DOWN!', 'TOPSY-TURVY!', 'SPIN CITY!'];
+const SMASHW = ['SMASH!', 'CRASH!', 'KER-RUNCH!', 'WHAM!'];
+const POWERW = ['POWER UP!', 'SUPERCHARGED!', 'AWAKEN!'];
+
+interface Seg {
+  a: Vec3Tuple;
+  b: Vec3Tuple;
+  len: number;
+  /** Distance along the line at a. */
+  d: number;
+  /** The runner jumps, waits or swings here (keep the run pass off it). */
+  busy: boolean;
+}
+
+export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelData {
+  if (d.campaign?.spiced) return d;
+  const r = rng(hash(zoneId) ^ 0x9e3779b9);
+  const chapter = /^c(\d)/.exec(zoneId)?.[1] ?? '1';
+  // campaign zones stand on a ground 20 m below their lowest line
+  const ground = -20;
+
+  // ----- the line ------------------------------------------------------------------------------
+  const pts = d.bot;
+  const segs: Seg[] = [];
+  let dist = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i].p,
+      b = pts[i + 1].p;
+    const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const busy = !!(pts[i].act || pts[i + 1].act) || Math.abs(b[1] - a[1]) > 0.3;
+    segs.push({ a, b, len, d: dist, busy });
+    dist += len;
+  }
+  // fight floors: nothing of ours lands on them
+  const floors = (d.campaign?.fights ?? []).flatMap((f) => f.floors ?? []);
+  const onFight = (p: Vec3Tuple) =>
+    floors.some((fl) => {
+      if (Math.abs(fl.y - p[1]) > 3) return false;
+      const xs = fl.poly.map((q) => q[0]),
+        zs = fl.poly.map((q) => q[1]);
+      return (
+        p[0] > Math.min(...xs) - 2 &&
+        p[0] < Math.max(...xs) + 2 &&
+        p[2] > Math.min(...zs) - 2 &&
+        p[2] < Math.max(...zs) + 2
+      );
+    });
+  const at = (s: Seg, t: number): Vec3Tuple => [
+    s.a[0] + (s.b[0] - s.a[0]) * t,
+    s.a[1] + (s.b[1] - s.a[1]) * t,
+    s.a[2] + (s.b[2] - s.a[2]) * t,
+  ];
+  const side = (s: Seg): [number, number] => {
+    const l = s.len || 1;
+    return [-(s.b[2] - s.a[2]) / l, (s.b[0] - s.a[0]) / l];
+  };
+  const comics = (d.comics ??= []);
+  const word = (list: string[]) => list[Math.floor(r() * list.length)];
+
+  // ----- fill the world: a second, denser pass of the chapter's districts --------------------------
+  if (dist > 40) {
+    try {
+      dressZone(d, ground, {
+        seed: hash(zoneId + ':fill'),
+        districts: DISTRICTS[chapter] ?? DISTRICTS['1'],
+        density: 1.1,
+        details: Object.keys(DISTRICTS[chapter] ?? DISTRICTS['1']) as DistrictId[],
+        kerbs: false,
+        groundPlane: false,
+      });
+    } catch {
+      // a zone whose line the dresser cannot follow keeps the dressing it was built with
+    }
+  }
+
+  // ----- the world moves: drifting slabs off the line ----------------------------------------------
+  for (let k = 0, n = Math.min(10, Math.floor(dist / 30)); k < n; k++) {
+    const s = segs[Math.floor(r() * segs.length)];
+    if (!s || s.len < 1) continue;
+    const p = at(s, r());
+    const [nx, nz] = side(s);
+    const off = (r() < 0.5 ? -1 : 1) * (16 + r() * 14);
+    const x = p[0] + nx * off,
+      z = p[2] + nz * off,
+      y = p[1] + 2 + r() * 10;
+    const w = 3 + r() * 5;
+    d.entities.push({
+      type: 'mover',
+      id: `${zoneId}-drift-${k}`,
+      s: [w, 0.8 + r() * 1.6, w * (0.6 + r() * 0.8)],
+      path: [
+        [x, y, z],
+        [x + (r() - 0.5) * 6, y + 3 + r() * 5, z + (r() - 0.5) * 6],
+      ],
+      speed: 0.6 + r() * 0.9,
+      phase: r() * 6,
+      mode: 'pingpong',
+      mat: r() < 0.5 ? 'alt' : 'base',
+    } as never);
+  }
+
+  // ----- smash-throughs: clusters of breakables beside and on the line --------------------------
+  let bid = 0;
+  const bks = d.breakables;
+  for (let z = 14 + r() * 10; z < dist - 10; z += 22 + r() * 18) {
+    const s = segs.find((q) => z >= q.d && z < q.d + q.len);
+    if (!s || s.busy || s.len < 4) continue;
+    const p = at(s, (z - s.d) / s.len);
+    if (onFight(p)) continue;
+    const [nx, nz] = side(s);
+    const set = SMASH[Math.floor(r() * SMASH.length)];
+    const centre = r() < 0.35; // sometimes right on the line: run through it
+    for (let i = 0; i < set.length; i++) {
+      const o = centre ? (i - (set.length - 1) / 2) * 1.1 : (r() < 0.5 ? -1 : 1) * (1.6 + r() * 1.2);
+      const along = (r() - 0.5) * 2;
+      const fx = (s.b[0] - s.a[0]) / s.len,
+        fz = (s.b[2] - s.a[2]) / s.len;
+      bks.push({
+        id: `${zoneId}-smash-${bid++}`,
+        kind: set[i],
+        p: [p[0] + nx * o + fx * along, p[1], p[2] + nz * o + fz * along],
+        yaw: r() * Math.PI * 2,
+        ground: p[1],
+      });
+    }
+    if (centre && r() < 0.5) comics.push({ p: [p[0], p[1] + 1.5, p[2]], s: [4, 3, 2], word: word(SMASHW) });
+  }
+
+  // ----- gravity pockets on long flat stretches ------------------------------------------------------
+  let pockets = 0;
+  for (const s of segs) {
+    if (pockets >= 2 || s.busy || s.len < 14) continue;
+    const mid = at(s, 0.5);
+    if (onFight(mid) || r() > 0.45) continue;
+    const ax = Math.abs(s.b[0] - s.a[0]) > Math.abs(s.b[2] - s.a[2]);
+    const len = s.len * 0.8;
+    d.entities.push({
+      type: 'gravity',
+      id: `${zoneId}-lowg-${pockets}`,
+      p: [mid[0], mid[1] + 4, mid[2]],
+      s: ax ? [len, 8, 7] : [7, 8, len],
+      scale: 0.42,
+    } as never);
+    const a = at(s, 0.12);
+    comics.push({ p: [a[0], a[1] + 1.5, a[2]], s: [6, 3, 2.5], word: word(LOWG) });
+    // a crystal ring over it, so it reads as a place
+    d.decor.push({
+      shape: 'ring',
+      p: [mid[0], mid[1] + 3.5, mid[2]],
+      s: [5, 5, 0.3],
+      mat: 'accent',
+      glow: 0.6,
+    } as never);
+    pockets++;
+  }
+
+  // ----- world flips: once or twice a zone, on a long straight ---------------------------------------
+  const flips = (d.flips ??= []);
+  for (const s of segs) {
+    if (flips.length >= (zoneIndex % 2 === 0 ? 1 : 2) || s.len < 10) continue;
+    if (r() > 0.3) continue;
+    const p = at(s, 0.3);
+    if (onFight(p)) continue;
+    flips.push({ p: [p[0], p[1] + 1.5, p[2]], s: [8, 4, 8], dir: r() < 0.5 ? 1 : -1 });
+    comics.push({ p: [p[0], p[1] + 1.5, p[2]], s: [8, 4, 8], word: word(FLIP) });
+  }
+
+  // ----- special abilities: power-ups along the line ------------------------------------------------
+  const pus = (d.powerups ??= []);
+  let pu = 0;
+  for (let z = 30 + r() * 20; z < dist - 15 && pu < 3; z += 70 + r() * 50) {
+    const s = segs.find((q) => z >= q.d && z < q.d + q.len);
+    if (!s || s.busy) continue;
+    const p = at(s, (z - s.d) / s.len);
+    pus.push({ kind: POWERS[Math.floor(r() * POWERS.length)], p: [p[0], p[1] + 1.2, p[2]] });
+    comics.push({ p: [p[0], p[1] + 1.2, p[2]], s: [3, 3, 3], word: word(POWERW) });
+    pu++;
+  }
+
+  if (d.campaign) d.campaign.spiced = true;
+  return d;
+}

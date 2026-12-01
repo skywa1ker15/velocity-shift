@@ -65,6 +65,8 @@ export interface ZoneEntry {
 
 /** The campaign block of a zone's LevelData. Everything is optional: a zone can be a plain run. */
 export interface ZoneCampaign {
+  /** The run pass (levels/campaign/spice.ts) has been applied. */
+  spiced?: boolean;
   /** Enemy encounters in this zone. */
   fights?: FightDef[];
   /**

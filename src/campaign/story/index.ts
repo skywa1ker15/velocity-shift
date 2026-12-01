@@ -27,11 +27,13 @@ import type { CampaignBlocks } from '../saveBlocks';
 import { CH1 } from './ch1';
 import { CH2 } from './ch2';
 import { CH3 } from './ch3';
+import { CH4, CH5, CH6 } from './ch456';
 import type { ChapterStory, Cinematic, StoryLine, StoryPage } from './types';
+import { mergedLevelId } from '../levels';
 
 export type * from './types';
 
-export const STORIES: readonly ChapterStory[] = [CH1, CH2, CH3]; // chapter 2 (maren); chapter 3 (emberlock)
+export const STORIES: readonly ChapterStory[] = [CH1, CH2, CH3, CH4, CH5, CH6]; // chapter 2 (maren); chapter 3 (emberlock)
 
 export const chapterStory = (chapter: ChapterId): ChapterStory | undefined =>
   STORIES.find((s) => s.chapter === chapter);
@@ -49,8 +51,16 @@ for (const s of STORIES) {
       EXTRA.set(x.zone, list);
     }
   }
-  for (const p of s.pages) PAGES.set(p.id, p);
-  for (const c of s.cinematics) CINEMATICS.set(c.id, c);
+  // five levels a chapter: a page or sequence written for one of the original ten belongs to the
+  // run that holds it now ('c1-10' → 'c1-05')
+  for (const p of s.pages) {
+    p.level = mergedLevelId(p.level);
+    PAGES.set(p.id, p);
+  }
+  for (const c of s.cinematics) {
+    if (c.level) c.level = mergedLevelId(c.level);
+    CINEMATICS.set(c.id, c);
+  }
 }
 
 /** The line for a comms cue: its words, `null` when the story cuts it, undefined when it has none. */

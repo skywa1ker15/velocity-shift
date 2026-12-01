@@ -8,7 +8,7 @@ import {
   levelRankAtLeast,
   type CampaignAchievementDef,
 } from './achievements';
-import { chapterLevels } from './levels';
+import { chapterLevels, sourceLevelsOf } from './levels';
 
 const CH = 2 as const;
 const ids = chapterLevels(CH).map((l) => l.id);
@@ -29,8 +29,8 @@ const LEVEL_NAMES: Record<string, [string, string]> = {
 
 const levelAchievements: CampaignAchievementDef[] = ids.map((id) => ({
   id: `c:${id}`,
-  name: LEVEL_NAMES[id]?.[0] ?? id,
-  desc: LEVEL_NAMES[id]?.[1] ?? `Finish ${id}.`,
+  name: LEVEL_NAMES[sourceLevelsOf(id)[1]]?.[0] ?? id,
+  desc: LEVEL_NAMES[sourceLevelsOf(id)[1]]?.[1] ?? `Finish ${id}.`,
   category: 'levels',
   tier: id === 'c2-10' ? 'silver' : 'bronze',
   chapter: CH,
@@ -53,7 +53,7 @@ registerAchievements([
   {
     id: 'c:ch2-seeker',
     name: 'Nothing Stays Sunk',
-    desc: 'Find all ten Chapter 2 Keystone shards where they hide.',
+    desc: 'Find all five Chapter 2 Keystone shards where they hide.',
     category: 'chapters',
     tier: 'gold',
     chapter: CH,
@@ -93,7 +93,7 @@ registerAchievements([
   {
     id: 'c:ch2-objectives',
     name: 'Bram Would Approve',
-    desc: 'Complete all twenty optional objectives in Chapter 2.',
+    desc: 'Complete all ten optional objectives in Chapter 2.',
     category: 'chapters',
     tier: 'gold',
     chapter: CH,

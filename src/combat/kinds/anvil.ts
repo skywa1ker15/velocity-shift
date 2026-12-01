@@ -192,14 +192,14 @@ export const anvil: EnemyKindDef = {
       hits: 0,
       finishing: false,
       boss: {
-        name: 'Regent Anvil',
+        name: BOSS_NAME[e.def.kind] ?? 'Regent Anvil',
         mode: 'wait',
         modeT: 0,
         phase,
         phases: 3,
         progress: 0,
         total: phase / 3,
-        next: NEXT[phase],
+        next: (BOSS_NEXT[e.def.kind] ?? NEXT)[phase],
         targets: pts.map((p) => ({
           tag: phase === 0 ? 'plate' : phase === 1 ? 'magnet' : 'gate',
           x: p[0],
@@ -302,3 +302,27 @@ export const anvil: EnemyKindDef = {
     return true;
   },
 };
+
+// ----- the same phase boss for chapters 4 to 6 (the generated runs) ----------------------------
+/** Each boss's name. */
+const BOSS_NAME: Record<string, string> = {
+  anvil: 'Regent Anvil',
+  chorus: 'The Chorus',
+  prime: 'Warden-Prime',
+  curator: 'The Curator',
+};
+/** What each phase asks of the runner. */
+const BOSS_NEXT: Record<string, string[]> = {
+  chorus: ['Shatter the three singing crystals', 'Cut the two root tethers', 'Break the heart-glass seals'],
+  prime: ['Break the three frame locks', 'Cut the two power cables', 'Break the core shutters'],
+  curator: [
+    'Tear down the three plate pins',
+    'Cut the two hanging wires',
+    'Break the frame of the last plate',
+  ],
+};
+export const chorus: EnemyKindDef = { ...anvil, kind: 'chorus' };
+export const prime: EnemyKindDef = { ...anvil, kind: 'prime' };
+export const curator: EnemyKindDef = { ...anvil, kind: 'curator' };
+/** The kinds that are this phase boss (its view, its bar, its shockwave line). */
+export const PHASE_BOSS_KINDS: ReadonlySet<string> = new Set(['anvil', 'chorus', 'prime', 'curator']);

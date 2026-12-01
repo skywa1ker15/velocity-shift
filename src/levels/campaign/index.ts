@@ -8,11 +8,16 @@ import type { ZoneEntry } from '../../campaign/contract';
 // bosses: Halcyon at dusk and stalled (1-7, 1-10)
 import '../../environment/presets-bosses';
 import { mixEncounters } from './encounters';
+import { spice } from './spice';
+import { generatedZones } from './generated';
+import { LEVELS_PER_CHAPTER, sourceLevelsOf } from '../../campaign/levels';
+import { levelId, type ChapterId } from '../../campaign/contract';
 // chapter 2 (maren): Undertow's levels
 import { chapter2Zones } from './chapter2';
 import { chapter3Zones } from './chapter3';
 
-export const campaignZones: Record<string, ZoneEntry[]> = {
+/** The zones as they were written: the original ten levels a chapter. */
+const SOURCE_ZONES: Record<string, ZoneEntry[]> = {
   // 1-1 Last Delivery (traversal)
   'c1-01': [
     { id: 'c1-01-a', title: 'Laundry Terraces', env: 'halcyon', load: () => import('./c1-01/terraces') },
@@ -118,16 +123,32 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
   ...chapter3Zones,
 };
 
+/**
+ * Five runs a chapter: each run is two of the written levels played back to back (the second's
+ * zones follow the first's, so the look changes as the run goes on); chapters 4 to 6 are
+ * generated runs (generated.ts).
+ */
+export const campaignZones: Record<string, ZoneEntry[]> = {};
+for (const c of [1, 2, 3] as ChapterId[])
+  for (let k = 1; k <= LEVELS_PER_CHAPTER; k++) {
+    const [a, b] = sourceLevelsOf(levelId(c, k));
+    campaignZones[levelId(c, k)] = [...(SOURCE_ZONES[a] ?? []), ...(SOURCE_ZONES[b] ?? [])].map((z) => ({
+      ...z,
+    }));
+  }
+Object.assign(campaignZones, generatedZones());
+
 // progression: every zone is built through the encounter pass (encounters.ts), which brings the
-// Skitter and the Mason into Chapter 1's fights
+// Skitter and the Mason into Chapter 1's fights; then the run pass (spice.ts) fills the world and
+// adds the run's surprises (gravity pockets, flips, breakables to smash through, power-ups, words)
 for (const entries of Object.values(campaignZones))
-  for (const z of entries) {
+  entries.forEach((z, i) => {
     const load = z.load;
     z.load = async () => {
       const m = await load();
-      return { build: () => mixEncounters(m.build()) };
+      return { build: () => spice(mixEncounters(m.build()), z.id, i) };
     };
-  }
+  });
 
 export const zonesOf = (levelId: string): ZoneEntry[] => campaignZones[levelId] ?? [];
 export const isBuilt = (levelId: string): boolean => zonesOf(levelId).length > 0;

@@ -41,6 +41,10 @@ export class WorldRuntime {
   private motionKey = '';
   /** Comic events for whoever else wants them (VFX: impact frames, hit-stop, in-world sprites). */
   onComic: ((ev: ComicEvent) => void) | null = null;
+  /** The run pass: a world-flip volume was entered (the camera turns the world over). */
+  onFlip: ((dir: 1 | -1) => void) | null = null;
+  /** Which run-pass words and flips have gone off in this zone (each goes off once). */
+  private marksDone = new Set<string>();
 
   /** Start for a freshly built simulation. `parent` hosts the lettering layer. */
   attach(sim: Simulation, data: LevelData, seed: number, parent: HTMLElement | null) {
@@ -133,6 +137,28 @@ export class WorldRuntime {
       );
       for (const g of done) this.reportCascade(g.group, g.count);
     }
+    // the run pass: comic words and world flips where the runner reaches them
+    const d = this.data;
+    if (d && (d.comics || d.flips)) {
+      const inside = (p: number[], s: number[]) =>
+        Math.abs(pl.pos.x - p[0]) < s[0] / 2 &&
+        Math.abs(pl.pos.y + 1 - p[1]) < s[1] / 2 + 1 &&
+        Math.abs(pl.pos.z - p[2]) < s[2] / 2;
+      d.comics?.forEach((c, i) => {
+        const k = 'c' + i;
+        if (!this.marksDone.has(k) && inside(c.p, c.s)) {
+          this.marksDone.add(k);
+          this.onComic?.(this.fire('trick', 3, c.word, [c.p[0], c.p[1] + 1, c.p[2]], false));
+        }
+      });
+      d.flips?.forEach((f, i) => {
+        const k = 'f' + i;
+        if (!this.marksDone.has(k) && inside(f.p, f.s)) {
+          this.marksDone.add(k);
+          this.onFlip?.(f.dir);
+        }
+      });
+    }
     this.director.sample({
       tick: sim.stats.ticks,
       grounded: pl.grounded,
@@ -188,6 +214,7 @@ export class WorldRuntime {
     this.cascade = null;
     this.cutChain = 0;
     this.lastCut = -1e9;
+    this.marksDone.clear();
     this.layer?.clear();
   }
 
@@ -217,14 +244,20 @@ export class WorldRuntime {
   }
 
   /** Show a callout by hand (visual tests): bypasses scoring, not the layer. */
-  fire(category: ComicCategory, tier: Tier, word?: string, anchor: [number, number, number] | null = null) {
+  fire(
+    category: ComicCategory,
+    tier: Tier,
+    word?: string,
+    anchor: [number, number, number] | null = null,
+    test = true,
+  ) {
     const ev: ComicEvent = {
       seq: 1_000_000 + ++this.fired,
       tick: this.sim?.stats.ticks ?? 0,
       category,
       tier,
       word: word ?? category.toUpperCase() + '!',
-      sub: tier >= 2 ? 'TEST' : undefined,
+      sub: test && tier >= 2 ? 'TEST' : undefined,
       anchor,
       dir: [0, 1],
       style: (

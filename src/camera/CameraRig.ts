@@ -23,6 +23,9 @@ const REF_VERTICAL = (2 * Math.atan(Math.tan((90 * DEG) / 2) * (9 / 16))) / DEG;
 const _lv = { x: 0, y: 0, z: 0 };
 const _o = new THREE.Vector3();
 
+/** Seconds a world flip takes. */
+const FLIP_TIME = 1.1;
+
 export class CameraRig {
   /** World-space eye position (also used as audio listener / FX anchor). */
   readonly eye = new THREE.Vector3();
@@ -30,6 +33,9 @@ export class CameraRig {
   readonly feet = new THREE.Vector3();
   fov = 74;
   roll = 0;
+  /** The run pass's world flip: seconds into it (−1: none), and which way it turns. */
+  private flipT = -1;
+  private flipDir: 1 | -1 = 1;
   /** How fast the course is turning under the runner (rad/s, + = left); set by the game each frame. */
   turnRate = 0;
   /** Run-cycle phase shared with the character animation so bob and footfalls line up. */
@@ -74,6 +80,12 @@ export class CameraRig {
     camera.rotation.order = 'YXZ';
   }
 
+  /** Turn the world over once (the run pass's flips). */
+  flip(dir: 1 | -1) {
+    this.flipT = 0;
+    this.flipDir = dir;
+  }
+
   reset(pl: MovementController) {
     this.seeded = false;
     this.stepOffset = 0;
@@ -88,6 +100,7 @@ export class CameraRig {
     this.wallOff = 0;
     this.trauma = 0;
     this.roll = 0;
+    this.flipT = -1;
     this.eyeHeight = pl.height - cfg.eyeOffset;
   }
 
@@ -301,8 +314,15 @@ export class CameraRig {
     // a long fall: wind flutters the view very slightly (no shake, no aim change)
     const fallK = !pl.grounded ? clamp((-lv.y - 12) / 18, 0, 1) : 0;
     const flutter = fallK > 0 ? Math.sin(this.t * 23) * 0.002 * fallK * fallK * m.headBob : 0;
-    const lroll =
+    let lroll =
       this.landRoll.update(0, dt) * 0.03 * m.roll + clamp(this.dutch.update(0, dt), -0.09, 0.09) * m.roll;
+    // the world flip: one smooth full turn of the view round the runner (none with Reduce Motion)
+    if (this.flipT >= 0) {
+      this.flipT += dt;
+      const k = clamp(this.flipT / FLIP_TIME, 0, 1);
+      if (m.roll > 0) lroll += this.flipDir * Math.PI * 2 * (k * k * (3 - 2 * k));
+      if (k >= 1) this.flipT = -1;
+    }
     cam.rotation.set(
       pitch + shy * 0.5 + nod + lean,
       yaw + shx * 0.5,

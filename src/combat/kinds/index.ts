@@ -21,7 +21,7 @@ import { tidemother } from './tidemother';
 import { forgehand } from './forgehand';
 import { tinker } from './tinker';
 import { turret } from './turret';
-import { anvil } from './anvil';
+import { anvil, chorus, curator, prime } from './anvil';
 
 const kinds = new Map<EnemyKind, EnemyKindDef>();
 
@@ -41,5 +41,9 @@ registerEnemyKind(forgehand); // chapter 3 (emberlock)
 registerEnemyKind(tinker); // chapter 3 (emberlock)
 registerEnemyKind(turret); // chapter 3 (emberlock)
 registerEnemyKind(anvil); // chapter 3 (emberlock): Regent Anvil, the boss
+// the generated chapters' bosses: the same phase boss under their own names and looks
+registerEnemyKind(chorus);
+registerEnemyKind(prime);
+registerEnemyKind(curator);
 registerEnemyKind(sable); // bosses:
 registerEnemyKind(gatekeeper); // bosses:

@@ -52,7 +52,7 @@ const cyl = (r0: number, r1: number, y0: number, y1: number, n = 10) => {
   return g;
 };
 
-function buildBreaker(): { body: THREE.BufferGeometry; seam: THREE.BufferGeometry } {
+export function buildBreaker(): { body: THREE.BufferGeometry; seam: THREE.BufferGeometry } {
   const b = new PartBuilder();
   // the haft: from below the left hand to the head, brass bands where the hands go
   b.add(cyl(0.022, 0.02, -0.34, 0.66), null, IRON, { inkW: 0.8 });

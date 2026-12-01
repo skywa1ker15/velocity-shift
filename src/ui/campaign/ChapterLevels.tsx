@@ -1,5 +1,5 @@
 /**
- * Level select inside one chapter: its ten levels in a list, the selected level in full beside
+ * Level select inside one chapter: its five levels in a list, the selected level in full beside
  * it, and the chapter's weapon panel beneath.
  *
  * A level is in one of four states, from campaign/progress.levelState:
@@ -303,14 +303,14 @@ export function WeaponPanel({
   const line =
     a.state === 'assembled'
       ? 'Assembled. It is yours to carry into any level.'
-      : // story: all ten shards and the final level: the assembly plays next (src/ui/story)
+      : // story: all five shards and the final level: the assembly plays next (src/ui/story)
         a.state === 'ready'
-        ? 'All ten shards held. The Keystone is ready to assemble.'
+        ? 'All five shards held. The Keystone is ready to assemble.'
         : a.state === 'waiting'
           ? `${final.name} is done, but the Keystone is incomplete. ${a.missing.length === 1 ? 'One shard is' : `${a.missing.length} shards are`} still out there, ${where}.`
           : a.missing.length
-            ? `Needs all ten shards and ${levelCode(final.id)} · ${final.name} finished. Shards still to find ${where}.`
-            : `All ten shards held. Finish ${levelCode(final.id)} · ${final.name} to assemble it.`;
+            ? `Needs all five shards and ${levelCode(final.id)} · ${final.name} finished. Shards still to find ${where}.`
+            : `All five shards held. Finish ${levelCode(final.id)} · ${final.name} to assemble it.`;
   return (
     <section
       className={`wpn w-${a.state}`}

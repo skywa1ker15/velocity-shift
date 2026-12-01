@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import type { WeaponId } from '../../campaign/contract';
 import { buildFangs } from '../../character/FangsModel';
 import { buildSwordForm } from '../../character/SwordModel';
+import { buildCaster } from '../../character/weapons/CasterView';
+import { buildBreaker } from '../../character/weapons/BreakerView';
 import { finishTint, finishTints } from '../../character/weaponFinish';
 import { BladeAura } from '../../fx/BladeAura';
 import { effectLook } from '../../fx/cosmetics';
@@ -109,6 +111,53 @@ export class WeaponPreview {
           new THREE.Vector3(0.035, 0.42, 0).applyMatrix4(m.matrix),
         ]);
       }
+    } else if (this.weapon === 'caster' || this.weapon === 'breaker') {
+      // each weapon shows its own model (it used to fall through to the sword)
+      const g = this.weapon === 'caster' ? buildCaster() : buildBreaker();
+      const parts = Object.values(g);
+      const lockMat = this.locked ? new THREE.MeshBasicMaterial({ color: 0x2a2f42 }) : null;
+      for (const geo of parts) {
+        const m = new THREE.Mesh(geo, lockMat ?? this.mat);
+        m.rotation.z = this.weapon === 'caster' ? -1.2 : -0.82;
+        m.position.set(this.weapon === 'caster' ? -0.05 : -0.2, this.weapon === 'caster' ? -0.1 : -0.45, 0);
+        m.scale.setScalar(this.weapon === 'caster' ? 2.4 : 1.15);
+        this.turn.add(m);
+        this.meshes.push(m);
+      }
+      const m = this.meshes[0];
+      m.updateMatrix();
+      this.lines.push([
+        new THREE.Vector3(0, 0.03, 0).applyMatrix4(m.matrix),
+        new THREE.Vector3(0, this.weapon === 'caster' ? 0.3 : 0.8, 0).applyMatrix4(m.matrix),
+      ]);
+    } else if (this.weapon !== 'edge') {
+      // a weapon not yet forged: its mark, cut from a lit plate, until its model exists
+      const shape = new THREE.Shape();
+      const sides = this.weapon === 'lash' ? 3 : this.weapon === 'gauntlets' ? 6 : 5;
+      for (let k = 0; k <= sides; k++) {
+        const a = (k / sides) * Math.PI * 2 + Math.PI / 2;
+        const r = 0.42;
+        if (k === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.06,
+        bevelEnabled: true,
+        bevelSize: 0.02,
+        bevelThickness: 0.02,
+      });
+      geo.translate(0, 0, -0.03);
+      const m = new THREE.Mesh(
+        geo,
+        new THREE.MeshStandardMaterial({
+          color: this.locked ? 0x2a2f42 : 0xffc94d,
+          metalness: 0.6,
+          roughness: 0.35,
+        }),
+      );
+      m.position.set(0, -0.1, 0);
+      this.turn.add(m);
+      this.meshes.push(m);
     } else {
       const s = buildSwordForm('base', false, (this.locked ? tint : finishTint(this.finish)) ?? undefined);
       const m = new THREE.Mesh(s.parts.build(0.004), this.mat);

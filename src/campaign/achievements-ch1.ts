@@ -9,7 +9,7 @@ import {
   levelRankAtLeast,
   type CampaignAchievementDef,
 } from './achievements';
-import { chapterLevels } from './levels';
+import { chapterLevels, sourceLevelsOf } from './levels';
 
 const CH = 1 as const;
 const ids = chapterLevels(CH).map((l) => l.id);
@@ -30,8 +30,8 @@ const LEVEL_NAMES: Record<string, [string, string]> = {
 
 const levelAchievements: CampaignAchievementDef[] = ids.map((id) => ({
   id: `c:${id}`,
-  name: LEVEL_NAMES[id]?.[0] ?? id,
-  desc: LEVEL_NAMES[id]?.[1] ?? `Finish ${id}.`,
+  name: LEVEL_NAMES[sourceLevelsOf(id)[1]]?.[0] ?? id,
+  desc: LEVEL_NAMES[sourceLevelsOf(id)[1]]?.[1] ?? `Finish ${id}.`,
   category: 'levels',
   tier: id === 'c1-10' ? 'silver' : 'bronze',
   chapter: CH,
@@ -54,7 +54,7 @@ registerAchievements([
   {
     id: 'c:ch1-seeker',
     name: 'Nothing Stays Hidden',
-    desc: 'Find all ten Chapter 1 Keystone shards where they hide.',
+    desc: 'Find all five Chapter 1 Keystone shards where they hide.',
     category: 'chapters',
     tier: 'gold',
     chapter: CH,
@@ -94,7 +94,7 @@ registerAchievements([
   {
     id: 'c:ch1-objectives',
     name: 'Above and Beyond',
-    desc: 'Complete all twenty optional objectives in Chapter 1.',
+    desc: 'Complete all ten optional objectives in Chapter 1.',
     category: 'chapters',
     tier: 'gold',
     chapter: CH,

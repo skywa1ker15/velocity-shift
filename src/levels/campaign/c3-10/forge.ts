@@ -31,10 +31,11 @@ export function anvilSpawn(
   z: number,
   role: 'p1' | 'p2' | 'p3',
   targets: { p: Vec3Tuple; ev: string }[],
+  kind: 'anvil' | 'chorus' | 'prime' | 'curator' = 'anvil',
 ): { spawn: EnemySpawn; floor: { id: string; y: number; poly: [number, number][] } } {
   return {
     spawn: {
-      kind: 'anvil',
+      kind,
       p: [x, y, z],
       yaw: -Math.PI / 2,
       role,

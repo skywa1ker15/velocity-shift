@@ -2733,13 +2733,20 @@ export class Game {
         this.powerView = new PowerView(this.sim.evo);
         this.renderer.scene.add(this.powerView.group);
       }
-      // the chapter's own look, held for the whole level: no planned or random world shifts (those
-      // belong to the Trials), and a zone arrives already in it (the veil covers the swap)
+      // the run's look: the chapter's own look to start, then, like the Trials, the world shifts
+      // between universes at the zone's checkpoints as the runner goes on (dynamic setting)
       const home = (
         this.settings.multiverse === 'classic' ? 'anime' : chapterUniverse(cs.levelId)
       ) as UniverseId;
-      if (!this.mvManual) this.multiverse.enabled = false;
-      this.multiverse.begin(meta.id, this.env, 1, 0, home);
+      const shifting = this.settings.multiverse === 'dynamic' && !this.campaignTrial;
+      if (!this.mvManual) this.multiverse.enabled = shifting;
+      this.multiverse.begin(
+        meta.id,
+        this.env,
+        meta.seed ?? 1,
+        shifting ? Math.max(0, data.checkpoints.length - 1) : 0,
+        home,
+      );
       this.view = new LevelView(data, this.env, this.sim);
       this.view.setDetailRange(tiers[this.renderer.tierName].detailRange);
       this.breaks = new BreakableView(data.breakables, this.env.palette, this.sim);
@@ -2750,6 +2757,7 @@ export class Game {
       this.wireSim(this.sim);
       this.wireCampaign(this.sim);
       this.world.attach(this.sim, data, meta.seed, this.renderer.canvas);
+      this.world.onFlip = (dir) => this.rig.flip(dir);
       this.world.onComic = (ev) => {
         if (ev.tier >= 4) this.heavyMoment({ stop: 0.06, frame: 0.7 });
         else if (ev.tier >= 3) this.heavyMoment({ stop: 0.04 });

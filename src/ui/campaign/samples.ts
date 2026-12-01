@@ -196,7 +196,7 @@ export function sampleOutcome(name: OutcomeSample, difficulty: Difficulty = 'sta
       // Story difficulty: the rank is shown, not recorded, and pays nothing
       return finishOn(sampleSave('early'), 'c1-03', 'good', { difficulty: 'story' }).outcome;
     case 'chapter-weapon':
-      // the boss falls with all ten shards held: chapter done, next chapter open, weapon unlocked
+      // the boss falls with all five shards held: chapter done, next chapter open, weapon unlocked
       return finishOn(through(9), 'c1-10', 'good', { difficulty, shard: true }).outcome;
     case 'chapter-waiting':
       // the boss falls with shards missing: the weapon waits, and the missing levels are listed

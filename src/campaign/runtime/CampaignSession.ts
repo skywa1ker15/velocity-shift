@@ -330,7 +330,7 @@ export class CampaignSession {
           : g.rule === 'no-deaths'
             ? t.deaths === 0
             : t.seconds < (g.seconds ?? Infinity);
-      if (ok) t.optional.add(g.id);
+      if (ok) t.optional.add(/^c\d-\d\d-/.test(g.id) ? g.id : `${this.levelId.slice(0, 5)}-${g.id}`);
     }
     this.result = {
       levelId: this.levelId,
@@ -388,7 +388,10 @@ export class CampaignSession {
     t.bestChain = Math.max(t.bestChain, st.bestCombo);
     t.broken += st.cuts + st.smashes + (st.weaponCuts ?? 0); // ch1-polish: the Fangs' cuts too
     t.objects += data.breakables.length;
-    for (const id of rt.optionalDone) t.optional.add(id);
+    // an optional goal written without its level's prefix is scored under the level it was written
+    // for ('manifest' in zone c3-01-b is 'c3-01-manifest'); runs keep those ids
+    const src = this.entry.id.slice(0, 5);
+    for (const id of rt.optionalDone) t.optional.add(/^c\d-\d\d-/.test(id) ? id : `${src}-${id}`);
     // bosses: the zone's level-wide rules are judged when the level is done
     for (const g of data.campaign?.goals ?? [])
       if (g.kind === 'level' && !this.levelRules.some((o) => o.id === g.id)) this.levelRules.push(g);

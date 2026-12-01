@@ -26,6 +26,14 @@ export const ANVIL_PALETTE = {
 /** He stands this much over his modelled size. */
 const SCALE = 1.6;
 
+/** The generated chapters' bosses: the same giant in their own colours and sizes. */
+export const PHASE_BOSS_LOOK: Record<string, Partial<typeof ANVIL_PALETTE> & { scale?: number }> = {
+  anvil: {},
+  chorus: { plate: 0x3d6e74, trim: 0x9ef0e0, dark: 0x16302f, light: 0x7fffe0, light2: 0xc0fff4, scale: 1.25 },
+  prime: { plate: 0x4a5060, trim: 0xd0d8e8, dark: 0x1c2030, light: 0x5ab0ff, light2: 0xa8d8ff, scale: 1.1 },
+  curator: { plate: 0xe8e4dc, trim: 0x2a2a2a, dark: 0x8a8680, light: 0xff4060, light2: 0xff9aa8, scale: 1.4 },
+};
+
 let geos: { body: THREE.BufferGeometry; arm: THREE.BufferGeometry } | null = null;
 
 const box = (
@@ -98,13 +106,15 @@ export class AnvilView {
   private gl = 0;
   private turn = 0;
   private lift = 0;
+  private scaleK = 1;
   /** Where the maul strikes, world space (where the shockwave's line starts). */
   readonly mouth = new THREE.Vector3();
 
-  constructor() {
+  constructor(look: Partial<typeof ANVIL_PALETTE> & { scale?: number } = {}) {
     const g = build();
     this.mat = createEnemyMaterial();
-    applyPalette(this.mat, ANVIL_PALETTE);
+    applyPalette(this.mat, { ...ANVIL_PALETTE, ...look });
+    this.scaleK = look.scale ?? 1;
     this.mat.userData.rim.value.set(1, 0.6, 0.3, 0.5);
     this.body = new THREE.Mesh(g.body, this.mat);
     this.body.castShadow = true;
@@ -145,7 +155,7 @@ export class AnvilView {
     const roar = f.mode === 'roar' ? Math.sin(clamp(f.modeT / 1.8, 0, 1) * Math.PI) : 0;
     this.turn = damp(this.turn, f.yaw, 3, dt);
     this.group.position.set(f.x, f.y - (1 - this.rise) * 2.2, f.z);
-    this.group.scale.setScalar(SCALE);
+    this.group.scale.setScalar(SCALE * this.scaleK);
     this.group.rotation.set(-tilt * 0.9 + roar * 0.08, this.turn, 0.03 * sway * Math.sin(this.t * 0.7));
     // the maul: hanging forward at rest, raised overhead through a wind-up, down on the slam
     const want = f.firing ? -0.35 : f.windup > 0 ? 1.0 + 1.6 * f.windup : 0.5 + roar;

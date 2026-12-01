@@ -1,3 +1,4 @@
+import { PHASE_BOSS_KINDS } from './kinds/anvil';
 /**
  * The combat autopilot: fights through the real simulation with ordinary inputs only (look, move,
  * jump, dash, attack). It has no special powers and reads only what a player can see: where the
@@ -756,7 +757,7 @@ export class CombatBot {
           e.def.kind === 'skimmer' ||
           e.def.kind === 'tidemother' ||
           e.def.kind === 'turret' ||
-          e.def.kind === 'anvil';
+          PHASE_BOSS_KINDS.has(e.def.kind);
         if (!lineKind || !a.shape) continue;
         const left = e.phase === 'windup' ? e.phaseDur - e.phaseT : 0;
         if (e.phase === 'windup' && e.phaseT < e.phaseDur * a.track * 0.8 && left > 0.45) continue;

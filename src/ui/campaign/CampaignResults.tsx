@@ -133,7 +133,9 @@ function Unlocks({ o }: { o: LevelOutcome }) {
       kind: 'weapon',
       icon: 'weapon',
       title: assembled ? `${w.name} assembled` : `${w.name}: ready to assemble`,
-      text: assembled ? `All ten shards held. ${w.form}, in your hands.` : `All ten shards held. ${w.form}.`,
+      text: assembled
+        ? `All five shards held. ${w.form}, in your hands.`
+        : `All five shards held. ${w.form}.`,
     });
   }
   // story: while the chapter's final level is done and shards are missing, every result in that

@@ -38,7 +38,13 @@ import {
   type WeaponId,
 } from './contract';
 
-export const LEVELS_PER_CHAPTER = 10;
+/**
+ * Five levels a chapter: each is a long run through what were two of the original ten (their zones
+ * played back to back, the world's look changing as you go), the fifth ending on the boss.
+ */
+export const LEVELS_PER_CHAPTER = 5;
+/** The original ten-level layout each chapter's five runs are made from. */
+export const SOURCE_LEVELS_PER_CHAPTER = 10;
 
 export interface ChapterMeta {
   id: ChapterId;
@@ -650,9 +656,73 @@ function buildLevel(chapter: ChapterId, i: number, r: Row): CampaignLevelMeta {
   };
 }
 
+/** The original level a source row was (`c2-07`), for ids the zones were written with. */
+export const sourceLevelId = (chapter: ChapterId, sourceIndex: number) => levelId(chapter, sourceIndex);
+/** The five-level run that holds an original level: 'c2-07' → 'c2-04'. */
+export function mergedLevelId(sourceId: string): string {
+  const m = /^c(\d)-(\d\d)$/.exec(sourceId);
+  if (!m) return sourceId;
+  const n = Number(m[2]);
+  return levelId(Number(m[1]) as ChapterId, Math.ceil(n / 2));
+}
+/** The two original levels a run is made of. */
+export function sourceLevelsOf(id: string): [string, string] {
+  const m = /^c(\d)-(\d\d)$/.exec(id)!;
+  const c = Number(m[1]) as ChapterId,
+    k = Number(m[2]);
+  return [sourceLevelId(c, 2 * k - 1), sourceLevelId(c, 2 * k)];
+}
+
+/** Two original rows made into one run. */
+function mergeRows(chapter: ChapterId, k: number, a: Row, b: Row): CampaignLevelMeta {
+  const id = levelId(chapter, k);
+  const [ia, ib] = sourceLevelsOf(id);
+  const boss = b.kind === 'boss';
+  const kind: LevelKind = boss ? 'boss' : a.kind === b.kind ? a.kind : 'mixed';
+  const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+  return {
+    id,
+    chapter,
+    index: k,
+    name: boss ? b.name : a.name,
+    kind,
+    kindLabel: boss
+      ? 'Run and boss'
+      : a.kind === b.kind
+        ? (a.label ?? KIND_LABEL[a.kind])
+        : 'Run: ' + KIND_LABEL[a.kind] + ' into ' + lower(KIND_LABEL[b.kind]),
+    rankKind: rankKindOf(kind),
+    description: `${a.description} Then, further on: ${lower(b.description)}`,
+    objective: `${a.objective.replace(/\.$/, '')}, then ${lower(b.objective)}`,
+    minutes: [a.minutes[0] + b.minutes[0], a.minutes[1] + b.minutes[1]],
+    difficulty: Math.max(a.difficulty, b.difficulty),
+    // the zones keep the ids they were written with: the first source level's first objective and
+    // the second's first
+    optional: [
+      { id: `${ia}-${a.optional[0][0]}`, label: a.optional[0][1] },
+      { id: `${ib}-${b.optional[0][0]}`, label: b.optional[0][1] },
+    ],
+    secrets: 2,
+    shardHint: `${a.hint} (or further on: ${lower(b.hint)})`,
+  };
+}
+
+/** Chapters 4 to 6 are generated runs: their optional goals are the run's own rules. */
+const GENERATED: ReadonlySet<ChapterId> = new Set([4, 5, 6] as ChapterId[]);
+export const isGeneratedChapter = (c: ChapterId) => GENERATED.has(c);
+
 export const CAMPAIGN_LEVELS: readonly CampaignLevelMeta[] = CHAPTER_IDS.flatMap((c) =>
-  ROWS[c].map((r, i) => buildLevel(c, i, r)),
+  Array.from({ length: LEVELS_PER_CHAPTER }, (_, i) => {
+    const m = mergeRows(c, i + 1, ROWS[c][2 * i], ROWS[c][2 * i + 1]);
+    if (GENERATED.has(c))
+      m.optional = [
+        { id: `${m.id}-clean`, label: 'Finish the run without a fall' },
+        { id: `${m.id}-fast`, label: 'Beat the par time' },
+      ];
+    return m;
+  }),
 );
+void buildLevel;
 
 export const CHAPTERS: readonly ChapterMeta[] = CHAPTER_IDS.map((id) => ({
   id,

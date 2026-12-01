@@ -9,7 +9,7 @@
  * hesitates, so a player at par has played very well, and the time curve (campaign/scoring.ts) is
  * gentle beyond it. Levels not listed here fall back to `defaultPar` (campaign/levels.ts).
  */
-import { campaignLevel, defaultPar } from '../levels';
+import { campaignLevel, defaultPar, sourceLevelsOf } from '../levels';
 
 // length: c1-02, c1-04..c1-07, c1-09 and c1-10 measured again after the length pass (2026-11-29)
 export const MEASURED_PAR: Readonly<Record<string, number>> = {
@@ -51,8 +51,14 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
 
 /** Par in seconds for a level: measured when it is built, the starting estimate otherwise. */
 export function levelPar(levelId: string): number {
-  const m = MEASURED_PAR[levelId];
-  if (m) return m;
+  // a five-level run is two of the measured original levels back to back
+  const src = /^c\d-\d\d$/.test(levelId) ? sourceLevelsOf(levelId) : null;
+  if (src && MEASURED_PAR[src[0]] && MEASURED_PAR[src[1]]) return MEASURED_PAR[src[0]] + MEASURED_PAR[src[1]];
+  const gen = GENERATED_PAR[levelId];
+  if (gen) return gen;
   const meta = campaignLevel(levelId);
   return meta ? defaultPar(meta) : 0;
 }
+
+/** Par for the generated runs (chapters 4 to 6), set when their zones are generated. */
+export const GENERATED_PAR: Record<string, number> = {};

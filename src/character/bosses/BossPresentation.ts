@@ -49,13 +49,17 @@ import { BellView, GatekeeperView, SableView, type GkDrive, type SableFrame } fr
 // chapter 2 (maren): the Tidemother's figure and its beam's line
 import { LineTellFx, newLineTell, type LineTell } from '../../fx/LineTellFx';
 import { TidemotherView } from './tidemotherView';
-import { AnvilView } from './anvilView'; // chapter 3 (emberlock): Regent Anvil
+import { AnvilView, PHASE_BOSS_LOOK } from './anvilView'; // chapter 3 (emberlock): Regent Anvil
+import { PHASE_BOSS_KINDS } from '../../combat/kinds/anvil';
 
 const TITLES: Record<string, string> = {
   gatekeeper: 'Warden of the Signal Tower',
   sable: 'Shiftrunner of the Still',
   tidemother: 'The Engine That Drowned Maren', // chapter 2 (maren)
   anvil: 'Overseer of the Foundry', // chapter 3 (emberlock)
+  chorus: 'The Mind of the Wilds',
+  prime: 'First of the Wardens',
+  curator: 'Keeper of Every Stopped World',
 };
 /** The colours of their tells: the colossus's blows a hot red (it reads on the dusk-lit stone), its waves a pale gold, Sable's violet. */
 const EMBER = new THREE.Color(0xff3048);
@@ -289,7 +293,10 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
         const b = e.boss;
         if (
           !b ||
-          (e.kind !== 'gatekeeper' && e.kind !== 'sable' && e.kind !== 'tidemother' && e.kind !== 'anvil')
+          (e.kind !== 'gatekeeper' &&
+            e.kind !== 'sable' &&
+            e.kind !== 'tidemother' &&
+            !PHASE_BOSS_KINDS.has(e.kind))
         )
           continue;
         // the bar shows once the fight is on (not over a statue, not after she has gone)
@@ -345,7 +352,10 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
     const e = sim.combat?.enemies.find(
       (x) =>
         x.fight === fight &&
-        (x.kind === 'gatekeeper' || x.kind === 'sable' || x.kind === 'tidemother' || x.kind === 'anvil'),
+        (x.kind === 'gatekeeper' ||
+          x.kind === 'sable' ||
+          x.kind === 'tidemother' ||
+          PHASE_BOSS_KINDS.has(x.kind)),
     );
     const at = e ? e.pos : sim.player.pos;
     note('event:' + what);
@@ -365,7 +375,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
         break;
       case 'phase2':
       case 'phase3':
-        if (e?.kind === 'gatekeeper' || e?.kind === 'tidemother' || e?.kind === 'anvil') {
+        if (e?.kind === 'gatekeeper' || e?.kind === 'tidemother' || (!!e && PHASE_BOSS_KINDS.has(e.kind))) {
           sound('gkRoar', at.x, at.y + 24, at.z);
           shake(0.4, 1.4);
           ventGk(e, 1);
@@ -804,7 +814,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
               sp.kind === 'gatekeeper' ||
               sp.kind === 'sable' ||
               sp.kind === 'tidemother' ||
-              sp.kind === 'anvil',
+              PHASE_BOSS_KINDS.has(sp.kind),
           ),
         ),
       );
@@ -880,13 +890,14 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
             if (e.boss.mode === 'intro') intro(e.fight.replace(/-duel$/, ''));
             slot.view.group.visible = true;
             frameSable(e, slot, a, dt);
-          } else if (e.kind === 'tidemother' || e.kind === 'anvil') {
+          } else if (e.kind === 'tidemother' || PHASE_BOSS_KINDS.has(e.kind)) {
             // chapter 2 (maren); chapter 3 (emberlock): Regent Anvil shares the Tidemother's frame
-            const atk = e.kind === 'anvil' ? 'wave' : 'beam';
+            const isAnvil = PHASE_BOSS_KINDS.has(e.kind);
+            const atk = isAnvil ? 'wave' : 'beam';
             let slot = tides.get(e.id);
             if (!slot) {
               slot = {
-                view: e.kind === 'anvil' ? new AnvilView() : new TidemotherView(),
+                view: isAnvil ? new AnvilView(PHASE_BOSS_LOOK[e.kind]) : new TidemotherView(),
                 line: newLineTell(),
                 seen: 0,
               };
@@ -920,7 +931,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
               true,
               slot.view.mouth,
               _v,
-              e.kind === 'anvil' ? ANVIL_LIGHT : TIDE_LIGHT,
+              isAnvil ? ANVIL_LIGHT : TIDE_LIGHT,
               ctx.eye,
               clock,
               dt,

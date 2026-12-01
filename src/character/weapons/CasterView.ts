@@ -50,7 +50,7 @@ const cyl = (r0: number, r1: number, y0: number, y1: number, n = 10) => {
   return g;
 };
 
-function buildCaster(): { body: THREE.BufferGeometry; cell: THREE.BufferGeometry } {
+export function buildCaster(): { body: THREE.BufferGeometry; cell: THREE.BufferGeometry } {
   const b = new PartBuilder();
   // the barrel body the hand closes round, banded in steel
   b.add(cyl(0.03, 0.028, -0.06, 0.17), null, GUN, { inkW: 0.8 });

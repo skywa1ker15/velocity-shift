@@ -434,6 +434,10 @@ export interface LevelData {
   /** Phase 5: the course's turns (the view follows the path through them; see levels/bend.ts). */
   turns?: TurnDef[];
   /** Phase 5: timed power-up pickups (Evolve only; see evolution/powerups.ts). */
+  /** The run pass (levels/campaign/spice.ts): comic words that burst when the runner reaches them. */
+  comics?: { p: Vec3Tuple; s: Vec3Tuple; word: string }[];
+  /** The run pass: volumes that flip the world over (a full barrel roll of the view) as you pass. */
+  flips?: { p: Vec3Tuple; s: Vec3Tuple; dir: 1 | -1 }[];
   powerups?: { kind: PowerKind; p: Vec3Tuple }[];
   /**
    * Campaign zones only (see campaign/contract.ts): fights, goals, the Keystone shard, secrets,
