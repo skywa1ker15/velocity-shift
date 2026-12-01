@@ -118,7 +118,9 @@ export function build(): LevelData {
           ],
         },
       ],
-      trigger: { p: [hall.x, 1.5, gz - 8], s: [16, 3, 6] },
+      // the whole floor from mid-hall to the far gallery, under the gallery's height: a runner who
+      // drops off the gallery right by the low door still starts it (the exit waits on its clear)
+      trigger: { p: [hall.x, 1.5, gz - 7], s: [16, 3, 14] },
       waves: [
         {
           spawns: [
