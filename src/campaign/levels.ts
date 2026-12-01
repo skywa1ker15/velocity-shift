@@ -240,7 +240,7 @@ const ROWS: Record<ChapterId, Row[]> = {
       name: 'Pump Works', kind: 'combat', label: 'Sabotage', minutes: [9, 11], difficulty: 5,
       description: 'The Still pumps stasis into the water from here.',
       objective: 'Destroy the three pump hearts.',
-      optional: [['overload', 'Overload each heart with its own valve'], ['note', "Find the foreman's note"]],
+      optional: [['overload', 'Overload the last heart with its relief valve'], ['note', "Find the foreman's note"]],
       hint: 'Inside the stopped turbine, while it is still stopped.',
     },
     {

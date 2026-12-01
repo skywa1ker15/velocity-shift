@@ -31,4 +31,10 @@ export const chapter2Zones: Record<string, ZoneEntry[]> = {
     { id: 'c2-04-d', title: 'The Drowned Arcade', env: 'marenPlated', load: () => import('./c2-04/arcade') },
     { id: 'c2-04-c', title: 'The Crest', env: 'marenPlated', load: () => import('./c2-04/crest') },
   ],
+  // 2-5 Pump Works (sabotage)
+  'c2-05': [
+    { id: 'c2-05-a', title: 'The Turbine Hall', env: 'marenPumps', load: () => import('./c2-05/turbine') },
+    { id: 'c2-05-b', title: 'The Valve Galleries', env: 'marenPumps', load: () => import('./c2-05/galleries') },
+    { id: 'c2-05-c', title: 'The Outfall', env: 'marenPumps', load: () => import('./c2-05/outfall') },
+  ],
 };
