@@ -10,6 +10,7 @@ import '../../environment/presets-bosses';
 import { mixEncounters } from './encounters';
 // chapter 2 (maren): Undertow's levels
 import { chapter2Zones } from './chapter2';
+import { chapter3Zones } from './chapter3';
 
 export const campaignZones: Record<string, ZoneEntry[]> = {
   // 1-1 Last Delivery (traversal)
@@ -114,6 +115,7 @@ export const campaignZones: Record<string, ZoneEntry[]> = {
     { id: 'c1-10-c', title: 'The Stall', env: 'halcyonStall', load: () => import('./c1-10/stall') },
   ],
   ...chapter2Zones,
+  ...chapter3Zones,
 };
 
 // progression: every zone is built through the encounter pass (encounters.ts), which brings the

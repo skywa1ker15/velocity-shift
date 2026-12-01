@@ -11,6 +11,7 @@
  * Headless and deterministic. The game (app/Game.ts) drives one of these in the browser; the
  * completion tests (tests/sim) drive one directly.
  */
+import { SLAM } from '../../combat/weapons/breaker';
 import type { CombatSim } from '../../combat/Combat';
 import type { EvoCarry } from '../../evolution/Evolution';
 import type { Simulation } from '../../gameplay/Simulation';
@@ -102,6 +103,8 @@ export interface CampaignSnapshot {
   weapon: WeaponId;
   // chapter 2 (maren): whole charges in the Arc Caster's cell (null or absent when it is not on the rack)
   cell?: number | null;
+  // chapter 3 (emberlock): the Breaker's Slam, 0..1 ready (1: ready; null or absent off the rack)
+  slam?: number | null;
   deaths: number;
   falls: number;
   // wiring: pips lost in the level so far
@@ -480,6 +483,7 @@ export class CampaignSession {
       maxIntegrity: combat ? combat.maxIntegrity : null,
       weapon: combat ? combat.weapon : this.weapon,
       cell: casterCell(combat),
+      slam: breakerSlam(combat), // chapter 3 (emberlock)
       deaths: this.totals.deaths,
       falls: this.totals.falls + (combat?.falls ?? 0),
       damageTaken: this.totals.damageTaken + (combat?.damageTaken ?? 0),
@@ -509,6 +513,14 @@ export function temperCarry(c: EvoCarry, cap = EVO_CARRY_CAP): EvoCarry {
     levels[top as keyof typeof levels] = (levels[top as keyof typeof levels] ?? 0) - 1;
   }
   return { ...c, levels };
+}
+
+// chapter 3 (emberlock): how ready the Breaker's Slam is, for the HUD (stepped to tenths)
+function breakerSlam(
+  combat: { rack: { weaponOf(id: 'breaker'): unknown } } | null | undefined,
+): number | null {
+  const w = combat?.rack.weaponOf('breaker') as { cooldown: number } | undefined;
+  return w ? Math.round((1 - Math.min(1, w.cooldown / SLAM.cooldown)) * 10) / 10 : null;
 }
 
 // chapter 2 (maren): whole charges in the Arc Caster's cell, for the HUD

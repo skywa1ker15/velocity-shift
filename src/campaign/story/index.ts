@@ -26,11 +26,12 @@ import { weaponAssembly } from '../progress';
 import type { CampaignBlocks } from '../saveBlocks';
 import { CH1 } from './ch1';
 import { CH2 } from './ch2';
+import { CH3 } from './ch3';
 import type { ChapterStory, Cinematic, StoryLine, StoryPage } from './types';
 
 export type * from './types';
 
-export const STORIES: readonly ChapterStory[] = [CH1, CH2]; // chapter 2 (maren)
+export const STORIES: readonly ChapterStory[] = [CH1, CH2, CH3]; // chapter 2 (maren); chapter 3 (emberlock)
 
 export const chapterStory = (chapter: ChapterId): ChapterStory | undefined =>
   STORIES.find((s) => s.chapter === chapter);

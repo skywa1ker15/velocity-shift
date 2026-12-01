@@ -39,6 +39,8 @@ import type { WeaponRack } from '../combat/Weapon';
 import type { FangsWeapon } from '../combat/weapons/fangs';
 import type { CasterWeapon } from '../combat/weapons/caster';
 import { CasterView } from './weapons/CasterView';
+import type { BreakerWeapon } from '../combat/weapons/breaker';
+import { BreakerView } from './weapons/BreakerView'; // chapter 3 (emberlock)
 import { SwordRig } from './SwordRig';
 import { buildArm, type ArmRig, type FingerRig } from './ArmRig';
 import { characterHub } from './hub';
@@ -1312,7 +1314,9 @@ export class Body {
   private readonly fangs = new FangsView();
   // chapter 2 (maren): the Arc Caster
   private readonly caster = new CasterView();
-  private readonly views: WeaponView[] = [this.edge, this.fangs, this.caster];
+  // chapter 3 (emberlock): the Breaker
+  private readonly breaker = new BreakerView();
+  private readonly views: WeaponView[] = [this.edge, this.fangs, this.caster, this.breaker];
   /** The campaign's weapon rack (null on the courses: the sword alone, as it always was). */
   private rack: WeaponRack | null = null;
   /** The view acting this frame, and the switch as it sees it. */
@@ -1389,6 +1393,10 @@ export class Body {
     return this.active?.id ?? 'edge';
   }
   /** The Fangs' view (effects read their blade lines). */
+  /** chapter 3 (emberlock): the Breaker's first-person view (for the budget measurements). */
+  get breakerView(): BreakerView {
+    return this.breaker;
+  }
   get fangsView(): FangsView {
     return this.fangs;
   }
@@ -1422,6 +1430,7 @@ export class Body {
     if (r) {
       this.fangs.weapon = (r.weaponOf('fangs') as FangsWeapon | undefined) ?? null;
       this.caster.weapon = (r.weaponOf('caster') as CasterWeapon | undefined) ?? null; // chapter 2 (maren)
+      this.breaker.weapon = (r.weaponOf('breaker') as BreakerWeapon | undefined) ?? null; // chapter 3 (emberlock)
       const cur = this.viewOf(r.current);
       if (r.pending) {
         if (this.switchTo !== r.pending) {

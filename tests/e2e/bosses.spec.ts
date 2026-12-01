@@ -168,6 +168,30 @@ test('2-10: the Tidemother wakes with its name card; each phase zone is played o
   expect(end.finished).toBe(true);
 });
 
+// chapter 3 (emberlock)
+test('3-10: Regent Anvil wakes with his name card; he slams shockwaves and each phase zone is played out', async ({
+  page,
+}) => {
+  test.setTimeout(900_000);
+  await boot(page);
+  // phase one: the press ring
+  await startLevel(page, 'c3-10', 1);
+  expect(await playUntil(page, "b.mode === 'intro'", 40)).toBe(true);
+  await page.waitForTimeout(500);
+  await expect(page.locator('.boss-card')).toBeVisible();
+  await expect(page.locator('.boss-card-text b')).toHaveText('Regent Anvil');
+  await page.keyboard.press('KeyQ');
+  await expect(page.locator('.boss-card')).toHaveCount(0);
+  const s1 = await boss(page);
+  expect(s1.kind).toBe('anvil');
+  expect(s1.next).toBe('Break the three press-plate locks');
+  // he raises the maul for a shockwave while the runner runs the ring
+  expect(await playUntil(page, "e.attack === 'wave' && e.phase === 'windup'", 40)).toBe(true);
+  expect(await playUntil(page, "b.mode === 'under' || !e.alive", 120)).toBe(true);
+  const end = await bot(page, 60);
+  expect(end.finished).toBe(true);
+});
+
 // ----- captures and measurements (only with BOSS_SHOTS set) ----------------------------------------
 test('captures: the bosses, their tells and moments, and each boss zone measured on low', async ({
   page,

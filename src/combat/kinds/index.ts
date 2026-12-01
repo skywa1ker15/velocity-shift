@@ -17,6 +17,11 @@ import { skitter } from './skitter';
 import { lancer } from './lancer';
 import { skimmer } from './skimmer';
 import { tidemother } from './tidemother';
+// chapter 3 (emberlock): the Forgehand, the Tinker and its turrets
+import { forgehand } from './forgehand';
+import { tinker } from './tinker';
+import { turret } from './turret';
+import { anvil } from './anvil';
 
 const kinds = new Map<EnemyKind, EnemyKindDef>();
 
@@ -32,5 +37,9 @@ registerEnemyKind(mason);
 registerEnemyKind(lancer); // chapter 2 (maren)
 registerEnemyKind(skimmer); // chapter 2 (maren)
 registerEnemyKind(tidemother); // chapter 2 (maren): the boss
+registerEnemyKind(forgehand); // chapter 3 (emberlock)
+registerEnemyKind(tinker); // chapter 3 (emberlock)
+registerEnemyKind(turret); // chapter 3 (emberlock)
+registerEnemyKind(anvil); // chapter 3 (emberlock): Regent Anvil, the boss
 registerEnemyKind(sable); // bosses:
 registerEnemyKind(gatekeeper); // bosses:

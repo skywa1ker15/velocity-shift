@@ -258,9 +258,11 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
     const p = s.phaseDur > 0 ? clamp01(s.phaseT / s.phaseDur) : 0;
     // chapter 2 (maren): a line in the air instead of a marker on the ground
     const lined =
-      (s.kind === 'lancer' && (s.attack === 'shot' || s.attack === 'reshot')) || s.kind === 'skimmer';
+      (s.kind === 'lancer' && (s.attack === 'shot' || s.attack === 'reshot')) ||
+      s.kind === 'skimmer' ||
+      (s.kind === 'turret' && s.attack === 'shot'); // chapter 3 (emberlock): the turret's line
     if (lined && s.aim) {
-      const lancer = s.kind === 'lancer';
+      const lancer = s.kind === 'lancer' || s.kind === 'turret';
       const from = lancer ? v.markWorld(v.model.marks.weapon, _e) : v.chestWorld(_e);
       _d.set(s.aim.x, s.aim.y, s.aim.z);
       // held: past the share of the wind-up during which the line still follows

@@ -170,6 +170,8 @@ export interface CampaignHudState {
   weapon: WeaponId;
   // chapter 2 (maren): whole charges in the Arc Caster's cell (null without it)
   cell?: number | null;
+  // chapter 3 (emberlock): the Breaker's Slam, 0..1 ready (null without it)
+  slam?: number | null;
   /** Story captions waiting their turn; the first is the one on screen. */
   captions: CampaignCaption[];
   /** Captions accepted so far this level (document 01 allows eight). */

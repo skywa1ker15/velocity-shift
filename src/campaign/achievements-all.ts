@@ -4,5 +4,6 @@
  */
 import './achievements-ch1';
 import './achievements-ch2'; // chapter 2 (maren)
+import './achievements-ch3'; // chapter 3 (emberlock)
 
 export * from './achievements';

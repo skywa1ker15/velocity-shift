@@ -106,6 +106,7 @@ export function deriveCampaignHud(
     shard: snap.shard ? 'found' : ctx.shardInSave ? 'held' : 'none',
     weapon: snap.weapon,
     cell: snap.cell ?? null, // chapter 2 (maren)
+    slam: snap.slam ?? null, // chapter 3 (emberlock)
     captions: same?.captions ?? [],
     captionCount: same?.captionCount ?? 0,
     captionHoldUntil: same?.captionHoldUntil ?? 0,

@@ -17,6 +17,19 @@ export const PANEL_ART_IDS_CH2 = [
   'c2-end-plate',
 ] as const;
 export type PanelArtCh2Id = (typeof PANEL_ART_IDS_CH2)[number];
+/** chapter 3 (emberlock): The Foundry of Hours' opening, Regent Anvil's introduction and the ending (panelArtCh3.tsx). */
+export const PANEL_ART_IDS_CH3 = [
+  'c3-open-coast',
+  'c3-open-wall',
+  'c3-open-gate',
+  'c3-ra-forge',
+  'c3-ra-rise',
+  'c3-ra-maul',
+  'c3-end-cool',
+  'c3-end-sable',
+  'c3-end-relay',
+] as const;
+export type PanelArtCh3Id = (typeof PANEL_ART_IDS_CH3)[number];
 
 export const PANEL_ART_IDS = [
   // Chapter 1 opening
@@ -45,6 +58,8 @@ export const PANEL_ART_IDS = [
   'asm-lock',
   // chapter 2 (maren): see PANEL_ART_IDS_CH2
   ...PANEL_ART_IDS_CH2,
+  // chapter 3 (emberlock): see PANEL_ART_IDS_CH3
+  ...PANEL_ART_IDS_CH3,
 ] as const;
 
 export type PanelArtId = (typeof PANEL_ART_IDS)[number];

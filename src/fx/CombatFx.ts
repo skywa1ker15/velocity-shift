@@ -48,6 +48,7 @@ import { CoreFx } from './CoreFx'; // ch1-polish:
 import { HazardFx } from './HazardFx'; // ch1-polish:
 import { FangsFx } from './FangsFx';
 import { CasterFx } from './CasterFx';
+import { BreakerFx } from './BreakerFx'; // chapter 3 (emberlock)
 import { swingHilt } from './SlashFx';
 
 /** What the effects layer needs beyond the presentation context. */
@@ -112,6 +113,8 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
   const fangs = new FangsFx(ctx, kit, impact, deps.director);
   // chapter 2 (maren): the Arc Caster's bolts and arcs (fx/CasterFx.ts)
   const caster = new CasterFx(ctx);
+  // chapter 3 (emberlock): the Breaker's swings, slams and uppercuts (fx/BreakerFx.ts)
+  const breaker = new BreakerFx(ctx);
   // ch1-polish: campaign hazards drawn as cel effects (fx/HazardFx.ts) and a defended target's view
   // and sounds (fx/CoreFx.ts)
   const hazards = new HazardFx(kit, ctx.scene);
@@ -473,6 +476,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
       impact.clear();
       fangs.level(s, isMenu); // fangs:
       caster.level(s, isMenu); // chapter 2 (maren)
+      breaker.level(s, isMenu); // chapter 3 (emberlock)
       hazards.level(s, data, isMenu); // ch1-polish:
       cores.level(s, data, isMenu); // ch1-polish:
     },
@@ -481,6 +485,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
       swing.live = false;
       fangs.clear(); // fangs:
       caster.clear(); // chapter 2 (maren)
+      breaker.clear(); // chapter 3 (emberlock)
       hazards.clear(); // ch1-polish:
       cores.clear(); // ch1-polish:
       aura.clear();
@@ -494,6 +499,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
       followSwing(dt);
       fangs.frame(dt, time); // fangs:
       caster.frame(dt); // chapter 2 (maren)
+      breaker.frame(); // chapter 3 (emberlock)
       hazards.frame(dt); // ch1-polish:
       cores.frame(dt); // ch1-polish:
       // ----- the blade's aura -----
@@ -569,6 +575,7 @@ export function attachCombatFx(ctx: PresentationCtx, deps?: CombatFxDeps): Prese
       aura.dispose();
       fangs.dispose(); // fangs:
       caster.dispose(); // chapter 2 (maren)
+      breaker.dispose(); // chapter 3 (emberlock)
     },
   };
 }

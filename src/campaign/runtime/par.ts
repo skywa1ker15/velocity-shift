@@ -36,6 +36,17 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
   'c2-08': 115,
   'c2-09': 138,
   'c2-10': 157,
+  // chapter 3 (emberlock)
+  'c3-01': 102,
+  'c3-02': 111,
+  'c3-03': 106,
+  'c3-04': 114,
+  'c3-05': 102,
+  'c3-06': 137,
+  'c3-07': 90,
+  'c3-08': 102,
+  'c3-09': 128,
+  'c3-10': 113,
 };
 
 /** Par in seconds for a level: measured when it is built, the starting estimate otherwise. */

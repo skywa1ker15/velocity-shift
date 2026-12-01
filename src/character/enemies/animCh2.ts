@@ -164,3 +164,30 @@ export function poseSkimmer(P: Pose, model: EnemyModel, i: AnimInput): void {
     .r(ix.footL, 0, 0.25 * sin(t * 2.1 - 1.2));
   P.flat = 0;
 }
+
+/**
+ * chapter 3 (emberlock): the turret: it stands; its barrel dips and settles while it paints its
+ * line, kicks back when it fires, and droops when it is broken.
+ */
+export function poseTurret(P: Pose, model: EnemyModel, i: AnimInput): void {
+  const ix = model.index;
+  const p = i.dur > 0 ? clamp01(i.t / i.dur) : 0;
+  P.flat = 0;
+  switch (i.phase) {
+    case 'windup':
+      P.r(ix.head, -0.05 * easeOut(p) + 0.01 * sin(i.time * 30) * i.motion);
+      break;
+    case 'attack':
+      P.r(ix.head, 0.18 * (1 - p));
+      break;
+    case 'dead':
+      P.r(ix.head, 0.5 * clamp01(p * 2)).r(ix.chest, 0, 0, 0.2 * clamp01(p * 2));
+      break;
+    case 'asleep':
+      // folded down: the barrel lowered, still
+      P.r(ix.head, 0.3);
+      break;
+    default:
+      P.r(ix.head, 0.02 * sin(i.time * 1.3) * i.motion);
+  }
+}

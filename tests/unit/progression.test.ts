@@ -128,7 +128,7 @@ describe('campaign achievements', () => {
       expect(d.desc.length).toBeGreaterThan(8);
     }
     // nothing for chapters that are not in the game yet
-    expect(defs.some((d) => (d.chapter ?? 1) > 2)).toBe(false);
+    expect(defs.some((d) => (d.chapter ?? 1) > 3)).toBe(false);
   });
 
   test('a level achievement is earned with the level, pays once, and shows on the results', () => {

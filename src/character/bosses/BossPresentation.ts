@@ -49,11 +49,13 @@ import { BellView, GatekeeperView, SableView, type GkDrive, type SableFrame } fr
 // chapter 2 (maren): the Tidemother's figure and its beam's line
 import { LineTellFx, newLineTell, type LineTell } from '../../fx/LineTellFx';
 import { TidemotherView } from './tidemotherView';
+import { AnvilView } from './anvilView'; // chapter 3 (emberlock): Regent Anvil
 
 const TITLES: Record<string, string> = {
   gatekeeper: 'Warden of the Signal Tower',
   sable: 'Shiftrunner of the Still',
   tidemother: 'The Engine That Drowned Maren', // chapter 2 (maren)
+  anvil: 'Overseer of the Foundry', // chapter 3 (emberlock)
 };
 /** The colours of their tells: the colossus's blows a hot red (it reads on the dusk-lit stone), its waves a pale gold, Sable's violet. */
 const EMBER = new THREE.Color(0xff3048);
@@ -62,6 +64,8 @@ const VIOLET = new THREE.Color(0xc39bff);
 const TARGET = new THREE.Color(0xfff1c4);
 /** chapter 2 (maren): the Tidemother's beam, sodium amber. */
 const TIDE_LIGHT = new THREE.Color(0xffb347);
+/** chapter 3 (emberlock): Regent Anvil's shockwave, furnace orange. */
+const ANVIL_LIGHT = new THREE.Color(0xff8a2a);
 /** The bells: hanging this far under their yoke, and how far they drop. */
 const FRAME_H = 6.5;
 const YOKE = FRAME_H + 6.6;
@@ -125,7 +129,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
   const gks = new Map<number, GkSlot>();
   const sables = new Map<number, SableSlot>();
   // chapter 2 (maren): the Tidemother (one per phase zone) and its beam's line
-  const tides = new Map<number, { view: TidemotherView; line: LineTell; seen: number }>();
+  const tides = new Map<number, { view: TidemotherView | AnvilView; line: LineTell; seen: number }>();
   const tideLines = new LineTellFx();
   root.add(tideLines.mesh);
   const still: GatekeeperView[] = [];
@@ -283,7 +287,11 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
     if (es)
       for (const e of es) {
         const b = e.boss;
-        if (!b || (e.kind !== 'gatekeeper' && e.kind !== 'sable' && e.kind !== 'tidemother')) continue;
+        if (
+          !b ||
+          (e.kind !== 'gatekeeper' && e.kind !== 'sable' && e.kind !== 'tidemother' && e.kind !== 'anvil')
+        )
+          continue;
         // the bar shows once the fight is on (not over a statue, not after she has gone)
         if (b.mode === 'statue' || b.mode === 'wait' || (e.owner.state === 'idle' && b.mode !== 'chase'))
           continue;
@@ -335,7 +343,9 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
     const what = name.slice(name.lastIndexOf(':') + 1);
     const fight = name.slice(5, name.lastIndexOf(':'));
     const e = sim.combat?.enemies.find(
-      (x) => x.fight === fight && (x.kind === 'gatekeeper' || x.kind === 'sable' || x.kind === 'tidemother'),
+      (x) =>
+        x.fight === fight &&
+        (x.kind === 'gatekeeper' || x.kind === 'sable' || x.kind === 'tidemother' || x.kind === 'anvil'),
     );
     const at = e ? e.pos : sim.player.pos;
     note('event:' + what);
@@ -355,7 +365,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
         break;
       case 'phase2':
       case 'phase3':
-        if (e?.kind === 'gatekeeper' || e?.kind === 'tidemother') {
+        if (e?.kind === 'gatekeeper' || e?.kind === 'tidemother' || e?.kind === 'anvil') {
           sound('gkRoar', at.x, at.y + 24, at.z);
           shake(0.4, 1.4);
           ventGk(e, 1);
@@ -789,7 +799,13 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
       if (!zone) return;
       const has = (zone.fights ?? []).some((f) =>
         f.waves.some((w) =>
-          w.spawns.some((sp) => sp.kind === 'gatekeeper' || sp.kind === 'sable' || sp.kind === 'tidemother'),
+          w.spawns.some(
+            (sp) =>
+              sp.kind === 'gatekeeper' ||
+              sp.kind === 'sable' ||
+              sp.kind === 'tidemother' ||
+              sp.kind === 'anvil',
+          ),
         ),
       );
       if (!has && !zone.still?.length) return;
@@ -864,18 +880,23 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
             if (e.boss.mode === 'intro') intro(e.fight.replace(/-duel$/, ''));
             slot.view.group.visible = true;
             frameSable(e, slot, a, dt);
-          } else if (e.kind === 'tidemother') {
-            // chapter 2 (maren)
+          } else if (e.kind === 'tidemother' || e.kind === 'anvil') {
+            // chapter 2 (maren); chapter 3 (emberlock): Regent Anvil shares the Tidemother's frame
+            const atk = e.kind === 'anvil' ? 'wave' : 'beam';
             let slot = tides.get(e.id);
             if (!slot) {
-              slot = { view: new TidemotherView(), line: newLineTell(), seen: 0 };
+              slot = {
+                view: e.kind === 'anvil' ? new AnvilView() : new TidemotherView(),
+                line: newLineTell(),
+                seen: 0,
+              };
               root.add(slot.view.group);
               tides.set(e.id, slot);
             }
             slot.seen = stamp;
             if (e.boss.mode === 'intro') intro(e.fight);
-            const winding = e.alive && e.phase === 'windup' && e.attack === 'beam';
-            const firing = e.alive && e.phase === 'attack' && e.attack === 'beam';
+            const winding = e.alive && e.phase === 'windup' && e.attack === atk;
+            const firing = e.alive && e.phase === 'attack' && e.attack === atk;
             slot.view.update(
               {
                 x: e.pos.x,
@@ -899,7 +920,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
               true,
               slot.view.mouth,
               _v,
-              TIDE_LIGHT,
+              e.kind === 'anvil' ? ANVIL_LIGHT : TIDE_LIGHT,
               ctx.eye,
               clock,
               dt,

@@ -10,7 +10,7 @@ Update this at every milestone and before any session ends.
 
 ## Current state (2026-12-01)
 
-- `main` holds Chapter 1 and **Chapter 2 · Undertow** (all ten levels, the Lancer, the Skimmer, the Tidemother, the Arc Caster, the chapter's story and achievements; branch `m4/chapter-2`), on top of the progression milestone. See the DEVLOG entry of 2026-12-01. No specialists are running.
+- `main` holds Chapter 1, **Chapter 2 · Undertow** (branch `m4/chapter-2`) and **Chapter 3 · The Foundry of Hours** (all ten levels, the Forgehand, the Tinker and its turrets, Regent Anvil, the Breaker, the chapter's story and achievements; branch `m5/chapter-3`), on top of the progression milestone. See the DEVLOG entries of 2026-12-01. No specialists are running.
 - Save version **5** (`CAMPAIGN_SAVE_VERSION`); migration is field by field in `saveBlocks.sanitizeCampaignBlocks`.
 
 ## Where the progression systems live
@@ -43,6 +43,17 @@ Update this at every milestone and before any session ends.
 | Arc Caster      | `combat/weapons/caster.ts`, `character/weapons/CasterView.ts`, `fx/CasterFx.ts`                                           |
 | Story           | `campaign/story/ch2.ts`, `ui/story/panelArtCh2.tsx`, `achievements-ch2.ts`                                                |
 
+## Where Chapter 3 lives
+
+| Part                      | Code                                                                                                                              |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Levels                    | `levels/campaign/c3-*`, registry `levels/campaign/chapter3.ts`, helpers `levels/campaign/c3-common.ts`, kit `levels/kit/ember.ts` |
+| Look                      | `environment/presets-ember.ts`                                                                                                    |
+| Forgehand, Tinker, turret | `combat/kinds/forgehand.ts`, `tinker.ts`, `turret.ts`; turret model in `character/enemies/ch2Models.ts`, pose in `animCh2.ts`     |
+| Regent Anvil              | `combat/kinds/anvil.ts` (kind `anvil`), `character/bosses/anvilView.ts`, `BossPresentation`, zones `levels/campaign/c3-10`        |
+| Breaker                   | `combat/weapons/breaker.ts`, `character/weapons/BreakerView.ts`, `fx/BreakerFx.ts`, Slam bar on the HUD                           |
+| Story                     | `campaign/story/ch3.ts`, `ui/story/panelArtCh3.tsx`, `achievements-ch3.ts`                                                        |
+
 ## Next steps
 
-Wait for the owner's playtest notes. Open items are listed at the end of the 2026-12-01 DEVLOG entry; Chapter 3 is next on the roadmap.
+Wait for the owner's playtest notes. Open items are listed at the end of the latest DEVLOG entry; Chapter 4 is next on the roadmap.

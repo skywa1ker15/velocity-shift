@@ -303,13 +303,19 @@ export function attachCharacter(ctx: PresentationCtx): PresentationModule {
         // while the sword is held, are counted on their own below)
         const fv = body.fangsView.group;
         const f = count(fv);
+        // chapter 3 (emberlock): the Breaker's view, likewise hidden while the sword is held
+        const bk = count(body.breakerView.group);
         const a0 = count(b.armRoot),
           l = count(b.bodyRoot);
-        const a = { triangles: a0.triangles - f.triangles, draws: a0.draws - f.draws };
+        const a = {
+          triangles: a0.triangles - f.triangles - bk.triangles,
+          draws: a0.draws - f.draws - bk.draws,
+        };
         out.firstPerson = { triangles: a.triangles + l.triangles, draws: a.draws + l.draws };
         out.arms = { triangles: a.triangles - triangles(body.swordRig.mesh.geometry), draws: a.draws - 1 };
         out.lowerBody = l;
         out.fangs = f;
+        out.breaker = bk; // chapter 3 (emberlock)
         out.firstPersonFangs = {
           triangles: out.arms.triangles + l.triangles + f.triangles,
           draws: out.arms.draws + l.draws + f.draws,

@@ -18,7 +18,7 @@ import type { EnemyPhase } from '../../campaign/contract';
 import { clamp, clamp01, lerp, smoothstep } from '../../core/math';
 import type { EnemyModel } from './rig';
 import { strideLength, type ViewKind } from './spec';
-import { poseLancer, poseSkimmer } from './animCh2';
+import { poseLancer, poseSkimmer, poseTurret } from './animCh2';
 
 export interface AnimInput {
   phase: EnemyPhase;
@@ -635,6 +635,10 @@ export const POSERS: Record<ViewKind, (P: Pose, model: EnemyModel, i: AnimInput)
   // chapter 2 (maren)
   lancer: poseLancer,
   skimmer: poseSkimmer,
+  // chapter 3 (emberlock)
+  forgehand: poseBulwark,
+  tinker: poseStalker,
+  turret: poseTurret,
 };
 
 /** The pose to put on the bones: the blended pose with its feet planted. */

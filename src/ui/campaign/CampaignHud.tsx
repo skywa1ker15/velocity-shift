@@ -185,6 +185,19 @@ export function CampaignVitals() {
           <small>{w.form}</small>
           <b>{w.name}</b>
         </span>
+        {hud.weapon === 'breaker' && hud.slam != null && (
+          // chapter 3 (emberlock): the Breaker's Slam, a bar that fills (no flashing)
+          <span
+            className={'c-slam' + (hud.slam >= 1 ? ' ready' : '')}
+            role="meter"
+            aria-label="Slam ready"
+            aria-valuemin={0}
+            aria-valuemax={1}
+            aria-valuenow={hud.slam}
+          >
+            <i style={{ width: `${Math.round(hud.slam * 100)}%` }} />
+          </span>
+        )}
         {hud.weapon === 'caster' && hud.cell != null && (
           // chapter 2 (maren): the Arc Caster's cell, one pip a charge
           <span

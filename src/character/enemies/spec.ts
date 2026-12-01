@@ -7,7 +7,17 @@ import type { AttackReach, EnemyKind, EnemyState } from '../../campaign/contract
 
 /** The kinds this layer can draw today. Others are ignored until their model exists. */
 // chapter 2 (maren): the Lancer and the Skimmer have models of their own (ch2Models.ts)
-export type ViewKind = 'stalker' | 'bulwark' | 'skitter' | 'mason' | 'lancer' | 'skimmer';
+export type ViewKind =
+  | 'stalker'
+  | 'bulwark'
+  | 'skitter'
+  | 'mason'
+  | 'lancer'
+  | 'skimmer'
+  // chapter 3 (emberlock)
+  | 'forgehand'
+  | 'tinker'
+  | 'turret';
 export const VIEW_KINDS: readonly ViewKind[] = [
   'stalker',
   'bulwark',
@@ -15,9 +25,11 @@ export const VIEW_KINDS: readonly ViewKind[] = [
   'mason',
   'lancer',
   'skimmer',
+  'forgehand',
+  'tinker',
+  'turret',
 ];
-export const isViewKind = (k: EnemyKind): k is ViewKind =>
-  k === 'stalker' || k === 'bulwark' || k === 'skitter' || k === 'mason' || k === 'lancer' || k === 'skimmer';
+export const isViewKind = (k: EnemyKind): k is ViewKind => (VIEW_KINDS as readonly string[]).includes(k);
 
 /**
  * progression: kinds drawn with another kind's rig at another size (the Skitter is a small, low
@@ -32,6 +44,11 @@ export const VIEW_BASE: Record<ViewKind, 'stalker' | 'bulwark'> = {
   // chapter 2 (maren): own models; the Lancer stands on the Stalker's skeleton
   lancer: 'stalker',
   skimmer: 'stalker',
+  // chapter 3 (emberlock): the Forgehand on a Bulwark frame, the Tinker on a small Stalker frame;
+  // the turret has its own model
+  forgehand: 'bulwark',
+  tinker: 'stalker',
+  turret: 'stalker',
 };
 
 /** The four colours a Warden is painted from, and the colour of its light. */
@@ -272,4 +289,76 @@ export function strideLength(kind: ViewKind, speed: number): number {
 export const nearness = (dist: number, range = 46) => {
   const k = 1 - dist / range;
   return k <= 0 ? 0 : k * k;
+};
+
+// chapter 3 (emberlock): the Forgehand: soot iron and brass, a furnace-orange light; the Tinker:
+// copper and verdigris, a pale gold light; the turret: gunmetal and brass, a red light.
+const FORGEHAND: EnemyPalette = {
+  plate: 0x2e2c2c,
+  trim: 0xb8873c,
+  dark: 0x141212,
+  light: 0xff6a1a,
+  stone: 0xc9bb9c,
+};
+const TINKER: EnemyPalette = {
+  plate: 0xa0663a,
+  trim: 0x6fb8a0,
+  dark: 0x2a1c14,
+  light: 0xffd76a,
+  stone: 0xc9bb9c,
+};
+const TURRET: EnemyPalette = {
+  plate: 0x4a4c52,
+  trim: 0xc8a050,
+  dark: 0x1a1a1e,
+  light: 0xff3a2a,
+  stone: 0x8d98a6,
+};
+KIND_SPECS.forgehand = {
+  ...KIND_SPECS.bulwark,
+  weight: 1,
+  height: 3.0,
+  radius: 1.0,
+  chest: 2.0,
+  topSpeed: 2.5,
+  stride: [1.3, 0.52, 2.9],
+  ink: 0.017,
+  palette: FORGEHAND,
+  elitePalette: { ...ELITE, plate: 0xd9d2c0, light: 0xff9a3a },
+  attacks: {
+    // (as combat/kinds/forgehand.ts reaches)
+    swing: { shape: 'arc', range: 3.9, width: 3 },
+    slam: { shape: 'ring', range: 2.6, width: 5.2 },
+  },
+  defaultAttack: 'slam',
+  scale: 1.4,
+};
+KIND_SPECS.tinker = {
+  ...KIND_SPECS.stalker,
+  weight: 0.2,
+  height: 1.3,
+  radius: 0.36,
+  chest: 0.85,
+  topSpeed: 6.8,
+  stride: [0.6, 0.18, 2.2],
+  ink: 0.014,
+  palette: TINKER,
+  elitePalette: { ...ELITE, light: 0xfff0a0 },
+  attacks: { mend: { shape: 'ring', range: 0.2, width: 0.4 } },
+  defaultAttack: 'mend',
+  scale: 0.68,
+};
+KIND_SPECS.turret = {
+  ...KIND_SPECS.stalker,
+  weight: 0.5,
+  height: 1.3,
+  radius: 0.5,
+  chest: 0.92,
+  topSpeed: 0,
+  stride: [1, 0.3, 3],
+  ink: 0.013,
+  palette: TURRET,
+  elitePalette: { ...ELITE, light: 0xff8a7a },
+  attacks: { shot: { shape: 'lane', range: 36, width: 1.2 } },
+  defaultAttack: 'shot',
 };

@@ -23,6 +23,7 @@ import { makeRng } from '../core/math';
 import type { Simulation } from '../gameplay/Simulation';
 import { SLASHES, SwordPhase, windupOf } from '../gameplay/Sword';
 import { MASON_SLAM_R } from './kinds/mason';
+import { FORGE_SLAM_R } from './kinds/forgehand';
 import { emptyInput, MoveState, type InputFrame } from '../movement/types';
 import type { CombatSim } from './Combat';
 import type { Enemy } from './Enemy';
@@ -717,9 +718,19 @@ export class CombatBot {
     const p = this.sim.player.pos;
     let best: { e: Enemy; left: number } | null = null;
     for (const e of cb.enemies) {
-      if (!e.alive || e.attack !== 'slam' || e.phase !== 'windup' || e.def.kind !== 'mason') continue;
+      if (
+        !e.alive ||
+        e.attack !== 'slam' ||
+        e.phase !== 'windup' ||
+        (e.def.kind !== 'mason' && e.def.kind !== 'forgehand')
+      )
+        continue; // chapter 3 (emberlock): the Forgehand's slam too
       if (e.phaseT * 120 < this.reactTicks) continue;
-      if (Math.hypot(p.x - e.pos.x, p.z - e.pos.z) > MASON_SLAM_R + 0.8) continue;
+      if (
+        Math.hypot(p.x - e.pos.x, p.z - e.pos.z) >
+        (e.def.kind === 'forgehand' ? FORGE_SLAM_R : MASON_SLAM_R) + 0.8
+      )
+        continue;
       const left = e.phaseDur - e.phaseT;
       if (!best || left < best.left) best = { e, left };
     }
@@ -740,7 +751,12 @@ export class CombatBot {
       if (a.custom) {
         // chapter 2 (maren): a line shot (the Lancer's) or a dive (the Skimmer's): the line from it
         // to its aim; once it holds still, a runner near it steps off it
-        const lineKind = e.def.kind === 'lancer' || e.def.kind === 'skimmer' || e.def.kind === 'tidemother';
+        const lineKind =
+          e.def.kind === 'lancer' ||
+          e.def.kind === 'skimmer' ||
+          e.def.kind === 'tidemother' ||
+          e.def.kind === 'turret' ||
+          e.def.kind === 'anvil';
         if (!lineKind || !a.shape) continue;
         const left = e.phase === 'windup' ? e.phaseDur - e.phaseT : 0;
         if (e.phase === 'windup' && e.phaseT < e.phaseDur * a.track * 0.8 && left > 0.45) continue;

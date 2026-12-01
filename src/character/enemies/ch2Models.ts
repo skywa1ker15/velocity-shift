@@ -340,3 +340,75 @@ export function buildSkimmer(elite = false): EnemyModel {
   );
   return { ...m, air: true };
 }
+
+// ----- chapter 3 (emberlock): the Tinker's turret -----------------------------------------------
+/**
+ * THE TURRET (1.3 m): a tripod of iron legs, a drum body that turns, and a short barrel with a lit
+ * emitter ring at its muzzle; a brass sight box on top. It does not walk (`air`: no feet to plant).
+ * Bones: root, hips (the tripod), chest (the turning drum), head (the barrel).
+ */
+export function buildTurret(elite = false): EnemyModel {
+  const s = new Sculpt();
+  s.bone('root', null, [0, 0, 0]);
+  s.bone('hips', 'root', [0, 0.6, 0]);
+  s.bone('chest', 'hips', [0, 0.85, 0]);
+  s.bone('head', 'chest', [0, 1.05, -0.05]);
+  // the tripod's front leg, as the leg chain the rig measures (it never walks)
+  s.bone('thighL', 'hips', [0, 0.6, 0]);
+  s.bone('shinL', 'thighL', [0.28, 0.3, 0.16]);
+  s.bone('footL', 'shinL', [0.48, 0.02, 0.27]);
+  // the tripod: one leg on each leg bone, the hub on the hips
+  const legBones = ['thighL', 'shinL', 'footL'];
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * PI * 2 + PI / 6;
+    const fx = Math.sin(a) * 0.55,
+      fz = Math.cos(a) * 0.55;
+    s.on(legBones[k]);
+    s.add(bar([0, 0.65, 0], [fx, 0, fz], 0.07, 0.07, 0.05, 0.05), ink(DARK, 0.9));
+    s.add(
+      bar([fx * 0.5, 0.34, fz * 0.5], [fx * 0.55, 0.3, fz * 0.55], 0.09, 0.09, 0.09, 0.09),
+      ink(TRIM, 0.7),
+    );
+    s.add(box(0.06, 0.02, 0.06, at(fx, 0.02, fz)), ink(TRIM, 0.6));
+    s.add(prism(8, 0.08, 0.04, at(fx, 0.04, fz)), ink(DARK, 0.8));
+  }
+  s.on('hips');
+  s.add(prism(8, 0.16, 0.12, at(0, 0.66, 0)), ink(TRIM, 0.8));
+  s.add(prism(12, 0.2, 0.05, at(0, 0.6, 0)), ink(DARK, 0.9));
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * PI * 2;
+    s.add(box(0.03, 0.06, 0.03, at(Math.sin(a) * 0.18, 0.68, Math.cos(a) * 0.18)), ink(TRIM, 0.7));
+  }
+  // the drum
+  s.on('chest')
+    .add(prism(14, 0.3, 0.36, at(0, 0.92, 0)), ink(PLATE, 1))
+    .add(prism(14, 0.32, 0.05, at(0, 0.8, 0)), ink(TRIM, 0.7))
+    .add(prism(14, 0.32, 0.05, at(0, 1.04, 0)), ink(TRIM, 0.7))
+    .add(box(0.1, 0.26, 0.1, at(0.3, 0.92, 0)), ink(DARK, 0.9))
+    .add(box(0.1, 0.26, 0.1, at(-0.3, 0.92, 0)), ink(DARK, 0.9))
+    .add(box(0.12, 0.02, 0.004, at(0, 0.98, -0.305)), lit(1.6));
+  // the barrel, its muzzle ring and the sight box
+  s.on('head')
+    .add(bar([0, 1.05, -0.2], [0, 1.05, -0.62], 0.12, 0.12, 0.1, 0.1), ink(DARK, 0.9))
+    .add(bar([0, 1.05, -0.32], [0, 1.05, -0.4], 0.14, 0.14, 0.14, 0.14), ink(TRIM, 0.8))
+    .add(bar([0, 1.05, -0.5], [0, 1.05, -0.56], 0.14, 0.14, 0.14, 0.14), ink(TRIM, 0.8))
+    .add(prism(14, 0.08, 0.04, at(0, 1.05, -0.63, PI / 2)), lit(2))
+    .add(box(0.08, 0.06, 0.1, at(0, 1.18, -0.05)), ink(TRIM, 0.7))
+    .add(box(0.03, 0.02, 0.004, at(0, 1.18, -0.152)), lit(1.4));
+  if (elite) s.add(bar([0.12, 1.05, -0.2], [0.12, 1.05, -0.5], 0.05, 0.05), ink(TRIM, 0.8));
+  const m = finish(
+    'turret',
+    elite,
+    s,
+    {
+      eye: { bone: s.index.head, p: [0, 1.18, -0.15] },
+      core: { bone: s.index.chest, p: [0, 0.92, -0.3] },
+      footL: { bone: s.index.hips, p: [-0.3, 0, 0] },
+      footR: { bone: s.index.hips, p: [0.3, 0, 0] },
+      weapon: { bone: s.index.head, p: [0, 1.05, -0.63] },
+    },
+    [],
+    [],
+  );
+  return { ...m, air: true };
+}

@@ -66,6 +66,7 @@ export function exclusionZones(entities: readonly EntityDef[]): Box[] {
         break;
       }
       case 'mover':
+        if (e.pursuit) continue; // chapter 3 (emberlock): the flow chases, it does not sit on the line
         for (const q of e.path) grow(b, q[0], q[1], q[2], Math.max(e.s[0], e.s[1], e.s[2]) / 2 + 2.5);
         break;
       case 'collapse':

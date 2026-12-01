@@ -35,6 +35,7 @@ import {
 } from './panelKit';
 import type { PanelArtId } from './panelArtIds';
 import { CH2_ART } from './panelArtCh2';
+import { CH3_ART } from './panelArtCh3';
 
 const DAWN: [number, string][] = [
   [0, '#1d6f86'],
@@ -278,6 +279,8 @@ type Draw = (u: string) => ReactNode;
 const ART: Record<PanelArtId, Draw> = {
   // chapter 2 (maren): Undertow's panels (panelArtCh2.tsx)
   ...CH2_ART,
+  // chapter 3 (emberlock): The Foundry of Hours' panels (panelArtCh3.tsx)
+  ...CH3_ART,
   // ===== the opening ========================================================================
   'c1-open-dawn': (u) => (
     <>

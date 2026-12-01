@@ -90,6 +90,11 @@ export interface MoverDef extends EntityBase {
   /** Touching it is lethal (crushers, sweeping lasers). */
   lethal?: boolean;
   /** No collision, only the lethal volume (energy sweeps). */
+  /**
+   * chapter 3 (emberlock): a pursuit (the 3-7 flow) that sweeps the whole route behind the runner.
+   * Evolve leaves it out of its keep-clear volumes: what lies ahead of it is collected first.
+   */
+  pursuit?: boolean;
   ghost?: boolean;
   /** Draw nothing (an invisible blocker behind a glass pane). */
   visible?: boolean;

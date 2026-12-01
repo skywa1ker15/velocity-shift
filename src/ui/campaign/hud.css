@@ -431,3 +431,25 @@
 .c-weapon .c-cell i.on {
   background: #8fe9ff;
 }
+
+/* chapter 3 (emberlock): the Breaker's Slam, a bar that fills (no flashing) */
+.c-weapon .c-slam {
+  position: relative;
+  width: 34px;
+  height: 6px;
+  margin-left: 0.4em;
+  align-self: flex-end;
+  border-radius: 1px;
+  background: rgba(255, 138, 42, 0.18);
+  box-shadow: 0 0 0 1px rgba(4, 5, 9, 0.7);
+  overflow: hidden;
+}
+.c-weapon .c-slam i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #b07a3c;
+  transition: width 0.12s;
+}
+.c-weapon .c-slam.ready i {
+  background: #ff8a2a;
+}

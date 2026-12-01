@@ -405,6 +405,25 @@ export class AudioEngine {
   casterCharge() {
     this.tone('sfx', 'sine', 220, 660, 0.5, 0.05);
   }
+  // chapter 3 (emberlock): the Breaker's sounds
+  /** The maul drawn back: a low creak of the haft. */
+  breakerWind() {
+    this.tone('sfx', 'triangle', 140 * this.vary(0.05), 110, 0.18, 0.05);
+  }
+  /** The swing: a heavy whoosh, and a dull iron thud when it lands on something. */
+  breakerSwing(hit: boolean) {
+    this.burst('sfx', 'bandpass', 700 * this.vary(0.08), 300, 0.22, 0.12, 1.2);
+    if (hit) this.tone('sfx', 'sine', 120, 60, 0.22, 0.14, 0.03);
+  }
+  /** The slam's landing: a deep boom and grit. */
+  breakerSlam() {
+    this.tone('sfx', 'sine', 90, 40, 0.45, 0.2);
+    this.burst('sfx', 'lowpass', 900, 200, 0.35, 0.14, 0.8);
+  }
+  /** The uppercut: a rising whoosh. */
+  breakerUpper() {
+    this.burst('sfx', 'bandpass', 400 * this.vary(0.08), 1400, 0.25, 0.12, 1.2);
+  }
   /** A click with an empty cell. */
   casterEmpty() {
     this.tone('sfx', 'square', 260, 240, 0.03, 0.04);

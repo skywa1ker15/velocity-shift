@@ -119,14 +119,14 @@ describe('fight lifecycle', () => {
       fights: [
         fightOf(
           'f',
-          [spawnOf('stalker', 0, 6), spawnOf('tinker', 2, 6), spawnOf('forgehand', 4, 6)],
+          [spawnOf('stalker', 0, 6), spawnOf('shardback', 2, 6), spawnOf('bloomcaster', 4, 6)],
           {},
           10,
           0,
         ),
       ],
     });
-    expect(a.combat.unbuilt).toEqual(['tinker', 'forgehand']);
+    expect(a.combat.unbuilt).toEqual(['shardback', 'bloomcaster']);
     expect(a.enemies().map((e) => e.kind)).toEqual(['stalker']);
     expect(a.combat.enemyTotal).toEqual({ standard: 1, elite: 0 });
     kill(a, a.first());
@@ -411,7 +411,7 @@ describe('weapons in the simulation', () => {
   };
 
   it('the sword is the weapon in hand and cuts enemies; the rack only holds what is owned and built', async () => {
-    const a = await makeArena({ fights: [], options: { weapons: ['edge', 'breaker'], weapon: 'breaker' } });
+    const a = await makeArena({ fights: [], options: { weapons: ['edge', 'lash'], weapon: 'lash' } });
     expect(a.combat.weapon).toBe('edge');
     expect(a.combat.rack.owned).toEqual(['edge']);
     key(a, 2);
