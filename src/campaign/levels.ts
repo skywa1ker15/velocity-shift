@@ -247,7 +247,7 @@ const ROWS: Record<ChapterId, Row[]> = {
       name: 'Blackwater Descent', kind: 'traversal', label: 'Vertical descent', minutes: [6, 8], difficulty: 6,
       description: 'The only way to the old city is down the main drain.',
       objective: 'Reach the bottom of the shaft.',
-      optional: [['fast', 'Reach the bottom in under three minutes'], ['untouched', 'Take no damage']],
+      optional: [['fast', 'Reach the bottom in under three minutes'], ['untouched', 'Take no damage on the bottom grate']],
       hint: 'In a side culvert halfway down, behind falling water.',
     },
     {
@@ -313,7 +313,7 @@ const ROWS: Record<ChapterId, Row[]> = {
       name: 'The Bellows', kind: 'traversal', label: 'Vertical', minutes: [7, 9], difficulty: 6,
       description: 'The foundry breathes, and the way up is on the inhale.',
       objective: 'Rise to the clock level.',
-      optional: [['updrafts', 'Chain three updrafts without landing'], ['untouched', 'Take no damage']],
+      optional: [['updrafts', 'Chain three updrafts without landing'], ['untouched', 'Take no damage on the bottom grate']],
       hint: 'Between two bellows plates, on the exhale.',
     },
     {

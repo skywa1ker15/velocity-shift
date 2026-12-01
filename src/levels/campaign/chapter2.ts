@@ -37,4 +37,10 @@ export const chapter2Zones: Record<string, ZoneEntry[]> = {
     { id: 'c2-05-b', title: 'The Valve Galleries', env: 'marenPumps', load: () => import('./c2-05/galleries') },
     { id: 'c2-05-c', title: 'The Outfall', env: 'marenPumps', load: () => import('./c2-05/outfall') },
   ],
+  // 2-6 Blackwater Descent (vertical descent)
+  'c2-06': [
+    { id: 'c2-06-a', title: 'The Drain Head', env: 'marenDeep', load: () => import('./c2-06/head') },
+    { id: 'c2-06-b', title: 'The Long Fall', env: 'marenDeep', load: () => import('./c2-06/fall') },
+    { id: 'c2-06-c', title: 'The Bottom Grate', env: 'marenDeep', load: () => import('./c2-06/bottom') },
+  ],
 };

@@ -31,6 +31,7 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
   'c2-03': 126,
   'c2-04': 123,
   'c2-05': 120,
+  'c2-06': 156,
 };
 
 /** Par in seconds for a level: measured when it is built, the starting estimate otherwise. */
