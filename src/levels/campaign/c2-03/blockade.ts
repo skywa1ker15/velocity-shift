@@ -40,7 +40,13 @@ export function build(): LevelData {
     b.decor('box', [bx, 1.6, bz], [0.3, 2.4, 0.3], 'dark');
     b.decor('box', [bx, 3, bz], [0.5, 0.5, 0.5], 'hazard', { glow: 0.9 });
     zn.shard(bx, 1.5, bz + 0.6);
-    zn.detour([-1, 0, bz - 0.6], [-5.2, 0, bz - 0.3, 'j', 0.6], [bx + 0.4, 0.4, bz, undefined, 0.7], [bx + 1.2, 0.4, bz + 0.4, 'j', 0.6], [-4.2, 0, bz + 1.5]);
+    zn.detour(
+      [-1, 0, bz - 0.6],
+      [-5.2, 0, bz - 0.3, 'j', 0.6],
+      [bx + 0.4, 0.4, bz, undefined, 0.7],
+      [bx + 1.2, 0.4, bz + 0.4, 'j', 0.6],
+      [-4.2, 0, bz + 1.5],
+    );
     gaslamp(zn, 5, 0, z0 + 8, 3.4, -1);
     zn.comms({
       id: 'c2-03-buoy',
@@ -80,7 +86,14 @@ export function build(): LevelData {
     const z0 = zn.z;
     const x = zn.x;
     const moor = z0 + 6.05;
-    const go = barge(zn, { id: 'c2-03-b3', path: [[x, 0, moor], [x, 0, moor + RIDE]], speed: 4.5 });
+    const go = barge(zn, {
+      id: 'c2-03-b3',
+      path: [
+        [x, 0, moor],
+        [x, 0, moor + RIDE],
+      ],
+      speed: 4.5,
+    });
     const arrive = 'c2-03-arrive-3';
     b.trigger([x - 1, 1.5, moor + RIDE + 0.6], [4, 3, 1], arrive);
     canalCourse(zn, x, z0, moor + RIDE + 8, 9);
@@ -100,9 +113,27 @@ export function build(): LevelData {
       }
       b.decor('box', [x, 4.6, bz], [4, 0.3, 2.6], 'hazard', { glow: 0.3 });
     }
-    b.prompt([x, 1.5, moor - 4], [6, 3, 3], 'look', 'Boarding lines hang from the bridges. Cut them as you pass under');
-    zn.goal({ id: 'lines', kind: 'destroy', tag: 'line', count: 4, label: 'Cut boarding lines (two barges through)' });
-    zn.goal({ id: 'convoy', kind: 'destroy', tag: 'line', count: 8, optional: true, label: 'Cut every line (all four barges)' });
+    b.prompt(
+      [x, 1.5, moor - 4],
+      [6, 3, 3],
+      'look',
+      'Boarding lines hang from the bridges. Cut them as you pass under',
+    );
+    zn.goal({
+      id: 'lines',
+      kind: 'destroy',
+      tag: 'line',
+      count: 4,
+      label: 'Cut boarding lines (two barges through)',
+    });
+    zn.goal({
+      id: 'convoy',
+      kind: 'destroy',
+      tag: 'line',
+      count: 8,
+      optional: true,
+      label: 'Cut every line (all four barges)',
+    });
     zn.at(x - 1, 0, moor - 2);
     zn.at(x - 1, 0, moor, `until:${go}`, 1.2);
     zn.at(x - 1, 0, moor + 0.5, `x+until:${arrive}`, 1.5);
@@ -138,7 +169,14 @@ export function build(): LevelData {
           { kind: 'stalker', x: -2, z: 8, asleep: true, wake: 12 },
         ],
       },
-      { when: 1, delay: 1.2, spawns: [{ kind: 'lancer', x: 8, z: 12 }, { kind: 'stalker', x: 0, z: 12, hardElite: true }] },
+      {
+        when: 1,
+        delay: 1.2,
+        spawns: [
+          { kind: 'lancer', x: 8, z: 12 },
+          { kind: 'stalker', x: 0, z: 12, hardElite: true },
+        ],
+      },
     ],
     line: [
       [-4, -8],
@@ -157,7 +195,13 @@ export function build(): LevelData {
   }
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.5 }, only: { rooftops: ['mast'] }, density: 0.15, kerbs: false, details: [] };
+  zn.dressing = {
+    districts: { rooftops: 0.5 },
+    only: { rooftops: ['mast'] },
+    density: 0.15,
+    kerbs: false,
+    details: [],
+  };
   marenTown(zn, { eaves: [6, 14], stilts: true, setback: 10 });
   return zn.close({ w: 8 });
 }

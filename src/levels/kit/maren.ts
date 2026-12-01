@@ -74,13 +74,25 @@ export function tenement(zn: Zone, o: TenementOpts) {
   const a = Math.atan2(rise, span / 2);
   for (const e of [-1, 1]) {
     if (ridgeZ)
-      b.decor('box', [o.x + e * (span / 4 + 0.08), o.top + rise / 2 + 0.1, zc], [slope, 0.26, len + 0.7], 'alt', {
-        r: [0, 0, -e * a],
-      });
+      b.decor(
+        'box',
+        [o.x + e * (span / 4 + 0.08), o.top + rise / 2 + 0.1, zc],
+        [slope, 0.26, len + 0.7],
+        'alt',
+        {
+          r: [0, 0, -e * a],
+        },
+      );
     else
-      b.decor('box', [o.x, o.top + rise / 2 + 0.1, zc + e * (span / 4 + 0.08)], [len + 0.7, 0.26, slope], 'alt', {
-        r: [e * a, 0, 0],
-      });
+      b.decor(
+        'box',
+        [o.x, o.top + rise / 2 + 0.1, zc + e * (span / 4 + 0.08)],
+        [len + 0.7, 0.26, slope],
+        'alt',
+        {
+          r: [e * a, 0, 0],
+        },
+      );
   }
   if (ridgeZ) b.decor('box', [o.x, o.top + rise + 0.15, zc], [0.4, 0.26, len + 0.9], 'dark');
   else b.decor('box', [o.x, o.top + rise + 0.15, zc], [len + 0.9, 0.26, 0.4], 'dark');
@@ -92,7 +104,12 @@ export function tenement(zn: Zone, o: TenementOpts) {
       else b.decor('box', [o.x + e * (len / 2 - 0.2), gy, zc], [0.36, rise / 3, span * f], 'base');
     }
   // a chimney on the ridge
-  b.decor('box', [o.x + (ridgeZ ? 0 : len * 0.25), o.top + rise + 0.6, zc + (ridgeZ ? d * 0.25 : 0)], [0.8, 1.6, 0.8], 'base');
+  b.decor(
+    'box',
+    [o.x + (ridgeZ ? 0 : len * 0.25), o.top + rise + 0.6, zc + (ridgeZ ? d * 0.25 : 0)],
+    [0.8, 1.6, 0.8],
+    'base',
+  );
   // windows: tall narrow sashes, about one in three lit
   const seed = o.seed ?? Math.round(o.x * 7 + zc * 3);
   for (const f of o.faces ?? '') {
@@ -226,9 +243,15 @@ export function cable(zn: Zone, a: [number, number, number], c: [number, number,
     const len = Math.hypot(dx, dy, dz);
     const yaw = Math.atan2(dx, dz),
       pitch = -Math.atan2(dy, Math.hypot(dx, dz));
-    zn.b.decor('box', [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2], [0.06, 0.06, len + 0.04], 'dark', {
-      r: [pitch, yaw, 0],
-    });
+    zn.b.decor(
+      'box',
+      [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2],
+      [0.06, 0.06, len + 0.04],
+      'dark',
+      {
+        r: [pitch, yaw, 0],
+      },
+    );
   }
 }
 
@@ -295,19 +318,31 @@ export function gutterSlide(zn: Zone, drop: number, len: number) {
   zn.course.chute(drop, len);
   // running water down the middle of it
   const a = Math.atan2(drop, len);
-  zn.b.decor('box', [x, y0 - drop / 2 + 0.12, z0 + len / 2 + 4], [0.6, 0.03, Math.hypot(len, drop) * 0.8], 'glass', {
-    r: [a, 0, 0],
-    glow: 0.15,
-  });
+  zn.b.decor(
+    'box',
+    [x, y0 - drop / 2 + 0.12, z0 + len / 2 + 4],
+    [0.6, 0.03, Math.hypot(len, drop) * 0.8],
+    'glass',
+    {
+      r: [a, 0, 0],
+      glow: 0.15,
+    },
+  );
 }
 
 /** Hanging strands of weed, glowing faintly, from (x, y, z) down `h` metres. */
 export function weed(zn: Zone, x: number, y: number, z: number, h = 1.6, n = 3) {
   for (let i = 0; i < n; i++) {
     const hh = h * (0.6 + 0.4 * (((i * 7) % 5) / 4));
-    zn.b.decor('box', [x + (i - (n - 1) / 2) * 0.22, y - hh / 2, z + ((i % 2) - 0.5) * 0.15], [0.06, hh, 0.06], 'glass', {
-      glow: 0.6,
-    });
+    zn.b.decor(
+      'box',
+      [x + (i - (n - 1) / 2) * 0.22, y - hh / 2, z + ((i % 2) - 0.5) * 0.15],
+      [0.06, hh, 0.06],
+      'glass',
+      {
+        glow: 0.6,
+      },
+    );
   }
 }
 
@@ -398,7 +433,14 @@ export function lightningRod(zn: Zone, o: RodOpts): SparkDef {
     rest: o.rest ?? 4.2,
     phase: o.phase ?? 0,
   });
-  const def: SparkDef = { id: o.id, entity, p: [x, y + 0.1, z], s: [2 * r, 0.4, 2 * r], look: 'rod', top: y + h + 0.6 };
+  const def: SparkDef = {
+    id: o.id,
+    entity,
+    p: [x, y + 0.1, z],
+    s: [2 * r, 0.4, 2 * r],
+    look: 'rod',
+    top: y + h + 0.6,
+  };
   (zn.campaign.sparks ??= []).push(def);
   return def;
 }
@@ -412,7 +454,8 @@ export function canal(zn: Zone, x: number, z0: number, z1: number, w: number, wa
   for (const e of [-1, 1]) {
     b.decor('box', [x + e * (w / 2 + 0.6), water + 0.4, zc], [1.2, 1.6, d], 'base');
     // mooring posts
-    for (let zz = z0 + 4; zz < z1 - 2; zz += 9) b.decor('box', [x + e * (w / 2 + 0.2), water + 1.4, zz], [0.3, 1.2, 0.3], 'dark');
+    for (let zz = z0 + 4; zz < z1 - 2; zz += 9)
+      b.decor('box', [x + e * (w / 2 + 0.2), water + 1.4, zz], [0.3, 1.2, 0.3], 'dark');
   }
 }
 

@@ -54,7 +54,8 @@ function buildCaster(): { body: THREE.BufferGeometry; cell: THREE.BufferGeometry
   const b = new PartBuilder();
   // the barrel body the hand closes round, banded in steel
   b.add(cyl(0.03, 0.028, -0.06, 0.17), null, GUN, { inkW: 0.8 });
-  for (const y of [-0.045, 0.06, 0.15]) b.add(cyl(0.033, 0.033, y - 0.006, y + 0.006), null, STEEL, { noInk: true });
+  for (const y of [-0.045, 0.06, 0.15])
+    b.add(cyl(0.033, 0.033, y - 0.006, y + 0.006), null, STEEL, { noInk: true });
   // the emitter: a flared steel ring with a lit throat
   b.add(cyl(0.03, 0.04, 0.17, 0.2), null, STEEL, { inkW: 0.8 });
   b.add(cyl(0.024, 0.024, 0.198, 0.206), null, CELLGLOW, { glow: 1.5, noInk: true });
@@ -65,7 +66,10 @@ function buildCaster(): { body: THREE.BufferGeometry; cell: THREE.BufferGeometry
   b.add(new THREE.BoxGeometry(0.03, 0.13, 0.03).translate(0.038, 0.06, 0), null, GUN, { inkW: 0.8 });
   const body = b.build(0.0026);
   const c = new PartBuilder();
-  c.add(new THREE.BoxGeometry(0.014, 0.11, 0.032).translate(0.048, 0.06, 0), null, CELLGLOW, { glow: 1.2, noInk: true });
+  c.add(new THREE.BoxGeometry(0.014, 0.11, 0.032).translate(0.048, 0.06, 0), null, CELLGLOW, {
+    glow: 1.2,
+    noInk: true,
+  });
   const cell = c.build(0);
   return { body, cell };
 }
@@ -156,7 +160,11 @@ export class CasterView implements WeaponView {
     const bob = Math.sin(f.phase * 2) * 0.011 * f.sp;
     _h.set(0.2, -0.235, -0.4);
     _h.x += (Math.sin(f.phase) * 0.01 * f.sp * f.run - f.slide * 0.03 + f.sway.x * 0.5) * ak;
-    _h.y += bob + (f.rise * 0.03 - f.fall * 0.02 - f.slide * 0.05 + f.sway.y * 0.5) * ak + f.breathe * f.idle - f.land * 0.06;
+    _h.y +=
+      bob +
+      (f.rise * 0.03 - f.fall * 0.02 - f.slide * 0.05 + f.sway.y * 0.5) * ak +
+      f.breathe * f.idle -
+      f.land * 0.06;
     _h.z += (f.slide * 0.05 + f.accel * 0.03) * ak - f.land * 0.03;
     let bx = -0.14 + (-f.sway.x * 1.2 + f.lateral * 0.06) * ak,
       by = 0.02 + (f.rise * 0.1 - f.fall * 0.14 - f.slide * 0.2) * ak - f.land * 0.25,

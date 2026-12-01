@@ -43,7 +43,14 @@ export interface EchoRoom {
 export function echoRoom(
   zn: Zone,
   id: string,
-  o: { stones: EchoStone[]; speed?: number; beat?: string; side?: EchoStone; w?: number; fork?: { at: number; pts: Pt[] } },
+  o: {
+    stones: EchoStone[];
+    speed?: number;
+    beat?: string;
+    side?: EchoStone;
+    w?: number;
+    fork?: { at: number; pts: Pt[] };
+  },
 ): EchoRoom {
   const b = zn.b;
   const speed = o.speed ?? 9.5;
@@ -68,7 +75,8 @@ export function echoRoom(
   const along: number[] = [0];
   for (let i = 1; i < pts.length; i++)
     along.push(
-      along[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]),
+      along[i - 1] +
+        Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]),
     );
   const finish = along[along.length - 1] / speed;
   // the stones

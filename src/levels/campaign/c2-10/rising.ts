@@ -61,7 +61,14 @@ export function build(): LevelData {
           { kind: 'stalker', x: 0, z: 6, asleep: true, wake: 12 },
         ],
       },
-      { when: 1, delay: 1.2, spawns: [{ kind: 'lancer', x: 0, z: 13, elite: true }, { kind: 'skimmer', x: 4, z: 12 }] },
+      {
+        when: 1,
+        delay: 1.2,
+        spawns: [
+          { kind: 'lancer', x: 0, z: 13, elite: true },
+          { kind: 'skimmer', x: 4, z: 12 },
+        ],
+      },
     ],
     line: [
       [-3, -10],
@@ -73,7 +80,12 @@ export function build(): LevelData {
     [a.x - 12, a.y + 2.6, a.z - 14],
     [a.x + 12, a.y + 10, a.z + 14],
   ];
-  zn.comms({ id: 'c2-10-wreck', who: 'kite', at: { p: [a.x, a.y + 2, a.z - a.d / 2 + 2], s: [a.w, 4, 3] }, text: 'Lancers on the wreckage. And it is watching from the water.' });
+  zn.comms({
+    id: 'c2-10-wreck',
+    who: 'kite',
+    at: { p: [a.x, a.y + 2, a.z - a.d / 2 + 2], s: [a.w, 4, 3] },
+    text: 'Lancers on the wreckage. And it is watching from the water.',
+  });
 
   // ===== The rim mirror: the lighthouse beam on its casing ===========================================
   {
@@ -92,7 +104,12 @@ export function build(): LevelData {
     zn.at(cut[0] + 1.4, y, cut[2] + 1.2, `until:${CASING}`, 0.8);
     zn.at(x, y, z0 + 15, 'nx', 1.2);
     zn.at(x, y, z0 + 19, undefined, 1.2);
-    zn.comms({ id: 'c2-10-mirror', who: 'dess', at: { p: [x, y + 2, z0 + 3], s: [14, 4, 3] }, text: "The rim mirror. Cut it loose and it'll throw the lighthouse beam onto her." });
+    zn.comms({
+      id: 'c2-10-mirror',
+      who: 'dess',
+      at: { p: [x, y + 2, z0 + 3], s: [14, 4, 3] },
+      text: "The rim mirror. Cut it loose and it'll throw the lighthouse beam onto her.",
+    });
     gaslamp(zn, x + 6, y, z0 + 6, 3.4, -1);
     zn.z = z0 + 20;
   }
@@ -108,8 +125,18 @@ export function build(): LevelData {
     waves: [{ spawns: [t.spawn] }],
   });
   zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Break the Lancers on the wreckage' });
-  zn.goal({ id: 'c2-10-casing-fight', kind: 'clear', fight: 'c2-10-casing-fight', label: 'Turn the lighthouse beam on its casing' });
-  zn.comms({ id: 'c2-10-vortex', who: 'bram', on: 'boss:c2-10-casing-fight:phase3', text: "The casing's split. It's draining the pool to save itself. It's going down!" });
+  zn.goal({
+    id: 'c2-10-casing-fight',
+    kind: 'clear',
+    fight: 'c2-10-casing-fight',
+    label: 'Turn the lighthouse beam on its casing',
+  });
+  zn.comms({
+    id: 'c2-10-vortex',
+    who: 'bram',
+    on: 'boss:c2-10-casing-fight:phase3',
+    text: "The casing's split. It's draining the pool to save itself. It's going down!",
+  });
 
   c.stairs(3, 0.6);
   c.gaps(2, 3.2);

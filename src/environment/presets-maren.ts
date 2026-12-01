@@ -24,7 +24,13 @@ import { envPresets, type EnvPreset } from './presets';
 const derive = (from: EnvPreset, id: string, o: Partial<EnvPreset>): EnvPreset => ({ ...from, ...o, id });
 const A = envPresets.awakening;
 
-const RAIN = { count: 2600, color: 0xbfd3e8, speed: 21, length: 0.75, slant: [0.12, 0.05] as [number, number] };
+const RAIN = {
+  count: 2600,
+  color: 0xbfd3e8,
+  speed: 21,
+  length: 0.75,
+  slant: [0.12, 0.05] as [number, number],
+};
 
 envPresets.maren = derive(A, 'maren', {
   look: {

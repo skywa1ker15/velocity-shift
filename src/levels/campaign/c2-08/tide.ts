@@ -45,7 +45,11 @@ export function resident(zn: Zone, ev: string, x: number, y: number, z: number, 
   const b = zn.b;
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
-  const at = (dx: number, dy: number, dz: number): Vec3Tuple => [x + dx * c + dz * s, y + dy, z - dx * s + dz * c];
+  const at = (dx: number, dy: number, dz: number): Vec3Tuple => [
+    x + dx * c + dz * s,
+    y + dy,
+    z - dx * s + dz * c,
+  ];
   b.decor('box', at(-0.14, 0.45, 0), [0.2, 0.9, 0.2], 'dark', { r: [0, yaw, 0] });
   b.decor('box', at(0.14, 0.45, 0), [0.2, 0.9, 0.2], 'dark', { r: [0, yaw, 0] });
   b.decor('box', at(0, 1.25, 0), [0.52, 0.72, 0.3], 'alt', { r: [0, yaw, 0] });

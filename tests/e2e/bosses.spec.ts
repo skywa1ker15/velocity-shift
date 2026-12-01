@@ -144,6 +144,30 @@ test('1-10: the Gatekeeper wakes with its name card, is beaten in three phases a
   expect(end.finished).toBe(true);
 });
 
+// chapter 2 (maren)
+test('2-10: the Tidemother wakes with its name card; each phase zone is played out and it goes under', async ({
+  page,
+}) => {
+  test.setTimeout(900_000);
+  await boot(page);
+  // phase one: the intakes
+  await startLevel(page, 'c2-10', 1);
+  expect(await playUntil(page, "b.mode === 'intro'", 40)).toBe(true);
+  await page.waitForTimeout(500);
+  await expect(page.locator('.boss-card')).toBeVisible();
+  await expect(page.locator('.boss-card-text b')).toHaveText('The Tidemother');
+  await page.keyboard.press('KeyQ');
+  await expect(page.locator('.boss-card')).toHaveCount(0);
+  const s1 = await boss(page);
+  expect(s1.kind).toBe('tidemother');
+  expect(s1.next).toBe('Cut the three intake hoses');
+  // it fires its beam at the runner while they run the tiers
+  expect(await playUntil(page, "e.attack === 'beam' && e.phase === 'windup'", 40)).toBe(true);
+  expect(await playUntil(page, "b.mode === 'under' || !e.alive", 120)).toBe(true);
+  const end = await bot(page, 60);
+  expect(end.finished).toBe(true);
+});
+
 // ----- captures and measurements (only with BOSS_SHOTS set) ----------------------------------------
 test('captures: the bosses, their tells and moments, and each boss zone measured on low', async ({
   page,

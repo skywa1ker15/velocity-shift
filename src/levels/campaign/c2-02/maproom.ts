@@ -60,7 +60,13 @@ export function build(): LevelData {
     // the painted ceiling: a sea chart in glass and gold over the whole room, coffers in it
     b.decor('box', [room.x, F + 9.9, (room.z0 + room.z1) / 2], [21, 0.1, 39], 'glass', { glow: 0.12 });
     for (let k = 0; k < 6; k++)
-      b.decor('box', [room.x - 8 + k * 3.3, F + 9.85, room.z0 + 6 + ((k * 7) % 5) * 6], [1.6, 0.06, 0.2], 'accent', { glow: 0.5 });
+      b.decor(
+        'box',
+        [room.x - 8 + k * 3.3, F + 9.85, room.z0 + 6 + ((k * 7) % 5) * 6],
+        [1.6, 0.06, 0.2],
+        'accent',
+        { glow: 0.5 },
+      );
     // the coffer with the shard: a shelf in the ceiling, reached by a jump from the high water
     const cx = room.x - 7,
       cz = room.z0 + 14;
@@ -68,7 +74,12 @@ export function build(): LevelData {
     // the shelf stands on an iron column from the floor (under the water at first)
     b.solid({ p: [cx, F + 3.5, cz], s: [0.7, 7, 0.7], mat: 'dark' });
     zn.shard(cx, F + 9.0, cz);
-    zn.detour([room.x - 3, F + HIGH, cz - 3], [cx + 0.6, F + HIGH, cz, 'j', 0.8], [cx, F + 8.0, cz, undefined, 0.8], [room.x - 2, F + HIGH, cz + 5]);
+    zn.detour(
+      [room.x - 3, F + HIGH, cz - 3],
+      [cx + 0.6, F + HIGH, cz, 'j', 0.8],
+      [cx, F + 8.0, cz, undefined, 0.8],
+      [room.x - 2, F + HIGH, cz + 5],
+    );
     // the globe stand in the middle (under the water at first), map chests on the floor
     b.decor('orb', [room.x + 4, F + 2.4, (room.z0 + room.z1) / 2], [3, 3, 3], 'alt');
     b.decor('box', [room.x + 4, F + 0.6, (room.z0 + room.z1) / 2], [1.2, 1.2, 1.2], 'dark');
@@ -77,7 +88,18 @@ export function build(): LevelData {
     const gz = room.z1 - 2.5;
     b.plat(room.x, F + HIGH, gz, 22, 5, { mat: 'dark' });
     const at = sluice(zn, room.x - 6, F + HIGH, gz + 0.8, DRAIN);
-    doorWall(zn, 'x', room.z1 + 0.5, room.x - 12, room.x + 12, F, F + 10, 1, [{ c: room.x, w: 4, sill: 0, h: 4 }], 'base');
+    doorWall(
+      zn,
+      'x',
+      room.z1 + 0.5,
+      room.x - 12,
+      room.x + 12,
+      F,
+      F + 10,
+      1,
+      [{ c: room.x, w: 4, sill: 0, h: 4 }],
+      'base',
+    );
     zn.at(room.x, F + HIGH, room.z0 + 2);
     zn.at(at[0] + 1.2, F + HIGH, at[2] - 1.4, 'x', 0.9);
     zn.at(at[0] - 1.4, F + HIGH, at[2] - 1.4, `until:${DRAIN}`, 0.9);
@@ -140,7 +162,8 @@ export function build(): LevelData {
     ],
   });
   zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Clear the reading court' });
-  for (const sx of [-13.4, 13.4]) bookcases(zn, a.x + sx, a.y, a.z - 16, a.z + 16, 7, sx > 0 ? -1 : 1, sx > 0 ? 9 : 10);
+  for (const sx of [-13.4, 13.4])
+    bookcases(zn, a.x + sx, a.y, a.z - 16, a.z + 16, 7, sx > 0 ? -1 : 1, sx > 0 ? 9 : 10);
   for (const sz of [-14, 14]) gaslamp(zn, a.x - 6, a.y, a.z + sz, 3.2, 1);
   zn.page('c2-02-card-4', a.x + 12, a.y + 1.5 + 1, a.z - 9);
   {

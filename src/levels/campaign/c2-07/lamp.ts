@@ -90,7 +90,12 @@ export function build(): LevelData {
       ],
     });
     zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Clear the lamp gallery' });
-    zn.comms({ id: 'c2-07-lamp', who: 'kite', at: { p: [x, y + 2, z0 + 3], s: [W, 4, 4] }, text: 'Lamp room. The keeper left in a hurry. His log is still open.' });
+    zn.comms({
+      id: 'c2-07-lamp',
+      who: 'kite',
+      at: { p: [x, y + 2, z0 + 3], s: [W, 4, 4] },
+      text: 'Lamp room. The keeper left in a hurry. His log is still open.',
+    });
     zn.pt(-4, 0, z0 + 8, undefined, 1.4);
     zn.pt(-4, 0, z0 + 18, undefined, 1.4);
     zn.pt(0, 0, z0 + D - 1, undefined, 1.2);
@@ -127,6 +132,12 @@ export function build(): LevelData {
   }
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.3 }, only: { rooftops: ['mast'] }, density: 0.1, kerbs: true, details: [] };
+  zn.dressing = {
+    districts: { rooftops: 0.3 },
+    only: { rooftops: ['mast'] },
+    density: 0.1,
+    kerbs: true,
+    details: [],
+  };
   return zn.close({ w: 8 });
 }

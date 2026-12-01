@@ -56,7 +56,12 @@ export function build(): LevelData {
     }
     // the café's tables and parasols hanging round the terrace slabs
     for (let k = 0; k < 6; k++)
-      b.decor('orb', [zn.x + (k % 2 ? 5 : -5), zn.y + 2 + (k % 3), z0 + 5 + k * 6], [1.6, 0.3, 1.6], k % 2 ? 'hazard' : 'alt');
+      b.decor(
+        'orb',
+        [zn.x + (k % 2 ? 5 : -5), zn.y + 2 + (k % 3), z0 + 5 + k * 6],
+        [1.6, 0.3, 1.6],
+        k % 2 ? 'hazard' : 'alt',
+      );
     zn.y += 1.2;
     zn.z = z0 + 41;
     waveFace(zn, -34, -10, zn.y - 12, z0 + 20, 26, -0.3);
@@ -83,7 +88,17 @@ export function build(): LevelData {
     zn.pt(-3.4, 0, z0 + 22);
     zn.pt(0, 0, z0 + LEN - 1);
     zn.z = z0 + LEN;
-    for (let k = 0; k < 3; k++) tenement(zn, { x: zn.x + 14, z0: z0 + k * 10, z1: z0 + k * 10 + 8, w: 8, top: zn.y + 10, faces: 'rsn', water: GROUND, seed: k + 8 });
+    for (let k = 0; k < 3; k++)
+      tenement(zn, {
+        x: zn.x + 14,
+        z0: z0 + k * 10,
+        z1: z0 + k * 10 + 8,
+        w: 8,
+        top: zn.y + 10,
+        faces: 'rsn',
+        water: GROUND,
+        seed: k + 8,
+      });
   }
   giantSteps(zn, 2, { w: 8 });
   c.wallChain();
@@ -95,6 +110,12 @@ export function build(): LevelData {
   }
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.4 }, only: { rooftops: ['mast'] }, density: 0.2, details: ['metropolis'], flora: 0.2 };
+  zn.dressing = {
+    districts: { rooftops: 0.4 },
+    only: { rooftops: ['mast'] },
+    density: 0.2,
+    details: ['metropolis'],
+    flora: 0.2,
+  };
   return zn.close({ w: 8 });
 }

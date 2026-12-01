@@ -28,10 +28,30 @@ export function barge(zn: Zone, o: BargeOpts): string {
     w = o.w ?? 4.6;
   const go = o.on ?? `${o.id}-go`;
   const deck = o.path.map((p): Vec3Tuple => [p[0], p[1] - 0.45, p[2]]);
-  b.entity({ type: 'mover', id: `${o.id}-deck`, on: go, s: [w, 0.9, len], path: deck, speed: o.speed, mode: 'once', mat: 'alt', ride: true });
+  b.entity({
+    type: 'mover',
+    id: `${o.id}-deck`,
+    on: go,
+    s: [w, 0.9, len],
+    path: deck,
+    speed: o.speed,
+    mode: 'once',
+    mat: 'alt',
+    ride: true,
+  });
   // the wheelhouse aft on the starboard side (the deck stays clear from stern to bow on the other)
   const house = o.path.map((p): Vec3Tuple => [p[0] + w / 2 - 0.95, p[1] + 1.1, p[2] - len / 2 + 2.6]);
-  b.entity({ type: 'mover', id: `${o.id}-house`, on: go, s: [1.7, 2.2, 2.6], path: house, speed: o.speed, mode: 'once', mat: 'dark', ride: true });
+  b.entity({
+    type: 'mover',
+    id: `${o.id}-house`,
+    on: go,
+    s: [1.7, 2.2, 2.6],
+    path: house,
+    speed: o.speed,
+    mode: 'once',
+    mat: 'dark',
+    ride: true,
+  });
   if (!o.on) {
     const [x, y, z] = o.path[0];
     b.trigger([x, y + 1, z], [w - 0.6, 2, len - 5], go);

@@ -55,18 +55,36 @@ export function build(): LevelData {
     const z0 = zn.z;
     const x = zn.x;
     const moor = z0 + 6.05;
-    const go = barge(zn, { id: 'c2-03-b1', path: [[x, 0, moor], [x, 0, moor + RIDE1]], speed: 5.5 });
-    b.prompt([x, 1.5, moor - 4], [6, 3, 3], 'look', "Step aboard: the barge casts off. Ride it, don't fall in");
+    const go = barge(zn, {
+      id: 'c2-03-b1',
+      path: [
+        [x, 0, moor],
+        [x, 0, moor + RIDE1],
+      ],
+      speed: 5.5,
+    });
+    b.prompt(
+      [x, 1.5, moor - 4],
+      [6, 3, 3],
+      'look',
+      "Step aboard: the barge casts off. Ride it, don't fall in",
+    );
     const arrive = 'c2-03-arrive-1';
     b.trigger([x - 1, 1.5, moor + RIDE1 + 0.6], [4, 3, 1], arrive);
     canalCourse(zn, x, z0, moor + RIDE1 + 8, 8);
     for (const k of [1, 2]) footbridge(zn, x, moor + k * 24, 8, 0, 3.4);
     // the towpath walls either side (decoration over the water)
-    for (const e of [-1, 1]) b.decor('box', [x + e * 6.5, 0.2, moor + RIDE1 / 2], [1.4, 4.8, RIDE1 + 10], 'base');
+    for (const e of [-1, 1])
+      b.decor('box', [x + e * 6.5, 0.2, moor + RIDE1 / 2], [1.4, 4.8, RIDE1 + 10], 'base');
     zn.at(x - 1, 0, moor - 2);
     zn.at(x - 1, 0, moor, `until:${go}`, 1.2);
     zn.at(x - 1, 0, moor + 0.5, `until:${arrive}`, 1.5);
-    zn.comms({ id: 'c2-03-cast', who: 'bram', at: { p: [x - 1, 1.5, moor], s: [6, 3, 3] }, text: 'Casting off. Low bridges ahead. Mind your head, mind my paint.' });
+    zn.comms({
+      id: 'c2-03-cast',
+      who: 'bram',
+      at: { p: [x - 1, 1.5, moor], s: [6, 3, 3] },
+      text: 'Casting off. Low bridges ahead. Mind your head, mind my paint.',
+    });
     zn.z = moor + RIDE1 + 6;
     // the landing the barge comes in to
     lane(zn, 10, 10, { cp: true, mat: 'dark' });
@@ -94,7 +112,14 @@ export function build(): LevelData {
           { kind: 'lancer', x: 0, z: 11 },
         ],
       },
-      { when: 1, delay: 1.2, spawns: [{ kind: 'stalker', x: 6, z: 10 }, { kind: 'stalker', x: -6, z: 10, from: 'hard' }] },
+      {
+        when: 1,
+        delay: 1.2,
+        spawns: [
+          { kind: 'stalker', x: 6, z: 10 },
+          { kind: 'stalker', x: -6, z: 10, from: 'hard' },
+        ],
+      },
     ],
     line: [
       [-3, -6],
@@ -114,12 +139,20 @@ export function build(): LevelData {
     const x = zn.x;
     lane(zn, 6, 8, { cp: true, mat: 'dark' });
     const moor = zn.z + 6.05;
-    const go = barge(zn, { id: 'c2-03-b2', path: [[x, 0, moor], [x, 0, moor + RIDE2]], speed: 5.5 });
+    const go = barge(zn, {
+      id: 'c2-03-b2',
+      path: [
+        [x, 0, moor],
+        [x, 0, moor + RIDE2],
+      ],
+      speed: 5.5,
+    });
     const arrive = 'c2-03-arrive-2';
     b.trigger([x - 1, 1.5, moor + RIDE2 + 0.6], [4, 3, 1], arrive);
     canalCourse(zn, x, z0, moor + RIDE2 + 8, 8);
     for (const k of [1, 2]) footbridge(zn, x, moor + k * 26, 8, 0, 3.4);
-    for (const e of [-1, 1]) b.decor('box', [x + e * 6.5, 0.2, moor + RIDE2 / 2], [1.4, 4.8, RIDE2 + 10], 'base');
+    for (const e of [-1, 1])
+      b.decor('box', [x + e * 6.5, 0.2, moor + RIDE2 / 2], [1.4, 4.8, RIDE2 + 10], 'base');
     weed(zn, x - 5.6, 1.2, moor + 30, 1.2, 4);
     zn.at(x - 1, 0, moor - 2);
     zn.at(x - 1, 0, moor, `until:${go}`, 1.2);
@@ -143,7 +176,13 @@ export function build(): LevelData {
   });
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.5 }, only: { rooftops: ['mast'] }, density: 0.15, kerbs: false, details: [] };
+  zn.dressing = {
+    districts: { rooftops: 0.5 },
+    only: { rooftops: ['mast'] },
+    density: 0.15,
+    kerbs: false,
+    details: [],
+  };
   marenTown(zn, { eaves: [6, 14], stilts: true, setback: 10 });
   return zn.close({ w: 8 });
 }

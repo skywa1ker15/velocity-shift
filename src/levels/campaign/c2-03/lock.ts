@@ -51,7 +51,8 @@ export function build(): LevelData {
     b.plat(x, y, z0 + LEN / 2, W + 2, LEN, { mat: 'dark' });
     zn.checkpoint(z0 + 3);
     // the chamber's walls (the lock walls the fight is on stand on top of them)
-    for (const e of [-1, 1]) b.solid({ p: [x + e * (W / 2 + 1.5), y + LIFT / 2, z0 + LEN / 2], s: [3, LIFT, LEN], mat: 'base' });
+    for (const e of [-1, 1])
+      b.solid({ p: [x + e * (W / 2 + 1.5), y + LIFT / 2, z0 + LEN / 2], s: [3, LIFT, LEN], mat: 'base' });
     // the upper gate at the far end: its top a step under the lock's top level
     b.solid({ p: [x, y + (LIFT - 0.3) / 2, z1 + 0.75], s: [W + 6, LIFT - 0.3, 1.5], mat: 'base' });
     // the sluice: its post stands in the chamber, the chain cut from the bottom
@@ -82,8 +83,14 @@ export function build(): LevelData {
     zn.at(s[0] - 1.3, y, s[2] - 1, 'nx', 0.8);
     zn.at(x, y, z1 - 15, undefined, 1.2);
     zn.at(x, y + 6.6, z1 - 1.4, undefined, 1.2);
-    for (let k = 0; k < 4; k++) weed(zn, x + (k % 2 ? 1 : -1) * (W / 2 - 0.2), y + 3, z0 + 8 + k * 11, 2.2, 4);
-    zn.comms({ id: 'c2-03-fill', who: 'bram', at: { p: [s[0], y + 2, s[2] - 1], s: [6, 4, 4] }, text: 'That is the sluice. Hold on to something. Up we go.' });
+    for (let k = 0; k < 4; k++)
+      weed(zn, x + (k % 2 ? 1 : -1) * (W / 2 - 0.2), y + 3, z0 + 8 + k * 11, 2.2, 4);
+    zn.comms({
+      id: 'c2-03-fill',
+      who: 'bram',
+      at: { p: [s[0], y + 2, s[2] - 1], s: [6, 4, 4] },
+      text: 'That is the sluice. Hold on to something. Up we go.',
+    });
     zn.x = x;
     zn.y = y + LIFT;
     zn.z = z1 + 1.5;
@@ -133,7 +140,12 @@ export function build(): LevelData {
   });
   zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Clear the lock walls' });
   for (const sx of [-12.2, 12.2]) gaslamp(zn, a.x + sx, a.y, a.z + 4, 3.2, sx > 0 ? -1 : 1);
-  zn.comms({ id: 'c2-03-through', who: 'bram', on: `goal:${FIGHT}`, text: 'Gates open. The barges are through. I owe you a dry bed, runner.' });
+  zn.comms({
+    id: 'c2-03-through',
+    who: 'bram',
+    on: `goal:${FIGHT}`,
+    text: 'Gates open. The barges are through. I owe you a dry bed, runner.',
+  });
   {
     const z0 = zn.z;
     lane(zn, 14, 10, { cp: true });
@@ -141,7 +153,13 @@ export function build(): LevelData {
   }
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.5 }, only: { rooftops: ['mast'] }, density: 0.15, kerbs: false, details: [] };
+  zn.dressing = {
+    districts: { rooftops: 0.5 },
+    only: { rooftops: ['mast'] },
+    density: 0.15,
+    kerbs: false,
+    details: [],
+  };
   marenTown(zn, { eaves: [8, 16], stilts: true, setback: 12 });
   return zn.close({ w: 8 });
 }

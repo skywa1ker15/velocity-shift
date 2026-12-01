@@ -21,7 +21,12 @@ export function build(): LevelData {
   zn.campaign.wet = 1;
   zn.campaign.water = true;
 
-  zn.comms({ id: 'c2-10-start', who: 'bram', on: 'zone:start', text: "The old amphitheatre. The pumps' heart is down in its pool. So is the storm." });
+  zn.comms({
+    id: 'c2-10-start',
+    who: 'bram',
+    on: 'zone:start',
+    text: "The old amphitheatre. The pumps' heart is down in its pool. So is the storm.",
+  });
 
   {
     const z0 = zn.z - 6;
@@ -73,7 +78,14 @@ export function build(): LevelData {
             { kind: 'skimmer', p: [x + 5, y, z0 + 18] },
           ],
         },
-        { when: 0, delay: 1.2, spawns: [{ kind: 'skimmer', p: [x, y, z0 + 20], hardElite: true }, { kind: 'stalker', p: [x, y, z0 + 18] }] },
+        {
+          when: 0,
+          delay: 1.2,
+          spawns: [
+            { kind: 'skimmer', p: [x, y, z0 + 20], hardElite: true },
+            { kind: 'stalker', p: [x, y, z0 + 18] },
+          ],
+        },
       ],
     });
     zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Clear the landing' });
@@ -87,10 +99,21 @@ export function build(): LevelData {
   {
     const z0 = zn.z;
     lane(zn, 12, 10, { cp: true });
-    zn.comms({ id: 'c2-10-see', who: 'kite', at: { p: [zn.x, zn.y + 2, z0 + 4], s: [10, 4, 3] }, text: "I can see it. It's coiled in the pool like a drowned engine." });
+    zn.comms({
+      id: 'c2-10-see',
+      who: 'kite',
+      at: { p: [zn.x, zn.y + 2, z0 + 4], s: [10, 4, 3] },
+      text: "I can see it. It's coiled in the pool like a drowned engine.",
+    });
   }
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.4 }, only: { rooftops: ['mast'] }, density: 0.15, kerbs: true, details: [] };
+  zn.dressing = {
+    districts: { rooftops: 0.4 },
+    only: { rooftops: ['mast'] },
+    density: 0.15,
+    kerbs: true,
+    details: [],
+  };
   return zn.close({ w: 8 });
 }

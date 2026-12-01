@@ -30,7 +30,8 @@ export function build(): LevelData {
     // the tunnel: water standing in arches over the street
     for (let k = 0; k < 5; k++) {
       const zz = z0 + 4 + k * 6.5;
-      for (const e of [-1, 1]) b.decor('box', [e * 7.5, 5, zz], [3, 10, 4], 'glass', { glow: 0.1, r: [0, 0, e * 0.2] });
+      for (const e of [-1, 1])
+        b.decor('box', [e * 7.5, 5, zz], [3, 10, 4], 'glass', { glow: 0.1, r: [0, 0, e * 0.2] });
       b.decor('box', [0, 11, zz], [18, 3, 4], 'glass', { glow: 0.14 });
     }
     scene(zn, 'c2-04-scene-3', 3.8, 0, z0 + 18, 'umbrellas');
@@ -59,7 +60,14 @@ export function build(): LevelData {
     b.decor('box', [x + 5, y + 0.95, fz], [4.2, 0.1, 4.2], 'glass', { glow: 0.2 });
     b.breakable('pylon', x + 2, y, fz - 3.6, { id: ANCHOR, scale: 2, fires: ANCHOR, ground: y });
     // the field: it fills the far end of the square, and goes with the anchor
-    b.entity({ type: 'gravity', p: [x, y + 3, z0 + 27], s: [W - 1, 6, 12], scale: 0.7, slow: 2.2, until: ANCHOR });
+    b.entity({
+      type: 'gravity',
+      p: [x, y + 3, z0 + 27],
+      s: [W - 1, 6, 12],
+      scale: 0.7,
+      slow: 2.2,
+      until: ANCHOR,
+    });
     b.prompt([x, y + 1.5, z0 + 4], [W, 4, 4], 'look', 'A stasis field. Its anchor is on the fountain');
     zn.fight({
       id: FIGHT,
@@ -108,13 +116,24 @@ export function build(): LevelData {
       ty = zn.y;
     b.plat(tx, ty, z0 + 8, 16, 12);
     debris(zn, [tx - 2, ty + 2.8, z0 + 8], [3, 3, 9], 'alt', 'slab');
-    for (let k = 0; k < 4; k++) b.decor('box', [tx - 0.45, ty + 3.4, z0 + 4.8 + k * 2.1], [0.05, 1, 1.4], 'accent', { glow: 0.4 });
+    for (let k = 0; k < 4; k++)
+      b.decor('box', [tx - 0.45, ty + 3.4, z0 + 4.8 + k * 2.1], [0.05, 1, 1.4], 'accent', { glow: 0.4 });
     b.decor('box', [tx - 2, ty + 6.4, z0 + 8], [0.1, 3, 0.1], 'dark');
     b.trigger([tx + 2, ty + 1.5, z0 + 8], [4, 3, 8], 'done:tram');
     zn.goal({ id: 'tram', kind: 'custom', optional: true, label: 'Find the sunken tram' });
     zn.secret('c2-04-tram', [tx + 2, ty + 1.5, z0 + 8], [4, 3, 8]);
     scene(zn, 'c2-04-scene-4', tx + 4, ty, z0 + 3, 'cart');
-    for (let k = 0; k < 3; k++) tenement(zn, { x: tx - 12, z0: z0 - 4 + k * 9, z1: z0 + 4 + k * 9, w: 7, top: ty + 9 + k * 2, faces: 'lsn', water: GROUND, seed: k + 4 });
+    for (let k = 0; k < 3; k++)
+      tenement(zn, {
+        x: tx - 12,
+        z0: z0 - 4 + k * 9,
+        z1: z0 + 4 + k * 9,
+        w: 7,
+        top: ty + 9 + k * 2,
+        faces: 'lsn',
+        water: GROUND,
+        seed: k + 4,
+      });
   }
   c.stairs(4, 0.7);
   c.wallChain();
@@ -126,6 +145,12 @@ export function build(): LevelData {
   }
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.4 }, only: { rooftops: ['mast'] }, density: 0.2, details: ['metropolis'], flora: 0.2 };
+  zn.dressing = {
+    districts: { rooftops: 0.4 },
+    only: { rooftops: ['mast'] },
+    density: 0.2,
+    details: ['metropolis'],
+    flora: 0.2,
+  };
   return zn.close({ w: 8 });
 }

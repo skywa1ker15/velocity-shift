@@ -788,7 +788,9 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
       const zone = menu ? undefined : data.campaign;
       if (!zone) return;
       const has = (zone.fights ?? []).some((f) =>
-        f.waves.some((w) => w.spawns.some((sp) => sp.kind === 'gatekeeper' || sp.kind === 'sable' || sp.kind === 'tidemother')),
+        f.waves.some((w) =>
+          w.spawns.some((sp) => sp.kind === 'gatekeeper' || sp.kind === 'sable' || sp.kind === 'tidemother'),
+        ),
       );
       if (!has && !zone.still?.length) return;
       sim = s;

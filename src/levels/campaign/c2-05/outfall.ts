@@ -34,7 +34,13 @@ export function build(): LevelData {
     cageLamp(zn, -5.6, 3.4, z0 + 8);
     pipe(zn, [5.4, 3.6, z0], [5.4, 3.6, z0 + 16], 0.4, 'alt');
   }
-  channel(zn, 60, { surges: [{ at: 18, from: 1 }, { at: 40, from: -1 }], debris: [{ at: 28, kind: 's' }] });
+  channel(zn, 60, {
+    surges: [
+      { at: 18, from: 1 },
+      { at: 40, from: -1 },
+    ],
+    debris: [{ at: 28, kind: 's' }],
+  });
   zn.checkpoint(zn.z - 3);
   c.stairs(3, 0.6);
   c.wallChain();
@@ -90,18 +96,36 @@ export function build(): LevelData {
     b.plat(x, y, z0 + 12, 18, 24, { mat: 'dark' });
     zn.checkpoint(z0 + 2.5);
     heart(zn, 'heart-3', x, y, z0 + 13);
-    zn.goal({ id: 'heart-3', kind: 'destroy', tag: 'heart-3', count: 1, label: 'Destroy the last pump heart' });
+    zn.goal({
+      id: 'heart-3',
+      kind: 'destroy',
+      tag: 'heart-3',
+      count: 1,
+      label: 'Destroy the last pump heart',
+    });
     // the relief valve (optional: cut it before the heart and the heart blows itself apart)
     b.decor('box', [x + 7.5, y + 1.2, z0 + 6], [0.6, 2.4, 0.6], 'dark');
     b.breakable('chain', x + 7.5, y + 1.6, z0 + 6, { id: 'valve-3', fires: 'c2-05-overload' });
-    zn.goal({ id: 'overload', kind: 'destroy', tag: 'valve', count: 1, optional: true, label: 'Overload the last heart with its relief valve' });
+    zn.goal({
+      id: 'overload',
+      kind: 'destroy',
+      tag: 'valve',
+      count: 1,
+      optional: true,
+      label: 'Overload the last heart with its relief valve',
+    });
     zn.at(x - 2.6, y, z0 + 9.6, 'x', 0.8);
     zn.at(x - 3.2, y, z0 + 11.4, 'until:goal:heart-3', 0.8);
     zn.at(x - 4, y, z0 + 20, 'nx', 1.2);
     zn.at(x, y, z0 + 23, undefined, 1.2);
     zn.z = z0 + 24;
   }
-  zn.comms({ id: 'c2-05-done', who: 'dess', on: 'goal:heart-3', text: "That's all three. The water's starting to move again. Now find the drain down to the old city." });
+  zn.comms({
+    id: 'c2-05-done',
+    who: 'dess',
+    on: 'goal:heart-3',
+    text: "That's all three. The water's starting to move again. Now find the drain down to the old city.",
+  });
   {
     const z0 = zn.z;
     lane(zn, 12, 8, { cp: true, mat: 'dark' });
@@ -109,6 +133,12 @@ export function build(): LevelData {
   }
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.4 }, only: { rooftops: ['mast'] }, density: 0.2, kerbs: true, details: ['metropolis'] };
+  zn.dressing = {
+    districts: { rooftops: 0.4 },
+    only: { rooftops: ['mast'] },
+    density: 0.2,
+    kerbs: true,
+    details: ['metropolis'],
+  };
   return zn.close({ w: 8 });
 }

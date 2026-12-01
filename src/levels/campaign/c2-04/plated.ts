@@ -11,15 +11,25 @@ import type { MatId } from '../../types';
 import type { Zone } from '../../kit/zone';
 
 /** A piece of debris hanging in the stopped water: solid, never moving. */
-export function debris(zn: Zone, p: Vec3Tuple, s: Vec3Tuple, mat: MatId = 'alt', kind: 'crate' | 'cart' | 'boat' | 'door' | 'slab' = 'slab') {
+export function debris(
+  zn: Zone,
+  p: Vec3Tuple,
+  s: Vec3Tuple,
+  mat: MatId = 'alt',
+  kind: 'crate' | 'cart' | 'boat' | 'door' | 'slab' = 'slab',
+) {
   const b = zn.b;
   zn.noSupport.add(b.entity({ type: 'mover', s, path: [p], speed: 1, mat }));
   const [x, y, z] = p;
   // what it is, drawn round the block (decoration)
   if (kind === 'crate') {
-    for (const e of [-1, 1]) b.decor('box', [x, y, z + e * (s[2] / 2 + 0.02)], [s[0] * 0.9, 0.12, 0.04], 'dark');
+    for (const e of [-1, 1])
+      b.decor('box', [x, y, z + e * (s[2] / 2 + 0.02)], [s[0] * 0.9, 0.12, 0.04], 'dark');
   } else if (kind === 'cart') {
-    for (const e of [-1, 1]) b.decor('ring', [x + e * (s[0] / 2 + 0.05), y - s[1] / 2, z], [0.9, 0.9, 0.12], 'dark', { r: [0, Math.PI / 2, 0] });
+    for (const e of [-1, 1])
+      b.decor('ring', [x + e * (s[0] / 2 + 0.05), y - s[1] / 2, z], [0.9, 0.9, 0.12], 'dark', {
+        r: [0, Math.PI / 2, 0],
+      });
   } else if (kind === 'boat') {
     b.decor('box', [x, y + s[1] / 2 + 0.2, z - s[2] / 2 + 0.6], [s[0] - 0.4, 0.4, 0.3], 'dark');
     b.decor('box', [x, y - s[1] / 2 - 0.15, z], [s[0] * 0.5, 0.3, s[2] * 0.9], 'dark');
@@ -41,19 +51,38 @@ export function waveFace(zn: Zone, x0: number, x1: number, y: number, z: number,
   for (let k = 0; k < 5; k++) {
     const t = k / 5;
     const hh = h / 5;
-    b.decor('box', [xc, y + hh * (k + 0.5), z - Math.sin(t * lean * 4) * h * 0.18], [w, hh + 0.2, 3 + k * 0.6], 'glass', {
-      r: [-lean * (0.4 + t), 0, 0],
-      glow: 0.08 + t * 0.06,
-    });
+    b.decor(
+      'box',
+      [xc, y + hh * (k + 0.5), z - Math.sin(t * lean * 4) * h * 0.18],
+      [w, hh + 0.2, 3 + k * 0.6],
+      'glass',
+      {
+        r: [-lean * (0.4 + t), 0, 0],
+        glow: 0.08 + t * 0.06,
+      },
+    );
   }
   // the curl at the crest, and the spray stopped over it
   b.decor('box', [xc, y + h + 1, z - h * 0.28], [w, 2.4, 6], 'glass', { r: [-0.9, 0, 0], glow: 0.16 });
   for (let i = 0; i < Math.floor(w / 3); i++)
-    b.decor('orb', [x0 + 1.5 + i * 3, y + h + 2.6 + ((i * 7) % 3) * 0.6, z - h * 0.32 - ((i * 5) % 4)], [0.5, 0.5, 0.5], 'glass', { glow: 0.3 });
+    b.decor(
+      'orb',
+      [x0 + 1.5 + i * 3, y + h + 2.6 + ((i * 7) % 3) * 0.6, z - h * 0.32 - ((i * 5) % 4)],
+      [0.5, 0.5, 0.5],
+      'glass',
+      { glow: 0.3 },
+    );
 }
 
 /** A frozen scene: a still moment to find (people's things where they were left), and its page. */
-export function scene(zn: Zone, id: string, x: number, y: number, z: number, what: 'table' | 'pram' | 'cart' | 'umbrellas' | 'tram') {
+export function scene(
+  zn: Zone,
+  id: string,
+  x: number,
+  y: number,
+  z: number,
+  what: 'table' | 'pram' | 'cart' | 'umbrellas' | 'tram',
+) {
   const b = zn.b;
   if (what === 'table') {
     b.decor('box', [x, y + 0.75, z], [1.6, 0.08, 1], 'alt');
@@ -67,12 +96,21 @@ export function scene(zn: Zone, id: string, x: number, y: number, z: number, wha
   } else if (what === 'umbrellas') {
     for (let k = 0; k < 3; k++) {
       b.decor('box', [x + k * 1.1 - 1.1, y + 1.1, z + (k % 2) * 0.5], [0.04, 2.2, 0.04], 'dark');
-      b.decor('orb', [x + k * 1.1 - 1.1, y + 2.25, z + (k % 2) * 0.5], [1.4, 0.35, 1.4], k === 1 ? 'hazard' : 'alt');
+      b.decor(
+        'orb',
+        [x + k * 1.1 - 1.1, y + 2.25, z + (k % 2) * 0.5],
+        [1.4, 0.35, 1.4],
+        k === 1 ? 'hazard' : 'alt',
+      );
     }
   } else if (what === 'cart') {
     b.decor('box', [x, y + 0.8, z], [1.4, 0.7, 2.2], 'alt');
-    for (const e of [-1, 1]) b.decor('ring', [x + e * 0.75, y + 0.45, z], [0.9, 0.9, 0.1], 'dark', { r: [0, Math.PI / 2, 0] });
-    for (let k = 0; k < 4; k++) b.decor('orb', [x - 0.4 + (k % 2) * 0.8, y + 1.35, z - 0.6 + k * 0.4], [0.35, 0.35, 0.35], 'accent', { glow: 0.2 });
+    for (const e of [-1, 1])
+      b.decor('ring', [x + e * 0.75, y + 0.45, z], [0.9, 0.9, 0.1], 'dark', { r: [0, Math.PI / 2, 0] });
+    for (let k = 0; k < 4; k++)
+      b.decor('orb', [x - 0.4 + (k % 2) * 0.8, y + 1.35, z - 0.6 + k * 0.4], [0.35, 0.35, 0.35], 'accent', {
+        glow: 0.2,
+      });
   }
   zn.page(id, x, y + 1, z + 1.2);
 }

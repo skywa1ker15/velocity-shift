@@ -34,7 +34,12 @@ export const chapter2Zones: Record<string, ZoneEntry[]> = {
   // 2-5 Pump Works (sabotage)
   'c2-05': [
     { id: 'c2-05-a', title: 'The Turbine Hall', env: 'marenPumps', load: () => import('./c2-05/turbine') },
-    { id: 'c2-05-b', title: 'The Valve Galleries', env: 'marenPumps', load: () => import('./c2-05/galleries') },
+    {
+      id: 'c2-05-b',
+      title: 'The Valve Galleries',
+      env: 'marenPumps',
+      load: () => import('./c2-05/galleries'),
+    },
     { id: 'c2-05-c', title: 'The Outfall', env: 'marenPumps', load: () => import('./c2-05/outfall') },
   ],
   // 2-6 Blackwater Descent (vertical descent)
@@ -63,7 +68,12 @@ export const chapter2Zones: Record<string, ZoneEntry[]> = {
   ],
   // 2-10 Tidemother (boss)
   'c2-10': [
-    { id: 'c2-10-a', title: 'The Amphitheatre Steps', env: 'marenStorm', load: () => import('./c2-10/steps') },
+    {
+      id: 'c2-10-a',
+      title: 'The Amphitheatre Steps',
+      env: 'marenStorm',
+      load: () => import('./c2-10/steps'),
+    },
     { id: 'c2-10-b', title: 'The Intakes', env: 'marenStorm', load: () => import('./c2-10/intakes') },
     { id: 'c2-10-c', title: 'The Rising', env: 'marenStorm', load: () => import('./c2-10/rising') },
     { id: 'c2-10-d', title: 'The Vortex', env: 'marenStorm', load: () => import('./c2-10/vortex') },

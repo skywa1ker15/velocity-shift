@@ -60,7 +60,12 @@ export function build(): LevelData {
     ],
   });
   zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Break through the Still on the stair' });
-  zn.comms({ id: 'c2-08-still', who: 'kite', at: { p: [a.x, a.y + 2, a.z - a.d / 2 + 2], s: [a.w, 4, 3] }, text: "The Still are holding the stair. They want the flood to have us." });
+  zn.comms({
+    id: 'c2-08-still',
+    who: 'kite',
+    at: { p: [a.x, a.y + 2, a.z - a.d / 2 + 2], s: [a.w, 4, 3] },
+    text: 'The Still are holding the stair. They want the flood to have us.',
+  });
   resident(zn, 'c2-08-res-1', a.x + a.w / 2 + 3.2, a.y, a.z + 6, -Math.PI / 2);
   b.plat(a.x + a.w / 2 + 3.2, a.y, a.z + 6, 3, 4, { mat: 'alt' });
 
@@ -87,9 +92,36 @@ export function build(): LevelData {
     resident(zn, 'c2-08-res-2', zn.x - 9, zn.y, zn.z - 4, Math.PI / 2);
     b.plat(zn.x - 9, zn.y, zn.z - 4, 3, 4, { mat: 'alt' });
     c.wallChain();
-    tide(zn, { x: zn.x, z: (z0 + zn.z) / 2, w: 40, d: zn.z - z0 + 6, from: y0 - 1, to: zn.y - 2.5, on: 'c2-08-surge-3', speed: 0.7 });
-    tenement(zn, { x: zn.x - 16, z0: z0, z1: z0 + 16, w: 9, top: zn.y + 6, faces: 'rsn', water: GROUND, seed: 3 });
-    tenement(zn, { x: zn.x + 17, z0: z0 + 18, z1: z0 + 32, w: 9, top: zn.y + 8, faces: 'lsn', water: GROUND, seed: 4 });
+    tide(zn, {
+      x: zn.x,
+      z: (z0 + zn.z) / 2,
+      w: 40,
+      d: zn.z - z0 + 6,
+      from: y0 - 1,
+      to: zn.y - 2.5,
+      on: 'c2-08-surge-3',
+      speed: 0.7,
+    });
+    tenement(zn, {
+      x: zn.x - 16,
+      z0: z0,
+      z1: z0 + 16,
+      w: 9,
+      top: zn.y + 6,
+      faces: 'rsn',
+      water: GROUND,
+      seed: 3,
+    });
+    tenement(zn, {
+      x: zn.x + 17,
+      z0: z0 + 18,
+      z1: z0 + 32,
+      w: 9,
+      top: zn.y + 8,
+      faces: 'lsn',
+      water: GROUND,
+      seed: 4,
+    });
   }
 
   // ===== C. Out over the roofs ========================================================================
@@ -109,6 +141,12 @@ export function build(): LevelData {
   zn.campaign.relays.push({ all: ['c2-08-res-1', 'c2-08-res-2', 'c2-08-res-3'], fires: 'done:rescue' });
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.5 }, only: { rooftops: ['mast'] }, density: 0.2, kerbs: true, details: [] };
+  zn.dressing = {
+    districts: { rooftops: 0.5 },
+    only: { rooftops: ['mast'] },
+    density: 0.2,
+    kerbs: true,
+    details: [],
+  };
   return zn.close({ w: 8 });
 }

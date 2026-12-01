@@ -14,7 +14,8 @@ export function heart(zn: Zone, id: string, x: number, y: number, z: number) {
   b.solid({ p: [x, y + 0.3, z], s: [4.4, 0.6, 4.4], mat: 'dark' });
   b.breakable('pylon', x, y + 0.6, z, { id, scale: 2.4, ground: y + 0.6 });
   // the cage: four iron posts and a crown, pipes away to the walls
-  for (const sx of [-1.8, 1.8]) for (const sz of [-1.8, 1.8]) b.decor('box', [x + sx, y + 3, z + sz], [0.3, 4.8, 0.3], 'dark');
+  for (const sx of [-1.8, 1.8])
+    for (const sz of [-1.8, 1.8]) b.decor('box', [x + sx, y + 3, z + sz], [0.3, 4.8, 0.3], 'dark');
   b.decor('box', [x, y + 5.5, z], [4.2, 0.5, 4.2], 'alt');
   b.decor('orb', [x, y + 6.2, z], [2.4, 1, 2.4], 'alt');
   for (const e of [-1, 1]) {
@@ -25,7 +26,15 @@ export function heart(zn: Zone, id: string, x: number, y: number, z: number) {
 }
 
 /** The air box for flyers over a court centred at (x, y, z), w x d. */
-export const airOver = (x: number, y: number, z: number, w: number, d: number, lo = 2.6, hi = 10): NonNullable<FightDef['air']> => [
+export const airOver = (
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  lo = 2.6,
+  hi = 10,
+): NonNullable<FightDef['air']> => [
   [x - w / 2 + 1, y + lo, z - d / 2 + 1],
   [x + w / 2 - 1, y + hi, z + d / 2 - 1],
 ];

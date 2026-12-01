@@ -74,7 +74,11 @@ const jab: AttackDef = {
 };
 
 /** The line from the lance's tip: where it starts, and its direction toward `aim` (unit). */
-export function lancerLine(e: { pos: { x: number; y: number; z: number }; yaw: number; aim: { x: number; y: number; z: number } }) {
+export function lancerLine(e: {
+  pos: { x: number; y: number; z: number };
+  yaw: number;
+  aim: { x: number; y: number; z: number };
+}) {
   const fx = -Math.sin(e.yaw),
     fz = -Math.cos(e.yaw);
   const ox = e.pos.x + fx * LANCER_MUZZLE.fwd,
@@ -245,7 +249,13 @@ export const lancer: EnemyKindDef = {
     if (e.t1 > 0) e.t1 -= dt;
     e.face(rp.x, rp.z, def.turn, dt);
     // paint the line when it is its turn and the runner is in clear sight
-    if (e.attackCd <= 0 && e.hop <= 0 && e.angleTo(rp.x, rp.z) < 0.35 && clearShot(e, w) && w.takeToken(e, 'ranged')) {
+    if (
+      e.attackCd <= 0 &&
+      e.hop <= 0 &&
+      e.angleTo(rp.x, rp.z) < 0.35 &&
+      clearShot(e, w) &&
+      w.takeToken(e, 'ranged')
+    ) {
       e.wish(0, 0);
       w.beginAttack(e, 'shot');
     }

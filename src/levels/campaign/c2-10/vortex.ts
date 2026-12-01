@@ -28,7 +28,12 @@ export function build(): LevelData {
     zn.pt(0, 0, z0 + 14);
     zn.z = z0 + 16;
   }
-  zn.comms({ id: 'c2-10-slide', who: 'dess', at: { p: [0, 2, zStart + 10], s: [12, 4, 3] }, text: 'Slide it, Kite. Its core is at the bottom. It cannot hide it now.' });
+  zn.comms({
+    id: 'c2-10-slide',
+    who: 'dess',
+    at: { p: [0, 2, zStart + 10], s: [12, 4, 3] },
+    text: 'Slide it, Kite. Its core is at the bottom. It cannot hide it now.',
+  });
 
   // ===== Down the whirlpool ===========================================================================
   gutterSlide(zn, 8, 26);

@@ -80,14 +80,32 @@ export function build(): LevelData {
     // inside the drum (a bay off the hall's right side): the shard
     b.plat(x - W / 2 - 3, y + 0.6, tz, 4, 4, { mat: 'dark' });
     zn.shard(x - W / 2 - 3, y + 1.8, tz);
-    zn.detour([x - 2, y, tz - 5], [x - 6.5, y, tz - 5], [x - 6.8, y, tz, 'j', 0.6], [x - W / 2 - 2.6, y + 0.6, tz, undefined, 1], [x - 6.8, y, tz, undefined, 0.8], [x - 6.5, y, tz + 5], [x - 1, y, tz + 5]);
+    zn.detour(
+      [x - 2, y, tz - 5],
+      [x - 6.5, y, tz - 5],
+      [x - 6.8, y, tz, 'j', 0.6],
+      [x - W / 2 - 2.6, y + 0.6, tz, undefined, 1],
+      [x - 6.8, y, tz, undefined, 0.8],
+      [x - 6.5, y, tz + 5],
+      [x - 1, y, tz + 5],
+    );
     // the restart valve on the gallery: cut its chain (the line does, once through)
     const vx = x + 5,
       vz = z0 + 36;
     b.decor('box', [vx, y + 1.2, vz], [0.6, 2.4, 0.6], 'dark');
     b.breakable('chain', vx, y + 1.6, vz, { id: 'c2-05-valve', fires: RESTART });
-    b.prompt([x, y + 1.5, z0 + 6], [W, 4, 4], 'look', "The turbine's stopped. The way on is between its blades");
-    zn.comms({ id: 'c2-05-turbine', who: 'dess', at: { p: [x, y + 2, tz - 6], s: [W, 4, 4] }, text: 'Something glowing in the turbine drum. Get it before that turbine starts again.' });
+    b.prompt(
+      [x, y + 1.5, z0 + 6],
+      [W, 4, 4],
+      'look',
+      "The turbine's stopped. The way on is between its blades",
+    );
+    zn.comms({
+      id: 'c2-05-turbine',
+      who: 'dess',
+      at: { p: [x, y + 2, tz - 6], s: [W, 4, 4] },
+      text: 'Something glowing in the turbine drum. Get it before that turbine starts again.',
+    });
     for (const sx of [-1, 1]) cageLamp(zn, x + sx * (W / 2 - 0.4), y + 4, z0 + 12);
     zn.pt(0, 0, tz - 3);
     zn.pt(0, 0, tz + 3);
@@ -117,7 +135,14 @@ export function build(): LevelData {
           { kind: 'bulwark', x: 2, z: 10, asleep: true, wake: 12 },
         ],
       },
-      { when: 1, delay: 1.2, spawns: [{ kind: 'skimmer', x: 0, z: 14 }, { kind: 'stalker', x: -6, z: 12, from: 'hard' }] },
+      {
+        when: 1,
+        delay: 1.2,
+        spawns: [
+          { kind: 'skimmer', x: 0, z: 14 },
+          { kind: 'stalker', x: -6, z: 12, from: 'hard' },
+        ],
+      },
     ],
     line: [
       [-4, -10],
@@ -135,14 +160,25 @@ export function build(): LevelData {
     b.plat(x, y, z0 + 11, 16, 22, { mat: 'dark' });
     zn.checkpoint(z0 + 2.5);
     heart(zn, 'heart-1', x, y, z0 + 12);
-    zn.goal({ id: 'heart-1', kind: 'destroy', tag: 'heart-1', count: 1, label: 'Destroy the first pump heart' });
+    zn.goal({
+      id: 'heart-1',
+      kind: 'destroy',
+      tag: 'heart-1',
+      count: 1,
+      label: 'Destroy the first pump heart',
+    });
     zn.at(x - 2.6, y, z0 + 8.6, 'x', 0.8);
     zn.at(x - 3.2, y, z0 + 10.4, 'until:goal:heart-1', 0.8);
     zn.at(x - 4, y, z0 + 18, 'nx', 1.2);
     zn.at(x, y, z0 + 21, undefined, 1.2);
     zn.z = z0 + 22;
   }
-  zn.comms({ id: 'c2-05-skimmers', who: 'dess', on: `fight:${FIGHT}:start`, text: 'Flyers. They dive when they stop dead in the air. Step off the line and cut.' });
+  zn.comms({
+    id: 'c2-05-skimmers',
+    who: 'dess',
+    on: `fight:${FIGHT}:start`,
+    text: 'Flyers. They dive when they stop dead in the air. Step off the line and cut.',
+  });
   {
     const z0 = zn.z;
     lane(zn, 12, 8, { cp: true, mat: 'dark' });
@@ -150,6 +186,12 @@ export function build(): LevelData {
   }
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.4 }, only: { rooftops: ['mast'] }, density: 0.2, kerbs: true, details: ['metropolis'] };
+  zn.dressing = {
+    districts: { rooftops: 0.4 },
+    only: { rooftops: ['mast'] },
+    density: 0.2,
+    kerbs: true,
+    details: ['metropolis'],
+  };
   return zn.close({ w: 8 });
 }

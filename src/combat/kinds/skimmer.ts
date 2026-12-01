@@ -124,10 +124,20 @@ export const skimmer: EnemyKindDef = {
     const radial = Math.max(-def.walk, Math.min(def.walk, (ring - d) * 2.5));
     const tan = def.walk * e.dir;
     const wantY = rp.y + HIGH + Math.sin(e.t1 * 0.9) * 0.6;
-    e.wish(-uz * tan + ux * radial, ux * tan + uz * radial, Math.max(-5, Math.min(5, (wantY - e.pos.y) * 2.5)));
+    e.wish(
+      -uz * tan + ux * radial,
+      ux * tan + uz * radial,
+      Math.max(-5, Math.min(5, (wantY - e.pos.y) * 2.5)),
+    );
     e.face(rp.x, rp.z, def.turn, dt);
     // dive when it is its turn and the runner is in front and below
-    if (e.attackCd <= 0 && e.angleTo(rp.x, rp.z) < 0.6 && d < RING + 4 && e.pos.y > rp.y + 1.5 && w.takeToken(e, 'melee')) {
+    if (
+      e.attackCd <= 0 &&
+      e.angleTo(rp.x, rp.z) < 0.6 &&
+      d < RING + 4 &&
+      e.pos.y > rp.y + 1.5 &&
+      w.takeToken(e, 'melee')
+    ) {
       e.wish(0, 0, 0);
       w.beginAttack(e, 'dive');
     }

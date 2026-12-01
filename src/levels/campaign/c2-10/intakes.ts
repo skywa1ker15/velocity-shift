@@ -49,7 +49,12 @@ export function build(): LevelData {
     gaslamp(zn, x + 6, y, z0 + 4, 3.4, -1);
   };
 
-  zn.comms({ id: 'c2-10-hoses', who: 'dess', at: { p: [0, 2, zStart + 14], s: [14, 4, 3] }, text: 'Three intake hoses feed it. Cut them and it chokes. Mind the beam.' });
+  zn.comms({
+    id: 'c2-10-hoses',
+    who: 'dess',
+    at: { p: [0, 2, zStart + 14], s: [14, 4, 3] },
+    text: 'Three intake hoses feed it. Cut them and it chokes. Mind the beam.',
+  });
   c.gaps(2, 3.2);
   cutAt(1);
   c.stairs(3, 0.8);
@@ -70,7 +75,12 @@ export function build(): LevelData {
     b.decor('box', [px + 2.1, y + 1.1, z0 + 8], [0.4, 2.2, 10], 'dark');
     b.decor('orb', [px, y + 1.9, z0 + 11], [0.3, 0.3, 0.3], 'accent', { glow: 1 });
     zn.shard(px, y + 1.2, z0 + 11);
-    zn.detour([x + 4, y, z0 + 4, undefined, 1], [px, y, z0 + 5, undefined, 0.8], [px, y, z0 + 11, undefined, 0.6], [x + 4, y, z0 + 7, undefined, 1]);
+    zn.detour(
+      [x + 4, y, z0 + 4, undefined, 1],
+      [px, y, z0 + 5, undefined, 0.8],
+      [px, y, z0 + 11, undefined, 0.6],
+      [x + 4, y, z0 + 7, undefined, 1],
+    );
   }
 
   // the pool and the engine in it, beside the whole run of tiers
@@ -87,7 +97,12 @@ export function build(): LevelData {
   });
   zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Cut the three intake hoses' });
   zn.goal({ id: 'hoses', kind: 'custom', optional: true, label: 'Cut all three hoses in one cycle' });
-  zn.comms({ id: 'c2-10-choke', who: 'bram', on: `boss:${FIGHT}:phase2`, text: "It's choking. It's pulling the whole harbour in to make up for it. The water's rising!" });
+  zn.comms({
+    id: 'c2-10-choke',
+    who: 'bram',
+    on: `boss:${FIGHT}:phase2`,
+    text: "It's choking. It's pulling the whole harbour in to make up for it. The water's rising!",
+  });
 
   lane(zn, 12, 10, { cp: true });
   densify(zn);

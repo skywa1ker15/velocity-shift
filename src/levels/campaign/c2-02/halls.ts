@@ -66,13 +66,29 @@ export function build(): LevelData {
     // the hall's floor is HIGH below the gallery
     zn.y = 0;
     const z0 = zn.z;
-    b.prompt([0, HIGH + 1.5, z0 - 2], [10, 4, 4], 'look', 'The way on is the low door, under the water. Find the sluice');
+    b.prompt(
+      [0, HIGH + 1.5, z0 - 2],
+      [10, 4, 4],
+      'look',
+      'The way on is the low door, under the water. Find the sluice',
+    );
     const hall = floodedHall(zn, { len: 52, w: 16, high: HIGH, drain: DRAIN, h: 11, seed: 3 });
     // the far gallery, the sluice on it (cut while the water is high), the low door under it
     const gz = hall.z1 - 2.5;
     b.plat(hall.x, HIGH, gz, 16, 5, { mat: 'dark' });
     const at = sluice(zn, hall.x + 4.5, HIGH, gz + 0.8, DRAIN);
-    doorWall(zn, 'x', hall.z1 + 0.5, hall.x - 9, hall.x + 9, 0, 11, 1, [{ c: hall.x, w: 4, sill: 0, h: 4 }], 'base');
+    doorWall(
+      zn,
+      'x',
+      hall.z1 + 0.5,
+      hall.x - 9,
+      hall.x + 9,
+      0,
+      11,
+      1,
+      [{ c: hall.x, w: 4, sill: 0, h: 4 }],
+      'base',
+    );
     zn.page('c2-02-card-2', hall.x - 6, HIGH + 1, gz);
     // the line: in on the water, along to the sluice, cut, wait for the drain, down and out
     zn.at(hall.x, HIGH, hall.z0 + 2);
@@ -81,7 +97,12 @@ export function build(): LevelData {
     zn.at(at[0] + 1.6, HIGH, at[2] - 1.4, `until:${DRAIN}`, 0.9);
     zn.at(at[0] + 1.6, HIGH, at[2] - 1.6, 'nx', 0.9);
     zn.at(hall.x + 2, 0, gz - 7, 'w', 1.2);
-    zn.comms({ id: 'c2-02-drain', who: 'kite', on: `fight:${FIGHT}:start`, text: 'Water is going down. Something on the floor is getting up.' });
+    zn.comms({
+      id: 'c2-02-drain',
+      who: 'kite',
+      on: `fight:${FIGHT}:start`,
+      text: 'Water is going down. Something on the floor is getting up.',
+    });
     // waders: they stand on the hall floor under the water and come up as it drains
     zn.fight({
       id: FIGHT,

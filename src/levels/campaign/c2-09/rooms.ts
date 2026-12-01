@@ -32,7 +32,7 @@ export function build(): LevelData {
     id: 'c2-09-echo',
     who: 'dess',
     at: { p: [0, 2, zn.z - 2], s: [12, 4, 3] },
-    text: "That light is a recording of a runner. The floor only holds where he ran. Keep up.",
+    text: 'That light is a recording of a runner. The floor only holds where he ran. Keep up.',
   });
 
   // ===== Room 1: a straight line =================================================================
@@ -104,11 +104,26 @@ export function build(): LevelData {
     speed: 10,
     stones: line([0, -0.8, 0, 0.8, 0, -0.8, 0], [0, 0.6, 1.2, 1.8, 1.2, 0.6, 0]),
   });
-  zn.goal({ id: 'rooms', kind: 'reach', p: [zn.x, zn.y + 1.5, zn.z - 3], s: [12, 3, 3], label: 'Follow the four echoes' });
+  zn.goal({
+    id: 'rooms',
+    kind: 'reach',
+    p: [zn.x, zn.y + 1.5, zn.z - 3],
+    s: [12, 3, 3],
+    label: 'Follow the four echoes',
+  });
   zn.goal({ id: 'echoes', kind: 'custom', optional: true, label: 'Beat every echo' });
-  zn.goal({ id: 'logs', kind: 'pages', ids: ['c2-09-log-1', 'c2-09-log-2', 'c2-09-log-3'], optional: true, label: "Find the First Runner's logs" });
+  zn.goal({
+    id: 'logs',
+    kind: 'pages',
+    ids: ['c2-09-log-1', 'c2-09-log-2', 'c2-09-log-3'],
+    optional: true,
+    label: "Find the First Runner's logs",
+  });
   zn.campaign.relays ??= [];
-  zn.campaign.relays.push({ all: ['c2-09-beat-1', 'c2-09-beat-2', 'c2-09-beat-3', 'c2-09-beat-4'], fires: 'done:echoes' });
+  zn.campaign.relays.push({
+    all: ['c2-09-beat-1', 'c2-09-beat-2', 'c2-09-beat-3', 'c2-09-beat-4'],
+    fires: 'done:echoes',
+  });
   lane(zn, 10, 10, { cp: true });
 
   densify(zn);

@@ -117,7 +117,8 @@ export function build(): LevelData {
     ],
   });
   zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Clear the ferry quay' });
-  for (const sx of [-14, 14]) for (const sz of [-12, 6]) gaslamp(zn, a.x + sx, a.y, a.z + sz, 3.4, sx > 0 ? -1 : 1);
+  for (const sx of [-14, 14])
+    for (const sz of [-12, 6]) gaslamp(zn, a.x + sx, a.y, a.z + sz, 3.4, sx > 0 ? -1 : 1);
   b.breakable('barrel', a.x + 9, a.y, a.z - 9);
   b.breakable('crate', a.x - 9.5, a.y, a.z + 5, { yaw: 0.3 });
   zn.comms({
@@ -135,7 +136,13 @@ export function build(): LevelData {
   }
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 1 }, only: { rooftops: ['mast'] }, density: 0.25, details: ['metropolis'], flora: 0.3 };
+  zn.dressing = {
+    districts: { rooftops: 1 },
+    only: { rooftops: ['mast'] },
+    density: 0.25,
+    details: ['metropolis'],
+    flora: 0.3,
+  };
   marenTown(zn, { eaves: [3, 10], stilts: true });
   return zn.close({ w: 8 });
 }

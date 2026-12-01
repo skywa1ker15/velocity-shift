@@ -25,9 +25,18 @@ import { at, CLOTH, DARK, flat, ink, lit, PLATE, Sculpt, TRIM, type EnemyModel }
 const PI = Math.PI;
 const C = 0xffffff;
 
-const taper = (wb: number, db: number, wt: number, dt: number, h: number, m: ReturnType<typeof at>, ox = 0, oz = 0): ConvexPart =>
-  taperPart(wb, db, wt, dt, h, C, m, undefined, undefined, ox, oz);
-const box = (hx: number, hy: number, hz: number, m: ReturnType<typeof at>): ConvexPart => boxPart(hx, hy, hz, C, m);
+const taper = (
+  wb: number,
+  db: number,
+  wt: number,
+  dt: number,
+  h: number,
+  m: ReturnType<typeof at>,
+  ox = 0,
+  oz = 0,
+): ConvexPart => taperPart(wb, db, wt, dt, h, C, m, undefined, undefined, ox, oz);
+const box = (hx: number, hy: number, hz: number, m: ReturnType<typeof at>): ConvexPart =>
+  boxPart(hx, hy, hz, C, m);
 const bar = (a: P3, b: P3, w: number, d: number, w1 = w, d1 = d, side?: P3): ConvexPart =>
   barPart(a, b, w, d, C, undefined, undefined, w1, d1, side);
 const prism = (n: number, r: number, h: number, m: ReturnType<typeof at>, rTop = r, phase = 0): ConvexPart =>
@@ -95,7 +104,10 @@ export function buildLancer(elite = false): EnemyModel {
   // a quiver of spare cells on the back: three lit tubes
   s.on('fin');
   for (const k of [-1, 0, 1])
-    s.add(bar([k * 0.05, 1.32, 0.16], [k * 0.05 + 0.02, 1.68, 0.19], 0.03, 0.03), k === 0 ? lit(0.8) : ink(TRIM, 0.6));
+    s.add(
+      bar([k * 0.05, 1.32, 0.16], [k * 0.05 + 0.02, 1.68, 0.19], 0.03, 0.03),
+      k === 0 ? lit(0.8) : ink(TRIM, 0.6),
+    );
 
   for (const [n, x] of [
     ['L', -1],
@@ -117,7 +129,8 @@ export function buildLancer(elite = false): EnemyModel {
   if (elite) {
     // a tall split crest and two swept horns
     s.add(taper(0.02, 0.18, 0.01, 0.04, 0.32, at(0, 2.05, 0.05, 0.22)), ink(TRIM, 0.9));
-    for (const x of [-1, 1]) s.add(bar([x * 0.07, 1.88, 0.02], [x * 0.2, 2.02, 0.13], 0.03, 0.06, 0.006, 0.012), ink(TRIM, 0.8));
+    for (const x of [-1, 1])
+      s.add(bar([x * 0.07, 1.88, 0.02], [x * 0.2, 2.02, 0.13], 0.03, 0.06, 0.006, 0.012), ink(TRIM, 0.8));
   } else s.add(taper(0.02, 0.16, 0.01, 0.05, 0.16, at(0, 1.98, 0.05, 0.25)), ink(TRIM, 0.8));
 
   // arms
@@ -169,7 +182,10 @@ export function buildLancer(elite = false): EnemyModel {
       .add(prism(6, 0.058, 0.03, at(kn[0], kn[1], kn[2] - 0.055, PI / 2)), ink(TRIM, 0.7))
       .add(bar(kn, an, 0.09, 0.1, 0.065, 0.075), ink(PLATE, 0.9))
       .add(box(0.014, 0.014, 0.006, at(kn[0], kn[1], kn[2] - 0.09)), lit(0.9));
-    s.on('foot' + n).add(taper(0.09, 0.24, 0.07, 0.14, 0.08, at(an[0], 0.045, -0.03), 0, 0.03), ink(DARK, 0.9));
+    s.on('foot' + n).add(
+      taper(0.09, 0.24, 0.07, 0.14, 0.08, at(an[0], 0.045, -0.03), 0, 0.03),
+      ink(DARK, 0.9),
+    );
   }
 
   return finish(
@@ -250,10 +266,12 @@ export function buildSkimmer(elite = false): EnemyModel {
     .add(taper(0.08, 0.04, 0.01, 0.01, 0.24, at(0, 0.3, 0.9, PI / 2)), ink(TRIM, 0.8))
     .add(box(0.02, 0.02, 0.05, at(0, 0.3, 0.95)), lit(2));
   s.on('thighR');
-  for (const x of [-1, 1]) s.add(taper(0.012, 0.14, 0.006, 0.06, 0.16, at(x * 0.13, 0.36, 0.38, 0.5, 0, -x * 0.5)), ink(TRIM, 0.7));
+  for (const x of [-1, 1])
+    s.add(taper(0.012, 0.14, 0.006, 0.06, 0.16, at(x * 0.13, 0.36, 0.38, 0.5, 0, -x * 0.5)), ink(TRIM, 0.7));
   // the fins' second and third vanes (both sides on one bone each: they sway together)
   s.on('shinR');
-  for (const x of [-1, 1]) s.add(taper(0.01, 0.12, 0.005, 0.05, 0.13, at(x * 0.2, 0.37, 0.5, 0.6, 0, -x * 0.7)), ink(TRIM, 0.7));
+  for (const x of [-1, 1])
+    s.add(taper(0.01, 0.12, 0.005, 0.05, 0.13, at(x * 0.2, 0.37, 0.5, 0.6, 0, -x * 0.7)), ink(TRIM, 0.7));
   s.on('footR');
   for (const x of [-1, 1]) {
     s.add(taper(0.01, 0.1, 0.005, 0.04, 0.1, at(x * 0.24, 0.36, 0.6, 0.7, 0, -x * 0.9)), ink(TRIM, 0.7));
@@ -263,7 +281,10 @@ export function buildSkimmer(elite = false): EnemyModel {
   s.on('hips');
   for (const x of [-1, 1])
     for (let k = 0; k < 3; k++) {
-      s.add(taper(0.05, 0.14, 0.04, 0.11, 0.05, at(x * (0.29 - k * 0.03), 0.27, -0.1 + k * 0.16, 0, 0, x * 0.25)), ink(TRIM, 0.6));
+      s.add(
+        taper(0.05, 0.14, 0.04, 0.11, 0.05, at(x * (0.29 - k * 0.03), 0.27, -0.1 + k * 0.16, 0, 0, x * 0.25)),
+        ink(TRIM, 0.6),
+      );
       s.add(box(0.03, 0.006, 0.01, at(x * 0.2, 0.36, -0.06 + k * 0.14)), lit(0.9));
     }
   s.on('chest')
@@ -278,11 +299,27 @@ export function buildSkimmer(elite = false): EnemyModel {
   ] as const) {
     s.on('armU' + n);
     for (const k of [0, 1, 2])
-      s.add(bar([x * (0.26 + k * 0.12), 0.335, -0.12 + k * 0.04], [x * (0.3 + k * 0.12), 0.335, 0.12 + k * 0.03], 0.016, 0.016), ink(DARK, 0.5));
+      s.add(
+        bar(
+          [x * (0.26 + k * 0.12), 0.335, -0.12 + k * 0.04],
+          [x * (0.3 + k * 0.12), 0.335, 0.12 + k * 0.03],
+          0.016,
+          0.016,
+        ),
+        ink(DARK, 0.5),
+      );
     s.add(taper(0.36, 0.03, 0.3, 0.02, 0.12, at(x * 0.42, 0.31, 0.17, PI / 2)), ink(PLATE, 0.7));
     s.on('armF' + n);
     for (const k of [0, 1])
-      s.add(bar([x * (0.66 + k * 0.12), 0.335, -0.02 + k * 0.06], [x * (0.7 + k * 0.12), 0.335, 0.2 + k * 0.05], 0.014, 0.014), ink(DARK, 0.5));
+      s.add(
+        bar(
+          [x * (0.66 + k * 0.12), 0.335, -0.02 + k * 0.06],
+          [x * (0.7 + k * 0.12), 0.335, 0.2 + k * 0.05],
+          0.014,
+          0.014,
+        ),
+        ink(DARK, 0.5),
+      );
     s.add(prism(6, 0.03, 0.04, at(x * 0.62, 0.32, 0.02, 0, 0, PI / 2)), ink(TRIM, 0.6));
   }
   void CLOTH;

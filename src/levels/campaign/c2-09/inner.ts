@@ -42,8 +42,19 @@ export function build(): LevelData {
     zn.checkpoint(z0 + 3);
     readingDesk(zn, x, y, z0 + 11, 'x');
     zn.page('c2-09-voss', x, y + 1, z0 + 11);
-    zn.goal({ id: 'vault', kind: 'reach', p: [x, y + 1.5, z0 + 6], s: [14, 3, 3], label: 'Open the inner vault' });
-    zn.comms({ id: 'c2-09-voss', who: 'kite', at: { p: [x, y + 2, z0 + 9], s: [6, 4, 3] }, text: 'Voss. The First Runner had a name, and he wrote it down.' });
+    zn.goal({
+      id: 'vault',
+      kind: 'reach',
+      p: [x, y + 1.5, z0 + 6],
+      s: [14, 3, 3],
+      label: 'Open the inner vault',
+    });
+    zn.comms({
+      id: 'c2-09-voss',
+      who: 'kite',
+      at: { p: [x, y + 2, z0 + 9], s: [6, 4, 3] },
+      text: 'Voss. The First Runner had a name, and he wrote it down.',
+    });
     zn.pt(-4, 0, z0 + 11);
     zn.pt(0, 0, z0 + 17);
     zn.z = z0 + 18;

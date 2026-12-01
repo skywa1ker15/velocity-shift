@@ -946,7 +946,9 @@ export class Game {
     this.rain?.dispose();
     this.rain = null;
     if (env.rain) {
-      const n = Math.round(env.rain.count * this.renderer.tier.particles * Math.max(0.25, this.settings.particles));
+      const n = Math.round(
+        env.rain.count * this.renderer.tier.particles * Math.max(0.25, this.settings.particles),
+      );
       this.rain = new Rain(n, env.rain);
       this.renderer.scene.add(this.rain.lines);
     }

@@ -257,7 +257,8 @@ export function attachEnemies(ctx: PresentationCtx): PresentationModule {
     const live = s.alive && !v.dead;
     const p = s.phaseDur > 0 ? clamp01(s.phaseT / s.phaseDur) : 0;
     // chapter 2 (maren): a line in the air instead of a marker on the ground
-    const lined = (s.kind === 'lancer' && (s.attack === 'shot' || s.attack === 'reshot')) || s.kind === 'skimmer';
+    const lined =
+      (s.kind === 'lancer' && (s.attack === 'shot' || s.attack === 'reshot')) || s.kind === 'skimmer';
     if (lined && s.aim) {
       const lancer = s.kind === 'lancer';
       const from = lancer ? v.markWorld(v.model.marks.weapon, _e) : v.chestWorld(_e);

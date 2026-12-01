@@ -30,9 +30,17 @@ const SEG_H = 1.9;
 /** Where its mouth is in its own frame (up from the water, forward): matches combat TIDE_MOUTH. */
 export const TIDE_MOUTH_VIEW = { up: 21, fwd: 2.4 };
 
-let geos: { housing: THREE.BufferGeometry; seg: THREE.BufferGeometry[]; head: THREE.BufferGeometry } | null = null;
+let geos: { housing: THREE.BufferGeometry; seg: THREE.BufferGeometry[]; head: THREE.BufferGeometry } | null =
+  null;
 
-function band(b: PartBuilder, r: number, y: number, h: number, color: number, o: Parameters<PartBuilder['add']>[3]) {
+function band(
+  b: PartBuilder,
+  r: number,
+  y: number,
+  h: number,
+  color: number,
+  o: Parameters<PartBuilder['add']>[3],
+) {
   b.add(
     lathe(
       [
@@ -97,7 +105,12 @@ function build() {
     band(b, r + 0.06, 0.32, 0.22, 0xffffff, { tone: 'trim' });
     band(b, r * 0.9, SEG_H - 0.1, 0.12, 0xffffff, { accent: true, noInk: true });
     // a ridge of plate down its back
-    b.add(new THREE.BoxGeometry(0.34, SEG_H * 0.8, 0.5), new THREE.Matrix4().makeTranslation(0, SEG_H / 2, r * 0.95), 0xffffff, { tone: 'glove' });
+    b.add(
+      new THREE.BoxGeometry(0.34, SEG_H * 0.8, 0.5),
+      new THREE.Matrix4().makeTranslation(0, SEG_H / 2, r * 0.95),
+      0xffffff,
+      { tone: 'glove' },
+    );
     seg.push(b.build(0.04));
   }
   // the head: a long hammer of plate, the intake mouth at its front, vent fins either side
@@ -115,7 +128,9 @@ function build() {
       1.5,
       1,
     ),
-    new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(new THREE.Matrix4().makeTranslation(0, 0.6, 0.4)),
+    new THREE.Matrix4()
+      .makeRotationX(Math.PI / 2)
+      .premultiply(new THREE.Matrix4().makeTranslation(0, 0.6, 0.4)),
     0xffffff,
     { tone: 'sleeve' },
   );
@@ -129,19 +144,40 @@ function build() {
       ],
       16,
     ),
-    new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(new THREE.Matrix4().makeTranslation(0, 0.6, -0.75)),
+    new THREE.Matrix4()
+      .makeRotationX(Math.PI / 2)
+      .premultiply(new THREE.Matrix4().makeTranslation(0, 0.6, -0.75)),
     0xffffff,
     { tone: 'trim' },
   );
-  hd.add(new THREE.CylinderGeometry(0.95, 0.95, 0.1, 16), new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(new THREE.Matrix4().makeTranslation(0, 0.6, -0.7)), 0xffffff, { accent: true, noInk: true });
+  hd.add(
+    new THREE.CylinderGeometry(0.95, 0.95, 0.1, 16),
+    new THREE.Matrix4()
+      .makeRotationX(Math.PI / 2)
+      .premultiply(new THREE.Matrix4().makeTranslation(0, 0.6, -0.7)),
+    0xffffff,
+    { accent: true, noInk: true },
+  );
   for (const sx of [-1, 1]) {
-    const m = new THREE.Matrix4().makeRotationZ(sx * 0.35).premultiply(new THREE.Matrix4().makeTranslation(sx * 2.1, 0.9, 0.8));
+    const m = new THREE.Matrix4()
+      .makeRotationZ(sx * 0.35)
+      .premultiply(new THREE.Matrix4().makeTranslation(sx * 2.1, 0.9, 0.8));
     hd.add(new THREE.BoxGeometry(1.4, 0.18, 2.2), m, 0xffffff, { tone: 'trim' });
-    hd.add(new THREE.BoxGeometry(1.2, 0.06, 1.8), m.clone().premultiply(new THREE.Matrix4().makeTranslation(0, 0.12, 0)), 0xffffff, { accent: true, noInk: true });
+    hd.add(
+      new THREE.BoxGeometry(1.2, 0.06, 1.8),
+      m.clone().premultiply(new THREE.Matrix4().makeTranslation(0, 0.12, 0)),
+      0xffffff,
+      { accent: true, noInk: true },
+    );
   }
   // a crest of plates along the top
   for (let k = 0; k < 4; k++)
-    hd.add(new THREE.BoxGeometry(0.22, 0.6 - k * 0.1, 0.5), new THREE.Matrix4().makeTranslation(0, 1.85 - k * 0.05, 0.6 + k * 0.55), 0xffffff, { tone: 'glove' });
+    hd.add(
+      new THREE.BoxGeometry(0.22, 0.6 - k * 0.1, 0.5),
+      new THREE.Matrix4().makeTranslation(0, 1.85 - k * 0.05, 0.6 + k * 0.55),
+      0xffffff,
+      { tone: 'glove' },
+    );
   const head = hd.build(0.04);
   geos = { housing, seg, head };
   return geos;
@@ -154,7 +190,7 @@ export interface TideFrame {
   z: number;
   /** The way it faces (radians, 0 = −Z). */
   yaw: number;
-  /** 'intro', 'fight', 'roar', 'under', 'fall', 'fallen'. */
+  /** 'wait', 'intro', 'fight', 'roar', 'under', 'fall', 'fallen'. */
   mode: string;
   modeT: number;
   /** 0..1 through its beam's wind-up (0 when not winding up); firing: the beam is out. */
@@ -213,7 +249,8 @@ export class TidemotherView {
     // rising out of the water at its intro; sinking at the end of a phase; falling at the last
     let rise = 1,
       tilt = 0;
-    if (f.mode === 'intro') rise = clamp(f.modeT / 1.6, 0, 1);
+    if (f.mode === 'wait') rise = 0;
+    else if (f.mode === 'intro') rise = clamp(f.modeT / 1.6, 0, 1);
     else if (f.mode === 'under') rise = 1 - clamp(f.modeT / 1.4, 0, 1);
     else if (f.mode === 'fall' || f.mode === 'fallen') {
       tilt = clamp(f.modeT / 1.8, 0, 1);
@@ -228,17 +265,15 @@ export class TidemotherView {
     // the coil: an S that sways, each segment stood on the one below along its own lean
     let px = 0,
       py = 1.4,
-      pz = 0,
-      rz = 0,
-      rx = 0;
+      pz = 0;
     const amp = 0.09 * sway;
     for (let i = 0; i < SEGS; i++) {
       const k = i / (SEGS - 1);
       // the S: lean one way low down, the other way higher up, and a slow sway over it
       const lean = 0.3 * Math.sin(i * 0.85 + 0.4) + amp * Math.sin(this.t * 0.55 + i * 0.7) * (0.4 + k);
       const pitch = 0.12 * Math.sin(i * 0.6 + 1.2) + amp * 0.7 * Math.cos(this.t * 0.42 + i * 0.6) * k;
-      rz = lean;
-      rx = pitch;
+      const rz = lean,
+        rx = pitch;
       const m = this.segs[i];
       m.position.set(px, py, pz);
       m.rotation.set(rx, 0, rz);

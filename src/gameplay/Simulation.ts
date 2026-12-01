@@ -371,7 +371,9 @@ export class Simulation {
     // chapter 2 (maren): a relay fires its own event once all of the events it waits on have fired
     // (a tank held by two stays). Campaign zones only: a course has no campaign block.
     const relays = this.data.campaign?.relays;
-    if (relays) for (const r of relays) if (!this.fired.has(r.fires) && r.all.every((n) => this.fired.has(n))) this.fire(r.fires);
+    if (relays)
+      for (const r of relays)
+        if (!this.fired.has(r.fires) && r.all.every((n) => this.fired.has(n))) this.fire(r.fires);
   }
 
   tick(inp: InputFrame) {

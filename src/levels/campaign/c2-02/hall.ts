@@ -8,7 +8,16 @@ import { gaslamp, weed } from '../../kit/maren';
 import type { Zone } from '../../kit/zone';
 
 /** A run of bookcases against a wall: tall dark cases with rows of book spines, from z0 to z1 at x. */
-export function bookcases(zn: Zone, x: number, y: number, z0: number, z1: number, h: number, face: 1 | -1, seed = 0) {
+export function bookcases(
+  zn: Zone,
+  x: number,
+  y: number,
+  z0: number,
+  z1: number,
+  h: number,
+  face: 1 | -1,
+  seed = 0,
+) {
   const b = zn.b;
   const zc = (z0 + z1) / 2,
     len = z1 - z0;
@@ -21,7 +30,13 @@ export function bookcases(zn: Zone, x: number, y: number, z0: number, z1: number
     for (let s = 0; s < Math.floor(len / 1.6); s++) {
       const k = (seed * 13 + r * 7 + s * 3) % 7;
       if (k === 0) continue;
-      b.decor('box', [x + face * 0.32, ry, z0 + 0.8 + s * 1.6], [0.24, 0.6 + (k % 3) * 0.08, 1.3], k === 3 ? 'accent' : k % 2 ? 'alt' : 'base', k === 3 ? { glow: 0.3 } : {});
+      b.decor(
+        'box',
+        [x + face * 0.32, ry, z0 + 0.8 + s * 1.6],
+        [0.24, 0.6 + (k % 3) * 0.08, 1.3],
+        k === 3 ? 'accent' : k % 2 ? 'alt' : 'base',
+        k === 3 ? { glow: 0.3 } : {},
+      );
     }
   }
 }
@@ -68,7 +83,8 @@ export function floodedHall(zn: Zone, o: FloodedHallOpts) {
   for (const e of [-1, 1]) {
     b.solid({ p: [x + e * (o.w / 2 + 0.5), y + h / 2, z0 + o.len / 2], s: [1, h, o.len], mat: 'base' });
     bookcases(zn, x + e * (o.w / 2 - 0.4), y, z0 + 1, z1 - 1, h - 1.5, -e as 1 | -1, (o.seed ?? 0) + e);
-    for (let zz = z0 + 6; zz < z1 - 3; zz += 12) gaslamp(zn, x + e * (o.w / 2 - 1.2), y + o.high, zz, 2.6, -e as 1 | -1);
+    for (let zz = z0 + 6; zz < z1 - 3; zz += 12)
+      gaslamp(zn, x + e * (o.w / 2 - 1.2), y + o.high, zz, 2.6, -e as 1 | -1);
   }
   // the coffered ceiling
   b.decor('box', [x, y + h + 0.3, z0 + o.len / 2], [o.w + 2, 0.6, o.len], 'dark');
@@ -83,7 +99,8 @@ export function floodedHall(zn: Zone, o: FloodedHallOpts) {
     speed: 2.2,
   });
   // weed on the walls at the water's old line
-  for (let zz = z0 + 3; zz < z1 - 2; zz += 7) weed(zn, x + ((zz * 7) % 2 ? -1 : 1) * (o.w / 2 - 0.6), y + o.high + 0.2, zz, 1.4, 3);
+  for (let zz = z0 + 3; zz < z1 - 2; zz += 7)
+    weed(zn, x + ((zz * 7) % 2 ? -1 : 1) * (o.w / 2 - 0.6), y + o.high + 0.2, zz, 1.4, 3);
   zn.z = z1;
   return { x, y, z0, z1, w: o.w };
 }

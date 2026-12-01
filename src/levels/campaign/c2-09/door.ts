@@ -20,7 +20,12 @@ export function build(): LevelData {
   const b = zn.b,
     c = zn.course;
 
-  zn.comms({ id: 'c2-09-start', who: 'dess', on: 'zone:start', text: "This vault isn't on any of my maps. It's older than the Undertow." });
+  zn.comms({
+    id: 'c2-09-start',
+    who: 'dess',
+    on: 'zone:start',
+    text: "This vault isn't on any of my maps. It's older than the Undertow.",
+  });
 
   // ===== A. The long stair down ==================================================================
   {
@@ -63,7 +68,14 @@ export function build(): LevelData {
           { kind: 'lancer', x: 4, z: 11, elite: true, asleep: true, wake: 20 },
         ],
       },
-      { when: 0, delay: 1.4, spawns: [{ kind: 'skimmer', x: 0, z: 12, elite: true }, { kind: 'stalker', x: 0, z: 12, hardElite: true }] },
+      {
+        when: 0,
+        delay: 1.4,
+        spawns: [
+          { kind: 'skimmer', x: 0, z: 12, elite: true },
+          { kind: 'stalker', x: 0, z: 12, hardElite: true },
+        ],
+      },
     ],
     line: [
       [-3, -10],
@@ -82,7 +94,12 @@ export function build(): LevelData {
   {
     const z0 = zn.z;
     lane(zn, 12, 10, { cp: true });
-    zn.comms({ id: 'c2-09-door', who: 'kite', at: { p: [zn.x, zn.y + 2, z0 + 3], s: [10, 4, 3] }, text: "The door's carved with a runner. Someone ran here before the Undertow." });
+    zn.comms({
+      id: 'c2-09-door',
+      who: 'kite',
+      at: { p: [zn.x, zn.y + 2, z0 + 3], s: [10, 4, 3] },
+      text: "The door's carved with a runner. Someone ran here before the Undertow.",
+    });
   }
 
   densify(zn);

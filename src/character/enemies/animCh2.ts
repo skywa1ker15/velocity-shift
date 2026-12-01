@@ -20,7 +20,9 @@ const easeOut = (x: number) => 1 - (1 - clamp01(x)) ** 3;
 /** The lance at the shoulder, aimed: `k` 0 carried at the hip .. 1 raised and level. */
 function lanceUp(P: Pose, ix: Record<string, number>, k: number) {
   // right arm forward and up so the lance comes level at the shoulder
-  P.r(ix.armUR, 0.95 * k, 0, 0.12 * k).r(ix.armFR, 0.65 * k).r(ix.bladeR, -1.55 * k);
+  P.r(ix.armUR, 0.95 * k, 0, 0.12 * k)
+    .r(ix.armFR, 0.65 * k)
+    .r(ix.bladeR, -1.55 * k);
   // the left hand comes across to steady the shaft
   P.r(ix.armUL, 0.85 * k, 0, -0.55 * k).r(ix.armFL, 0.9 * k);
   // the body squares to the line and the head drops to sight along it
@@ -49,7 +51,9 @@ export function poseLancer(P: Pose, model: EnemyModel, i: AnimInput): void {
       if (i.attack === 'jab') {
         // drawing the butt back
         const k = easeOut(p * 2);
-        P.r(ix.armUR, -0.6 * k, 0, 0.2).r(ix.armFR, 1.1 * k).r(ix.bladeR, 0.4 * k);
+        P.r(ix.armUR, -0.6 * k, 0, 0.2)
+          .r(ix.armFR, 1.1 * k)
+          .r(ix.bladeR, 0.4 * k);
         P.r(ix.chest, 0, 0.35 * k);
         break;
       }
@@ -63,14 +67,19 @@ export function poseLancer(P: Pose, model: EnemyModel, i: AnimInput): void {
     case 'attack': {
       if (i.attack === 'jab') {
         const k = easeOut(p * 3);
-        P.r(ix.armUR, 0.9 * k, 0, 0.1).r(ix.armFR, 0.2).r(ix.bladeR, -0.6 * k);
+        P.r(ix.armUR, 0.9 * k, 0, 0.1)
+          .r(ix.armFR, 0.2)
+          .r(ix.bladeR, -0.6 * k);
         P.r(ix.chest, -0.08 * k, -0.3 * k);
         break;
       }
       // the shot: a hard recoil that kicks the lance up and the body back
       lanceUp(P, ix, 1);
       const kick = 1 - easeOut(p * 1.6);
-      P.r(ix.armUR, -0.25 * kick).r(ix.bladeR, 0.3 * kick).r(ix.chest, 0.12 * kick).r(ix.spine, 0.06 * kick);
+      P.r(ix.armUR, -0.25 * kick)
+        .r(ix.bladeR, 0.3 * kick)
+        .r(ix.chest, 0.12 * kick)
+        .r(ix.spine, 0.06 * kick);
       break;
     }
     case 'recover': {
@@ -124,7 +133,9 @@ export function poseSkimmer(P: Pose, model: EnemyModel, i: AnimInput): void {
       // the hold: rearing back, tail fanned, wings spread wide and beating
       const k = easeOut(p * 2.5);
       P.r(ix.hips, 0.5 * k).r(ix.head, -0.4 * k);
-      P.r(ix.thighL, -0.5 * k).r(ix.shinL, -0.4 * k).r(ix.footL, -0.4 * k);
+      P.r(ix.thighL, -0.5 * k)
+        .r(ix.shinL, -0.4 * k)
+        .r(ix.footL, -0.4 * k);
       P.r(ix.thighR, 0, 0.4 * k);
       break;
     }
@@ -148,6 +159,8 @@ export function poseSkimmer(P: Pose, model: EnemyModel, i: AnimInput): void {
   P.r(ix.armUL, 0, 0, -w).r(ix.armUR, 0, 0, w);
   P.r(ix.armFL, 0, 0, -w * 0.6).r(ix.armFR, 0, 0, w * 0.6);
   // the tail sways
-  P.r(ix.thighL, 0, 0.15 * sin(t * 2.1)).r(ix.shinL, 0, 0.2 * sin(t * 2.1 - 0.6)).r(ix.footL, 0, 0.25 * sin(t * 2.1 - 1.2));
+  P.r(ix.thighL, 0, 0.15 * sin(t * 2.1))
+    .r(ix.shinL, 0, 0.2 * sin(t * 2.1 - 0.6))
+    .r(ix.footL, 0, 0.25 * sin(t * 2.1 - 1.2));
   P.flat = 0;
 }

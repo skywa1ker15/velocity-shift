@@ -48,7 +48,14 @@ export function build(): LevelData {
     b.decor('box', [x - 6, y + 4, az], [0.5, 6, 0.5], 'dark');
     b.decor('box', [x - 3, y + 7, az], [7, 0.5, 0.5], 'dark');
     b.breakable('pylon', x - 4, y, az - 2.6, { id: ANCHOR, scale: 2, fires: ANCHOR, ground: y });
-    b.entity({ type: 'gravity', p: [x, y + 3, z0 + 24], s: [W - 1, 6, 10], scale: 0.7, slow: 2.2, until: ANCHOR });
+    b.entity({
+      type: 'gravity',
+      p: [x, y + 3, z0 + 24],
+      s: [W - 1, 6, 10],
+      scale: 0.7,
+      slow: 2.2,
+      until: ANCHOR,
+    });
     zn.fight({
       id: FIGHT,
       floors: [
@@ -137,6 +144,12 @@ export function build(): LevelData {
   });
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.4 }, only: { rooftops: ['mast'] }, density: 0.2, details: ['metropolis'], flora: 0.2 };
+  zn.dressing = {
+    districts: { rooftops: 0.4 },
+    only: { rooftops: ['mast'] },
+    density: 0.2,
+    details: ['metropolis'],
+    flora: 0.2,
+  };
   return zn.close({ w: 8 });
 }

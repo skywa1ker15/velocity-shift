@@ -37,7 +37,10 @@ export function build(): LevelData {
   {
     const c = zn.course;
     c.gaps(2, 3);
-    hurdleRun(zn, { pattern: 'sj', dress: (kind, z, y) => kind === 'j' && bookcases(zn, zn.x, y, z - 0.4, z + 0.4, 0.9, 1, 3) });
+    hurdleRun(zn, {
+      pattern: 'sj',
+      dress: (kind, z, y) => kind === 'j' && bookcases(zn, zn.x, y, z - 0.4, z + 0.4, 0.9, 1, 3),
+    });
     c.wallChain();
     const z0 = zn.z;
     // the landing before the rotunda's door (stopping short of the wall's face)
@@ -62,8 +65,13 @@ export function build(): LevelData {
   doorWall(zn, 'z', x - R - 0.5, z0, z1, 0, H, 1, [], 'base');
   doorWall(zn, 'z', x + R + 0.5, z0, z1, 0, H, 1, [{ c: zc, w: 3, sill: MID, h: 3.4 }], 'base');
   // corner piers to round it off (decoration), bookcases round the walls, the dome over it
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.decor('box', [x + sx * (R - 2), H / 2, zc + sz * (R - 2)], [4, H, 4], 'base', { r: [0, Math.PI / 4, 0] });
-  for (const sx of [-1, 1]) bookcases(zn, x + sx * (R - 0.4), 0, z0 + 4, z1 - 4, H - 3, -sx as 1 | -1, sx > 0 ? 11 : 12);
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1])
+      b.decor('box', [x + sx * (R - 2), H / 2, zc + sz * (R - 2)], [4, H, 4], 'base', {
+        r: [0, Math.PI / 4, 0],
+      });
+  for (const sx of [-1, 1])
+    bookcases(zn, x + sx * (R - 0.4), 0, z0 + 4, z1 - 4, H - 3, -sx as 1 | -1, sx > 0 ? 11 : 12);
   b.decor('orb', [x, H, zc], [2 * R, 10, 2 * R], 'alt');
   b.decor('box', [x, H + 4.6, zc], [4, 1.2, 4], 'glass', { glow: 0.5 });
   // the water: three levels
@@ -84,15 +92,29 @@ export function build(): LevelData {
   const s1 = sluice(zn, x - 8, TOP, z0 + 2.6, S1);
   // the middle gallery along the far wall, with the counterweight's post
   b.plat(x, MID, z1 - 2.5, 2 * R, 5, { mat: 'dark' });
-  counterweight(zn, { weight: [x + 9, MID + 4, z1 - 3], drop: 4, post: [x + 4, MID, z1 - 2.5], event: S2, size: 1.8 });
+  counterweight(zn, {
+    weight: [x + 9, MID + 4, z1 - 3],
+    drop: 4,
+    post: [x + 4, MID, z1 - 2.5],
+    event: S2,
+    size: 1.8,
+  });
   // the catalogue desk on the floor, in the middle
   b.solid({ p: [x, 0.5, zc], s: [4, 1, 2], mat: 'alt' });
   b.decor('box', [x, 1.1, zc], [3.6, 0.2, 1.6], 'accent', { glow: 0.6 });
-  for (const sx of [-1, 1]) b.decor('box', [x + sx * 1.6, 1.45, zc], [0.2, 0.5, 0.2], 'accent', { glow: 0.9 });
-  zn.goal({ id: 'catalogue', kind: 'reach', p: [x, 1.5, zc - 2], s: [6, 3, 2.5], label: 'Reach the catalogue' });
+  for (const sx of [-1, 1])
+    b.decor('box', [x + sx * 1.6, 1.45, zc], [0.2, 0.5, 0.2], 'accent', { glow: 0.9 });
+  zn.goal({
+    id: 'catalogue',
+    kind: 'reach',
+    p: [x, 1.5, zc - 2],
+    s: [6, 3, 2.5],
+    label: 'Reach the catalogue',
+  });
   gate(zn, x, 0, z1 + 0.5, 4, 4.5, 'z', 'goal:catalogue');
   zn.page('c2-02-card-5', x + 10, TOP + 1, z0 + 2);
-  for (const sx of [-1, 1]) for (const zz of [z0 + 8, z1 - 8]) gaslamp(zn, x + sx * (R - 2.2), MID, zz, 2.8, -sx as 1 | -1);
+  for (const sx of [-1, 1])
+    for (const zz of [z0 + 8, z1 - 8]) gaslamp(zn, x + sx * (R - 2.2), MID, zz, 2.8, -sx as 1 | -1);
   weed(zn, x - R + 1, TOP + 0.4, zc, 2, 5);
   weed(zn, x + R - 1, MID + 0.4, zc + 5, 2, 5);
 

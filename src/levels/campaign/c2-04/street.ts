@@ -36,7 +36,16 @@ export function build(): LevelData {
     zn.z = z0 + 36;
     waveFace(zn, 10, 40, -4, z0 + 18, 26, 0.3);
     for (let k = 0; k < 3; k++)
-      tenement(zn, { x: -14, z0: z0 + k * 12, z1: z0 + k * 12 + 10, w: 8, top: 6 + k * 2, faces: 'lsn', water: GROUND, seed: k });
+      tenement(zn, {
+        x: -14,
+        z0: z0 + k * 12,
+        z1: z0 + k * 12 + 10,
+        w: 8,
+        top: 6 + k * 2,
+        faces: 'lsn',
+        water: GROUND,
+        seed: k,
+      });
     scene(zn, 'c2-04-scene-1', -4, 0, z0 + 12, 'table');
     gaslamp(zn, 4.8, 0, z0 + 6, 3.6, -1);
     gaslamp(zn, -4.8, 0, z0 + 26, 3.6, 1);
@@ -87,7 +96,12 @@ export function build(): LevelData {
       [-3.5, 25],
     ] as const)
       b.entity({ type: 'gravity', p: [zn.x + dx, zn.y + 2, z0 + dz], s: [6, 4, 5], scale: 0.75, slow: 2.6 });
-    b.prompt([zn.x, zn.y + 1.5, z0 + 4], [14, 4, 4], 'look', 'Stasis hangs in the air like fog. Inside it you can barely move');
+    b.prompt(
+      [zn.x, zn.y + 1.5, z0 + 4],
+      [14, 4, 4],
+      'look',
+      'Stasis hangs in the air like fog. Inside it you can barely move',
+    );
     zn.pt(3.8, 0, z0 + 9);
     zn.pt(-3.8, 0, z0 + 17);
     zn.pt(3.8, 0, z0 + 25);
@@ -104,6 +118,12 @@ export function build(): LevelData {
   }
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.4 }, only: { rooftops: ['mast'] }, density: 0.2, details: ['metropolis'], flora: 0.2 };
+  zn.dressing = {
+    districts: { rooftops: 0.4 },
+    only: { rooftops: ['mast'] },
+    density: 0.2,
+    details: ['metropolis'],
+    flora: 0.2,
+  };
   return zn.close({ w: 8 });
 }

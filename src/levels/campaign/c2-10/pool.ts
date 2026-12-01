@@ -19,7 +19,12 @@ export function pool(zn: Zone, z0: number, z1: number, water: number) {
   b.decor('box', [POOL_EDGE - 22, water - 0.05, cz], [44, 0.1, len + 20], 'glass', { glow: 0.08 });
   // the far tiers across the water (seating, never reached)
   for (let k = 0; k < 6; k++)
-    b.decor('box', [POOL_EDGE - 46 - k * 3, water + 1 + k * 1.6, cz], [3, 2 + k * 3.2, len + 30 - k * 4], k % 2 ? 'alt' : 'base');
+    b.decor(
+      'box',
+      [POOL_EDGE - 46 - k * 3, water + 1 + k * 1.6, cz],
+      [3, 2 + k * 3.2, len + 30 - k * 4],
+      k % 2 ? 'alt' : 'base',
+    );
   // the near seating's face down to the water, under the tiers
   b.decor('box', [POOL_EDGE + 0.3, water + 0.8, cz], [0.6, 1.6, len], 'dark');
 }

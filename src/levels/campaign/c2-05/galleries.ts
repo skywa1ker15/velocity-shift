@@ -24,7 +24,12 @@ function vent(zn: Zone, x: number, y: number, z: number, rise: number) {
   b.decor('box', [x, y + 0.02, z], [2.4, 0.04, 2.4], 'dark');
   for (let i = -2; i <= 2; i++) b.decor('box', [x + i * 0.45, y + 0.05, z], [0.1, 0.05, 2.2], 'alt');
   b.decor('box', [x, y + 0.03, z], [2.8, 0.02, 2.8], 'hazard', { glow: 0.25 });
-  b.entity({ type: 'jumppad', p: [x, y + 0.45, z], s: [2.2, 0.9, 2.2], v: [0, Math.sqrt(2 * 28 * (rise + 0.8)), 4.5] });
+  b.entity({
+    type: 'jumppad',
+    p: [x, y + 0.45, z],
+    s: [2.2, 0.9, 2.2],
+    v: [0, Math.sqrt(2 * 28 * (rise + 0.8)), 4.5],
+  });
   // the plume (decoration): a pale column over it
   b.decor('box', [x, y + 2.5, z], [1.4, 5, 1.4], 'glass', { glow: 0.12 });
 }
@@ -66,7 +71,13 @@ export function build(): LevelData {
       b.plat(x - 8, y + 4, z0 + 14, 6, 6, { mat: 'base' });
       b.decor('box', [x - 10.8, y + 5.6, z0 + 14], [0.1, 1.4, 2.4], 'alt');
       zn.page('c2-05-note', x - 10.6, y + 5.5, z0 + 14);
-      zn.goal({ id: 'note', kind: 'pages', ids: ['c2-05-note'], optional: true, label: "Find the foreman's note" });
+      zn.goal({
+        id: 'note',
+        kind: 'pages',
+        ids: ['c2-05-note'],
+        optional: true,
+        label: "Find the foreman's note",
+      });
     }
   }
   zn.checkpoint(zn.z - 3);
@@ -123,14 +134,25 @@ export function build(): LevelData {
     b.plat(x, y, z0 + 11, 16, 22, { mat: 'dark' });
     zn.checkpoint(z0 + 2.5);
     heart(zn, 'heart-2', x, y, z0 + 12);
-    zn.goal({ id: 'heart-2', kind: 'destroy', tag: 'heart-2', count: 1, label: 'Destroy the second pump heart' });
+    zn.goal({
+      id: 'heart-2',
+      kind: 'destroy',
+      tag: 'heart-2',
+      count: 1,
+      label: 'Destroy the second pump heart',
+    });
     zn.at(x - 2.6, y, z0 + 8.6, 'x', 0.8);
     zn.at(x - 3.2, y, z0 + 10.4, 'until:goal:heart-2', 0.8);
     zn.at(x - 4, y, z0 + 18, 'nx', 1.2);
     zn.at(x, y, z0 + 21, undefined, 1.2);
     zn.z = z0 + 22;
   }
-  zn.comms({ id: 'c2-05-two', who: 'dess', on: 'goal:heart-2', text: 'Two down. The last one is at the outfall, where it all goes into the sea.' });
+  zn.comms({
+    id: 'c2-05-two',
+    who: 'dess',
+    on: 'goal:heart-2',
+    text: 'Two down. The last one is at the outfall, where it all goes into the sea.',
+  });
   {
     const z0 = zn.z;
     lane(zn, 12, 8, { cp: true, mat: 'dark' });
@@ -138,6 +160,12 @@ export function build(): LevelData {
   }
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.4 }, only: { rooftops: ['mast'] }, density: 0.2, kerbs: true, details: ['metropolis'] };
+  zn.dressing = {
+    districts: { rooftops: 0.4 },
+    only: { rooftops: ['mast'] },
+    density: 0.2,
+    kerbs: true,
+    details: ['metropolis'],
+  };
   return zn.close({ w: 8 });
 }

@@ -82,10 +82,27 @@ export class CasterWeapon implements Weapon {
   /** 0..1 how far the Arc is charged while alt is held (0 when not charging). */
   charge = 0;
   /** The last shot, for the presentation. */
-  readonly last: CasterShot = { serial: 0, kind: 'bolt', from: [0, 0, 0], to: [], hit: false, glanced: false };
+  readonly last: CasterShot = {
+    serial: 0,
+    kind: 'bolt',
+    from: [0, 0, 0],
+    to: [],
+    hit: false,
+    glanced: false,
+  };
   private holding = false;
   private readonly blow = newBlow();
-  private readonly swordHit: SwordHit = { target: -1, nx: 0, ny: 1, nz: 0, tx: 1, ty: 0, tz: 0, kind: Slash.Horizontal, power: 0.6 } as SwordHit;
+  private readonly swordHit: SwordHit = {
+    target: -1,
+    nx: 0,
+    ny: 1,
+    nz: 0,
+    tx: 1,
+    ty: 0,
+    tz: 0,
+    kind: Slash.Horizontal,
+    power: 0.6,
+  } as SwordHit;
   private readonly struck: number[] = [];
 
   get busy() {
@@ -159,9 +176,25 @@ export class CasterWeapon implements Weapon {
 
   /** The best target in the aim cone: an enemy zone or a breakable, the one nearest the view's centre. */
   private aim(ctx: WeaponCtx, eye: ReturnType<CasterWeapon['eye']>) {
-    let best: { e: Enemy | null; zone: number; obj: number; x: number; y: number; z: number; d: number } | null = null;
+    let best: {
+      e: Enemy | null;
+      zone: number;
+      obj: number;
+      x: number;
+      y: number;
+      z: number;
+      d: number;
+    } | null = null;
     let bestAng = Infinity;
-    const consider = (e: Enemy | null, zone: number, obj: number, x: number, y: number, z: number, r: number) => {
+    const consider = (
+      e: Enemy | null,
+      zone: number,
+      obj: number,
+      x: number,
+      y: number,
+      z: number,
+      r: number,
+    ) => {
       const dx = x - eye.x,
         dy = y - eye.y,
         dz = z - eye.z;
@@ -178,26 +211,44 @@ export class CasterWeapon implements Weapon {
     for (let i = 0; i < es.length; i++) {
       const e = es[i];
       if (!e.alive) continue;
-      for (let zi = 0; zi < e.zones.length; zi++) consider(e, zi, -1, e.zones[zi].x, e.zones[zi].y, e.zones[zi].z, e.zones[zi].r);
+      for (let zi = 0; zi < e.zones.length; zi++)
+        consider(e, zi, -1, e.zones[zi].x, e.zones[zi].y, e.zones[zi].z, e.zones[zi].r);
     }
     const bs = ctx.sim.data.breakables;
     for (let i = 0; i < bs.length; i++) {
       const tg = ctx.sim.targetOf(i);
       if (tg) consider(null, -1, i, tg.x, tg.y, tg.z, tg.r);
     }
-    return best as { e: Enemy | null; zone: number; obj: number; x: number; y: number; z: number; d: number } | null;
+    return best as {
+      e: Enemy | null;
+      zone: number;
+      obj: number;
+      x: number;
+      y: number;
+      z: number;
+      d: number;
+    } | null;
   }
 
   /** Where the view's line ends: the first wall, or full reach. */
   private reachEnd(ctx: WeaponCtx, eye: ReturnType<CasterWeapon['eye']>): [number, number, number] {
     let len: number = BOLT.range;
-    if (ctx.sim.physics.raycast(eye.x, eye.y, eye.z, eye.dx, eye.dy, eye.dz, BOLT.range, _ray)) len = _ray.dist;
+    if (ctx.sim.physics.raycast(eye.x, eye.y, eye.z, eye.dx, eye.dy, eye.dz, BOLT.range, _ray))
+      len = _ray.dist;
     return [eye.x + eye.dx * len, eye.y + eye.dy * len, eye.z + eye.dz * len];
   }
 
   // ----- striking ---------------------------------------------------------------------------------
   /** One blow on an enemy; true if it was turned aside. */
-  private hitEnemy(ctx: WeaponCtx, e: Enemy, zone: number, damage: number, fx: number, fy: number, fz: number) {
+  private hitEnemy(
+    ctx: WeaponCtx,
+    e: Enemy,
+    zone: number,
+    damage: number,
+    fx: number,
+    fy: number,
+    fz: number,
+  ) {
     const combat = ctx.combat;
     const cls = casterClass(e.kind);
     const armoured = cls === 'armour' || (cls === 'front' && combat.frontal(e, fx, fz, 1.2));
@@ -287,7 +338,11 @@ export class CasterWeapon implements Weapon {
     this.cooldown = BOLT.cooldown;
     this.begin('bolt', eye);
     const pl = ctx.player;
-    ctx.sim.events.emit('weaponUse', { weapon: 'caster', move: 'bolt', air: !pl.grounded && pl.state !== MoveState.WallRun });
+    ctx.sim.events.emit('weaponUse', {
+      weapon: 'caster',
+      move: 'bolt',
+      air: !pl.grounded && pl.state !== MoveState.WallRun,
+    });
     const t = this.aim(ctx, eye);
     if (!t) {
       this.last.to.push(this.reachEnd(ctx, eye));
@@ -305,7 +360,11 @@ export class CasterWeapon implements Weapon {
     this.cooldown = BOLT.cooldown * 2;
     this.begin('arc', eye);
     const pl = ctx.player;
-    ctx.sim.events.emit('weaponUse', { weapon: 'caster', move: 'arc', air: !pl.grounded && pl.state !== MoveState.WallRun });
+    ctx.sim.events.emit('weaponUse', {
+      weapon: 'caster',
+      move: 'arc',
+      air: !pl.grounded && pl.state !== MoveState.WallRun,
+    });
     const t = this.aim(ctx, eye);
     this.struck.length = 0;
     const es = ctx.combat.enemies;

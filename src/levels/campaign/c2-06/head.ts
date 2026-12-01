@@ -86,11 +86,23 @@ export function build(): LevelData {
             { kind: 'skimmer', p: [x + 5, y, z0 + 20] },
           ],
         },
-        { when: 0, delay: 1.2, spawns: [{ kind: 'skimmer', p: [x, y, z0 + 22] }, { kind: 'stalker', p: [x, y, z0 + 20], from: 'hard' }] },
+        {
+          when: 0,
+          delay: 1.2,
+          spawns: [
+            { kind: 'skimmer', p: [x, y, z0 + 22] },
+            { kind: 'stalker', p: [x, y, z0 + 20], from: 'hard' },
+          ],
+        },
       ],
     });
     zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Drive off the Skimmers' });
-    zn.comms({ id: 'c2-06-skimmers', who: 'dess', on: `fight:${FIGHT}:start`, text: 'Skimmers nest in the shaft. They come out of the dark below you.' });
+    zn.comms({
+      id: 'c2-06-skimmers',
+      who: 'dess',
+      on: `fight:${FIGHT}:start`,
+      text: 'Skimmers nest in the shaft. They come out of the dark below you.',
+    });
     for (const sx of [-W / 2 + 1, W / 2 - 1]) gaslamp(zn, x + sx, y, z0 + 8, 3.4, sx > 0 ? -1 : 1);
     zn.pt(0, 0, z0 + 8, undefined, 1.4);
     zn.pt(0, 0, z0 + D - 1, undefined, 1.2);

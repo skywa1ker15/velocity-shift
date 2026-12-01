@@ -36,7 +36,17 @@ export interface LineTell {
   bz: number;
 }
 
-export const newLineTell = (): LineTell => ({ paint: 0, bolt: 0, firing: false, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0 });
+export const newLineTell = (): LineTell => ({
+  paint: 0,
+  bolt: 0,
+  firing: false,
+  ax: 0,
+  ay: 0,
+  az: 0,
+  bx: 0,
+  by: 0,
+  bz: 0,
+});
 
 export class LineTellFx {
   readonly mesh: THREE.Mesh;
@@ -110,7 +120,9 @@ export class LineTellFx {
       this.quad(_a, _b, held ? 0.05 : 0.035, _c, eye);
     }
     if (t.bolt > 0.01) {
-      _c.copy(color).lerp(WHITE, 0.5).multiplyScalar(1.6 * t.bolt);
+      _c.copy(color)
+        .lerp(WHITE, 0.5)
+        .multiplyScalar(1.6 * t.bolt);
       this.quad(_a, _b, 0.16 * (0.5 + t.bolt), _c, eye);
     }
   }

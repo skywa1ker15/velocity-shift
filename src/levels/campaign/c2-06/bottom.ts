@@ -72,12 +72,31 @@ export function build(): LevelData {
   });
   a.fight.air = airOver(a.x, a.y, a.z, 30, 32, 2.6, 11);
   zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Clear the bottom grate' });
-  zn.goal({ id: 'untouched', kind: 'clear', fight: FIGHT, untouched: true, optional: true, label: 'Take no damage on the bottom grate' });
-  zn.goal({ id: 'fast', kind: 'level', rule: 'under', seconds: 180, optional: true, label: 'Reach the bottom in under three minutes' });
+  zn.goal({
+    id: 'untouched',
+    kind: 'clear',
+    fight: FIGHT,
+    untouched: true,
+    optional: true,
+    label: 'Take no damage on the bottom grate',
+  });
+  zn.goal({
+    id: 'fast',
+    kind: 'level',
+    rule: 'under',
+    seconds: 180,
+    optional: true,
+    label: 'Reach the bottom in under three minutes',
+  });
   // the grate's bars across the court's floor
   for (let k = -6; k <= 6; k++) b.decor('box', [a.x + k * 2.2, a.y + 0.03, a.z], [0.2, 0.05, 31], 'alt');
   for (const sx of [-14, 14]) gaslamp(zn, a.x + sx, a.y, a.z - 8, 3.4, sx > 0 ? -1 : 1);
-  zn.comms({ id: 'c2-06-down', who: 'bram', on: `goal:${FIGHT}`, text: 'You made the bottom. The old city is through that hatch. Mind the lighthouse beam.' });
+  zn.comms({
+    id: 'c2-06-down',
+    who: 'bram',
+    on: `goal:${FIGHT}`,
+    text: 'You made the bottom. The old city is through that hatch. Mind the lighthouse beam.',
+  });
   {
     const z0 = zn.z;
     lane(zn, 12, 8, { cp: true, mat: 'dark' });

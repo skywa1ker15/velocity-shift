@@ -84,7 +84,11 @@ describe('the Arc Caster', () => {
   });
 
   it('the Arc: held to charge, it chains from the target to the enemies near it', async () => {
-    const { a, caster, uses } = await arena([statue('stalker', 0, 12), statue('stalker', 2.5, 13), statue('stalker', -2.5, 13)]);
+    const { a, caster, uses } = await arena([
+      statue('stalker', 0, 12),
+      statue('stalker', 2.5, 13),
+      statue('stalker', -2.5, 13),
+    ]);
     look(a, 0, 12);
     a.d.inp.altHeld = true;
     a.d.run(ARC.charge * 0.5);

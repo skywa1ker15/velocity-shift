@@ -22,7 +22,12 @@ export function build(): LevelData {
   zn.campaign.wet = 1;
   zn.campaign.water = true;
 
-  zn.comms({ id: 'c2-08-start', who: 'bram', on: 'zone:start', text: 'Everything the stasis held back is coming in at once. Get high, Kite. Now.' });
+  zn.comms({
+    id: 'c2-08-start',
+    who: 'bram',
+    on: 'zone:start',
+    text: 'Everything the stasis held back is coming in at once. Get high, Kite. Now.',
+  });
 
   // ===== A. The harbour street ====================================================================
   {
@@ -42,21 +47,62 @@ export function build(): LevelData {
     c.gaps(2, 3.2);
     c.stairs(3, 0.8);
     c.gaps(2, 3.2);
-    tide(zn, { x: zn.x, z: (z0 + zn.z) / 2, w: 40, d: zn.z - z0 + 8, from: y0 - 1.6, to: y0 - 0.4, on: 'c2-08-surge-1', speed: 0.3 });
+    tide(zn, {
+      x: zn.x,
+      z: (z0 + zn.z) / 2,
+      w: 40,
+      d: zn.z - z0 + 8,
+      from: y0 - 1.6,
+      to: y0 - 0.4,
+      on: 'c2-08-surge-1',
+      speed: 0.3,
+    });
   }
 
   // ===== B. The first tenement: up its stairwell ahead of the water =================================
   {
     const z0 = zn.z;
     lane(zn, 8, 10);
-    tenement(zn, { x: zn.x - 13, z0: zn.z, z1: zn.z + 14, w: 8, top: zn.y + 22, faces: 'lsn', water: GROUND, seed: 1 });
-    tenement(zn, { x: zn.x + 13, z0: zn.z, z1: zn.z + 14, w: 8, top: zn.y + 18, faces: 'rsn', water: GROUND, seed: 2 });
+    tenement(zn, {
+      x: zn.x - 13,
+      z0: zn.z,
+      z1: zn.z + 14,
+      w: 8,
+      top: zn.y + 22,
+      faces: 'lsn',
+      water: GROUND,
+      seed: 1,
+    });
+    tenement(zn, {
+      x: zn.x + 13,
+      z0: zn.z,
+      z1: zn.z + 14,
+      w: 8,
+      top: zn.y + 18,
+      faces: 'rsn',
+      water: GROUND,
+      seed: 2,
+    });
     const zs = zn.z,
       y0 = zn.y;
     release(zn, 'c2-08-surge-2', zn.x, y0, zs - 1, 10);
     const s = shaft(zn, { w: 12, ledges: 9, wallMat: 'base', ledgeMat: 'dark' });
-    tide(zn, { x: s.x, z: s.z, w: s.w, d: s.w, from: s.y0 - 0.5, to: s.y1 - 2.4, on: 'c2-08-surge-2', speed: 0.8 });
-    zn.comms({ id: 'c2-08-climb', who: 'dess', at: { p: [s.x, s.y0 + 2, s.z - s.w / 2 + 2], s: [s.w, 4, 3] }, text: "It's coming up the stairwell behind you. Don't stop on a landing." });
+    tide(zn, {
+      x: s.x,
+      z: s.z,
+      w: s.w,
+      d: s.w,
+      from: s.y0 - 0.5,
+      to: s.y1 - 2.4,
+      on: 'c2-08-surge-2',
+      speed: 0.8,
+    });
+    zn.comms({
+      id: 'c2-08-climb',
+      who: 'dess',
+      at: { p: [s.x, s.y0 + 2, s.z - s.w / 2 + 2], s: [s.w, 4, 3] },
+      text: "It's coming up the stairwell behind you. Don't stop on a landing.",
+    });
     void z0;
   }
 
@@ -73,6 +119,12 @@ export function build(): LevelData {
   c.gaps(2, 3.2);
   lane(zn, 10, 10);
   densify(zn);
-  zn.dressing = { districts: { rooftops: 0.5 }, only: { rooftops: ['mast'] }, density: 0.2, kerbs: true, details: [] };
+  zn.dressing = {
+    districts: { rooftops: 0.5 },
+    only: { rooftops: ['mast'] },
+    density: 0.2,
+    kerbs: true,
+    details: [],
+  };
   return zn.close({ w: 8 });
 }

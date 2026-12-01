@@ -8,7 +8,14 @@ import type { AttackReach, EnemyKind, EnemyState } from '../../campaign/contract
 /** The kinds this layer can draw today. Others are ignored until their model exists. */
 // chapter 2 (maren): the Lancer and the Skimmer have models of their own (ch2Models.ts)
 export type ViewKind = 'stalker' | 'bulwark' | 'skitter' | 'mason' | 'lancer' | 'skimmer';
-export const VIEW_KINDS: readonly ViewKind[] = ['stalker', 'bulwark', 'skitter', 'mason', 'lancer', 'skimmer'];
+export const VIEW_KINDS: readonly ViewKind[] = [
+  'stalker',
+  'bulwark',
+  'skitter',
+  'mason',
+  'lancer',
+  'skimmer',
+];
 export const isViewKind = (k: EnemyKind): k is ViewKind =>
   k === 'stalker' || k === 'bulwark' || k === 'skitter' || k === 'mason' || k === 'lancer' || k === 'skimmer';
 

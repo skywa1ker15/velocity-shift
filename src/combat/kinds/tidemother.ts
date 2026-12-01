@@ -54,7 +54,7 @@ interface TideTarget {
 
 interface TideState {
   phase: number;
-  mode: 'intro' | 'fight' | 'roar' | 'under' | 'fall' | 'fallen';
+  mode: 'wait' | 'intro' | 'fight' | 'roar' | 'under' | 'fall' | 'fallen';
   modeT: number;
   events: string[];
   /** The time the first hose was cut (phase one), or -1. */
@@ -65,7 +65,11 @@ interface TideState {
 const states = new WeakMap<Enemy, TideState>();
 export const tidemotherState = (e: Enemy) => states.get(e) ?? null;
 
-const NEXT = ['Cut the three intake hoses', 'Turn the lighthouse beam on its casing', 'Slide the vortex and cut its core'];
+const NEXT = [
+  'Cut the three intake hoses',
+  'Turn the lighthouse beam on its casing',
+  'Slide the vortex and cut its core',
+];
 
 const beam: AttackDef = {
   id: 'beam',
@@ -90,7 +94,11 @@ const beam: AttackDef = {
 };
 
 /** The beam's line from the mouth toward `aim` (unit direction). */
-export function tideLine(e: { pos: { x: number; y: number; z: number }; yaw: number; aim: { x: number; y: number; z: number } }) {
+export function tideLine(e: {
+  pos: { x: number; y: number; z: number };
+  yaw: number;
+  aim: { x: number; y: number; z: number };
+}) {
   const fx = -Math.sin(e.yaw),
     fz = -Math.cos(e.yaw);
   const ox = e.pos.x + fx * TIDE_MOUTH.fwd,
@@ -179,21 +187,28 @@ export const tidemother: EnemyKindDef = {
     const pts = (e.spawn.line ?? []).filter((p) => p[3]?.startsWith('target:'));
     const st: TideState = {
       phase,
-      mode: 'intro',
+      mode: 'wait',
       modeT: 0,
       events: pts.map((p) => p[3]!.slice('target:'.length)),
       firstCut: -1,
       finishing: false,
       boss: {
         name: 'The Tidemother',
-        mode: 'intro',
+        mode: 'wait',
         modeT: 0,
         phase,
         phases: 3,
         progress: 0,
         total: phase / 3,
         next: NEXT[phase],
-        targets: pts.map((p) => ({ tag: phase === 0 ? 'hose' : phase === 1 ? 'casing' : 'core', x: p[0], y: p[1], z: p[2], open: true, done: false })),
+        targets: pts.map((p) => ({
+          tag: phase === 0 ? 'hose' : phase === 1 ? 'casing' : 'core',
+          x: p[0],
+          y: p[1],
+          z: p[2],
+          open: true,
+          done: false,
+        })),
       },
     };
     states.set(e, st);
@@ -234,12 +249,22 @@ export const tidemother: EnemyKindDef = {
       if (d) done++;
     }
     if (st.phase === 0 && done > 0 && st.firstCut < 0) st.firstCut = w.sim.time;
-    if (st.phase === 0 && done === st.events.length && st.events.length && st.firstCut >= 0 && w.sim.time - st.firstCut <= HOSE_CYCLE)
+    if (
+      st.phase === 0 &&
+      done === st.events.length &&
+      st.events.length &&
+      st.firstCut >= 0 &&
+      w.sim.time - st.firstCut <= HOSE_CYCLE
+    )
       w.sim.fire('done:hoses');
     const n = Math.max(1, st.events.length);
     st.boss.progress = clamp(done / n, 0, 1);
     st.boss.total = clamp((st.phase + st.boss.progress) / 3, 0, 1);
     switch (st.mode) {
+      case 'wait':
+        // under the water until its fight starts
+        if (e.owner.state === 'active') setMode(st, 'intro');
+        break;
       case 'intro':
         if (st.modeT >= 1.6) {
           setMode(st, 'fight');

@@ -103,10 +103,19 @@ export function build(): LevelData {
     b.plat(sx, a.y + 1.1, sz, 4, 2.4, { mat: 'dark' });
     b.breakable('lamp', sx, a.y + 1.1, sz, { id: 'nest-5' });
   }
-  zn.goal({ id: 'nests', kind: 'destroy', tag: 'nest', count: 5, optional: true, label: 'Silence the Lancer nests' });
+  zn.goal({
+    id: 'nests',
+    kind: 'destroy',
+    tag: 'nest',
+    count: 5,
+    optional: true,
+    label: 'Silence the Lancer nests',
+  });
   // wires over the square, lamps on the walls, rain barrels by the shelters
-  for (const k of [-1, 0, 1]) cable(zn, [a.x - 16, a.y + 7.2, a.z + k * 12], [a.x + 16, a.y + 7.2, a.z + k * 12 + 3], 1.1, 8);
-  for (const sx of [-15.6, 15.6]) for (const sz of [-15, 3]) gaslamp(zn, a.x + sx * 0.92, a.y, a.z + sz, 3.4, sx > 0 ? -1 : 1);
+  for (const k of [-1, 0, 1])
+    cable(zn, [a.x - 16, a.y + 7.2, a.z + k * 12], [a.x + 16, a.y + 7.2, a.z + k * 12 + 3], 1.1, 8);
+  for (const sx of [-15.6, 15.6])
+    for (const sz of [-15, 3]) gaslamp(zn, a.x + sx * 0.92, a.y, a.z + sz, 3.4, sx > 0 ? -1 : 1);
   b.breakable('barrel', a.x - 7.6, a.y, a.z - 9.4);
   b.breakable('barrel', a.x + 7.5, a.y, a.z + 5.6);
   b.breakable('crate', a.x + 1.8, a.y, a.z + 12.6, { yaw: 0.3 });
@@ -140,7 +149,13 @@ export function build(): LevelData {
   });
 
   densify(zn);
-  zn.dressing = { districts: { rooftops: 1 }, only: { rooftops: ['mast'] }, density: 0.3, details: ['metropolis'], flora: 0.4 };
+  zn.dressing = {
+    districts: { rooftops: 1 },
+    only: { rooftops: ['mast'] },
+    density: 0.3,
+    details: ['metropolis'],
+    flora: 0.4,
+  };
   marenTown(zn, { eaves: [-1, 8], stilts: true });
   return zn.close({ w: 8 });
 }
