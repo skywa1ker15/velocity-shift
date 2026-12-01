@@ -69,6 +69,9 @@ export function build(): LevelData {
     gaslamp(zn, zn.x + 4.8, zn.y, z0 + 6, 3.4, -1);
   }
 
+  c.stairs(3, 0.6);
+  c.gaps(2, 3.2);
+  lane(zn, 10, 10);
   densify(zn);
   zn.dressing = { districts: { rooftops: 0.5 }, only: { rooftops: ['mast'] }, density: 0.2, kerbs: true, details: [] };
   return zn.close({ w: 8 });

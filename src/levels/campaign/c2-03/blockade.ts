@@ -109,6 +109,10 @@ export function build(): LevelData {
     zn.at(x, 0, moor + 1, 'nx', 1.5);
     zn.z = moor + RIDE + 6;
     lane(zn, 10, 10, { cp: true, mat: 'dark' });
+    // up the far bank's broken steps
+    zn.course.gaps(2, 3.2);
+    zn.course.stairs(3, 0.5);
+    lane(zn, 8, 8, { mat: 'dark' });
     piles(zn, zn.x, -0.5, zn.z - 5, 9, 9);
   }
 

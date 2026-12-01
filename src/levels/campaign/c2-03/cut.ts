@@ -131,6 +131,10 @@ export function build(): LevelData {
     lane(zn, 14, 10, { cp: true, mat: 'dark' });
     piles(zn, zn.x, -0.5, z0 + 7, 9, 13);
   }
+  // along the towpath to the bend: stepping stones over a breach in it
+  zn.course.gaps(2, 3.2);
+  zn.course.stairs(3, 0.5);
+  lane(zn, 8, 8, { mat: 'dark' });
   zn.comms({
     id: 'c2-03-blockade',
     who: 'dess',

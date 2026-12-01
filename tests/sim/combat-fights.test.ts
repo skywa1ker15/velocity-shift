@@ -119,14 +119,14 @@ describe('fight lifecycle', () => {
       fights: [
         fightOf(
           'f',
-          [spawnOf('stalker', 0, 6), spawnOf('skimmer', 2, 6), spawnOf('forgehand', 4, 6)],
+          [spawnOf('stalker', 0, 6), spawnOf('tinker', 2, 6), spawnOf('forgehand', 4, 6)],
           {},
           10,
           0,
         ),
       ],
     });
-    expect(a.combat.unbuilt).toEqual(['skimmer', 'forgehand']);
+    expect(a.combat.unbuilt).toEqual(['tinker', 'forgehand']);
     expect(a.enemies().map((e) => e.kind)).toEqual(['stalker']);
     expect(a.combat.enemyTotal).toEqual({ standard: 1, elite: 0 });
     kill(a, a.first());

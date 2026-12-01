@@ -77,6 +77,8 @@ interface Panel {
   zapT: number;
   emberT: number;
   n: number;
+  // chapter 2 (maren): a lightning rod: its tip's height (the strike comes down from the sky to it)
+  rod?: number;
 }
 
 interface Wave {
@@ -143,6 +145,7 @@ export class HazardFx {
           zapT: 0,
           emberT: 0,
           n: 0,
+          rod: spark.look === 'rod' ? (spark.top ?? spark.p[1] + 4) : undefined, // chapter 2 (maren)
         });
         continue;
       }
@@ -298,6 +301,41 @@ export class HazardFx {
     const live = up >= p.top - 0.004;
     const rising = !live && up > p.bottom + (p.top - p.bottom) * 0.35;
     const y = up + (p.y - p.top) + 0.02;
+    // chapter 2 (maren): a lightning rod warns at its tip, then the strike comes down onto it
+    if (p.rod !== undefined) {
+      if (rising) {
+        p.emberT -= dt;
+        if (p.emberT <= 0) {
+          p.emberT = 0.08;
+          const r = kit.next();
+          _p.set(p.x + (r - 0.5) * 0.3, p.rod + 0.1, p.z + (kit.next() - 0.5) * 0.3);
+          _v.set((kit.next() - 0.5) * 0.4, 0.8 + r, (kit.next() - 0.5) * 0.4);
+          kit.stickers.spawn(_p, ZAP_HOT, { sprite: Sprite.ember, size: 0.18, life: 0.4, vel: _v, drag: 1.5, gravity: -0.5 });
+        }
+        return;
+      }
+      if (live) {
+        p.zapT -= dt;
+        if (p.zapT > 0) return;
+        p.zapT = 0.08;
+        const n = p.n++;
+        const r = kit.next();
+        // the bolt: from high over the rod down to its tip (drawn, short-lived, never a strobe)
+        if (n % 2 === 0) {
+          _p.set(p.x, p.rod + 9, p.z);
+          _d.set((r - 0.5) * 0.2, 1, 0).normalize();
+          kit.stickers.spawn(_p, ZAP_ARC, { sprite: Sprite.bolt, frames: 3, size: 18, stretch: 1, life: 0.16, along: _d });
+        }
+        // and the charge across the ground round its foot (the danger)
+        _p.set(p.x + (r - 0.5) * p.w * 0.8, y, p.z + (kit.next() - 0.5) * p.d * 0.8);
+        kit.stickers.spawn(_p, n % 2 ? ZAP_ARC : ZAP_HOT, { sprite: Sprite.zap, size: 0.7, grow: 1.3, life: 0.16, rot: r * 6.28 });
+        if (n % 4 === 0) {
+          _p.set(p.x, y, p.z);
+          kit.stickers.spawn(_p, ZAP_ARC, { sprite: Sprite.halo, frames: 2, size: Math.max(p.w, p.d), grow: 1.2, life: 0.3, normal: UP, alpha: 0.7 });
+        }
+      }
+      return;
+    }
     if (rising) {
       // the warning: embers at its seams, a few at a time
       p.emberT -= dt;

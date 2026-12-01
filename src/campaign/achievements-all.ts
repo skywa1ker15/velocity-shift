@@ -3,5 +3,6 @@
  * Import this module (not the chapter files) wherever the full list is needed.
  */
 import './achievements-ch1';
+import './achievements-ch2'; // chapter 2 (maren)
 
 export * from './achievements';

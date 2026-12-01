@@ -101,6 +101,9 @@ export function build(): LevelData {
     b.plat(zn.x + 8.6, zn.y, z0 + 6, 3, 4, { mat: 'alt' });
     gaslamp(zn, zn.x - 4.8, zn.y, z0 + 6, 3.4, 1);
   }
+  c.stairs(3, 0.6);
+  c.gaps(2, 3.4);
+  lane(zn, 10, 10);
   zn.goal({ id: 'rescue', kind: 'custom', optional: true, label: 'Rescue three residents' });
   zn.campaign.relays ??= [];
   zn.campaign.relays.push({ all: ['c2-08-res-1', 'c2-08-res-2', 'c2-08-res-3'], fires: 'done:rescue' });

@@ -27,15 +27,15 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
   'c1-10': 201, // progression: re-measured after the encounter pass (2026-11-29)
   // chapter 2 (maren)
   'c2-01': 115,
-  'c2-02': 124,
-  'c2-03': 113,
+  'c2-02': 133,
+  'c2-03': 128,
   'c2-04': 123,
   'c2-05': 120,
-  'c2-06': 156,
+  'c2-06': 163,
   'c2-07': 113,
-  'c2-08': 96,
-  'c2-09': 123,
-  'c2-10': 142,
+  'c2-08': 115,
+  'c2-09': 138,
+  'c2-10': 157,
 };
 
 /** Par in seconds for a level: measured when it is built, the starting estimate otherwise. */

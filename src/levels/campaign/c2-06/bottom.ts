@@ -84,6 +84,10 @@ export function build(): LevelData {
     gaslamp(zn, zn.x - 3.4, zn.y, z0 + 6, 3.4, 1);
   }
 
+  // along the old city's culvert ledge to the hatch
+  zn.course.gaps(2, 3.2);
+  zn.course.stairs(3, 0.5);
+  lane(zn, 10, 10);
   densify(zn);
   zn.dressing = { districts: {}, density: 0, kerbs: true, details: [], groundPlane: false };
   return zn.close({ w: 6 });

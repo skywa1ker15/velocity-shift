@@ -34,6 +34,9 @@ export function build(): LevelData {
     zn.z = z0 + 16;
   }
   c.gaps(2, 3.2);
+  c.stairs(3, 0.5);
+  lane(zn, 10, 10, { cp: true });
+  c.gaps(2, 3.2);
 
   // ===== The wreckage: Lancers on the floating debris =================================================
   const a = arena(zn, {
@@ -108,6 +111,8 @@ export function build(): LevelData {
   zn.goal({ id: 'c2-10-casing-fight', kind: 'clear', fight: 'c2-10-casing-fight', label: 'Turn the lighthouse beam on its casing' });
   zn.comms({ id: 'c2-10-vortex', who: 'bram', on: 'boss:c2-10-casing-fight:phase3', text: "The casing's split. It's draining the pool to save itself. It's going down!" });
 
+  c.stairs(3, 0.6);
+  c.gaps(2, 3.2);
   lane(zn, 12, 10, { cp: true });
   densify(zn);
   zn.dressing = { districts: {}, density: 0, kerbs: true, details: [], groundPlane: false };

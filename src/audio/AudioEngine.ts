@@ -663,6 +663,9 @@ export class AudioEngine {
   enemyTell(attack: string, near: number, pan = 0) {
     const v = Math.max(0.25, near);
     const d = this.placed(pan);
+    // chapter 2 (maren): a Lancer painting its line; a Skimmer folding into its dive
+    if (attack === 'shot' || attack === 'reshot') return this.lancerPaint(pan);
+    if (attack === 'dive' || attack === 'redive') return this.skimmerDive(pan);
     switch (attack) {
       case 'lunge': // a blade drawn back: a rising hiss with a thin rising note in it
         this.burst('sfx', 'bandpass', 1700, 6400, 0.4, 0.2 * v, 3, 0, d);
@@ -692,6 +695,8 @@ export class AudioEngine {
   enemyAttack(attack: string, near: number, pan = 0) {
     if (near < 0.02) return;
     const d = this.placed(pan);
+    // chapter 2 (maren): the Lancer's shot cracks down its line
+    if (attack === 'shot' || attack === 'reshot') return this.lancerShot(pan);
     if (attack === 'bash' || attack === 'slam') {
       this.tone('sfx', 'sine', 110, 40, 0.24, 0.42 * near, 0, d);
       this.burst('sfx', 'lowpass', 1300, 160, 0.22, 0.34 * near, 0.8, 0, d);

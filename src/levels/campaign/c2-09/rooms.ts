@@ -42,6 +42,8 @@ export function build(): LevelData {
   });
   readingDesk(zn, zn.x - 3.5, zn.y, zn.z - 4, 'z');
   zn.page('c2-09-log-1', zn.x - 3.5, zn.y + 1, zn.z - 4);
+  lane(zn, 10, 10);
+  zn.course.gaps(2, 3.2);
 
   // ===== Room 2: the climb =========================================================================
   echoRoom(zn, 'c2-09-r2', {
@@ -50,6 +52,8 @@ export function build(): LevelData {
   });
   readingDesk(zn, zn.x + 3.5, zn.y, zn.z - 4, 'z');
   zn.page('c2-09-log-2', zn.x + 3.5, zn.y + 1, zn.z - 4);
+  lane(zn, 10, 10);
+  zn.course.gaps(2, 3.2);
 
   // ===== Room 3: the swerve, and where Voss went off the route ======================================
   const r3x = zn.x,
@@ -91,6 +95,8 @@ export function build(): LevelData {
   }
   readingDesk(zn, zn.x - 3.5, zn.y, zn.z - 4, 'z');
   zn.page('c2-09-log-3', zn.x - 3.5, zn.y + 1, zn.z - 4);
+  lane(zn, 10, 10);
+  zn.course.gaps(2, 3.2);
 
   // ===== Room 4: the long one ======================================================================
   echoRoom(zn, 'c2-09-r4', {

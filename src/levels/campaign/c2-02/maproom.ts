@@ -148,6 +148,10 @@ export function build(): LevelData {
     lane(zn, 12, 8, { cp: true, mat: 'dark' });
     gaslamp(zn, zn.x + 3, zn.y, z0 + 6, 3, -1);
   }
+  // out through the map stacks to the rotunda stair
+  zn.course.stairs(3, 0.6);
+  zn.course.gaps(2, 3.2);
+  lane(zn, 10, 8, { mat: 'dark' });
 
   densify(zn);
   zn.dressing = { districts: { rooftops: 0.2 }, density: 0.1, kerbs: false, details: [] };

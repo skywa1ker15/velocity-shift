@@ -68,6 +68,8 @@ export function build(): LevelData {
     zn.z = z0 + 24;
   }
   lane(zn, 10, 10, { cp: true });
+  c.gaps(2, 3.2);
+  lane(zn, 10, 10);
 
   densify(zn);
   zn.dressing = { districts: {}, density: 0, kerbs: false, details: [], groundPlane: false };
