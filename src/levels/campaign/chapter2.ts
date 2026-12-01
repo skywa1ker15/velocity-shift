@@ -55,4 +55,10 @@ export const chapter2Zones: Record<string, ZoneEntry[]> = {
     { id: 'c2-08-b', title: 'The Stairwells', env: 'maren', load: () => import('./c2-08/stairwells') },
     { id: 'c2-08-c', title: 'The High Quarter', env: 'maren', load: () => import('./c2-08/high') },
   ],
+  // 2-9 Archive of the First Runner (story exploration)
+  'c2-09': [
+    { id: 'c2-09-a', title: 'The Vault Door', env: 'marenVault', load: () => import('./c2-09/door') },
+    { id: 'c2-09-b', title: 'The Memory Rooms', env: 'marenVault', load: () => import('./c2-09/rooms') },
+    { id: 'c2-09-c', title: 'The Inner Vault', env: 'marenVault', load: () => import('./c2-09/inner') },
+  ],
 };
