@@ -25,11 +25,12 @@ import type { LevelData } from '../../levels/types';
 import { weaponAssembly } from '../progress';
 import type { CampaignBlocks } from '../saveBlocks';
 import { CH1 } from './ch1';
+import { CH2 } from './ch2';
 import type { ChapterStory, Cinematic, StoryLine, StoryPage } from './types';
 
 export type * from './types';
 
-export const STORIES: readonly ChapterStory[] = [CH1];
+export const STORIES: readonly ChapterStory[] = [CH1, CH2]; // chapter 2 (maren)
 
 export const chapterStory = (chapter: ChapterId): ChapterStory | undefined =>
   STORIES.find((s) => s.chapter === chapter);

@@ -3,6 +3,21 @@
  * panels by these ids; the data tests check every panel names one, and panelArt.tsx's registry is
  * typed by this list, so a missing drawing does not compile.
  */
+/** chapter 2 (maren): Undertow's opening, the Tidemother's introduction and the ending (panelArtCh2.tsx). */
+export const PANEL_ART_IDS_CH2 = [
+  'c2-open-rain',
+  'c2-open-shift',
+  'c2-open-ferry',
+  'c2-open-wave',
+  'c2-tm-pool',
+  'c2-tm-rise',
+  'c2-tm-mouth',
+  'c2-end-clear',
+  'c2-end-sable',
+  'c2-end-plate',
+] as const;
+export type PanelArtCh2Id = (typeof PANEL_ART_IDS_CH2)[number];
+
 export const PANEL_ART_IDS = [
   // Chapter 1 opening
   'c1-open-dawn',
@@ -28,6 +43,8 @@ export const PANEL_ART_IDS = [
   'asm-rise',
   'asm-orbit',
   'asm-lock',
+  // chapter 2 (maren): see PANEL_ART_IDS_CH2
+  ...PANEL_ART_IDS_CH2,
 ] as const;
 
 export type PanelArtId = (typeof PANEL_ART_IDS)[number];

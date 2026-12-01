@@ -96,7 +96,7 @@ export function build(): LevelData {
   echoRoom(zn, 'c2-09-r4', {
     beat: 'c2-09-beat-4',
     speed: 10,
-    stones: line([0, -0.8, 0, 0.8, 0, -0.8, 0, 0.8, 0], [0, 0.6, 1.2, 1.2, 1.8, 1.2, 0.6, 0, 0]),
+    stones: line([0, -0.8, 0, 0.8, 0, -0.8, 0], [0, 0.6, 1.2, 1.8, 1.2, 0.6, 0]),
   });
   zn.goal({ id: 'rooms', kind: 'reach', p: [zn.x, zn.y + 1.5, zn.z - 3], s: [12, 3, 3], label: 'Follow the four echoes' });
   zn.goal({ id: 'echoes', kind: 'custom', optional: true, label: 'Beat every echo' });

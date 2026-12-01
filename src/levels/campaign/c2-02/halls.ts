@@ -81,7 +81,7 @@ export function build(): LevelData {
     zn.at(at[0] + 1.6, HIGH, at[2] - 1.4, `until:${DRAIN}`, 0.9);
     zn.at(at[0] + 1.6, HIGH, at[2] - 1.6, 'nx', 0.9);
     zn.at(hall.x + 2, 0, gz - 7, 'w', 1.2);
-    zn.comms({ id: 'c2-02-drain', who: 'kite', on: DRAIN, text: 'Water is going down. Something on the floor is getting up.' });
+    zn.comms({ id: 'c2-02-drain', who: 'kite', on: `fight:${FIGHT}:start`, text: 'Water is going down. Something on the floor is getting up.' });
     // waders: they stand on the hall floor under the water and come up as it drains
     zn.fight({
       id: FIGHT,

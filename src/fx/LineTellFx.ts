@@ -64,6 +64,7 @@ export class LineTellFx {
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
+    this.mesh.visible = false;
   }
 
   /** Start a frame's lines. */

@@ -56,7 +56,7 @@ export function build(): LevelData {
     release(zn, 'c2-08-surge-2', zn.x, y0, zs - 1, 10);
     const s = shaft(zn, { w: 12, ledges: 9, wallMat: 'base', ledgeMat: 'dark' });
     tide(zn, { x: s.x, z: s.z, w: s.w, d: s.w, from: s.y0 - 0.5, to: s.y1 - 2.4, on: 'c2-08-surge-2', speed: 0.8 });
-    zn.comms({ id: 'c2-08-climb', who: 'dess', on: 'c2-08-surge-2', text: "It's coming up the stairwell behind you. Don't stop on a landing." });
+    zn.comms({ id: 'c2-08-climb', who: 'dess', at: { p: [s.x, s.y0 + 2, s.z - s.w / 2 + 2], s: [s.w, 4, 3] }, text: "It's coming up the stairwell behind you. Don't stop on a landing." });
     void z0;
   }
 

@@ -54,7 +54,7 @@ export function echoRoom(
   const go = `${id}-go`;
   // the start landing
   b.plat(x0, y0, zs + 4, 12, 8, { mat: 'base' });
-  zn.checkpoint(zs + 1.5);
+  zn.checkpoint(zs + 6);
   b.trigger([x0, y0 + 1.5, zs + 7], [12, 3, 1.2], go);
   b.decor('box', [x0, y0 + 0.03, zs + 7.4], [12, 0.06, 0.3], 'accent', { glow: 0.9 });
   const zr = zs + 8;
@@ -111,8 +111,9 @@ export function echoRoom(
     mat: 'accent',
     ride: true,
   });
-  // the end landing
+  // the end landing (a checkpoint of its own: the rooms are long)
   b.plat(x0, yEnd, zEnd + 5, 12, 10, { mat: 'base' });
+  zn.checkpoint(zEnd + 3);
   if (o.beat) {
     // the alcove: open until the echo arrives, then a block rises and seals it
     const ax = x0 + 7.6,

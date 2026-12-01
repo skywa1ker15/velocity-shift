@@ -109,7 +109,7 @@ export function build(): LevelData {
     zn.at(cut[0] + 1.4, y, cut[2] + 1.2, `until:${M1}`, 0.8);
     zn.at(x, y, z0 + 18, 'nx', 1.2);
     zn.at(x, y, z0 + 27, undefined, 1.2);
-    zn.comms({ id: 'c2-07-burn', who: 'dess', on: M1, text: 'Look at that. It burns the stasis right off. Two more barriers.' });
+    zn.comms({ id: 'c2-07-burn', who: 'dess', on: 'goal:barrier-1', text: 'Look at that. It burns the stasis right off. Two more barriers.' });
     zn.z = z0 + 28;
   }
   {

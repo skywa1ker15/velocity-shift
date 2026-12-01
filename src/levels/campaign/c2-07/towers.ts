@@ -117,7 +117,7 @@ export function build(): LevelData {
     zn.at(cut[0] + 1.4, y, cut[2] + 1.2, `until:${M3}`, 0.8);
     zn.at(x, y, z0 + 15, 'nx', 1.2);
     zn.at(x, y, z0 + 23, undefined, 1.2);
-    zn.comms({ id: 'c2-07-done', who: 'bram', on: M3, text: 'That is all three barriers down. And Kite, the sea wall is groaning. Run.' });
+    zn.comms({ id: 'c2-07-done', who: 'bram', on: 'goal:barrier-3', text: 'That is all three barriers down. And Kite, the sea wall is groaning. Run.' });
     zn.z = z0 + 24;
   }
   {

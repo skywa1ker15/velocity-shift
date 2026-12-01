@@ -37,7 +37,7 @@ export function build(): LevelData {
     c.gaps(2, 3.2);
     c.stairs(3, 1);
     tide(zn, { x: zn.x, z: (z0 + zn.z) / 2, w: 40, d: zn.z - z0 + 6, from: y0 - 1, to: zn.y - 2.5, on: 'c2-08-surge-4', speed: 0.65 });
-    zn.comms({ id: 'c2-08-last', who: 'dess', on: 'c2-08-surge-4', text: 'Last of it. The high quarter is above the old flood line. Keep climbing.' });
+    zn.comms({ id: 'c2-08-last', who: 'dess', at: { p: [zn.x, y0 + 2, z0 + 3], s: [12, 4, 3] }, text: 'Last of it. The high quarter is above the old flood line. Keep climbing.' });
   }
 
   // ===== B. The bell roofs ===============================================================================

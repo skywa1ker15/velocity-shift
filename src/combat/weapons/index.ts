@@ -4,3 +4,4 @@
  */
 import './edge';
 import './fangs';
+import './caster'; // chapter 2 (maren): the Arc Caster

@@ -90,6 +90,7 @@ export function build(): LevelData {
   // (the water stopped as it climbed the wave's back: great steps of glass to catch and climb)
   giantSteps(zn, 3, { w: 8, mat: 'glass' });
   c.stairs(3, 0.7);
+  zn.checkpoint(zn.z - 2);
   {
     const z0 = zn.z;
     const x = zn.x,

@@ -462,7 +462,7 @@ describe('the enemy layer', () => {
     a.pos.z = a.prevPos.z = -6;
     b.pos.z = b.prevPos.z = -8;
     c.pos.z = c.prevPos.z = 5; // behind the camera
-    const enemies: EnemyState[] = [a, b, c, { ...a, id: 9, kind: 'lancer' } as EnemyState];
+    const enemies: EnemyState[] = [a, b, c, { ...a, id: 9, kind: 'forgehand' } as EnemyState];
     const { sim, events, raw } = makeSim(enemies);
     layer.level!(
       sim,

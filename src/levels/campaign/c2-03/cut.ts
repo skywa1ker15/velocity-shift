@@ -50,7 +50,7 @@ export function build(): LevelData {
   }
 
   // ===== B. The lead barge down the cut ============================================================
-  const RIDE1 = 96;
+  const RIDE1 = 68;
   {
     const z0 = zn.z;
     const x = zn.x;
@@ -60,16 +60,16 @@ export function build(): LevelData {
     const arrive = 'c2-03-arrive-1';
     b.trigger([x - 1, 1.5, moor + RIDE1 + 0.6], [4, 3, 1], arrive);
     canalCourse(zn, x, z0, moor + RIDE1 + 8, 8);
-    for (const k of [1, 2, 3]) footbridge(zn, x, moor + k * 24, 8, 0, 3.4);
+    for (const k of [1, 2]) footbridge(zn, x, moor + k * 24, 8, 0, 3.4);
     // the towpath walls either side (decoration over the water)
     for (const e of [-1, 1]) b.decor('box', [x + e * 6.5, 0.2, moor + RIDE1 / 2], [1.4, 4.8, RIDE1 + 10], 'base');
     zn.at(x - 1, 0, moor - 2);
     zn.at(x - 1, 0, moor, `until:${go}`, 1.2);
     zn.at(x - 1, 0, moor + 0.5, `until:${arrive}`, 1.5);
-    zn.comms({ id: 'c2-03-cast', who: 'bram', on: go, text: 'Casting off. Low bridges ahead. Mind your head, mind my paint.' });
+    zn.comms({ id: 'c2-03-cast', who: 'bram', at: { p: [x - 1, 1.5, moor], s: [6, 3, 3] }, text: 'Casting off. Low bridges ahead. Mind your head, mind my paint.' });
     zn.z = moor + RIDE1 + 6;
     // the landing the barge comes in to
-    lane(zn, 10, 10, { mat: 'dark' });
+    lane(zn, 10, 10, { cp: true, mat: 'dark' });
     piles(zn, zn.x, -0.5, zn.z - 5, 9, 9);
   }
 
@@ -108,11 +108,11 @@ export function build(): LevelData {
   b.checkpoint(a.x, a.y, a.z - 10);
 
   // ===== D. The second barge on to the blockade ================================================
-  const RIDE2 = 80;
+  const RIDE2 = 72;
   {
     const z0 = zn.z;
     const x = zn.x;
-    lane(zn, 6, 8, { mat: 'dark' });
+    lane(zn, 6, 8, { cp: true, mat: 'dark' });
     const moor = zn.z + 6.05;
     const go = barge(zn, { id: 'c2-03-b2', path: [[x, 0, moor], [x, 0, moor + RIDE2]], speed: 5.5 });
     const arrive = 'c2-03-arrive-2';

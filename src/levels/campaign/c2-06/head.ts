@@ -82,11 +82,11 @@ export function build(): LevelData {
       waves: [
         {
           spawns: [
-            { kind: 'skimmer', p: [x - 5, y + 5, z0 + 16] },
-            { kind: 'skimmer', p: [x + 5, y + 5, z0 + 20] },
+            { kind: 'skimmer', p: [x - 5, y, z0 + 16] },
+            { kind: 'skimmer', p: [x + 5, y, z0 + 20] },
           ],
         },
-        { when: 0, delay: 1.2, spawns: [{ kind: 'skimmer', p: [x, y + 6, z0 + 22] }, { kind: 'stalker', p: [x, y, z0 + 20], from: 'hard' }] },
+        { when: 0, delay: 1.2, spawns: [{ kind: 'skimmer', p: [x, y, z0 + 22] }, { kind: 'stalker', p: [x, y, z0 + 20], from: 'hard' }] },
       ],
     });
     zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Drive off the Skimmers' });

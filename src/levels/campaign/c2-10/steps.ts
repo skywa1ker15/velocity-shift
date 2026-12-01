@@ -69,11 +69,11 @@ export function build(): LevelData {
       waves: [
         {
           spawns: [
-            { kind: 'skimmer', p: [x - 5, y + 5, z0 + 14] },
-            { kind: 'skimmer', p: [x + 5, y + 5, z0 + 18] },
+            { kind: 'skimmer', p: [x - 5, y, z0 + 14] },
+            { kind: 'skimmer', p: [x + 5, y, z0 + 18] },
           ],
         },
-        { when: 0, delay: 1.2, spawns: [{ kind: 'skimmer', p: [x, y + 6, z0 + 20], hardElite: true }, { kind: 'stalker', p: [x, y, z0 + 18] }] },
+        { when: 0, delay: 1.2, spawns: [{ kind: 'skimmer', p: [x, y, z0 + 20], hardElite: true }, { kind: 'stalker', p: [x, y, z0 + 18] }] },
       ],
     });
     zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Clear the landing' });

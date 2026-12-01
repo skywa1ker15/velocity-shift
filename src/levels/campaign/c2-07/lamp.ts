@@ -75,15 +75,15 @@ export function build(): LevelData {
       waves: [
         {
           spawns: [
-            { kind: 'skimmer', p: [x - 6, y + 5, z0 + 14] },
-            { kind: 'skimmer', p: [x + 6, y + 5, z0 + 18] },
+            { kind: 'skimmer', p: [x - 6, y, z0 + 14] },
+            { kind: 'skimmer', p: [x + 6, y, z0 + 18] },
           ],
         },
         {
           when: 0,
           delay: 1.2,
           spawns: [
-            { kind: 'skimmer', p: [x, y + 6, z0 + 22], hardElite: true },
+            { kind: 'skimmer', p: [x, y, z0 + 22], hardElite: true },
             { kind: 'stalker', p: [x - 6, y, z0 + 20] },
           ],
         },

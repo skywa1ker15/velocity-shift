@@ -34,6 +34,7 @@ import {
   W,
 } from './panelKit';
 import type { PanelArtId } from './panelArtIds';
+import { CH2_ART } from './panelArtCh2';
 
 const DAWN: [number, string][] = [
   [0, '#1d6f86'],
@@ -275,6 +276,8 @@ function Trail({ x, y, h, color }: { x: number; y: number; h: number; color: str
 type Draw = (u: string) => ReactNode;
 
 const ART: Record<PanelArtId, Draw> = {
+  // chapter 2 (maren): Undertow's panels (panelArtCh2.tsx)
+  ...CH2_ART,
   // ===== the opening ========================================================================
   'c1-open-dawn': (u) => (
     <>

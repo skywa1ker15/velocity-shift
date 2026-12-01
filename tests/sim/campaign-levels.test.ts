@@ -300,8 +300,9 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       expect(z.defeated, z.id).toBe(z.enemies);
       // (bosses: a chase is run, not fought: a zone whose only fights are chases has no fighting)
       const zd = built.get(id)![r.zones.indexOf(z)];
+      // (chapter 2: the Tidemother is not fought either: its phases are played on the route)
       const chase = zd?.campaign?.fights?.every((f) =>
-        f.waves.every((w) => w.spawns.every((s) => s.role === 'chase')),
+        f.waves.every((w) => w.spawns.every((s) => s.role === 'chase' || s.kind === 'tidemother')),
       );
       if (z.fights.length && !chase) expect(z.fightSeconds, z.id).toBeGreaterThan(1);
     }
