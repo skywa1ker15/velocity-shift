@@ -122,6 +122,9 @@ describe('fights against a player with human limits', () => {
       const per = new Map<string, Tally>();
       for (const seed of [1, 2, 3]) {
         for (const f of await playFights(fz, 'standard', human(seed))) {
+          // (no tasks: a fight the runner ran past before it began, like 1-8's later waves, was
+          // never fought, so it is neither won nor lost)
+          if (f.state === 'idle' && f.downs === 0) continue;
           if (!per.has(f.id)) per.set(f.id, tally());
           add(per.get(f.id)!, f);
           add(all, f);

@@ -91,7 +91,8 @@ describe('Chapter 1, levels 1-3 to 1-6', () => {
     expect(anchors.length).toBe(5);
     expect(
       goals('c1-05')
-        .filter((g) => g.kind === 'destroy' && g.tag === 'c1-05-anchor' && !g.optional)
+        // (no tasks: the anchors are there to break, never required)
+        .filter((g) => g.kind === 'destroy' && g.tag === 'c1-05-anchor' && g.optional)
         .map((g) => g.kind === 'destroy' && g.count),
       // length: the fourth anchor moved up onto the dovecote roofs (its own zone, third of four)
     ).toEqual([2, 1, 1, 1]);

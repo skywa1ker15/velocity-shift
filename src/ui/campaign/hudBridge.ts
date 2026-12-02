@@ -91,7 +91,7 @@ export function deriveCampaignHud(
         unit: ctx.goalKind?.(o.id) === 'survive' ? 'seconds' : 'count',
       }
     : level
-      ? { id: '', label: level.objective, done: 0, of: 1, unit: 'count' }
+      ? { id: '', label: 'Reach the exit', done: 0, of: 1, unit: 'count' }
       : null;
   return {
     levelId: snap.levelId,

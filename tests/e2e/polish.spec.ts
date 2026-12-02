@@ -94,35 +94,18 @@ async function run(page: Page, ms: number) {
   await page.evaluate(() => ((window as any).__vs.debugFrozen = true));
 }
 
-test('the core bar shows in the hall fight and the hazard views are built', async ({ page }) => {
+test('the hall has no core to hold, and the hazard views are built', async ({ page }) => {
   test.setTimeout(400_000);
   await boot(page);
   await startLevel(page, 'c1-08');
-  const z = await zoneWith(page, 'return (d.campaign.targets || []).length > 0');
+  // (no tasks, player request 2026-12-02: the junction core is no longer defended, so no core bar)
+  const z = await zoneWith(page, "return (d.campaign.fights || []).some((f) => f.id === 'c1-08-w1')");
   expect(z).toBeGreaterThanOrEqual(0);
   const fx0 = await page.evaluate(() => (window as any).__vs.fx.debug());
-  expect(fx0.cores.cores).toBe(1);
+  expect(fx0.cores.cores).toBe(0);
   expect(fx0.hazards.columns).toBeGreaterThan(4);
-  // the waves: the bar appears once a wave runs and the core is struck
   await page.evaluate(() => (window as any).__vs.debugCampaignBot(25, 'fight'));
-  for (let i = 0; i < 12; i++) {
-    const s = await page.evaluate(() => {
-      const g = (window as any).__vs;
-      g.debugCampaignBot(3);
-      const t = g.sim.combat.defended[0];
-      return { lowest: t.lowest, max: t.max };
-    });
-    if (s.lowest < s.max) break;
-  }
-  await run(page, 600);
-  await expect(page.locator('.defend-bar')).toBeVisible();
-  const bar = await page.evaluate(() => {
-    const el = document.querySelector('.defend-bar') as HTMLElement;
-    return { label: el.querySelector('b')?.textContent, value: Number(el.getAttribute('aria-valuenow')) };
-  });
-  expect(bar.label).toBe('Junction core');
-  const fx1 = await page.evaluate(() => (window as any).__vs.fx.debug().cores);
-  expect(fx1.hits).toBeGreaterThan(0);
+  await expect(page.locator('.defend-bar')).toHaveCount(0);
   // 1-3: the surges are drawn as crests
   await startLevel(page, 'c1-03');
   const zs = await zoneWith(page, 'return d.entities.some((e) => e.surge && /surge/.test(e.id || ""))');

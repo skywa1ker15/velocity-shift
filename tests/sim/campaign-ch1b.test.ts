@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { LevelData } from '../../src/levels/types';
-import { buildZone, zoneMeta, ZoneRuntime, CampaignBot } from '../../src/campaign/runtime';
+import { buildZone, zoneMeta, ZoneRuntime } from '../../src/campaign/runtime';
 import { mergedLevelId } from '../../src/campaign/levels';
 import { Simulation } from '../../src/gameplay/Simulation';
 import { zonesOf as runZones } from '../../src/levels/campaign';
@@ -82,23 +82,21 @@ describe('1-8 Lockdown', () => {
     expect(zonesOf('c1-08').map((z) => z.title)).toEqual(['Pump Quarter', 'Junction Hall', 'Feeder Line']);
   });
 
-  test('the hall: a core to defend, four waves in sequence, each its own fight', () => {
+  test('the hall: four waves in sequence, each its own fight; no core to hold (no tasks)', () => {
     const c = hall().campaign!;
-    expect(c.targets).toHaveLength(1);
-    const core = c.targets![0];
-    expect(core.repair).toHaveLength(3);
-    for (const r of core.repair!) expect(hall().breakables.some((b) => b.fires === r.event)).toBe(true);
+    // (player request: levels are combat and parkour; the junction core is no longer defended, so
+    // its waves come for the runner alone and nothing is lost if the runner moves on)
+    expect(c.targets ?? []).toEqual([]);
+    expect(c.goals!.some((g) => g.kind === 'defend')).toBe(false);
+    for (const g of c.goals!) expect(g.optional, g.id).toBe(true);
     const waves = c.fights!;
     expect(waves.map((f) => f.id)).toEqual(['c1-08-w1', 'c1-08-w2', 'c1-08-w3', 'c1-08-w4']);
     expect(waves[0].trigger).toBeDefined();
     for (let k = 1; k < 4; k++) expect(waves[k].after?.fight).toBe(waves[k - 1].id);
     // a breather between waves, and the long one while the core vents
     expect(waves[2].after!.delay).toBeGreaterThan(waves[1].after!.delay);
-    // enemies come for the core as well as for the runner, and both types do
     const spawns = waves.flatMap((f) => f.waves.flatMap((w) => w.spawns));
-    expect(spawns.filter((s) => s.siege === core.id).length).toBeGreaterThan(spawns.length / 3);
-    expect(spawns.some((s) => s.kind === 'bulwark' && s.siege)).toBe(true);
-    expect(c.goals!.some((g) => g.kind === 'defend' && g.target === core.id && !g.optional)).toBe(true);
+    expect(spawns.some((s) => s.siege)).toBe(false);
   });
 
   test('the room fights back: drums, a crane, steam grates in every wave; panels that spark', () => {
@@ -116,50 +114,20 @@ describe('1-8 Lockdown', () => {
     const plate = d.entities.find((e) => e.type === 'structure' && e.id === 'c1-08-plate');
     expect(plate?.on).toBe('fight:c1-08-w2:clear');
     const sh = d.campaign!.shard!.p;
-    const core = d.campaign!.targets![0].p;
+    // (the core no longer has a target to hold; its plate is where it stands)
+    const core = (plate as unknown as { p: number[] }).p;
     expect(sh[1]).toBeLessThan(core[1] - 0.5);
     expect(Math.hypot(sh[0] - core[0], sh[2] - core[2])).toBeLessThan(5);
     expect(mainRuns.get('c1-08')!.zones[1].shard).toBe(false);
     expect(shardRuns.get('c1-08')!.zones[1].shard).toBe(true);
   });
 
-  test('the main line holds the core through all four waves without going down', () => {
+  test('the main line runs through the hall without going down', () => {
     const z = mainRuns.get('c1-08')!.zones[1];
-    expect(z.fights.map((f) => f.state)).toEqual(['clear', 'clear', 'clear', 'clear']);
+    expect(z.finished).toBe(true);
+    expect(z.fights[0].state).toBe('clear');
     expect(z.deaths).toBe(0);
   });
-
-  test('a death in a wave restarts that wave, not the hall', async () => {
-    const { sim, zone } = await zoneSim('c1-08', 1);
-    const bot = new CampaignBot(sim, zone);
-    const cb = sim.combat!;
-    for (let t = 0; t < 120 * 120 && cb.fightState('c1-08-w2') !== 'active'; t++) {
-      sim.tick(bot.step());
-      zone.tick();
-    }
-    expect(cb.fightState('c1-08-w1')).toBe('clear');
-    const core = cb.defence.target('c1-08-core')!;
-    const before = core.health;
-    // the core is lost: the runner goes down
-    cb.defence.damage(core, core.health);
-    expect(sim.dead).toBe(true);
-    for (let t = 0; t < 60; t++) {
-      sim.tick(bot.step());
-      zone.tick();
-    }
-    expect(cb.fightState('c1-08-w1')).toBe('clear');
-    expect(cb.fightState('c1-08-w2')).toBe('idle');
-    expect(core.health).toBe(before);
-    // and the wave comes again
-    let back = false;
-    for (let t = 0; t < 120 * 15 && !back; t++) {
-      sim.tick(bot.step());
-      zone.tick();
-      back = cb.fightState('c1-08-w2') === 'active';
-    }
-    expect(back).toBe(true);
-    sim.dispose();
-  }, 60_000);
 });
 
 describe('1-9 The Long Stair', () => {
@@ -175,12 +143,13 @@ describe('1-9 The Long Stair', () => {
     ]);
   });
 
-  test('three seal-keys in three reading rooms; the crown door opens when the last zone is done', () => {
+  test('three seal-keys in three reading rooms; the crown door opens with the zone (no tasks)', () => {
     const seals = zs().flatMap((d) => d.breakables.filter((b) => b.kind === 'seal'));
     expect(seals.map((s) => s.id)).toEqual(['c1-09-seal-1', 'c1-09-seal-2', 'c1-09-seal-3']);
     for (const d of zs())
       for (const s of d.breakables.filter((b) => b.kind === 'seal'))
-        expect(d.campaign!.goals!.some((g) => g.kind === 'destroy' && g.tag === s.id && !g.optional)).toBe(
+        // (no tasks: each seal is there to break, never required)
+        expect(d.campaign!.goals!.some((g) => g.kind === 'destroy' && g.tag === s.id && g.optional)).toBe(
           true,
         );
     const crown = zs()[4];

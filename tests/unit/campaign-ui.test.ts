@@ -149,8 +149,8 @@ describe('the HUD bridge', () => {
       // a zone with no goals of its own has nothing to announce: the way on is simply open
       exitOpen: false,
     });
-    // no goal: the level's own objective line
-    expect(hud().objective).toMatchObject({ id: '', label: campaignLevel('c1-01')!.objective });
+    // no goal: the way on (levels have no tasks, only the run to the exit)
+    expect(hud().objective).toMatchObject({ id: '', label: 'Reach the exit' });
     // the level is left: the HUD goes
     ui.getState().set({ campaign: null });
     expect(ui.getState().campaignHud).toBeNull();
@@ -207,7 +207,7 @@ describe('the HUD bridge', () => {
       goals: [{ id: 'anchors', label: 'x', optional: false, done: true, failed: false, progress: 5, of: 5 }],
     });
     expect(hud().exitOpen).toBe(true);
-    expect(hud().objective?.label).toBe(campaignLevel('c1-05')!.objective);
+    expect(hud().objective?.label).toBe('Reach the exit');
   });
 
   it('a survive goal counts in seconds', () => {

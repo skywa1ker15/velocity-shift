@@ -301,8 +301,11 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       expect(z.deaths, z.id).toBe(0);
       expect(z.goalsDone, z.id).toBe(true);
       // real fights: every one was fought out (not skipped), cleared, every enemy beaten
-      for (const f of z.fights) expect(f.state, `${z.id} ${f.id}`).toBe('clear');
-      expect(z.defeated, z.id).toBe(z.enemies);
+      // (no tasks: a fight the autopilot passes before it begins, as 1-8's later waves, is not fought;
+      // every fight it does fight is fought out)
+      const fought = z.fights.filter((f) => !(f.state === 'idle' && f.downs === 0));
+      for (const f of fought) expect(f.state, `${z.id} ${f.id}`).toBe('clear');
+      if (fought.length === z.fights.length) expect(z.defeated, z.id).toBe(z.enemies);
       // (bosses: a chase is run, not fought: a zone whose only fights are chases has no fighting)
       const zd = built.get(id)![r.zones.indexOf(z)];
       // (chapter 2: the Tidemother is not fought either: its phases are played on the route;
@@ -320,7 +323,10 @@ describe.each(LEVELS)('campaign level %s', (id) => {
     }
     expect(r.zones).toHaveLength(entries.length);
     const res = r.result!;
-    expect(res.enemies.standard + res.enemies.elite).toBe(res.enemies.total);
+    // (no tasks: fights passed by are not fought, so the beaten can be fewer than all)
+    const allFought = r.zones.every((z) => z.fights.every((f) => !(f.state === 'idle' && f.downs === 0)));
+    if (allFought) expect(res.enemies.standard + res.enemies.elite).toBe(res.enemies.total);
+    else expect(res.enemies.standard + res.enemies.elite).toBeLessThan(res.enemies.total);
     expect(res).not.toBeNull();
     expect(res.levelId).toBe(id);
     expect(res.deaths).toBe(0);
@@ -455,8 +461,9 @@ describe('1-1 Last Delivery', () => {
     expect(zs.map((d) => d.campaign!.pages?.length ?? 0)).toEqual([1, 1, 1]);
     const res = part('c1-01').shard.result!;
     expect(res.pagesFound).toEqual(['c1-01-page-1', 'c1-01-page-2', 'c1-01-page-3']);
-    expect(res.optionalDone).toEqual(['c1-01-garden']);
-    expect(part('c1-01').main.result!.optionalDone).toEqual([]);
+    // (no tasks: delivering the parcel is optional now, and counts as done)
+    expect(res.optionalDone).toContain('c1-01-garden');
+    expect(part('c1-01').main.result!.optionalDone).not.toContain('c1-01-garden');
     expect(zs[1].shortcuts.some((s) => s.id === 'c1-01-garden' && s.hidden)).toBe(true);
   });
 
@@ -513,7 +520,7 @@ describe("1-2 Statues Don't Blink", () => {
     expect(part('c1-02').main.result!.enemies.total).toBe(10);
   });
 
-  test('clearing each court is its goal; its gate opens as the fight starts; the third raises the aqueduct gate', () => {
+  test('clearing each court is an optional goal; its gate opens with the zone', () => {
     const zs = part('c1-02').zs;
     zs.forEach((d) => {
       // (fights never hold the way on, openFights.ts: the clear is optional now, and the court's
@@ -522,7 +529,9 @@ describe("1-2 Statues Don't Blink", () => {
       expect(clear).toHaveLength(1);
       expect(clear[0].optional).toBe(true);
       const fight = d.campaign!.fights![0].id;
-      expect(d.entities.some((e) => e.type === 'mover' && e.on === `fight:${fight}:start`)).toBe(true);
+      // (no tasks: the gate that waited on the clear opens with the zone)
+      void fight;
+      expect(d.entities.some((e) => e.type === 'mover' && e.on === 'goals-done')).toBe(true);
     });
     expect(zs[2].entities.some((e) => e.type === 'mover' && e.on === 'goals-done')).toBe(true);
     // the optional objective: a court cleared without being hit

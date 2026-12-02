@@ -194,7 +194,8 @@ const ROWS: Record<ChapterId, Row[]> = {
       name: 'Lockdown', kind: 'survival', minutes: [7, 9], difficulty: 5,
       description: 'Dess needs four minutes to reboot the junction that feeds the Tower.',
       objective: 'Keep the core alive through four waves.',
-      optional: [['core', 'Keep the core above half'], ['traps', 'Use every trap']],
+      // (2026-12-02: the core is no longer held (no tasks), so the run lists the traps instead)
+      optional: [['traps', 'Use every trap'], ['core', 'Keep the core above half']],
       hint: 'Under the core, between waves.',
     },
     {
@@ -708,43 +709,192 @@ function mergeRows(chapter: ChapterId, k: number, a: Row, b: Row): CampaignLevel
   };
 }
 
-
 /**
  * Each run's own words: name, one-sentence description, objective line and shard hint. Written
  * for the runs as they are built (two original levels back to back in Chapters 1 to 3; the
  * generated runs in Chapters 4 to 6), so nothing promises what a run does not have.
  */
 const RUN_TEXT: Record<string, [name: string, description: string, objective: string, hint: string]> = {
-  'c1-01': ['Last Delivery', "Kite's dawn parcel run across Halcyon's rooftops ends in the city's first real fight.", 'Deliver the parcel, then clear the three courts to raise the aqueduct gate.', 'Behind cracked brick under the first terrace, or high in the clock tower.'],
-  'c1-02': ['Aqueduct Run', 'Up the crumbling aqueduct, then down through the cisterns under the city.', 'Reach the upper sluice before the spans fall, then raise the water and ride it up.', 'Below the channel lip mid-span, or behind a cistern mural.'],
-  'c1-03': ['Market of Echoes', 'Stasis anchors freeze the covered market, and the relay spire above it has gone quiet.', 'Destroy the five stasis anchors, then reset the three array junctions.', 'Above the rotunda from the awning roofs, or on the back of the array.'],
-  'c1-04': ['Sable', 'A stranger shifts through Halcyon; Kite chases her down, then holds the junction core.', 'Keep Sable in sight, survive the duel, then keep the core alive through four waves.', 'Off the chase line on the cathedral, or under the core between waves.'],
-  'c1-05': ['Gatekeeper', "Up the Tower's archive stair to the colossus that has watched Halcyon's gate for a century.", 'Collect three seal-keys and open the crown door, then bring the Gatekeeper down.', 'In the broken lift shaft, reached from above.'],
-  'c2-01': ['Rainfall District', "Into Maren on Sable's trail, then down into the half-drowned library.", 'Reach the ferry quay, then open three sluices to drain the rotunda.', 'In a rooftop water tank, or in the map-room ceiling.'],
-  'c2-02': ['Ferryman\'s Run', "Bram's barges run the blockade, then lower Maren turns out to be one frozen wave.", 'Get two barges to the lock, then cross the plated zone to the pump works.', 'On a marker buoy at the second bend, or at the crest of the wave.'],
-  'c2-03': ['Pump Works', 'The Still pumps stasis into the water from here, and the only way on is down the main drain.', 'Destroy the three pump hearts, then reach the bottom of the shaft.', 'Inside the stopped turbine, or in a culvert behind falling water.'],
-  'c2-04': ['Lighthouse Protocol', 'The harbour light burns through stasis, and when the barriers fall the water comes all at once.', 'Aim the beam at three barriers, then beat the water to the high quarter.', "In the keeper's cellar, or in a flat on the fourth landing."],
-  'c2-05': ['Tidemother', "The First Runner's echoes lead to the flooded amphitheatre, and the engine that drowned Maren.", 'Follow the echoes to open the inner vault, then break the Tidemother in three phases.', 'Where an echo leaves the marked route.'],
-  'c3-01': ['Slag Coast', 'Across a shore of cooling slag and up into the foundry the way the ore goes.', 'Reach the intake gate, then ride the system up to the smelter level.', 'In the hold of a half-sunk barge, or in the reject bin.'],
-  'c3-02': ['Rail Yard', 'A Warden shipment is leaving the yard, and on Line Nine half-built Wardens hang like coats.', 'Uncouple the freight, then break all four stations of the line.', 'On a siding off the coupling run, or inside an unfinished Warden.'],
-  'c3-03': ['The Bellows', 'Up through the breathing chambers to a clock the size of a hall.', 'Rise to the clock level, then set the three escapements and cross the hour bridge.', 'Between two bellows plates, or at the tip of the hour hand.'],
-  'c3-04': ['Meltdown', 'The crucible breaches behind Kite, and the blast doors close on the proving ground.', 'Outrun the molten flow to the blast doors, then survive five waves.', 'On a ladle over the casting floor, or in a fire lane between waves.'],
-  'c3-05': ['Regent Anvil', 'A mile of pistons leads to the forge, where the foundry\'s overseer waits.', 'Break the three gate engines, then bring Regent Anvil down in three phases.', 'On the maintenance rail under the bridge, or in his hammer rack.'],
-  'c4-01': ['Prism Canyon', 'Vireo has no roads: crystal shelves, flip tunnels and float gaps carry Kite into the wilds.', 'Run the four zones of the canyon to its end.', 'On a ledge off the line in the second zone.'],
-  'c4-02': ['Refraction', 'Towers fall into bridges and gravity turns over as the canyon narrows.', 'Run the four zones and clear every fight on the way.', 'On a ledge off the line in the second zone.'],
-  'c4-03': ['Stormglass', 'A crystal storm plain where the ground keeps changing under every step.', 'Cross the four zones of the storm plain.', 'On a ledge off the line in the second zone.'],
-  'c4-04': ['Songless Grove', 'The grove has gone quiet, and the Still patrols every clearing.', 'Fight through the four zones of the grove.', 'On a ledge off the line in the second zone.'],
-  'c4-05': ['The Chorus', 'The mind of the wilds, half plated and in pain, waits at the end of the canyon.', 'Run three zones, then break what holds the Chorus up in three phases.', 'On a ledge off the line in the second zone.'],
-  'c5-01': ['White Margin', "Into the Curator's archive, where the floors drift and gravity forgets itself.", 'Run the four zones of the white margin.', 'On a ledge off the line in the second zone.'],
-  'c5-02': ['The Index', 'A catalogue the size of a canyon, with towers that fall when you come near.', 'Run the four zones of the index.', 'On a ledge off the line in the second zone.'],
-  'c5-03': ['Conservation Wing', 'Rails, presses and flip tunnels through the halls where the plates are restored.', 'Run the four zones of the wing.', 'On a ledge off the line in the second zone.'],
-  'c5-04': ['The Hour That Never Ends', 'The longest run in the archive, every trick in the Still at once.', 'Run the four zones and clear every fight on the way.', 'On a ledge off the line in the second zone.'],
-  'c5-05': ['Warden-Prime', "The Curator's perfected Warden waits at the top of the archive.", 'Run three zones, then defeat Warden-Prime in three phases.', 'On a ledge off the line in the second zone.'],
-  'c6-01': ['Frayed Edge', 'Where the Weave ends, pieces of every world drift and collide.', 'Run the four zones of the frayed edge.', 'On a ledge off the line in the second zone.'],
-  'c6-02': ['Thaw: Maren', 'The frozen worlds come loose around Kite as she runs.', 'Run the four zones of the thaw.', 'On a ledge off the line in the second zone.'],
-  'c6-03': ['Thaw: Vireo', 'The wilds grow back as fast as Kite can run through them.', 'Run the four zones and clear every fight on the way.', 'On a ledge off the line in the second zone.'],
-  'c6-04': ["The Curator's Garden", "The approach to the Curator through the garden of his first plate.", "Run the four zones of the Curator's garden.", 'On a ledge off the line in the second zone.'],
-  'c6-05': ['The Curator', 'At the Zero Plate, the Curator waits for the runner he could not stop.', 'Run three zones, then face the Curator in three phases.', 'On a ledge off the line in the second zone.'],
+  'c1-01': [
+    'Last Delivery',
+    "Kite's dawn parcel run across Halcyon's rooftops ends in the city's first real fight.",
+    'Deliver the parcel, then clear the three courts to raise the aqueduct gate.',
+    'Behind cracked brick under the first terrace, or high in the clock tower.',
+  ],
+  'c1-02': [
+    'Aqueduct Run',
+    'Up the crumbling aqueduct, then down through the cisterns under the city.',
+    'Reach the upper sluice before the spans fall, then raise the water and ride it up.',
+    'Below the channel lip mid-span, or behind a cistern mural.',
+  ],
+  'c1-03': [
+    'Market of Echoes',
+    'Stasis anchors freeze the covered market, and the relay spire above it has gone quiet.',
+    'Destroy the five stasis anchors, then reset the three array junctions.',
+    'Above the rotunda from the awning roofs, or on the back of the array.',
+  ],
+  'c1-04': [
+    'Sable',
+    'A stranger shifts through Halcyon; Kite chases her down, then holds the junction core.',
+    'Keep Sable in sight, survive the duel, then keep the core alive through four waves.',
+    'Off the chase line on the cathedral, or under the core between waves.',
+  ],
+  'c1-05': [
+    'Gatekeeper',
+    "Up the Tower's archive stair to the colossus that has watched Halcyon's gate for a century.",
+    'Collect three seal-keys and open the crown door, then bring the Gatekeeper down.',
+    'In the broken lift shaft, reached from above.',
+  ],
+  'c2-01': [
+    'Rainfall District',
+    "Into Maren on Sable's trail, then down into the half-drowned library.",
+    'Reach the ferry quay, then open three sluices to drain the rotunda.',
+    'In a rooftop water tank, or in the map-room ceiling.',
+  ],
+  'c2-02': [
+    "Ferryman's Run",
+    "Bram's barges run the blockade, then lower Maren turns out to be one frozen wave.",
+    'Get two barges to the lock, then cross the plated zone to the pump works.',
+    'On a marker buoy at the second bend, or at the crest of the wave.',
+  ],
+  'c2-03': [
+    'Pump Works',
+    'The Still pumps stasis into the water from here, and the only way on is down the main drain.',
+    'Destroy the three pump hearts, then reach the bottom of the shaft.',
+    'Inside the stopped turbine, or in a culvert behind falling water.',
+  ],
+  'c2-04': [
+    'Lighthouse Protocol',
+    'The harbour light burns through stasis, and when the barriers fall the water comes all at once.',
+    'Aim the beam at three barriers, then beat the water to the high quarter.',
+    "In the keeper's cellar, or in a flat on the fourth landing.",
+  ],
+  'c2-05': [
+    'Tidemother',
+    "The First Runner's echoes lead to the flooded amphitheatre, and the engine that drowned Maren.",
+    'Follow the echoes to open the inner vault, then break the Tidemother in three phases.',
+    'Where an echo leaves the marked route.',
+  ],
+  'c3-01': [
+    'Slag Coast',
+    'Across a shore of cooling slag and up into the foundry the way the ore goes.',
+    'Reach the intake gate, then ride the system up to the smelter level.',
+    'In the hold of a half-sunk barge, or in the reject bin.',
+  ],
+  'c3-02': [
+    'Rail Yard',
+    'A Warden shipment is leaving the yard, and on Line Nine half-built Wardens hang like coats.',
+    'Uncouple the freight, then break all four stations of the line.',
+    'On a siding off the coupling run, or inside an unfinished Warden.',
+  ],
+  'c3-03': [
+    'The Bellows',
+    'Up through the breathing chambers to a clock the size of a hall.',
+    'Rise to the clock level, then set the three escapements and cross the hour bridge.',
+    'Between two bellows plates, or at the tip of the hour hand.',
+  ],
+  'c3-04': [
+    'Meltdown',
+    'The crucible breaches behind Kite, and the blast doors close on the proving ground.',
+    'Outrun the molten flow to the blast doors, then survive five waves.',
+    'On a ladle over the casting floor, or in a fire lane between waves.',
+  ],
+  'c3-05': [
+    'Regent Anvil',
+    "A mile of pistons leads to the forge, where the foundry's overseer waits.",
+    'Break the three gate engines, then bring Regent Anvil down in three phases.',
+    'On the maintenance rail under the bridge, or in his hammer rack.',
+  ],
+  'c4-01': [
+    'Prism Canyon',
+    'Vireo has no roads: crystal shelves, flip tunnels and float gaps carry Kite into the wilds.',
+    'Run the four zones of the canyon to its end.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c4-02': [
+    'Refraction',
+    'Towers fall into bridges and gravity turns over as the canyon narrows.',
+    'Run the four zones and clear every fight on the way.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c4-03': [
+    'Stormglass',
+    'A crystal storm plain where the ground keeps changing under every step.',
+    'Cross the four zones of the storm plain.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c4-04': [
+    'Songless Grove',
+    'The grove has gone quiet, and the Still patrols every clearing.',
+    'Fight through the four zones of the grove.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c4-05': [
+    'The Chorus',
+    'The mind of the wilds, half plated and in pain, waits at the end of the canyon.',
+    'Run three zones, then break what holds the Chorus up in three phases.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c5-01': [
+    'White Margin',
+    "Into the Curator's archive, where the floors drift and gravity forgets itself.",
+    'Run the four zones of the white margin.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c5-02': [
+    'The Index',
+    'A catalogue the size of a canyon, with towers that fall when you come near.',
+    'Run the four zones of the index.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c5-03': [
+    'Conservation Wing',
+    'Rails, presses and flip tunnels through the halls where the plates are restored.',
+    'Run the four zones of the wing.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c5-04': [
+    'The Hour That Never Ends',
+    'The longest run in the archive, every trick in the Still at once.',
+    'Run the four zones and clear every fight on the way.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c5-05': [
+    'Warden-Prime',
+    "The Curator's perfected Warden waits at the top of the archive.",
+    'Run three zones, then defeat Warden-Prime in three phases.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c6-01': [
+    'Frayed Edge',
+    'Where the Weave ends, pieces of every world drift and collide.',
+    'Run the four zones of the frayed edge.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c6-02': [
+    'Thaw: Maren',
+    'The frozen worlds come loose around Kite as she runs.',
+    'Run the four zones of the thaw.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c6-03': [
+    'Thaw: Vireo',
+    'The wilds grow back as fast as Kite can run through them.',
+    'Run the four zones and clear every fight on the way.',
+    'On a ledge off the line in the second zone.',
+  ],
+  'c6-04': [
+    "The Curator's Garden",
+    'The approach to the Curator through the garden of his first plate.',
+    "Run the four zones of the Curator's garden.",
+    'On a ledge off the line in the second zone.',
+  ],
+  'c6-05': [
+    'The Curator',
+    'At the Zero Plate, the Curator waits for the runner he could not stop.',
+    'Run three zones, then face the Curator in three phases.',
+    'On a ledge off the line in the second zone.',
+  ],
 };
 
 /** Chapters 4 to 6 are generated runs: their optional goals are the run's own rules. */
@@ -756,6 +906,12 @@ export const CAMPAIGN_LEVELS: readonly CampaignLevelMeta[] = CHAPTER_IDS.flatMap
     const m = mergeRows(c, i + 1, ROWS[c][2 * i], ROWS[c][2 * i + 1]);
     const t = RUN_TEXT[m.id];
     if (t) [m.name, m.description, m.objective, m.shardHint] = t;
+    // (player request, 2026-12-02: levels are combat and parkour, with no tasks; only a boss must be
+    // beaten, see levels/campaign/openFights.ts)
+    m.objective =
+      m.kind === 'boss'
+        ? 'Run and fight your way through, then bring down the boss.'
+        : 'Run and fight your way to the end.';
     if (GENERATED.has(c))
       m.optional = [
         { id: `${m.id}-clean`, label: 'Finish the run without a fall' },

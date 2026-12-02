@@ -76,7 +76,9 @@ export function roofRun(
     b.solid({ p: [zn.x, y + h / 2, z + len / 2], s: [w, h, len], mat: o.mat ?? 'alt' });
     centres.push(z + len / 2);
     zn.pt(0, h, z + 1.5, undefined, 1.2);
-    if (k < n - 1) zn.pt(0, h, z + len - 0.9, 'j', 0.7);
+    // (a hop along the roofs aims at the next roof, not at its own take-off: a runner coming in
+    // off the line otherwise carries the sideways step into the air, 1-9's crown leads)
+    if (k < n - 1) zn.pt(0, h, z + len - 0.9, 'j+line', 0.7);
     z += len + gap;
   }
   zn.pt(0, h, z - gap - 0.6, undefined, 1);

@@ -20,7 +20,7 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
   'c1-04': 252,
   'c1-05': 225,
   'c1-06': 195,
-  'c1-08': 191, // ch1b: (progression: re-measured after the encounter pass, 2026-11-29)
+  'c1-08': 112, // re-measured 2026-12-02: the junction hall is no longer held (no tasks)
   'c1-09': 258, // ch1b:
   // bosses:
   'c1-07': 163,

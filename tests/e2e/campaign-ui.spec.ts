@@ -338,9 +338,7 @@ test('level select: the four level states, the next level, replay, and Start cal
   await expect(detail).toHaveAttribute('data-level', 'c1-03');
   await expect(detail).toContainText('Market of Echoes');
   await expect(detail).toContainText('Run: Combat into traversal');
-  await expect(detail).toContainText(
-    'Destroy the five stasis anchors, then reset the three array junctions.',
-  );
+  await expect(detail).toContainText('Run and fight your way to the end.'); // (no tasks)
   await expect(detail).toContainText('16–21 min');
   await expect(detail).toContainText('4/10'); // difficulty
   await expect(detail.locator('.lvd-checks .shard').first()).toContainText('Missing');
@@ -458,7 +456,7 @@ for (const [w, h] of [
       // (overhaul phase 7: five runs a chapter; the longest of each, from campaign/levels.ts)
       [5, 'c5-04'], // the longest name
       [2, 'c2-04'], // the longest description
-      [2, 'c2-05'], // the longest objective
+      [5, 'c5-05'], // a boss run's objective (the longest)
       [1, 'c1-02'], // the longest optional objective and kind
     ] as const) {
       await page.evaluate(([c, l]) => (window as any).__vsUi.chapter(c, l), [chapter, id] as const);
@@ -872,9 +870,7 @@ for (const vp of [
     await ui(`u.hud({ levelId: 'c1-01', zone: 1, zones: 3 }, null)`);
     await expect(page.locator('.c-pips i.on')).toHaveCount(5);
     await expect(page.locator('.c-where')).toContainText('Last Delivery');
-    await expect(page.locator('.c-obj')).toContainText(
-      'Deliver the parcel, then clear the three courts to raise the aqueduct gate.',
-    );
+    await expect(page.locator('.c-obj')).toContainText('Reach the exit'); // (no tasks)
 
     // the level is left: every campaign addition goes
     await ui(`u.hud(null)`);
@@ -893,7 +889,7 @@ test('the campaign level cards: loading names the chapter and level; the intro c
   await page.evaluate(() => (window as any).__vsUi.show('ready', 'c1-03'));
   const card = page.locator('.c-ready .ready-card');
   await expect(card).toContainText('Market of Echoes');
-  await expect(card).toContainText('Destroy the five stasis anchors, then reset the three array junctions.');
+  await expect(card).toContainText('Run and fight your way to the end.');
   await expect(card).toContainText('Break 150 objects');
   await expect(card.locator('.primary')).toHaveText('Start');
   await expect(card.locator('.primary')).toBeFocused();

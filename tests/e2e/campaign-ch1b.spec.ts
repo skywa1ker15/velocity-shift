@@ -75,21 +75,20 @@ const jump = (page: Page, z: number, route: 'main' | 'shard' = 'main') =>
 const bot = (page: Page, sec: number, stop?: string) =>
   page.evaluate(([s, st]) => (window as any).__vs.debugCampaignBot(s, st), [sec, stop] as const);
 
-test('1-8: the junction core is besieged and the waves run; 1-9: the stacks slide', async ({ page }) => {
+test('1-8: the waves run (no core to hold); 1-9: the stacks slide', async ({ page }) => {
   test.setTimeout(300_000);
   await boot(page);
   await startLevel(page, 'c1-08');
   let s = await jump(page, 1);
   expect(s.simId).toBe(`c1-04/z${base + 2}`);
-  const core0 = await page.evaluate(() => (window as any).__vs.sim.combat.defended[0]);
-  expect(core0.health).toBe(core0.max);
+  // (no tasks: the junction core is no longer defended; the waves come for the runner)
+  expect(await page.evaluate(() => (window as any).__vs.sim.combat.defended.length)).toBe(0);
   await bot(page, 25);
   const st = await page.evaluate(() => {
     const cb = (window as any).__vs.sim.combat;
-    return { core: cb.defended[0], w1: cb.fightState('c1-08-w1'), defeated: cb.defeated.standard };
+    return { w1: cb.fightState('c1-08-w1'), defeated: cb.defeated.standard };
   });
   expect(st.w1).not.toBe('idle');
-  expect(st.core.lowest).toBeLessThan(st.core.max);
   expect(st.defeated).toBeGreaterThan(2);
   await page.evaluate(() => (window as any).__vs.quitToMenu());
   await page.waitForSelector('.menu');

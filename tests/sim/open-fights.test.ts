@@ -21,18 +21,12 @@ const isBoss = (f: NonNullable<NonNullable<LevelData['campaign']>['fights']>[num
   f.waves.some((w) => w.spawns.some((s) => BOSS_KINDS.has(s.kind)));
 
 describe('fights never hold the way on', () => {
-  test('ordinary fights: optional clears, no barriers, nothing waits on their clear; boss fights unchanged', () => {
+  test('ordinary fights: optional clears, no barriers, nothing waits on their clear goal; boss fights unchanged', () => {
     let open = 0,
       boss = 0;
     for (const [id, d] of built) {
       const c = d.campaign;
-      // (hold-outs are left as they are: a defended core, waves to survive)
-      if ((c?.goals ?? []).some((g) => g.kind === 'defend')) continue;
-      const held = new Set(
-        (c?.goals ?? []).flatMap((g) => (g.kind === 'survive' && g.fight ? [g.fight] : [])),
-      );
       for (const f of c?.fights ?? []) {
-        if (held.has(f.id)) continue;
         const clears = (c?.goals ?? []).filter((g) => g.kind === 'clear' && g.fight === f.id);
         if (isBoss(f)) {
           boss++;
@@ -41,13 +35,32 @@ describe('fights never hold the way on', () => {
         open++;
         expect(f.barriers ?? [], `${id} ${f.id}`).toEqual([]);
         for (const g of clears) expect(g.optional, `${id} ${g.id}`).toBe(true);
-        const waits = new Set([`fight:${f.id}:clear`, ...clears.map((g) => `goal:${g.id}`)]);
+        // (a clear may still start the next wave of a hold-out; nothing waits on a clear goal)
+        const waits = new Set(clears.map((g) => `goal:${g.id}`));
         for (const e of d.entities as { on?: string }[])
           expect(waits.has(e.on ?? ''), `${id} ${e.on}`).toBe(false);
       }
     }
     expect(open).toBeGreaterThan(80);
     expect(boss).toBeGreaterThanOrEqual(7);
+  });
+
+  test('zones without a boss ask for nothing: every goal optional, no core to hold, nothing waits on a goal', async () => {
+    await initPhysics();
+    let zones = 0;
+    for (const [id, d] of built) {
+      if ((d.campaign?.fights ?? []).some(isBoss)) continue;
+      zones++;
+      const goals = d.campaign?.goals ?? [];
+      for (const g of goals) expect(g.optional, `${id} ${g.id}`).toBe(true);
+      expect(
+        goals.some((g) => g.kind === 'defend'),
+        id,
+      ).toBe(false);
+      for (const e of d.entities as { on?: string }[])
+        expect(e.on?.startsWith('goal:'), `${id} ${e.on}`).not.toBe(true);
+    }
+    expect(zones).toBeGreaterThan(100);
   });
 
   test.each([
