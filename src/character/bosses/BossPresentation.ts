@@ -133,7 +133,10 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
   const gks = new Map<number, GkSlot>();
   const sables = new Map<number, SableSlot>();
   // chapter 2 (maren): the Tidemother (one per phase zone) and its beam's line
-  const tides = new Map<number, { view: TidemotherView | AnvilView; line: LineTell; seen: number }>();
+  const tides = new Map<
+    number,
+    { view: TidemotherView | AnvilView; line: LineTell; seen: number; stompSerial?: number }
+  >();
   const tideLines = new LineTellFx();
   root.add(tideLines.mesh);
   const still: GatekeeperView[] = [];
@@ -574,6 +577,32 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
     ropes!.setMatrixAt(i, _m);
   };
 
+  // the phase bosses' next target: a beam of light from the target into the sky
+  let beam: THREE.Mesh | null = null;
+  let beamSeen = -1;
+  const beacon = (x: number, y: number, z: number) => {
+    if (!beam) {
+      beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.6, 0.9, 60, 12, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: TARGET,
+          transparent: true,
+          opacity: 0.35,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+        }),
+      );
+      beam.frustumCulled = false;
+      beam.renderOrder = 5;
+      root.add(beam);
+    }
+    beam.position.set(x, y + 30, z);
+    (beam.material as THREE.MeshBasicMaterial).opacity = 0.28 + (calm() ? 0 : Math.sin(clock * 3) * 0.06);
+    beam.visible = true;
+    beamSeen = frameNo;
+  };
+
   const addTarget = (x: number, y: number, z: number, size: number) => {
     if (!targets || nTargets >= 16) return;
     const bob = calm() ? 0 : Math.sin(clock * 2.2 + nTargets) * 0.12 * size;
@@ -906,8 +935,33 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
             }
             slot.seen = stamp;
             if (e.boss.mode === 'intro') intro(e.fight);
-            const winding = e.alive && e.phase === 'windup' && e.attack === atk;
-            const firing = e.alive && e.phase === 'attack' && e.attack === atk;
+            const stomping =
+              isAnvil && e.alive && e.attack === 'stomp' && (e.phase === 'windup' || e.phase === 'attack');
+            const winding = e.alive && e.phase === 'windup' && (e.attack === atk || stomping);
+            const firing = e.alive && e.phase === 'attack' && (e.attack === atk || stomping);
+            {
+              // where to go: every target still standing gets a marker, the next one a tall beam
+              // of light seen from anywhere on the route (the Tidemother's and the phase bosses')
+              let first = true;
+              if (e.boss.mode === 'fight')
+                for (const tg of e.boss.targets) {
+                  if (!tg.open) continue;
+                  addTarget(tg.x, tg.y + 2.6, tg.z, first ? 1.6 : 1.1);
+                  if (first) beacon(tg.x, tg.y, tg.z);
+                  first = false;
+                }
+            }
+            if (isAnvil) {
+              // the stomp lands: a ring runs out across the floor and the view shakes
+              if (stomping && e.phase === 'attack') {
+                if (!slot.stompSerial) {
+                  slot.stompSerial = 1;
+                  _v.set(e.pos.x, e.pos.y + 0.2, e.pos.z);
+                  fxHub.kit?.shock(_v, 34, ANVIL_LIGHT, 1.2);
+                  ctx.cameraFx.shake(0.4);
+                }
+              } else slot.stompSerial = 0;
+            }
             slot.view.update(
               {
                 x: e.pos.x,
@@ -940,6 +994,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
           }
         }
       for (const s of tides.values()) s.view.group.visible = s.seen === stamp;
+      if (beam && beamSeen !== frameNo) beam.visible = false;
       // a boss gone from the list (she left; the zone moved on): its figure goes
       for (const s of sables.values())
         if (s.seen !== stamp) {

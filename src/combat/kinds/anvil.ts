@@ -32,7 +32,13 @@ export const ANVIL_HIT = 0.9;
 /** Where the maul strikes: up from where he stands, forward toward the runner (m). */
 export const ANVIL_MAUL = { up: 1.2, fwd: 4.2 };
 /** Seconds between shockwaves, by phase. */
-const BEAM_GAP = [4.2, 5.0, 3.6];
+const BEAM_GAP = [2.6, 2.4, 2.0];
+/** How fast he strides along his forge to keep level with the runner (m/s), by phase. */
+const STRIDE = [5.5, 6.5, 7.5];
+/** Every third attack is a stomp: the whole forge floor shakes and a runner on the ground is hit. */
+const STOMP_EVERY = 3;
+/** The stomp's reach (m). */
+export const STOMP_R = 34;
 const ROAR = 1.8;
 const _ray = { dist: 0, nx: 0, ny: 0, nz: 0, id: 0, wallrun: false };
 const _g = { x: 0, z: 0 };
@@ -54,6 +60,10 @@ interface AnvilState {
   events: string[];
   /** Shockwaves that landed this phase. */
   hits: number;
+  /** Attacks made (every STOMP_EVERY-th is a stomp), and how far along his forge he may stride. */
+  attacks: number;
+  zMin: number;
+  zMax: number;
   boss: Mutable<BossState> & { targets: AnvilTarget[] };
   finishing: boolean;
 }
@@ -85,6 +95,36 @@ const wave: AttackDef = {
   shape: { shape: 'lane', range: ANVIL_RANGE, width: 2 * ANVIL_HIT },
   release(e, w) {
     fire(e, w);
+  },
+};
+
+/**
+ * The stomp: both fists raised (1.1 s), then down on the forge; the floor of the whole ring jumps.
+ * A runner on the ground within STOMP_R is knocked off their feet; one in the air rides it out.
+ */
+const stomp: AttackDef = {
+  id: 'stomp',
+  token: 'ranged',
+  tell: 1.1,
+  track: 0,
+  active: 0.25,
+  recover: 1.0,
+  cooldown: 3,
+  heavy: true,
+  dash: 0,
+  reach: 0,
+  arc: 0.2,
+  high: 99,
+  knock: 6,
+  lift: 4,
+  custom: true,
+  release(e, w) {
+    const pl = w.player;
+    if (!pl.grounded) return;
+    if (Math.hypot(pl.pos.x - e.pos.x, pl.pos.z - e.pos.z) > STOMP_R) return;
+    const st = states.get(e);
+    if (st) st.hits++;
+    w.hurtRunner(false, e.pos.x, e.pos.y, e.pos.z, 6, 0);
   },
 };
 
@@ -164,10 +204,10 @@ export const anvil: EnemyKindDef = {
   hitY: 4,
   hitR: 3,
   mover: 'ground',
-  walk: 0,
-  run: 0,
-  accel: 0,
-  turn: 0.9,
+  walk: 7.5,
+  run: 7.5,
+  accel: 14,
+  turn: 2.2,
   sight: 90,
   fov: 6.3,
   hearing: 90,
@@ -178,7 +218,7 @@ export const anvil: EnemyKindDef = {
   staggerTime: 0,
   heavyStagger: 0,
   mass: 99,
-  attacks: { wave },
+  attacks: { wave, stomp },
 
   onSpawn(e) {
     const role = e.spawn.role ?? 'p1';
@@ -190,6 +230,9 @@ export const anvil: EnemyKindDef = {
       modeT: 0,
       events: pts.map((p) => p[3]!.slice('target:'.length)),
       hits: 0,
+      attacks: 0,
+      zMin: Math.min(e.pos.z, ...pts.map((p) => p[2])) - 6,
+      zMax: Math.max(e.pos.z, ...pts.map((p) => p[2])) + 6,
       finishing: false,
       boss: {
         name: BOSS_NAME[e.def.kind] ?? 'Regent Anvil',
@@ -199,7 +242,9 @@ export const anvil: EnemyKindDef = {
         phases: 3,
         progress: 0,
         total: phase / 3,
-        next: (BOSS_NEXT[e.def.kind] ?? NEXT)[phase],
+        next:
+          (BOSS_NEXT[e.def.kind] ?? NEXT)[phase] +
+          ': follow the beam of light. Jump his shockwaves and stomps',
         targets: pts.map((p) => ({
           tag: phase === 0 ? 'plate' : phase === 1 ? 'magnet' : 'gate',
           x: p[0],
@@ -218,11 +263,19 @@ export const anvil: EnemyKindDef = {
     const st = states.get(e);
     if (!st) return;
     const rp = w.player.pos;
-    e.wish(0, 0);
     e.face(rp.x, rp.z, e.def.turn, dt);
-    if (st.mode !== 'fight' || BEAM_GAP[st.phase] <= 0) return;
-    if (e.attackCd <= 0 && e.angleTo(rp.x, rp.z) < 0.3 && w.takeToken(e, 'ranged')) {
-      w.beginAttack(e, 'wave');
+    // he keeps level with the runner along his forge, a little ahead, so he is always in view
+    // across the ring; he plants his feet to strike
+    const busy = e.phase === 'windup' || e.phase === 'attack';
+    if (st.mode === 'fight' && !busy) {
+      const tz = clamp(rp.z + 6, st.zMin, st.zMax);
+      const dz = tz - e.pos.z;
+      e.wish(0, clamp(dz * 1.5, -STRIDE[st.phase], STRIDE[st.phase]));
+    } else e.wish(0, 0);
+    if (st.mode !== 'fight') return;
+    if (e.attackCd <= 0 && e.angleTo(rp.x, rp.z) < 0.45 && w.takeToken(e, 'ranged')) {
+      st.attacks++;
+      w.beginAttack(e, st.attacks % STOMP_EVERY === 0 ? 'stomp' : 'wave');
       e.attackCd = BEAM_GAP[st.phase];
     }
   },

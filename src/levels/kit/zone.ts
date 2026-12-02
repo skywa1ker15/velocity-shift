@@ -74,8 +74,18 @@ export class Zone {
   private uidN = 0;
   private closed = false;
 
+  /**
+   * The run turns: every other checkpoint lane is preceded by a sweeping 90° turn (alternating left
+   * and right) and now and then a climb or a drop, so a run winds across the world instead of
+   * running down one line. Off for zones whose pieces assume one straight axis (pursuits, bosses,
+   * and Chapter 2's water).
+   */
+  turny = false;
+  turnN = 0;
+
   constructor(o: ZoneOpts) {
     this.id = o.id;
+    this.turny = /^c[13456]-\d\d-/.test(o.id) && !/^c3-07|^c3-10|^c1-10|^c[456]-05-[d-z]/.test(o.id);
     this.ground = o.ground;
     this.rng = makeRng(o.seed);
     this.seed = o.seed;
@@ -300,6 +310,12 @@ function bendSpawn(s: EnemySpawn, map: BendMap): EnemySpawn {
   const out: EnemySpawn = { ...s, p: f.pt(s.p), yaw: (s.yaw ?? Math.PI) + f.a };
   // ch1b: a patrol's round, point by point
   if (s.patrol) out.patrol = s.patrol.map((q) => map.frame(q[2]).pt(q));
+  // a boss's targets and a spawn's line follow the bend too
+  if (s.line)
+    out.line = s.line.map((q) => {
+      const [x, y, z] = map.frame(q[2]).pt([q[0], q[1], q[2]]);
+      return (q.length > 3 ? [x, y, z, q[3]] : [x, y, z]) as typeof q;
+    });
   return out;
 }
 

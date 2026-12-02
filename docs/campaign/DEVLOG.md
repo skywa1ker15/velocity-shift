@@ -121,3 +121,11 @@ Newest first. One entry per milestone or significant decision.
 - **New weapons:** the Lash (6 m chain lash that pulls; special: grapple dash), the Gauntlets (fast punches; special: rift blast) and the Line (dash strike; special: a 2.5 s float), in `combat/weapons/abilities.ts`.
 - **Bug fix:** the Armoury and Shop preview drew the sword for every weapon but the Fangs; it now builds each weapon's own model.
 - Not run: the unit, simulation and browser suites (the owner asked for a straight push live). A smoke check built all 168 zones of the 30 levels and ran each for a moment without error; typecheck, lint and build pass.
+
+## 2026-12-02 · Bosses that move and read clearly; runs that wind
+
+- **Direction in boss fights:** every target still standing has a spinning marker over it and the next one a tall beam of light seen from anywhere on the route (phase bosses and the Tidemother); the boss bar says what to break, to follow the beam, and to jump the shockwaves and stomps.
+- **Responsive phase bosses** (Regent Anvil, The Chorus, Warden-Prime, The Curator): they stride along a long forge deck to stay level with the runner, attack every 2–2.6 s, and every third attack is a stomp (both fists raised, then a ring across the floor and a camera shake; jump it).
+- **New boss figure** (`anvilView.ts`): rounded, articulated parts (hips, torso of overlapping plates with a lit grate, domed pauldrons, exhaust stacks, spine lights, anvil head with visor eyes, jointed arms with fists, the maul, jointed legs with clawed feet), a walk cycle, a roar, a two-handed wind-up and a slam.
+- **Winding runs:** in chapters 1, 3–6, every other checkpoint lane is preceded by a sweeping 90° turn (left and right in turn) and every third by a climb or a drop (`Zone.turny`, `joins.lane`); off for pursuits, boss zones and Chapter 2's water. Spawn lines now bend with the route.
+- Checked by autopilot: 3-1, 3-5 (Regent Anvil), 4-2 and 6-5 (The Curator) finish with no deaths; all 168 zones build.

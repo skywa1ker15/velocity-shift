@@ -20,6 +20,11 @@ export function forgePit(zn: Zone, z0: number, z1: number, y: number) {
   b.decor('box', [FORGE_X, y - 6, cz], [34, 0.1, len + 20], 'hazard', { glow: 0.35 });
   b.decor('ring', [FORGE_X, y - 0.2, cz], [18, 18, 0.6], 'alt', { r: [Math.PI / 2, 0, 0], glow: 0.15 });
   b.decor('box', [FORGE_X, y - 3.2, cz], [6, 6, 6], 'dark');
+  // his deck: a long iron causeway over the pit, lit along its edges, that he strides along
+  b.decor('box', [FORGE_X, y - 0.5, cz], [12, 1, len + 16], 'dark');
+  for (const sx of [-1, 1])
+    b.decor('box', [FORGE_X + sx * 6, y - 0.05, cz], [0.3, 0.12, len + 16], 'accent', { glow: 0.8 });
+  for (let k = -2; k <= 2; k++) b.decor('box', [FORGE_X, y - 3, cz + k * (len / 4)], [2, 5, 2], 'base');
   // the ring's inner kerb, down to the pit
   b.decor('box', [-6.3, y - 2, cz], [0.6, 4, len], 'dark');
 }
@@ -42,14 +47,15 @@ export function anvilSpawn(
       tally: role === 'p3' ? undefined : false,
       line: targets.map((t): [number, number, number, string] => [t.p[0], t.p[1], t.p[2], `target:${t.ev}`]),
     },
+    // the whole length of his forge deck: he strides along it to keep level with the runner
     floor: {
       id: 'forge',
       y,
       poly: [
-        [x - 5, z - 5],
-        [x + 5, z - 5],
-        [x + 5, z + 5],
-        [x - 5, z + 5],
+        [x - 6, Math.min(z, ...targets.map((t) => t.p[2])) - 8],
+        [x + 6, Math.min(z, ...targets.map((t) => t.p[2])) - 8],
+        [x + 6, Math.max(z, ...targets.map((t) => t.p[2])) + 8],
+        [x - 6, Math.max(z, ...targets.map((t) => t.p[2])) + 8],
       ],
     },
   };

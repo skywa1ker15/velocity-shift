@@ -200,7 +200,7 @@ export const tidemother: EnemyKindDef = {
         phases: 3,
         progress: 0,
         total: phase / 3,
-        next: NEXT[phase],
+        next: NEXT[phase] + ': follow the beam of light',
         targets: pts.map((p) => ({
           tag: phase === 0 ? 'hose' : phase === 1 ? 'casing' : 'core',
           x: p[0],
