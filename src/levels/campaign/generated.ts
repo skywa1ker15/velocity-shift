@@ -506,18 +506,34 @@ function bossZone(
   final: boolean,
 ): LevelData {
   const zn = open(id, seed, 20);
-  const b = zn.b,
-    c = zn.course;
+  const b = zn.b;
   const zStart = zn.z - 20;
   const targets: { p: [number, number, number]; ev: string }[] = [];
   const nT = phase === 0 ? 3 : 2;
   for (let i = 1; i <= nT; i++) {
-    if (i > 1) c.gaps(2, 3.4);
+    // (overhaul phase 6: target platforms joined by a catwalk, not gaps: the fight is the boss,
+    // and a jump taken at speed under fire overshot a gap's landings)
+    if (i > 1) {
+      b.plat(zn.x, zn.y, zn.z + 7, 6, 14, { mat: 'dark' });
+      for (const sx of [-1, 1])
+        b.decor('box', [zn.x + sx * 3.1, zn.y + 0.05, zn.z + 7], [0.15, 0.1, 13], 'accent', { glow: 0.8 });
+      zn.pt(0, 0, zn.z + 13);
+      zn.z += 14;
+    }
     const z0 = zn.z,
       x = zn.x,
       y = zn.y;
     // (wide enough to dodge on: a boss's marked floor is stepped off sideways)
     b.plat(x, y, z0 + 8, 18, 16, { mat: 'base' });
+    // (overhaul phase 6: a rail along the outer edge: a blow from across the pit never throws
+    // the runner off the far side; a low kerb on the pit side, open to the view)
+    b.solid({ p: [x + 8.8, y + 0.57, z0 + 8], s: [0.4, 1.1, 14], mat: 'dark' } as never);
+    b.decor('box', [x + 8.8, y + 1.12, z0 + 8], [0.45, 0.06, 14], 'accent', { glow: 0.8 });
+    b.solid({ p: [x - 8.8, y + 0.22, z0 + 8], s: [0.4, 0.4, 14], mat: 'dark' } as never);
+    // cover on the pit side: a boss's lane or wave stops at the first wall in its way, so a
+    // runner can shelter behind one through a combo (overhaul phase 6)
+    for (const cz of [z0 + 3.5, z0 + 13.5])
+      b.solid({ p: [x - 6.6, y + 0.67, cz], s: [1.2, 1.3, 2.6], mat: 'alt' } as never);
     zn.checkpoint(z0 + 2);
     const ev = `${id}-${PHASE_EV[phase]}-${i}`;
     cutPoint(zn, x - 4, y, z0 + 9, ev, phase === 1 ? 3 : 1.6);
@@ -530,6 +546,7 @@ function bossZone(
   }
   const zEnd = zn.z;
   forgePit(zn, zStart, zEnd + 10, 0);
+  bossArena(zn, boss, zStart, zEnd + 10);
   // in view at the intro: level with the trigger, just ahead of it, across the pit (not mid-zone)
   const t = anvilSpawn(
     FORGE_X,
@@ -577,6 +594,116 @@ function bossZone(
     lane(zn, 8, 8);
   }
   return done(zn);
+}
+
+/**
+ * Overhaul phase 6: each late boss's own stage round the pit, so the fight reads as a place built
+ * for it, not the route with a pit beside it. All of it is beyond the pit (x < FORGE_X − 8) or
+ * high overhead: nothing comes between the runner and the boss.
+ *
+ *  the Chorus's hollow   crystal spires rising out of the pit's far side, shards turning over
+ *                        it, rings of light round its deck; the singing made visible
+ *  Prime's gallery       a white gallery wall behind its deck, hung with frames, colonnades
+ *                        either end, and the great empty final frame it guards
+ *  the Curator's Tear    torn pieces of the five worlds drifting round the pit, empty frames
+ *                        turning in the air, and a halo of rifts over its deck
+ */
+function bossArena(zn: Zone, boss: 'chorus' | 'prime' | 'curator', z0: number, z1: number) {
+  const b = zn.b;
+  const len = z1 - z0,
+    cz = (z0 + z1) / 2;
+  const far = FORGE_X - 14;
+  if (boss === 'chorus') {
+    for (let k = 0; k * 9 < len + 20; k++) {
+      const z = z0 - 10 + k * 9,
+        h = 10 + ((k * 7) % 5) * 4;
+      b.decor('shard', [far - (k % 3) * 4, -4 + h / 2, z], [2.4, h, 2.4], k % 2 ? 'accent' : 'glass', {
+        glow: 0.7,
+        r: [0, 0, ((k % 3) - 1) * 0.18],
+      });
+    }
+    for (let k = 0; k < 6; k++)
+      b.decor(
+        'shard',
+        [FORGE_X + ((k % 3) - 1) * 6, 14 + (k % 2) * 4, z0 + (k + 0.5) * (len / 6)],
+        [1.2, 3, 1.2],
+        'glass',
+        {
+          glow: 0.9,
+          spin: [0, 0.6 + k * 0.1, 0],
+          bob: 0.8,
+        },
+      );
+    for (let k = 0; k < 3; k++)
+      b.ring(
+        FORGE_X,
+        0.4 + k * 0.05,
+        z0 + (k + 0.5) * (len / 3),
+        8 + k,
+        0.25,
+        [Math.PI / 2, 0, 0],
+        [0, 0, 0.2 * (k % 2 ? 1 : -1)],
+        'accent',
+        0.9,
+      );
+  } else if (boss === 'prime') {
+    // the gallery wall, its frames, its colonnades
+    b.decor('box', [far - 4, 10, cz], [2, 28, len + 30], 'base');
+    b.decor('box', [far - 2.9, 0.2, cz], [0.3, 0.4, len + 30], 'accent', { glow: 0.6 });
+    for (let k = 0; k * 10 < len + 20; k++) {
+      const z = z0 - 8 + k * 10,
+        w = 5 + (k % 3) * 1.5,
+        h = 6 + ((k + 1) % 3) * 1.5;
+      for (const [dy, dz, sw, sh] of [
+        [h / 2, 0, w, 0.5],
+        [-h / 2, 0, w, 0.5],
+        [0, w / 2, 0.5, h],
+        [0, -w / 2, 0.5, h],
+      ] as const)
+        b.decor('box', [far - 2.8, 10 + dy, z + dz], [0.4, sh, sw], 'dark');
+      b.decor('box', [far - 2.95, 10, z], [0.1, h - 0.6, w - 0.6], k % 2 ? 'accent' : 'glass', {
+        glow: 0.25,
+      });
+    }
+    for (const zc of [z0 - 14, z1 + 14])
+      for (let k = -2; k <= 2; k++) b.column(FORGE_X + k * 5, -6, zc, 20, 0.8, 'base');
+    // the final frame, over the far end of its deck
+    const fz = z1 + 6;
+    for (const sx of [-1, 1]) b.decor('box', [FORGE_X + sx * 9, 9, fz], [1.2, 18, 1.2], 'dark');
+    b.decor('box', [FORGE_X, 18, fz], [19.2, 1.2, 1.2], 'dark');
+    b.decor('box', [FORGE_X, 9, fz + 0.2], [17, 16, 0.1], 'glass', { glow: 0.4 });
+  } else {
+    // pieces of the five worlds, drifting
+    const mats = ['base', 'alt', 'dark', 'base', 'alt'] as const;
+    for (let k = 0; k < 12; k++) {
+      const z = z0 - 10 + k * ((len + 20) / 12);
+      const x = far - 6 - (k % 4) * 5,
+        y = -2 + ((k * 5) % 7) * 3;
+      b.decor('box', [x, y, z], [6 + (k % 3) * 2, 2 + (k % 2), 5 + (k % 4)], mats[k % 5], {
+        r: [((k % 3) - 1) * 0.3, k * 0.4, ((k % 2) - 0.5) * 0.4],
+        bob: 0.6,
+      });
+      if (k % 3 === 0) b.decor('box', [x, y + 2, z], [0.4, 3, 0.4], 'accent', { glow: 0.8 });
+    }
+    // empty frames turning in the air
+    for (let k = 0; k < 5; k++) {
+      const z = z0 + (k + 0.5) * (len / 5),
+        y = 14 + (k % 2) * 5;
+      for (const [dy, dz, sw, sh] of [
+        [2.5, 0, 4, 0.4],
+        [-2.5, 0, 4, 0.4],
+        [0, 2, 0.4, 5],
+        [0, -2, 0.4, 5],
+      ] as const)
+        b.decor('box', [FORGE_X - 4, y + dy, z + dz], [0.3, sh, sw], k % 2 ? 'accent' : 'base', {
+          glow: k % 2 ? 0.7 : 0,
+          bob: 1,
+        });
+    }
+    // the halo of rifts
+    b.ring(FORGE_X, 26, cz, 16, 0.5, [Math.PI / 2, 0, 0], [0, 0, 0.08], 'accent', 0.8);
+    b.ring(FORGE_X, 30, cz, 22, 0.3, [Math.PI / 2, 0, 0], [0, 0, -0.05], 'glass', 0.5);
+  }
 }
 
 // ----- the registry -----------------------------------------------------------------------------

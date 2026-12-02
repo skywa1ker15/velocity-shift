@@ -46,11 +46,14 @@ export function solidAabb(s: SolidDef): Aabb {
   };
 }
 
+/** A ring decor's tube radius (see render/LevelView ringTube: the two ways rings are written). */
+const ringTube = (s: readonly number[]) => (s[0] === s[1] && s[2] < s[0] ? s[2] : s[1]);
+
 /** Conservative world AABB of a decor piece. */
 export function decorAabb(d: DecorDef): Aabb {
   let ex: number, ey: number, ez: number;
   if (d.shape === 'ring') {
-    ex = ey = ez = d.s[0] + d.s[1];
+    ex = ey = ez = d.s[0] + ringTube(d.s);
   } else {
     const hx = d.s[0] / 2,
       hy = d.s[1] / 2,
@@ -79,7 +82,7 @@ export function decorBoxes(d: DecorDef): Aabb[] {
   if (d.shape !== 'ring' || d.s[0] < 3) return [decorAabb(d)];
   const q = d.r ? quatFromEuler(d.r[0], d.r[1], d.r[2]) : { x: 0, y: 0, z: 0, w: 1 };
   const R = d.s[0],
-    t = d.s[1] + 0.4;
+    t = ringTube(d.s) + 0.4;
   const n = Math.max(12, Math.ceil((R * Math.PI * 2) / 3));
   const out: Aabb[] = [];
   for (let i = 0; i < n; i++) {

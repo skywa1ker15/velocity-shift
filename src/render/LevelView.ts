@@ -303,7 +303,7 @@ export class LevelView {
       const lb = new GeoBuilder();
       if (d.shape === 'box') lb.addBox(0, 0, 0, d.s[0], d.s[1], d.s[2], null, color, fx);
       else if (d.shape === 'ring') {
-        const tg = new THREE.TorusGeometry(d.s[0], d.s[1], 8, 56);
+        const tg = new THREE.TorusGeometry(d.s[0], ringTube(d.s), 8, 56);
         lb.addGeometry(tg, _m.identity(), color, fx);
         tg.dispose();
       } else {
@@ -863,4 +863,14 @@ export class LevelView {
     this.group.removeFromParent();
     this.sim = null;
   }
+}
+
+/**
+ * A ring decor's tube radius. Rings are written two ways across the levels: [radius, tube, radius]
+ * (LevelBuilder.ring) and [radius, radius, thickness] (a flat ring, as many levels place them).
+ * Read the second as the first, its tube took the radius: a ring of radius 18 became an 18 m-thick
+ * torus, a dome that rose between the runner and the boss on every forge stage (overhaul phase 6).
+ */
+export function ringTube(s: readonly number[]): number {
+  return s[0] === s[1] && s[2] < s[0] ? s[2] : s[1];
 }

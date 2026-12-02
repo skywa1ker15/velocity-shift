@@ -441,6 +441,9 @@ interface Box {
   z1: number;
 }
 
+/** Bosses that fight from a stage of their own (the runner sees them across a gap). */
+const STAGE_BOSSES = new Set(['tidemother', 'anvil', 'chorus', 'prime', 'curator']);
+
 /** Positions around the course that are clear of everything the level contains. */
 function placements(
   data: LevelData,
@@ -476,6 +479,9 @@ function placements(
   if (!boxes.length) return [];
   const rng = makeRng(seed);
   const out: { x: number; y: number; z: number; far: number }[] = [];
+  const stage = (data.campaign?.fights ?? []).some((f) =>
+    f.waves.some((w) => w.spawns.some((sp) => STAGE_BOSSES.has(sp.kind))),
+  );
   const clear = (x: number, y: number, z: number, gap: number, vgap: number) => {
     for (const b of boxes) {
       const dx = Math.max(b.x0 - x, 0, x - b.x1),
@@ -488,7 +494,9 @@ function placements(
   let tries = 0;
   while (out.length < count && tries++ < count * 30) {
     const s = data.solids[Math.floor(rng() * data.solids.length)];
-    const far = rng() < 0.3 ? 1 : 0;
+    // overhaul phase 6: a boss's stage keeps the middle distance clear (a near prop rose between
+    // the runner and the boss across its pit); only the far skyline props stand round it
+    const far = stage || rng() < 0.3 ? 1 : 0;
     const a = rng() * Math.PI * 2;
     const d = far ? 110 + rng() * 120 : 26 + rng() * 48;
     const x = s.p[0] + Math.cos(a) * d,

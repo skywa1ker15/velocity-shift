@@ -10,3 +10,6 @@ Each chapter now winds its own way (route.ts: turns, S-bends, climbs and drops, 
 
 ## 2026-12-02 — Overhaul Phase 5: chapter identity
 Chapters 4–6 have their own families of looks (presets-late.ts), replacing the borrowed Trial skies. The multiverse shifts only among each chapter's own universes and never in a boss's stage. The Tidemother and the Gatekeeper now flash and wear like the other bosses. The registry no longer overwrites measured pars. New unit test chapter-identity covers all 30 runs. See docs/campaign/OVERHAUL-PHASE-5.md.
+
+## 2026-12-02 — Overhaul Phase 6: boss arenas
+Each late boss has its own stage: the Chorus's crystal hollow, Prime's gallery and final frame, the Curator's Tear of drifting worlds. Target platforms are wider and have an edge rail, cover from lanes and waves, and catwalks between them. Target frames are open. Fixed flat rings rendering as giant domes everywhere (including the forge stage that hid Regent Anvil). Near scenery is kept off boss stages. See docs/campaign/OVERHAUL-PHASE-6.md.

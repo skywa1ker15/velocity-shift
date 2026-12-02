@@ -67,7 +67,11 @@ export function anvilSpawn(
  */
 export function cutPoint(zn: Zone, x: number, y: number, z: number, ev: string, hang = 1.6) {
   const b = zn.b;
-  b.decor('box', [x, y + 1.4, z + 0.9], [1.6, 2.8, 1.6], 'alt');
-  b.decor('box', [x, y + 2.9, z + 0.9], [1.7, 0.12, 1.8], 'accent', { glow: 1 });
+  // overhaul phase 6: an open frame (two slim posts and a lit lintel), not a solid block: the
+  // runner cutting the chain looks through it at the boss across the pit
+  for (const dz of [-0.8, 0.8]) b.decor('box', [x, y + 1.6, z + dz], [0.3, 3.2, 0.3], 'alt');
+  b.decor('box', [x, y + 3.25, z], [0.4, 0.3, 1.9], 'alt');
+  b.decor('box', [x, y + 3.05, z], [0.45, 0.1, 1.7], 'accent', { glow: 1 });
+  b.decor('box', [x, y + 0.08, z], [1.2, 0.16, 2], 'accent', { glow: 0.5 });
   b.breakable('chain', x, y + 1.8, z, { hang, fires: ev });
 }

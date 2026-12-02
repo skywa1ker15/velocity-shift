@@ -183,7 +183,13 @@ export class CampaignBot {
         }
         // a ring is jumped as its front reaches the runner; anything else at the end of its wind-up
         const now = t.shape === 'sector' && t.live ? true : !t.live && left < 0.2;
-        if (now && pl.grounded && this.bossJump === 0) {
+        // (never at the run-up to a gap: a jump there leaves too early and falls short; the route's
+        // own jump is taken instead)
+        const next = sim.data.bot[this.route.index];
+        const runUp =
+          !!next?.act?.split('+').some((k) => !/^(x|nx|until:.*)$/.test(k)) &&
+          Math.hypot(next.p[0] - p.x, next.p[2] - p.z) < 6;
+        if (now && pl.grounded && !runUp && this.bossJump === 0) {
           inp.jumpPressed = inp.jumpHeld = true;
           this.bossJump = 30;
         }
