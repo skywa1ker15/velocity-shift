@@ -10,6 +10,7 @@ import { emptyInput, MoveState, type InputFrame, type RayHit } from '../movement
 import { Mover } from '../entities/Entities';
 import type { Simulation } from './Simulation';
 import { breakableCentre } from './breakables';
+import { movementConfig } from '../movement/movementConfig';
 
 const _d = { x: 0, y: 0, z: 0 };
 const _a = { x: 0, y: 0, z: 0 };
@@ -28,6 +29,9 @@ export class Bot {
   /** 'g': hold here until the next telegraphing crusher ahead has just lifted (what a player would do). */
   private gating = false;
   private deaths = 0;
+  /** Spring trimming (see step): where the runner left the ground, and whether this jump is done. */
+  private takeoffY = 0;
+  private trimmed = true;
   private hit = {} as RayHit;
   stuckTicks = 0;
   /** Swing at breakables within reach ahead (demo / visual tests; never changes the route). */
@@ -135,7 +139,19 @@ export class Bot {
     const dx = dl.x,
       dz = dl.z;
     const dist = Math.hypot(dx, dz);
-    const targetYaw = Math.atan2(-dx, -dz);
+    let targetYaw = Math.atan2(-dx, -dz);
+    // overhaul phase 7: `line`: a take-off on a line of small platforms (stepping stones). Steering at
+    // the take-off point from off the line, then jumping, carries the sideways step into the air and
+    // the next landing is further off (it grows stone by stone). Aim at the landing beyond it instead,
+    // so the take-off is along the jump (the take-off still counts once it is passed)
+    const nx = pts[this.index + 1];
+    if (nx && pl.grounded && pt.act?.split('+').includes('line')) {
+      _d.x = nx.p[0] - pl.pos.x;
+      _d.y = nx.p[1] - pl.pos.y;
+      _d.z = nx.p[2] - pl.pos.z;
+      const nl = pl.toLocal(_d, _d);
+      targetYaw = Math.atan2(-nl.x, -nl.z);
+    }
     // turn quickly but not instantly (a human-like 12 rad/s)
     const dy = angleDelta(inp.yaw, targetYaw);
     inp.yaw += Math.max(-0.1, Math.min(0.1, dy));
@@ -144,6 +160,42 @@ export class Bot {
     inp.moveX = 0;
     inp.sprint = true;
     inp.jumpHeld = true;
+    // overhaul phase 7: Evolve's Spring (and the Skybound power-up) jumps higher, and so further: the routes are laid out for the
+    // plain jump (a run's later zones carry Spring in, and a Spring jump overshoots a short step or
+    // a stepping stone). Like a player who knows the course, let go of the jump as soon as it is as
+    // high as a plain one would go (once per take-off: never a double jump)
+    if (pl.grounded) {
+      this.takeoffY = pl.pos.y;
+      this.trimmed = false;
+    } else if (pl.state === MoveState.WallRun) {
+      this.trimmed = true; // (a wall jump is left alone)
+    } else if (
+      !this.trimmed &&
+      ((sim.evo?.levels.spring ?? 0) > 0 || (sim.evo?.power.sky ?? 0) > 0) &&
+      pl.upSpeed > 0
+    ) {
+      const g = movementConfig.gravity * pl.gravityScale;
+      // (never lower than the point it is jumping for needs: up a high step, the whole Spring is used)
+      const need = pts[this.index] ? pts[this.index].p[1] - this.takeoffY + 0.6 : 0;
+      const plain = Math.max(need, movementConfig.jumpVelocity ** 2 / (2 * g));
+      // (letting go halves the rise speed: what is left of the rise is then v² / 8g)
+      if (pl.pos.y - this.takeoffY + pl.upSpeed ** 2 / (8 * g) >= plain) {
+        // (and only if the shorter jump still carries to that point: a slow take-off, stepping off
+        // a turning dish, needs all the air it can get)
+        const tgt = pts[this.index];
+        let carries = true;
+        if (tgt) {
+          const apex = this.takeoffY + plain;
+          const fall = Math.max(0, apex - tgt.p[1]);
+          const air = pl.upSpeed / 2 / g + Math.sqrt((2 * fall) / (g * movementConfig.fallMultiplier));
+          const h = Math.hypot(pl.vel.x, pl.vel.z);
+          const far = Math.hypot(tgt.p[0] - pl.pos.x, tgt.p[2] - pl.pos.z) - (tgt.r ?? 1.1);
+          carries = h * air >= far + 0.5;
+        }
+        if (carries) inp.jumpHeld = false;
+        this.trimmed = true;
+      }
+    } else if (pl.upSpeed <= 0) this.trimmed = true;
 
     if (this.gating) {
       let next: Mover | undefined;

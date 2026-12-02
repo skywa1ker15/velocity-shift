@@ -3,8 +3,9 @@
  * by the game. Unlike `__vsUi`'s previews, `seed` writes the player's real save (the story only
  * plays for the real save), so tests start from a known one.
  *
- *   seed(name)          'fresh' | 'nine' (1-1 … 1-9 done, 1-4's shard missing) | 'ten' (1-1 … 1-9
- *                       done with all nine shards) | 'pages' (1-1 … 1-9 done, three pages found)
+ *   seed(name)          'fresh' | 'nine' (runs 1-1 … 1-4 done, 1-4's shard missing) | 'ten' (1-1 …
+ *                       1-4 done with their shards) | 'pages' (1-1 … 1-4 done, three pages found)
+ *                       (the names are from ten levels a chapter; a chapter is five runs now)
  *   play(id)            replay a panel sequence (nothing is recorded)
  *   assembly(ch, replay) open a chapter's assembly (replay: true records nothing)
  *   archive(ch)         open the Archive
@@ -54,16 +55,18 @@ export function installStoryDebug(game: Game): () => void {
       c.shardSets = [];
       c.storySeen = [];
       if (name !== 'fresh')
-        for (const l of chapterLevels(1).slice(0, 9)) {
+        // (overhaul phase 7: five runs a chapter: every run but the last)
+        for (const l of chapterLevels(1).slice(0, -1)) {
           const r = emptyLevelRecord();
           r.done = true;
           r.completions = 1;
           r.bestTime = 300;
           r.shard = name !== 'nine' || l.id !== 'c1-04';
           if (name === 'pages' && l.id === 'c1-01') r.pages = ['c1-01-page-1', 'c1-01-page-3'];
-          if (name === 'pages' && l.id === 'c1-09') r.pages = ['c1-09-page-1'];
           c.levels[l.id] = r;
         }
+      // (1-9's ledger is in run 1-5: a page found on an attempt that did not finish it)
+      if (name === 'pages') c.levels['c1-05'] = { ...emptyLevelRecord(), pages: ['c1-09-page-1'] };
       refresh();
     },
     play(id) {

@@ -13,3 +13,6 @@ Chapters 4–6 have their own families of looks (presets-late.ts), replacing the
 
 ## 2026-12-02 — Overhaul Phase 6: boss arenas
 Each late boss has its own stage: the Chorus's crystal hollow, Prime's gallery and final frame, the Curator's Tear of drifting worlds. Target platforms are wider and have an edge rail, cover from lanes and waves, and catwalks between them. Target frames are open. Fixed flat rings rendering as giant domes everywhere (including the forge stage that hid Regent Anvil). Near scenery is kept off boss stages. See docs/campaign/OVERHAUL-PHASE-6.md.
+
+## 2026-12-02 — Overhaul Phase 7: polish, balance, tests and QA
+Pop-up words show one at a time and the run pass spaces them out. Evolve starts again at the second half of a Chapter 1–3 run (a carried Spring overshot routes built without it). The autopilot trims Spring and Skybound jumps when a plain jump reaches. Fixed: the barge wait, the echo stones, pockets and Haste beside jumps and waits, the 1-4 culvert overlap, the 2-3 wharf crane and power-ups near Chapter 4–6 shard ledges. Generated fights now come in two waves of at most two each, and every fight is won on Standard. Pars were re-measured. Level-rule goals are scored under their old level. All old per-level tests were rewritten for five runs a chapter. Simulation suite: 1,066 passed, 0 failed. See docs/campaign/OVERHAUL-PHASE-7.md.

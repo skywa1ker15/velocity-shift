@@ -386,9 +386,11 @@ function runZone(o: {
     if (i === Math.floor(n * 0.66)) {
       const fight = `${o.id}-fight`;
       // the difficulty curve (overhaul phase 4): the heavy kinds (Masons, Forgehands, Bulwarks)
-      // join from a chapter's third level on; a fight grows by one enemy a level, two to five
+      // join from a chapter's third level on; a fight grows by one enemy a level, two to four
       const pool = o.level >= 3 ? th.enemies : th.enemies.filter((k) => !HEAVY.has(k));
-      const count = 1 + Math.min(4, o.level);
+      // (overhaul phase 7: at most four: five at once, two of them heavy, was more than a player
+      // could take on standard at the end of chapters 5 and 6)
+      const count = 1 + Math.min(3, o.level);
       const light = th.enemies.filter((k) => !HEAVY.has(k));
       let heavies = 0;
       const spawns = Array.from({ length: count }, (_, k) => {
@@ -416,7 +418,14 @@ function runZone(o: {
           { x: -6, z: -2, w: 2, d: 3, h: 1.8, mat: 'dark' },
           { x: 6, z: 4, w: 2, d: 3, h: 1.8, mat: 'dark' },
         ],
-        waves: [{ spawns: spawns as never }],
+        // (and four come in two waves of two, the heavy kinds shared out between them)
+        waves:
+          spawns.length >= 4
+            ? [
+                { spawns: spawns.filter((_, k) => k % 2 === 0) as never },
+                { spawns: spawns.filter((_, k) => k % 2 === 1) as never },
+              ]
+            : [{ spawns: spawns as never }],
         line: [
           [-3, -11],
           [4, 1, undefined, 1.4],

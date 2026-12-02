@@ -166,7 +166,7 @@ export function echoRoom(
       n = route[i + 1];
     const k = a.d / 2 - 1.4;
     const t = k / Math.max(0.001, n.z - a.z);
-    steps.push(() => zn.at(x0 + a.x + (n.x - a.x) * t, y0 + a.y, zr + a.z + k, 'j', 0.6));
+    steps.push(() => zn.at(x0 + a.x + (n.x - a.x) * t, y0 + a.y, zr + a.z + k, 'j+line', 0.6));
   }
   steps.push(() => zn.at(x0, yEnd, zEnd + 8, undefined, 1.2));
   // the shard route forks off on stone `fork.at` (before its take-off) and rejoins on the end landing

@@ -410,8 +410,9 @@ describe('weapons in the simulation', () => {
     a.d.inp.weaponSlot = 0;
   };
 
-  it('the sword is the weapon in hand and cuts enemies; the rack only holds what is owned and built', async () => {
-    const a = await makeArena({ fights: [], options: { weapons: ['edge', 'lash'], weapon: 'lash' } });
+  it('the sword is the weapon in hand and cuts enemies; the rack only holds what is owned', async () => {
+    // (every weapon is built now, the Lash included: one asked for but not owned is not on the rack)
+    const a = await makeArena({ fights: [], options: { weapons: ['edge'], weapon: 'lash' } });
     expect(a.combat.weapon).toBe('edge');
     expect(a.combat.rack.owned).toEqual(['edge']);
     key(a, 2);

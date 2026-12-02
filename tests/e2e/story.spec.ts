@@ -104,7 +104,7 @@ test('the Archive lists the pages found, and the missing ones as blanks naming t
   await expect(card('c1-01-page-2')).toHaveAttribute('data-found', 'false');
   await expect(card('c1-01-page-2')).toContainText('1-1');
   await expect(card('c1-01-page-2')).not.toContainText('mantel clock');
-  await expect(card('c1-06-log')).toContainText('1-6');
+  await expect(card('c1-06-log')).toContainText('1-3'); // (1-6 is run 1-3's second half)
   await expect(arc.locator('.arc-h').nth(1)).toContainText('3');
   // nothing seen yet: the sequences are blanks; the chapter is not finished, so no story so far
   await expect(arc.locator('[data-seq="c1-open"]')).toContainText('Not seen yet');
@@ -118,12 +118,12 @@ test('the Archive lists the pages found, and the missing ones as blanks naming t
 async function finish110(page: Page) {
   await page.evaluate(() => {
     const u = (window as any).__vsUi;
-    u.hud({ levelId: 'c1-10', zone: 3, zones: 3 });
-    u.endLevel('c1-10', 'good');
+    u.hud({ levelId: 'c1-05', zone: 3, zones: 3 });
+    u.endLevel('c1-05', 'good');
   });
 }
 
-test('1-10 with all ten shards: ending, then the assembly, the trial room, and back to the results', async ({
+test('1-5 with every shard: ending, then the assembly, the trial room, and back to the results', async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -171,12 +171,12 @@ test('1-10 with all ten shards: ending, then the assembly, the trial room, and b
   // leaving goes back to the results it came from, which now say the weapon is assembled
   await page.evaluate(() => (window as any).__vs.quitToMenu());
   await expect(page.locator('.cr-card')).toBeVisible();
-  await expect(page.locator('.cr-card')).toHaveAttribute('data-level', 'c1-10');
+  await expect(page.locator('.cr-card')).toHaveAttribute('data-level', 'c1-05');
   await expect(page.locator('.asm, .pp')).toHaveCount(0);
   expect(await story(page, 'state', 1)).toBe('assembled');
 });
 
-test('1-10 with nine shards: no assembly; the socket names the level that still holds one', async ({
+test('1-5 with a shard missing: no assembly; the socket names the level that still holds one', async ({
   page,
 }) => {
   await boot(page);

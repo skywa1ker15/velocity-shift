@@ -120,7 +120,8 @@ test('finishing a level: the shard reveal, then the achievements it earned on th
   // skip the reveal: the results list the achievement and its Credits
   await page.evaluate(() => window.dispatchEvent(new MouseEvent('mousedown')));
   await expect(page.locator('.stone-reveal')).toHaveCount(0);
-  await expect(page.locator('[data-reward="achievement"]')).toContainText('Signed For');
+  // (run 1-1 is 1-1 and 1-2: it earns both their achievements; the results name one of them)
+  await expect(page.locator('[data-reward="achievement"]').first()).toContainText(/Signed For|They Blinked/);
   await expect(page.locator('.cr-shard')).toHaveAttribute('data-shard', /^(unlocked|found)$/);
   // the achievements screen shows it earned
   await page.evaluate(() => (window as any).__vsUi.show('collection'));

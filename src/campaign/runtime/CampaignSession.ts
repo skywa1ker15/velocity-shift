@@ -335,7 +335,14 @@ export class CampaignSession {
     this.bank(sim, rt, data);
     this.leave();
     if (!this.last) {
+      const src = (id: string) => /^c\d-\d\d-/.exec(id)?.[0];
+      const from = src(this.entry.id);
       this.zone++;
+      // overhaul phase 7: a run of chapters 1 to 3 is two of the old levels back to back. Each one's
+      // routes were built for an Evolve that starts fresh with it (a Spring carried in throws the
+      // runner over the roofs and stones it was laid out for), so Evolve starts again where the
+      // second one begins
+      if (from && src(this.entry.id) && src(this.entry.id) !== from) this.evo = undefined;
       return 'next';
     }
     const t = this.totals;
@@ -408,11 +415,16 @@ export class CampaignSession {
     t.objects += data.breakables.length;
     // an optional goal written without its level's prefix is scored under the level it was written
     // for ('manifest' in zone c3-01-b is 'c3-01-manifest'); runs keep those ids
-    const src = this.entry.id.slice(0, 5);
-    for (const id of rt.optionalDone) t.optional.add(/^c\d-\d\d-/.test(id) ? id : `${src}-${id}`);
+    const src = /^c\d-\d\d/.exec(this.entry.id)?.[0];
+    for (const id of rt.optionalDone) t.optional.add(/^c\d-\d\d-/.test(id) || !src ? id : `${src}-${id}`);
     // bosses: the zone's level-wide rules are judged when the level is done
     for (const g of data.campaign?.goals ?? [])
-      if (g.kind === 'level' && !this.levelRules.some((o) => o.id === g.id)) this.levelRules.push(g);
+      if (g.kind === 'level') {
+        // overhaul phase 7 (audit item 16): scored under the old level the zone was written for, as
+        // its other optional goals are (a run's id would never match its metadata)
+        const rule = /^c\d-\d\d-/.test(g.id) || !src ? g : { ...g, id: `${src}-${g.id}` };
+        if (!this.levelRules.some((o) => o.id === rule.id)) this.levelRules.push(rule);
+      }
     this.shard = this.shard || rt.shard;
     for (const id of rt.secrets) if (!this.secrets.includes(id)) this.secrets.push(id);
     for (const id of rt.pages) if (!this.pages.includes(id)) this.pages.push(id);

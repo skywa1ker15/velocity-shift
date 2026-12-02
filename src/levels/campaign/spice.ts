@@ -273,6 +273,85 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
     pu++;
   }
 
+  // overhaul phase 7: chapters 1 to 3 keep their placements (their routes were measured with them),
+  // but no low-gravity pocket may sit where a launcher throws the runner: a jump pad or boost in
+  // low gravity carries them over the roof they aim for (1-3's spice rows). Those are dropped,
+  // with their word, after the pass (so nothing else in the pass moves).
+  if (!guard) {
+    const launchers = (d.entities as { type: string; p?: Vec3Tuple }[])
+      .filter((en) => (en.type === 'jumppad' || en.type === 'boost') && en.p)
+      .map((en) => en.p!);
+    const thrown = (en: { p: Vec3Tuple; s: Vec3Tuple }) =>
+      launchers.some(
+        (q) => Math.max(0, Math.hypot(q[0] - en.p[0], q[2] - en.p[2]) - Math.max(en.s[0], en.s[2]) / 2) < 16,
+      );
+    // nor over a jump on either route: low gravity sends a side jump far past its ledge (3-6's
+    // shard route off the causeway)
+    // (a jump's take-off and where it lands: either inside the pocket)
+    const jumps = [pts, d.campaign?.shardRoute ?? []].flatMap((route) =>
+      route.flatMap((q, i) => (q.act?.split('+').includes('j') ? [q, route[i + 1]].filter(Boolean) : [])),
+    );
+    const overJump = (en: { p: Vec3Tuple; s: Vec3Tuple }) =>
+      jumps.some(
+        (q) =>
+          Math.abs(q.p[0] - en.p[0]) < en.s[0] / 2 + 2 &&
+          Math.abs(q.p[2] - en.p[2]) < en.s[2] / 2 + 2 &&
+          Math.abs(q.p[1] - en.p[1]) < en.s[1] / 2 + 2,
+      );
+    const gone = (d.entities as { type: string; id?: string; p: Vec3Tuple; s: Vec3Tuple }[]).filter(
+      (en) => en.type === 'gravity' && en.id?.startsWith(`${zoneId}-lowg-`) && (thrown(en) || overJump(en)),
+    );
+    // nor Haste where the line waits to board something (a dish arm, a lift, a barge): the runner
+    // arrives too fast to stop on it (1-6's west dish arm)
+    const waits = [...pts, ...(d.campaign?.shardRoute ?? [])]
+      .filter((q) => q.act?.split('+').some((t) => /^(w|w2|hold)$|^(until|phase):/.test(t)))
+      .map((q) => q.p);
+    const pus = d.powerups ?? [];
+    for (let i = pus.length - 1; i >= 0; i--) {
+      const pu = pus[i];
+      if (pu.kind !== 'haste' || !waits.some((q) => Math.hypot(q[0] - pu.p[0], q[2] - pu.p[2]) < 40))
+        continue;
+      pus.splice(i, 1);
+      const k = comics.findIndex(
+        (c) => POWERW.includes(c.word) && Math.hypot(c.p[0] - pu.p[0], c.p[2] - pu.p[2]) < 1,
+      );
+      if (k >= 0) comics.splice(k, 1);
+    }
+    if (gone.length) {
+      d.entities = d.entities.filter((en) => !gone.includes(en as never));
+      const inside = (c: { p: number[] }, g: { p: Vec3Tuple; s: Vec3Tuple }) =>
+        Math.abs(c.p[0] - g.p[0]) < g.s[0] / 2 + 6 && Math.abs(c.p[2] - g.p[2]) < g.s[2] / 2 + 6;
+      for (let i = comics.length - 1; i >= 0; i--)
+        if (LOWG.includes(comics[i].word) && gone.some((g) => inside(comics[i], g))) comics.splice(i, 1);
+    }
+  }
+  // overhaul phase 7: chapters 4 to 6: no Skybound or Haste within reach of the shard's ledge. Either
+  // lasts long enough (12 to 16 s) to carry the runner up onto the ledge and off its far side
+  // (4-4's shard route); dropped after the pass, with their words, so nothing else moves
+  const shardAt = d.campaign?.shard?.p;
+  if (guard && shardAt && d.powerups) {
+    const pus = d.powerups;
+    for (let i = pus.length - 1; i >= 0; i--) {
+      const pu = pus[i];
+      if (
+        (pu.kind !== 'sky' && pu.kind !== 'haste') ||
+        Math.hypot(pu.p[0] - shardAt[0], pu.p[2] - shardAt[2]) > 180
+      )
+        continue;
+      pus.splice(i, 1);
+      const k = comics.findIndex(
+        (c) => POWERW.includes(c.word) && Math.hypot(c.p[0] - pu.p[0], c.p[2] - pu.p[2]) < 1,
+      );
+      if (k >= 0) comics.splice(k, 1);
+    }
+  }
+  // overhaul phase 7: the run pass's words never crowd each other: of words within 14 m of
+  // each other, only the first stays (a power-up's word beside a flip's beside a smash's stacked)
+  const kept: typeof comics = [];
+  for (const c of comics)
+    if (!kept.some((k) => Math.hypot(k.p[0] - c.p[0], k.p[2] - c.p[2]) < 14 && Math.abs(k.p[1] - c.p[1]) < 6))
+      kept.push(c);
+  comics.splice(0, comics.length, ...kept);
   if (d.campaign) d.campaign.spiced = true;
   return d;
 }

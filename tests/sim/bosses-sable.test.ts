@@ -11,7 +11,9 @@ import { CampaignBot } from '../../src/campaign/runtime/CampaignBot';
 import { buildSable } from '../../src/character/bosses/sableModel';
 import { sableAct, sableState, YIELD_AT } from '../../src/combat/kinds/sable';
 import { Simulation } from '../../src/gameplay/Simulation';
-import { zonesOf } from '../../src/levels/campaign';
+import { sourceZones as zonesOf } from './source-levels';
+import { zonesOf as runZones } from '../../src/levels/campaign';
+import { mergedLevelId } from '../../src/campaign/levels';
 import { emptyInput } from '../../src/movement/types';
 import { initPhysics } from '../../src/physics/PhysicsWorld';
 import { makeArena, square } from './combat-arena';
@@ -112,7 +114,10 @@ async function duel(o: { difficulty?: Difficulty; human?: number } = {}): Promis
 async function chaseZone(difficulty: Difficulty = 'standard') {
   await initPhysics();
   const zs = zonesOf('c1-07');
-  const session = new CampaignSession('c1-07', zs, { difficulty });
+  // (overhaul phase 1: 1-7 is the first half of run 1-4)
+  const session = new CampaignSession(mergedLevelId('c1-07'), runZones(mergedLevelId('c1-07')), {
+    difficulty,
+  });
   const entry = zs[1];
   const data = await buildZone(entry);
   const sim = new Simulation(zoneMeta('c1-07', 1, entry, data), data, {

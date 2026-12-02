@@ -6,9 +6,10 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { LevelData } from '../../src/levels/types';
 import { buildZone, zoneMeta, ZoneRuntime, CampaignBot } from '../../src/campaign/runtime';
-import { campaignLevel } from '../../src/campaign/levels';
+import { mergedLevelId } from '../../src/campaign/levels';
 import { Simulation } from '../../src/gameplay/Simulation';
-import { zonesOf } from '../../src/levels/campaign';
+import { zonesOf as runZones } from '../../src/levels/campaign';
+import { sourceMeta, sourceZones as zonesOf } from './source-levels';
 import { emptyInput } from '../../src/movement/types';
 import { initPhysics } from '../../src/physics/PhysicsWorld';
 import { runLevel, type LevelRun } from './campaign-run';
@@ -23,8 +24,15 @@ beforeAll(async () => {
     const zs: LevelData[] = [];
     for (const z of zonesOf(id)) zs.push(await buildZone(z));
     built.set(id, zs);
-    shardRuns.set(id, await runLevel(id, zonesOf(id), 'shard'));
-    mainRuns.set(id, await runLevel(id, zonesOf(id), 'main'));
+    // (overhaul phase 1: the level is the second half of a run; the run is played whole and this
+    // level's zones picked out of it)
+    const run = mergedLevelId(id);
+    const pick = (r: LevelRun): LevelRun => ({
+      ...r,
+      zones: r.zones.filter((z) => z.id.startsWith(id + '-')),
+    });
+    shardRuns.set(id, pick(await runLevel(run, runZones(run), 'shard')));
+    mainRuns.set(id, pick(await runLevel(run, runZones(run), 'main')));
   }
 }, 600_000);
 
@@ -55,11 +63,13 @@ describe.each(['c1-08', 'c1-09'])('%s, as a whole', (id) => {
     for (const d of built.get(id)!)
       for (const k of kinds(d)) expect(['stalker', 'bulwark', 'skitter', 'mason']).toContain(k);
   });
-  test('its optional goals are the two campaign/levels.ts lists, and the shard route does them', () => {
-    const meta = campaignLevel(id)!;
+  test("its optional goal in its run's campaign/levels.ts list is in the level, and the shard route does it", () => {
+    const meta = sourceMeta(id);
     const ids = meta.optional.map((o) => o.id);
     const goals = built.get(id)!.flatMap((d) => (d.campaign?.goals ?? []).filter((g) => g.optional));
-    expect(new Set(goals.map((g) => g.id))).toEqual(new Set(ids));
+    // (overhaul phase 1: a run lists one optional goal from each of its two old levels; the
+    // level's other goals are still there to do)
+    for (const o of ids) expect(goals.map((g) => g.id)).toContain(o);
     const res = shardRuns.get(id)!.result!;
     expect(res.shard).toBe(true);
     for (const o of ids) expect(res.optionalDone, o).toContain(o);

@@ -368,7 +368,8 @@ describe('Evolve runs through a campaign level', () => {
       for (const entry of zonesOf(id)) {
         const d = await buildZone(entry);
         const slots = routeSlots(d);
-        expect(slots.length, entry.id).toBeGreaterThan(5);
+        // (five or more: the run pass takes some of the line for its pockets and power-ups)
+        expect(slots.length, entry.id).toBeGreaterThanOrEqual(5);
         for (const s of slots) {
           // on the line: near one of its waypoints' segments
           const near = d.bot.some(

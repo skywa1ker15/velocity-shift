@@ -40,7 +40,17 @@ async function boot(page: Page) {
   await page.waitForSelector('.menu');
 }
 
-async function startLevel(page: Page, id: string, zone = 0) {
+/** Overhaul phase 1: an old level is half of a run; start the run at that level's first zone. */
+async function sourceStart(page: Page, id: string) {
+  return page.evaluate((l) => (window as any).__vs.debugSourceLevel(l), id) as Promise<{
+    run: string;
+    first: number;
+  }>;
+}
+
+async function startLevel(page: Page, old: string, z = 0) {
+  const { run: id, first } = await sourceStart(page, old);
+  const zone = first + z;
   const ok = await page.evaluate((l) => (window as any).__vs.startCampaignLevel(l), id);
   expect(ok).toBe(true);
   await page.waitForFunction(() => (window as any).__vs.mode === 'ready', undefined, { timeout: 90_000 });
@@ -160,7 +170,7 @@ test('2-10: the Tidemother wakes with its name card; each phase zone is played o
   await expect(page.locator('.boss-card')).toHaveCount(0);
   const s1 = await boss(page);
   expect(s1.kind).toBe('tidemother');
-  expect(s1.next).toBe('Cut the three intake hoses');
+  expect(s1.next).toMatch(/^Cut the three intake hoses/); // (phase 3 adds how to reach them)
   // it fires its beam at the runner while they run the tiers
   expect(await playUntil(page, "e.attack === 'beam' && e.phase === 'windup'", 40)).toBe(true);
   expect(await playUntil(page, "b.mode === 'under' || !e.alive", 120)).toBe(true);
@@ -184,7 +194,7 @@ test('3-10: Regent Anvil wakes with his name card; he slams shockwaves and each 
   await expect(page.locator('.boss-card')).toHaveCount(0);
   const s1 = await boss(page);
   expect(s1.kind).toBe('anvil');
-  expect(s1.next).toBe('Break the three press-plate locks');
+  expect(s1.next).toMatch(/^Break the three press-plate locks/);
   // he raises the maul for a shockwave while the runner runs the ring
   expect(await playUntil(page, "e.attack === 'wave' && e.phase === 'windup'", 40)).toBe(true);
   expect(await playUntil(page, "b.mode === 'under' || !e.alive", 120)).toBe(true);

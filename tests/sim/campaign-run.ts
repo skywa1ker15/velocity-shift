@@ -182,6 +182,8 @@ export interface LevelRunOpts {
   difficulty?: Difficulty;
   /** The fighter's limits (default: the perfect combat bot). */
   fighter?: CombatBotOpts;
+  /** Log every waypoint reached (debugging a run). */
+  verbose?: boolean;
 }
 
 /** Play a whole level through a session: every zone in order, carrying the run's state. */
@@ -205,7 +207,7 @@ export async function runLevel(
       campaign: session.simOptions(),
     });
     const zone = session.enter(sim, data);
-    const r = driveZone(sim, zone, () => session.tick(), maxSeconds, false, o.fighter);
+    const r = driveZone(sim, zone, () => session.tick(), maxSeconds, o.verbose ?? false, o.fighter);
     const cb = sim.combat!;
     out.zones.push({
       fightSeconds: r.fightSeconds,

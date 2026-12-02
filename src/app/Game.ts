@@ -107,7 +107,7 @@ import { completeLevel, leaveLevel } from '../campaign/rewards';
 import { checkCampaignAchievements, recordRunStats } from '../campaign/achievements-all';
 import { withAchievements } from '../campaign/achievementOutcome';
 import { FREE_ROAM_KINDS, WrongWay } from '../campaign/runtime/wrongWay';
-import { campaignLevel } from '../campaign/levels';
+import { campaignLevel, mergedLevelId } from '../campaign/levels';
 import { levelPar } from '../campaign/runtime/par';
 
 const SLOT_FILES = import.meta.glob('../evolution/slots/*.json', { import: 'default' }) as Record<
@@ -3069,6 +3069,16 @@ export class Game {
       outcome: this.campaignOutcome,
       universe: this.multiverse.here.id,
     };
+  }
+
+  /**
+   * Tests: overhaul phase 1 made each run of Chapters 1-3 out of two old levels. The run an old
+   * level is in, and the index of its first zone there (old ids of Chapters 4-6 are runs: 0).
+   */
+  debugSourceLevel(old: string): { run: string; first: number } {
+    const run = mergedLevelId(old);
+    const first = zonesOf(run).findIndex((z) => z.id.startsWith(old + '-'));
+    return { run, first: Math.max(0, first) };
   }
 
   /** Tests: jump to zone `n` (0-based) of the running level, keeping what the run carries. */

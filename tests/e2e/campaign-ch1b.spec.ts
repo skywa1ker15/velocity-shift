@@ -39,14 +39,28 @@ async function boot(page: Page) {
   await page.evaluate(() => ((window as any).__vs.debugCampaignAny = true));
 }
 
-async function startLevel(page: Page, id: string) {
+/** Overhaul phase 1: an old level is half of a run; start the run at that level's first zone. */
+async function sourceStart(page: Page, id: string) {
+  return page.evaluate((l) => (window as any).__vs.debugSourceLevel(l), id) as Promise<{
+    run: string;
+    first: number;
+  }>;
+}
+
+async function startLevel(page: Page, old: string) {
+  const { run: id, first } = await sourceStart(page, old);
   expect(await page.evaluate((l) => (window as any).__vs.startCampaignLevel(l), id)).toBe(true);
   await page.waitForFunction(() => (window as any).__vs.mode === 'ready', undefined, { timeout: 90_000 });
   await page.evaluate(() => (window as any).__vs.begin());
   await page.waitForSelector('.hud', { timeout: 60_000 });
+  base = first;
+  if (first > 0) await page.evaluate((n) => (window as any).__vs.debugCampaignJump(n), first);
   await page.evaluate(() => ((window as any).__vs.debugFrozen = true));
+  return first;
 }
 
+/** (zone numbers are the old level's: `base` is where it starts in its run) */
+let base = 0;
 const jump = (page: Page, z: number, route: 'main' | 'shard' = 'main') =>
   page.evaluate(
     async ([n, r]) => {
@@ -56,7 +70,7 @@ const jump = (page: Page, z: number, route: 'main' | 'shard' = 'main') =>
       g.debugFrozen = true;
       return g.debugCampaign();
     },
-    [z, route] as const,
+    [z + base, route] as const,
   );
 const bot = (page: Page, sec: number, stop?: string) =>
   page.evaluate(([s, st]) => (window as any).__vs.debugCampaignBot(s, st), [sec, stop] as const);
@@ -66,7 +80,7 @@ test('1-8: the junction core is besieged and the waves run; 1-9: the stacks slid
   await boot(page);
   await startLevel(page, 'c1-08');
   let s = await jump(page, 1);
-  expect(s.simId).toBe('c1-08/z2');
+  expect(s.simId).toBe(`c1-04/z${base + 2}`);
   const core0 = await page.evaluate(() => (window as any).__vs.sim.combat.defended[0]);
   expect(core0.health).toBe(core0.max);
   await bot(page, 25);
@@ -82,7 +96,7 @@ test('1-8: the junction core is besieged and the waves run; 1-9: the stacks slid
 
   await startLevel(page, 'c1-09');
   s = await jump(page, 1);
-  expect(s.simId).toBe('c1-09/z2');
+  expect(s.simId).toBe(`c1-05/z${base + 2}`);
   const pos = () =>
     page.evaluate(() =>
       (window as any).__vs.sim.entities

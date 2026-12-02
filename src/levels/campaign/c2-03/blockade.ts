@@ -185,6 +185,10 @@ export function build(): LevelData {
     ],
   });
   zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Take the wharf' });
+  // overhaul phase 7: the crane's deck stands higher than the wharf's wall behind it: a railing on
+  // that corner, so a jump off the crane in the fight does not carry the runner over into the canal
+  b.solid({ p: [a.x - 8.7, a.y + 1.45, a.z + a.d / 2 - 0.6], s: [8, 2.8, 0.25], mat: 'dark' } as never);
+  b.solid({ p: [a.x - a.w / 2 + 0.6, a.y + 1.45, a.z + 9], s: [0.25, 2.8, 8.6], mat: 'dark' } as never);
   piles(zn, a.x, a.y - 0.5, a.z, a.w + 2, a.d + 2);
   b.checkpoint(a.x, a.y, a.z - 12);
   for (const sx of [-12.2, 12.2]) gaslamp(zn, a.x + sx, a.y, a.z - 6, 3.2, sx > 0 ? -1 : 1);

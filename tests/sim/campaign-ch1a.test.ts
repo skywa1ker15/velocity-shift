@@ -7,8 +7,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { buildZone } from '../../src/campaign/runtime';
-import { campaignLevel } from '../../src/campaign/levels';
-import { zonesOf } from '../../src/levels/campaign';
+import { sourceMeta, sourceZones as zonesOf } from './source-levels';
 import type { LevelData } from '../../src/levels/types';
 
 const built = new Map<string, LevelData[]>();
@@ -32,7 +31,7 @@ describe('Chapter 1, levels 1-3 to 1-6', () => {
   test.each(['c1-03', 'c1-04', 'c1-05', 'c1-06'])(
     '%s: optional goals use the metadata ids; at most 8 story cues of at most 20 words',
     (id) => {
-      const meta = campaignLevel(id)!;
+      const meta = sourceMeta(id);
       const optional = new Set(
         goals(id)
           .filter((g) => g.optional)

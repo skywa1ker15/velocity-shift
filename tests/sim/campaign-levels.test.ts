@@ -314,7 +314,9 @@ describe.each(LEVELS)('campaign level %s', (id) => {
           ),
         ),
       );
-      if (z.fights.length && !chase) expect(z.fightSeconds, z.id).toBeGreaterThan(1);
+      // (overhaul phase 7: two sleeping stalkers caught on a ledge go down in under a second; a
+      // skipped fight is 0 s, and the clear state and kill count above check the rest)
+      if (z.fights.length && !chase) expect(z.fightSeconds, z.id).toBeGreaterThan(0.5);
     }
     expect(r.zones).toHaveLength(entries.length);
     const res = r.result!;
@@ -390,17 +392,48 @@ describe.each(LEVELS)('campaign level %s', (id) => {
 });
 
 // ----- the two levels of the first slice, as designed (docs/campaign/03) ---------------------------
+/**
+ * Overhaul phase 1: 1-1 and 1-2 are run 1-1's two halves (and so on). An old level's part of its
+ * run: its zones as built, their titles, and the run's main and shard plays cut down to its zones
+ * (the result's lists to its ids, its enemy count to its zones').
+ */
+function part(old: string) {
+  const run = mergedLevelId(old);
+  const mine = (id: string) => id.startsWith(old + '-');
+  const keep = zonesOf(run).map((z) => mine(z.id));
+  const pick = (r: LevelRun): LevelRun => {
+    const zones = r.zones.filter((z) => mine(z.id));
+    const res = r.result!;
+    return {
+      ...r,
+      zones,
+      result: {
+        ...res,
+        pagesFound: res.pagesFound.filter(mine),
+        secretsFound: res.secretsFound.filter(mine),
+        optionalDone: res.optionalDone.filter(mine),
+        enemies: { ...res.enemies, total: zones.reduce((n, z) => n + z.enemies, 0) },
+      },
+    };
+  };
+  const rr = runs.get(run)!;
+  return {
+    zs: built.get(run)!.filter((_, i) => keep[i]),
+    titles: zonesOf(run)
+      .filter((_, i) => keep[i])
+      .map((z) => z.title),
+    main: pick(rr.main),
+    shard: pick(rr.shard),
+  };
+}
+
 describe('1-1 Last Delivery', () => {
   test('three zones: laundry terraces, tram viaduct, Relay quarter', () => {
-    expect(zonesOf('c1-01').map((z) => z.title)).toEqual([
-      'Laundry Terraces',
-      'Tram Viaduct',
-      'Relay Quarter',
-    ]);
+    expect(part('c1-01').titles).toEqual(['Laundry Terraces', 'Tram Viaduct', 'Relay Quarter']);
   });
 
   test('the shard is in the bakery cellar, sealed behind the first cracked wall', () => {
-    const d = built.get('c1-01')![0];
+    const d = part('c1-01').zs[0];
     const shard = d.campaign!.shard!.p;
     const walls = d.breakables.filter((b) => b.kind === 'wall');
     expect(walls).toHaveLength(1);
@@ -412,23 +445,23 @@ describe('1-1 Last Delivery', () => {
       true,
     );
     // the main line never cuts it; the shard route does
-    const r = runs.get('c1-01')!;
+    const r = part('c1-01');
     expect(r.main.zones[0].shard).toBe(false);
     expect(r.shard.zones[0].shard).toBe(true);
   });
 
   test('three postbox pages, all on the shard route; the roof-garden shortcut is an optional goal', () => {
-    const zs = built.get('c1-01')!;
+    const zs = part('c1-01').zs;
     expect(zs.map((d) => d.campaign!.pages?.length ?? 0)).toEqual([1, 1, 1]);
-    const res = runs.get('c1-01')!.shard.result!;
+    const res = part('c1-01').shard.result!;
     expect(res.pagesFound).toEqual(['c1-01-page-1', 'c1-01-page-2', 'c1-01-page-3']);
     expect(res.optionalDone).toEqual(['c1-01-garden']);
-    expect(runs.get('c1-01')!.main.result!.optionalDone).toEqual([]);
+    expect(part('c1-01').main.result!.optionalDone).toEqual([]);
     expect(zs[1].shortcuts.some((s) => s.id === 'c1-01-garden' && s.hidden)).toBe(true);
   });
 
   test('the failing tram cable: a car that lurches, then falls, with a fair telegraph', () => {
-    const d = built.get('c1-01')![1];
+    const d = part('c1-01').zs[1];
     const car = d.entities.find((e) => e.type === 'structure' && e.fall !== undefined);
     expect(car).toBeDefined();
     if (car && car.type === 'structure') {
@@ -438,7 +471,7 @@ describe('1-1 Last Delivery', () => {
   });
 
   test('nothing fights until the last court, where one statue wakes; the Relay office is the goal', () => {
-    const zs = built.get('c1-01')!;
+    const zs = part('c1-01').zs;
     expect(zs[0].campaign!.fights ?? []).toEqual([]);
     expect(zs[1].campaign!.fights ?? []).toEqual([]);
     const fights = zs[2].campaign!.fights!;
@@ -448,14 +481,14 @@ describe('1-1 Last Delivery', () => {
     expect(spawns[0]).toMatchObject({ kind: 'stalker', asleep: true });
     const goals = zs[2].campaign!.goals!;
     expect(goals.map((g) => g.label)).toEqual(['Deliver the parcel to the Relay office']);
-    expect(runs.get('c1-01')!.main.result!.enemies.total).toBe(1);
+    expect(part('c1-01').main.result!.enemies.total).toBe(1);
   });
 });
 
 describe("1-2 Statues Don't Blink", () => {
   test('three courts (Fountain, Clock, Orchard), each an arena with cover and a trap', () => {
-    const zs = built.get('c1-02')!;
-    expect(zonesOf('c1-02').map((z) => z.title)).toEqual(['Fountain Court', 'Clock Court', 'Orchard Court']);
+    const zs = part('c1-02').zs;
+    expect(part('c1-02').titles).toEqual(['Fountain Court', 'Clock Court', 'Orchard Court']);
     for (const d of zs) {
       const f = d.campaign!.fights!;
       expect(f).toHaveLength(1);
@@ -472,15 +505,15 @@ describe("1-2 Statues Don't Blink", () => {
   });
 
   test('Stalkers in groups of two, three, then five', () => {
-    const zs = built.get('c1-02')!;
+    const zs = part('c1-02').zs;
     const counts = zs.map((d) => d.campaign!.fights![0].waves.flatMap((w) => w.spawns));
     expect(counts.map((c) => c.length)).toEqual([2, 3, 5]);
     for (const c of counts) for (const s of c) expect(s.kind).toBe('stalker');
-    expect(runs.get('c1-02')!.main.result!.enemies.total).toBe(10);
+    expect(part('c1-02').main.result!.enemies.total).toBe(10);
   });
 
   test('clearing each court is its goal and raises its gate; the third raises the aqueduct gate', () => {
-    const zs = built.get('c1-02')!;
+    const zs = part('c1-02').zs;
     zs.forEach((d) => {
       const req = d.campaign!.goals!.filter((g) => !g.optional);
       expect(req).toHaveLength(1);
@@ -495,16 +528,16 @@ describe("1-2 Statues Don't Blink", () => {
   });
 
   test('the shard is on the minute hand, reached by a wall-run inside the clock tower; the loft is a secret', () => {
-    const d = built.get('c1-02')![1];
+    const d = part('c1-02').zs[1];
     const shard = d.campaign!.shard!.p;
     // high up, outside the tower
     expect(shard[1]).toBeGreaterThan(d.checkpoints[0].p[1] + 8);
     expect(d.campaign!.secrets!.map((s) => s.id)).toEqual(['c1-02-loft']);
-    const r = runs.get('c1-02')!.shard;
+    const r = part('c1-02').shard;
     expect(r.zones[1].shard).toBe(true);
     expect(r.result!.secretsFound).toEqual(['c1-02-loft']);
     // the way to it runs a wall inside the tower: one wall-run more than the main line makes
-    expect(r.zones[1].wallRuns).toBe(runs.get('c1-02')!.main.zones[1].wallRuns + 1);
+    expect(r.zones[1].wallRuns).toBe(part('c1-02').main.zones[1].wallRuns + 1);
     expect(d.solids.some((s) => s.wallrun && s.s[1] > 20)).toBe(true);
   });
 });

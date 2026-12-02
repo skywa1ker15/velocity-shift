@@ -14,7 +14,7 @@ import { clearOfEye } from '../../src/fx/EnemyFx';
 import { hazardFxOf, holderFigures, isLightRay, lightShafts } from '../../src/fx/hazardKinds';
 import { Simulation } from '../../src/gameplay/Simulation';
 import type { LevelData, MoverDef } from '../../src/levels/types';
-import { zonesOf } from '../../src/levels/campaign';
+import { sourceZones as zonesOf } from './source-levels';
 import { emptyInput } from '../../src/movement/types';
 import { initPhysics } from '../../src/physics/PhysicsWorld';
 import { defendLabel, defendRows } from '../../src/ui/campaign/DefendBar';

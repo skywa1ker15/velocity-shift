@@ -42,23 +42,34 @@ async function boot(page: Page) {
   await page.waitForSelector('.menu');
 }
 
-async function startLevel(page: Page, id: string) {
+/** Overhaul phase 1: an old level is half of a run; start the run at that level's first zone. */
+async function sourceStart(page: Page, id: string) {
+  return page.evaluate((l) => (window as any).__vs.debugSourceLevel(l), id) as Promise<{
+    run: string;
+    first: number;
+  }>;
+}
+
+async function startLevel(page: Page, old: string) {
+  const { run: id, first } = await sourceStart(page, old);
   const ok = await page.evaluate((l) => (window as any).__vs.startCampaignLevel(l), id);
   expect(ok).toBe(true);
   await page.waitForFunction(() => (window as any).__vs.mode === 'ready', undefined, { timeout: 90_000 });
   await page.evaluate(() => (window as any).__vs.begin());
   await page.waitForSelector('.hud', { timeout: 60_000 });
+  if (first > 0) await page.evaluate((n) => (window as any).__vs.debugCampaignJump(n), first);
   await page.evaluate(() => ((window as any).__vs.debugFrozen = true));
+  return first;
 }
 
 test('levels 1-3 to 1-6 start, draw, and their first zone plays', async ({ page }) => {
   test.setTimeout(600_000);
   await boot(page);
   for (const id of ['c1-03', 'c1-04', 'c1-05', 'c1-06']) {
-    await startLevel(page, id);
+    const first = await startLevel(page, id);
     const s0 = await page.evaluate(() => (window as any).__vs.debugCampaign());
-    expect(s0.levelId).toBe(id);
-    expect(s0.zone).toBe(0);
+    expect(s0.levelId).toBe((await sourceStart(page, id)).run);
+    expect(s0.zone).toBe(first);
     expect(s0.zones).toBeGreaterThanOrEqual(3);
     expect(s0.universe).toBe('anime');
     await page.waitForTimeout(800);

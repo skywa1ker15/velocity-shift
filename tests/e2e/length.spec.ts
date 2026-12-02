@@ -50,13 +50,16 @@ async function boot(page: Page) {
   await page.waitForSelector('.menu');
 }
 
-async function startLevel(page: Page, id: string) {
+/** Overhaul phase 1: an old level is half of a run; returns where its zones start in the run. */
+async function startLevel(page: Page, old: string) {
+  const { run: id, first } = await page.evaluate((l) => (window as any).__vs.debugSourceLevel(l), old);
   const ok = await page.evaluate((l) => (window as any).__vs.startCampaignLevel(l), id);
   expect(ok).toBe(true);
   await page.waitForFunction(() => (window as any).__vs.mode === 'ready', undefined, { timeout: 90_000 });
   await page.evaluate(() => (window as any).__vs.begin());
   await page.waitForSelector('.hud', { timeout: 60_000 });
   await page.evaluate(() => ((window as any).__vs.debugFrozen = true));
+  return first as number;
 }
 
 test('the lengthened zones play and stay within the low preset budget', async ({ page }) => {
@@ -69,13 +72,13 @@ test('the lengthened zones play and stay within the low preset budget', async ({
   for (const [level, zs] of Object.entries(ZONES)) {
     const wanted = zs.filter((z) => !only || only.includes(level) || only.includes(`${level}:${z}`));
     if (!wanted.length) continue;
-    await startLevel(page, level);
+    const first = await startLevel(page, level);
     for (const z of wanted) {
       await page.evaluate(async (n) => {
         const g = (window as any).__vs;
         await g.debugCampaignJump(n);
         g.debugFrozen = true;
-      }, z);
+      }, z + first);
       await page.waitForTimeout(1200);
       const samples: { t: number; calls: number; triangles: number }[] = [];
       for (let k = 0; k < 30; k++) {

@@ -218,7 +218,7 @@ test('navigation: menu, Trials, chapter select and level select, by keyboard and
 
   // a build with only part of a chapter: the card says how many of its levels are in
   await preview(page, { built: ['c1-01', 'c1-02'] });
-  await expect(page.locator('.ch-card[data-chapter="1"]')).toContainText(/2 of 10 levels are in this build/);
+  await expect(page.locator('.ch-card[data-chapter="1"]')).toContainText(/2 of 5 levels are in this build/);
 
   // a build with no campaign level: chapter 1 says so plainly, the rest are locked silhouettes
   await preview(page, { built: [] });
@@ -240,8 +240,8 @@ test('navigation: menu, Trials, chapter select and level select, by keyboard and
   await expect(page.locator('.ch-card[data-chapter="6"]')).toContainText(
     'Finish Chapter 5 · The Still to open',
   );
-  await expect(page.locator('.ch-card[data-chapter="1"]')).toContainText('10/10');
-  await expect(page.locator('.cs-continue')).toContainText('5-6');
+  await expect(page.locator('.ch-card[data-chapter="1"]')).toContainText('5/5');
+  await expect(page.locator('.cs-continue')).toContainText('5-4');
   await expectFits(page, ['.cs-head', '.ch-grid', '.ch-card[data-chapter="6"]']);
 
   // the grid moves by position: right, down, left, up
@@ -261,7 +261,7 @@ test('navigation: menu, Trials, chapter select and level select, by keyboard and
   await page.keyboard.press('Enter');
   await expect(page.locator('.cs-levels')).toBeVisible();
   await expect(page.locator('.cs-levels h2')).toHaveText('Undertow');
-  await expect(page.locator('.lvr')).toHaveCount(10);
+  await expect(page.locator('.lvr')).toHaveCount(5);
   await expect(page.locator('.lvr.is-sel')).toHaveAttribute('data-level', 'c2-01');
   // arrows walk the list and select as they go; right reaches the Replay button
   await page.keyboard.press('ArrowDown');
@@ -282,7 +282,7 @@ test('navigation: menu, Trials, chapter select and level select, by keyboard and
   await page.click('[data-menu="campaign"]');
   await page.click('.cs-continue');
   await expect(page.locator('.cs-levels h2')).toHaveText('The Still');
-  await expect(page.locator('.lvr.is-sel')).toHaveAttribute('data-level', 'c5-06');
+  await expect(page.locator('.lvr.is-sel')).toHaveAttribute('data-level', 'c5-04');
   await page.click('.cs-back');
   await expect(page.locator('.cs-chapters')).toBeVisible();
   await page.click('.cs-back');
@@ -294,8 +294,8 @@ test('level select: the four level states, the next level, replay, and Start cal
 }) => {
   await boot(page);
   const starts = await recordStarts(page);
-  // two levels done; 1-3 and 1-4 and 1-6 built, the rest not
-  await preview(page, { save: 'early', built: ['c1-01', 'c1-02', 'c1-03', 'c1-04', 'c1-06'] });
+  // two levels done; 1-3 and 1-5 built, 1-4 not
+  await preview(page, { save: 'early', built: ['c1-01', 'c1-02', 'c1-03', 'c1-05'] });
   await page.evaluate(() => (window as any).__vsUi.chapter(1));
   await expect(page.locator('.cs-levels')).toBeVisible();
 
@@ -303,9 +303,8 @@ test('level select: the four level states, the next level, replay, and Start cal
   await expect(state('c1-01')).toHaveAttribute('data-state', 'done');
   await expect(state('c1-02')).toHaveAttribute('data-state', 'done');
   await expect(state('c1-03')).toHaveAttribute('data-state', 'open');
-  await expect(state('c1-04')).toHaveAttribute('data-state', 'locked');
-  await expect(state('c1-05')).toHaveAttribute('data-state', 'unbuilt');
-  await expect(state('c1-06')).toHaveAttribute('data-state', 'locked');
+  await expect(state('c1-04')).toHaveAttribute('data-state', 'unbuilt');
+  await expect(state('c1-05')).toHaveAttribute('data-state', 'locked');
   // what the screen shows is what the rules say
   const shown = await page.evaluate(() =>
     Object.fromEntries(
@@ -319,15 +318,15 @@ test('level select: the four level states, the next level, replay, and Start cal
 
   // the four states look different: each has its own plate
   const looks = await page.evaluate(() =>
-    ['c1-01', 'c1-03', 'c1-04', 'c1-05'].map((id) => {
+    ['c1-01', 'c1-03', 'c1-05', 'c1-04'].map((id) => {
       const c = getComputedStyle(document.querySelector(`.lvr[data-level="${id}"]`)!);
       return `${c.backgroundColor}|${c.backgroundImage.slice(0, 24)}|${c.borderTopStyle}|${c.boxShadow.slice(0, 30)}`;
     }),
   );
   expect(new Set(looks).size).toBe(4);
   await expect(state('c1-01')).toContainText('Done');
-  await expect(state('c1-04')).toContainText('Locked');
-  await expect(state('c1-05')).toContainText('Not yet available');
+  await expect(state('c1-05')).toContainText('Locked');
+  await expect(state('c1-04')).toContainText('Not yet available');
 
   // the next level is marked, selected and focused; its details offer Start
   await expect(page.locator('.lvr.is-next')).toHaveCount(1);
@@ -337,14 +336,16 @@ test('level select: the four level states, the next level, replay, and Start cal
   await expect(state('c1-03')).toContainText('Next');
   const detail = page.locator('.lvd');
   await expect(detail).toHaveAttribute('data-level', 'c1-03');
-  await expect(detail).toContainText('Aqueduct Run');
-  await expect(detail).toContainText('Traversal');
-  await expect(detail).toContainText('Reach the upper sluice before the spans fall.');
-  await expect(detail).toContainText('6–8 min');
-  await expect(detail).toContainText('3/10');
+  await expect(detail).toContainText('Market of Echoes');
+  await expect(detail).toContainText('Run: Combat into traversal');
+  await expect(detail).toContainText(
+    'Destroy the five stasis anchors, then reset the three array junctions.',
+  );
+  await expect(detail).toContainText('16–21 min');
+  await expect(detail).toContainText('4/10'); // difficulty
   await expect(detail.locator('.lvd-checks .shard').first()).toContainText('Missing');
   await expect(detail.locator('.lvd-earn')).toContainText('First completion');
-  await expect(detail.locator('.lvd-earn .total')).toContainText('1,500');
+  await expect(detail.locator('.lvd-earn .total')).toContainText('2,970');
   await expect(page.locator('.lvd-start')).toHaveText(/Start/);
 
   // Enter on the next level starts it through the game
@@ -367,15 +368,15 @@ test('level select: the four level states, the next level, replay, and Start cal
   expect(await starts()).toEqual(['c1-03', 'c1-01', 'c1-01']);
 
   // locked and not-yet-available levels can be read but never started
-  await state('c1-04').click();
-  await expect(detail).toHaveAttribute('data-level', 'c1-04');
-  await expect(page.locator('.lvd-start')).toHaveCount(0);
-  await expect(page.locator('.lvd-why')).toContainText('Locked. Finish 1-3 · Aqueduct Run to open it.');
-  await state('c1-04').click();
   await state('c1-05').click();
+  await expect(detail).toHaveAttribute('data-level', 'c1-05');
+  await expect(page.locator('.lvd-start')).toHaveCount(0);
+  await expect(page.locator('.lvd-why')).toContainText('Locked. Finish 1-4 · Sable to open it.');
+  await state('c1-05').click();
+  await state('c1-04').click();
   await expect(page.locator('.lvd-why')).toContainText('Not yet available');
   await expect(page.locator('.lvd-start')).toHaveCount(0);
-  await state('c1-05').click();
+  await state('c1-04').click();
   await page.keyboard.press('Enter');
   expect(await starts()).toEqual(['c1-03', 'c1-01', 'c1-01']);
 
@@ -384,23 +385,23 @@ test('level select: the four level states, the next level, replay, and Start cal
   await expect(wpn).toHaveAttribute('data-state', 'locked');
   await expect(wpn).toContainText('Twin Fangs');
   await expect(wpn.locator('.slot.held')).toHaveCount(2); // (finishing a level holds its shard)
-  await expect(wpn.locator('.slot.missing')).toHaveCount(8);
+  await expect(wpn.locator('.slot.missing')).toHaveCount(3);
 
   // chapter finished with two shards out: the weapon waits, and a missing slot leads to its level
   await preview(page, { save: 'waiting', built: 'two-chapters' });
   await expect(wpn).toHaveAttribute('data-state', 'waiting');
   await expect(wpn).toContainText('Waiting on shards');
   await expect(wpn.locator('.slot.missing')).toHaveCount(2);
-  await wpn.locator('[data-missing="c1-07"]').click();
-  await expect(detail).toHaveAttribute('data-level', 'c1-07');
-  await expect(state('c1-07')).toBeFocused();
+  await wpn.locator('[data-missing="c1-04"]').click();
+  await expect(detail).toHaveAttribute('data-level', 'c1-04');
+  await expect(state('c1-04')).toBeFocused();
   await expect(page.locator('.lv-note.done')).toContainText('Chapter complete');
   await expect(page.locator('.credits-badge')).toContainText(/\d,\d{3}/);
 
   // every shard held: assembled
   await preview(page, { save: 'assembled', built: 'two-chapters' });
   await expect(wpn).toHaveAttribute('data-state', 'assembled');
-  await expect(wpn.locator('.slot.held')).toHaveCount(10);
+  await expect(wpn.locator('.slot.held')).toHaveCount(5);
   await expect(wpn).toContainText('Assembled');
 });
 
@@ -454,11 +455,11 @@ for (const [w, h] of [
 
     // level select, on the levels with the longest name, description, objective and optional objective
     for (const [chapter, id] of [
-      [2, 'c2-09'], // "Archive of the First Runner"
-      [1, 'c1-05'], // the longest description
-      [1, 'c1-04'], // the longest objective
-      [2, 'c2-02'], // the longest optional objective
-      [4, 'c4-06'], // the longest kind ("Chase and moving traversal")
+      // (overhaul phase 7: five runs a chapter; the longest of each, from campaign/levels.ts)
+      [5, 'c5-04'], // the longest name
+      [2, 'c2-04'], // the longest description
+      [2, 'c2-05'], // the longest objective
+      [1, 'c1-02'], // the longest optional objective and kind
     ] as const) {
       await page.evaluate(([c, l]) => (window as any).__vsUi.chapter(c, l), [chapter, id] as const);
       await expect(page.locator('.lvd')).toHaveAttribute('data-level', id);
@@ -509,8 +510,10 @@ test('results: a sample outcome is shown in full, counts up once, can be skipped
   await expect(card).toHaveAttribute('data-level', 'c1-03');
 
   // level and chapter, straight away; the buttons work from the first moment
-  await expect(card.locator('.cr-head')).toContainText('Chapter 1 · Dead Air · 1-3 · Traversal');
-  await expect(card.locator('.cr-head h2')).toHaveText('Aqueduct Run');
+  await expect(card.locator('.cr-head')).toContainText(
+    'Chapter 1 · Dead Air · 1-3 · Run: Combat into traversal',
+  );
+  await expect(card.locator('.cr-head h2')).toHaveText('Market of Echoes');
   await expect(card.locator('.cr-stamp')).toContainText('Complete');
   await expect(card.locator('.cr-stamp')).toContainText('First clear · Standard');
   await expect(card.locator('.cr-next')).toBeEnabled();
@@ -535,7 +538,7 @@ test('results: a sample outcome is shown in full, counts up once, can be skipped
   await expect(card.locator('.cr-lines li').first()).toContainText('+' + fmt(o.rewards[0].credits));
   await expect(card.locator('.cr-sum .earned')).toContainText('+' + fmt(o.credits));
   await expect(card.locator('.cr-sum .balance')).toContainText(fmt(o.balance));
-  await expect(card.locator('[data-unlock="next"]')).toContainText('1-4 · The Undercroft');
+  await expect(card.locator('[data-unlock="next"]')).toContainText('1-4 · Sable');
   await expect(card.locator('.cr-shop')).toBeEnabled();
   await expect(card.locator('.cr-shop')).toContainText('Shop');
 
@@ -560,7 +563,7 @@ test('results: a sample outcome is shown in full, counts up once, can be skipped
   await expect(card.locator('[data-unlock="ch"]')).toContainText('Chapter 1 complete');
   await expect(card.locator('[data-unlock="open"]')).toContainText('Chapter 2 opened');
   await expect(card.locator('[data-unlock="ww"]')).toContainText('Twin Fangs waits for its shards');
-  await expect(card.locator('[data-unlock="ww"]')).toContainText('1-4, 1-7');
+  await expect(card.locator('[data-unlock="ww"]')).toContainText('1-2, 1-4');
   await expect(card.locator('[data-reward="boss"]')).toContainText('+600');
   await expect(card.locator('[data-reward="chapter"]')).toContainText('+1,000');
   await page.evaluate(() => (window as any).__vsUi.outcome('chapter-weapon'));
@@ -772,7 +775,7 @@ for (const vp of [
 
     // a zone starts: Integrity as five pips, zone progress, the objective line, the shard, the weapon
     const ui = (fn: string) => page.evaluate((f) => new Function('u', f)((window as any).__vsUi), fn);
-    await ui(`u.hud({ levelId: 'c1-05', zone: 2, zones: 4, goals: [
+    await ui(`u.hud({ levelId: 'c1-03', zone: 2, zones: 4, goals: [
       { id: 'anchors', label: 'Destroy five stasis anchors', kind: 'destroy', tag: 'a', count: 5 } ] }, { integrity: 5 })`);
     await expect(page.locator('.c-pips i')).toHaveCount(5);
     await expect(page.locator('.c-pips i.on')).toHaveCount(5);
@@ -869,7 +872,9 @@ for (const vp of [
     await ui(`u.hud({ levelId: 'c1-01', zone: 1, zones: 3 }, null)`);
     await expect(page.locator('.c-pips i.on')).toHaveCount(5);
     await expect(page.locator('.c-where')).toContainText('Last Delivery');
-    await expect(page.locator('.c-obj')).toContainText('Deliver the parcel to the Relay office.');
+    await expect(page.locator('.c-obj')).toContainText(
+      'Deliver the parcel, then clear the three courts to raise the aqueduct gate.',
+    );
 
     // the level is left: every campaign addition goes
     await ui(`u.hud(null)`);
@@ -884,12 +889,12 @@ test('the campaign level cards: loading names the chapter and level; the intro c
   await preview(page, { save: 'early', built: 'all' });
   await page.evaluate(() => (window as any).__vsUi.show('loading', 'c1-03'));
   await expect(page.locator('.c-loading')).toContainText('Chapter 1 · Dead Air · 1-3');
-  await expect(page.locator('.c-loading h2')).toHaveText('Aqueduct Run');
+  await expect(page.locator('.c-loading h2')).toHaveText('Market of Echoes');
   await page.evaluate(() => (window as any).__vsUi.show('ready', 'c1-03'));
   const card = page.locator('.c-ready .ready-card');
-  await expect(card).toContainText('Aqueduct Run');
-  await expect(card).toContainText('Reach the upper sluice before the spans fall.');
-  await expect(card).toContainText('Find the lower-route cache');
+  await expect(card).toContainText('Market of Echoes');
+  await expect(card).toContainText('Destroy the five stasis anchors, then reset the three array junctions.');
+  await expect(card).toContainText('Break 150 objects');
   await expect(card.locator('.primary')).toHaveText('Start');
   await expect(card.locator('.primary')).toBeFocused();
   // Back returns to the level's chapter with the level selected

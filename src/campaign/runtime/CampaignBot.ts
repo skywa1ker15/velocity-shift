@@ -284,7 +284,10 @@ export class CampaignBot {
         }
         // overhaul phase 3: knocked off the spot by a boss while waiting: walk back to it (in the frame
         // of the final facing: the move is relative to where the runner looks)
-        const back = this.untilAt >= 0 ? pts[this.untilAt]?.p : undefined;
+        // (only while waiting on a target to cut: a wait for anything else may be riding
+        // something, a barge or a lift, and walking back to where it boarded would step it off)
+        const cutting = this.swinging && sim.data.breakables.some((b) => b.fires === this.until);
+        const back = cutting && this.untilAt >= 0 ? pts[this.untilAt]?.p : undefined;
         if (back) {
           const pl = sim.player;
           const bx = back[0] - pl.pos.x,

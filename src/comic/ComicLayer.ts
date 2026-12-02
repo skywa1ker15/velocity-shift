@@ -173,6 +173,10 @@ export class ComicLayer {
       for (const c of this.cards) if (c.ev?.seq === ev.replaces) this.retire(c, true);
     // a callout has the stage to itself: any slash word still up clears out of its way
     for (const c of this.letters) if (c.l) this.retireLetter(c, true);
+    // overhaul phase 7: one callout at a time, so words never stack on each other. A bigger one
+    // still fresh on screen keeps it (the new word is dropped); otherwise the new word takes over
+    for (const c of this.cards) if (c.ev && c.ev.tier > ev.tier && c.age < c.life * 0.6) return;
+    for (const c of this.cards) if (c.ev) this.retire(c, true);
     const card =
       this.cards.find((c) => !c.ev) ?? this.cards.reduce((a, b) => (a.age / a.life > b.age / b.life ? a : b));
     card.ev = ev;

@@ -46,7 +46,8 @@ export const MEASURED_PAR: Readonly<Record<string, number>> = {
   'c3-07': 90,
   'c3-08': 102,
   'c3-09': 128,
-  'c3-10': 113,
+  // overhaul phase 7: re-measured after Regent Anvil's phase-3 combos and openings (2026-12-02)
+  'c3-10': 162,
 };
 
 /** Par in seconds for a level: measured when it is built, the starting estimate otherwise. */
@@ -62,22 +63,23 @@ export function levelPar(levelId: string): number {
 
 /**
  * Par for the generated runs (chapters 4 to 6): the autopilot's main-line time, measured after the
- * overhaul's phase 4 route rework (2026-12-02, tests/sim/campaign-levels.test.ts re-checks it).
+ * overhaul's phase 4 route rework, re-measured in phase 7 after the fight sizes and shard ledges
+ * changed (2026-12-02, tests/sim/campaign-levels.test.ts re-checks it).
  */
 export const GENERATED_PAR: Record<string, number> = {
   'c4-01': 281,
-  'c4-02': 356,
-  'c4-03': 389,
-  'c4-04': 479,
-  'c4-05': 499,
-  'c5-01': 237,
-  'c5-02': 247,
-  'c5-03': 287,
-  'c5-04': 369,
-  'c5-05': 358,
-  'c6-01': 293,
-  'c6-02': 359,
-  'c6-03': 392,
-  'c6-04': 499,
-  'c6-05': 443,
+  'c4-02': 365,
+  'c4-03': 355,
+  'c4-04': 440,
+  'c4-05': 458,
+  'c5-01': 238,
+  'c5-02': 244,
+  'c5-03': 269,
+  'c5-04': 325,
+  'c5-05': 353,
+  'c6-01': 294,
+  'c6-02': 371,
+  'c6-03': 356,
+  'c6-04': 480,
+  'c6-05': 424,
 };

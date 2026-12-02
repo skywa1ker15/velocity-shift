@@ -40,7 +40,9 @@ async function boot(page: Page) {
   await page.evaluate(() => ((window as any).__vs.debugCampaignAny = true));
 }
 
-async function startLevel(page: Page, id: string) {
+/** (overhaul phase 1: an old level's id starts the run it is half of; zoneWith finds its zones) */
+async function startLevel(page: Page, old: string) {
+  const { run: id } = await page.evaluate((l) => (window as any).__vs.debugSourceLevel(l), old);
   expect(await page.evaluate((l) => (window as any).__vs.startCampaignLevel(l), id)).toBe(true);
   await page.waitForFunction(() => (window as any).__vs.mode === 'ready', undefined, { timeout: 90_000 });
   await page.evaluate(() => (window as any).__vs.begin());

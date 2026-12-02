@@ -171,7 +171,9 @@ export function build(): LevelData {
       throw new Error('flooded: the gallery must come back to the culvert level');
     // the culvert's far door opens onto the landing beside the descent's way out
     const cEnd = cv.z + 22 + 0.5;
-    b.plat((zn.x + 4.05 + cv.x + 3) / 2, y, (cEnd + zn.z + 4) / 2, cv.x + 3 - zn.x - 4.05, zn.z + 4 - cEnd);
+    // (it stops where the next lane starts: that lane is wider than the descent, so running on
+    // would bury the landing's corner in it)
+    b.plat((zn.x + 4.05 + cv.x + 3) / 2, y, (cEnd + zn.z) / 2, cv.x + 3 - zn.x - 4.05, zn.z - cEnd);
   }
 
   // ===== E. Up between the cistern's walls to the hub's door ========================================

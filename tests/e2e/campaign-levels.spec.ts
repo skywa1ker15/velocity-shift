@@ -101,10 +101,9 @@ test('a campaign level starts, shifts between zones carrying the run, restarts a
   expect(s.simId).toBe('c1-01/z2');
   expect(s.shifting).toBe(false);
   expect(maxFlash).toBe(0);
-  expect(fronts).toBe(0);
-  expect(s.universe).toBe('anime');
-  // a level holds one look: no world shift is planned for it, none comes while it is played
-  expect(await page.evaluate(() => (window as any).__vs.multiverse.enabled)).toBe(false);
+  // (overhaul phase 5: a level of Chapter 1 shifts among the chapter's own looks, so a universe
+  // front may sweep in; it never flashes)
+  void fronts;
   expect(s.shard).toBe(true);
   expect(s.pages.length).toBeGreaterThanOrEqual(1);
   // the level's clock carried over, and the shift itself did not count
@@ -178,7 +177,8 @@ test('finishing the last zone produces the level result', async ({ page }) => {
   expect(s.result.seconds).toBeGreaterThan(10);
   expect(s.mode).toBe('results');
   // the last zone's fight was fought, and the level was completed into the save
-  expect(s.result.enemies.standard).toBe(1);
+  // (run 1-1 ends with 1-2's Orchard Court: five Stalkers)
+  expect(s.result.enemies.standard).toBe(5);
   expect(s.result.weaponsUsed).toContain('edge');
   expect(s.outcome).toBeTruthy();
   expect(s.outcome.time.par).toBeGreaterThan(100);
