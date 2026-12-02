@@ -186,7 +186,8 @@ const chord: AttackDef = {
   track: 0.5,
   shape: { shape: 'lane', range: ANVIL_RANGE, width: 1.6 },
   release(e, w) {
-    for (const t of [-CHORD_FAN, 0, CHORD_FAN]) if (laneHits(e, w, t, ANVIL_RANGE, 0.85, true)) hurt(e, w, 3);
+    for (const t of [-CHORD_FAN, 0, CHORD_FAN])
+      if (laneHits(e, w, t, ANVIL_RANGE, 0.85, true)) hurt(e, w, 1.5);
   },
 };
 const resonance: AttackDef = {
@@ -211,7 +212,7 @@ const thrust: AttackDef = {
   knock: 3,
   shape: { shape: 'lane', range: 52, width: 1.4 },
   release(e, w) {
-    if (laneHits(e, w, 0, 52, 0.7, false)) hurt(e, w, 3);
+    if (laneHits(e, w, 0, 52, 0.7, false)) hurt(e, w, 1.5);
   },
 };
 const sweep: AttackDef = {
@@ -237,7 +238,8 @@ const gallery: AttackDef = {
   track: 0.5,
   shape: { shape: 'lane', range: ANVIL_RANGE, width: 1.4 },
   release(e, w) {
-    for (let k = -2; k <= 2; k++) if (laneHits(e, w, k * GALLERY_FAN, ANVIL_RANGE, 0.7, true)) hurt(e, w, 3);
+    for (let k = -2; k <= 2; k++)
+      if (laneHits(e, w, k * GALLERY_FAN, ANVIL_RANGE, 0.7, true)) hurt(e, w, 1.5);
   },
 };
 const stasis: AttackDef = {
@@ -250,7 +252,7 @@ const stasis: AttackDef = {
     const st = states.get(e);
     if (!st) return;
     const p = w.player.pos;
-    if (st.marks.some((m) => Math.hypot(p.x - m.x, p.z - m.z) < STASIS_R)) hurt(e, w, 2, 2);
+    if (st.marks.some((m) => Math.hypot(p.x - m.x, p.z - m.z) < STASIS_R)) hurt(e, w, 0, 2);
   },
 };
 
@@ -559,11 +561,11 @@ export const anvil: EnemyKindDef = {
       const r = e.phaseT * RING_SPEED;
       const pl = w.player;
       const d = Math.hypot(pl.pos.x - e.pos.x, pl.pos.z - e.pos.z);
-      if (pl.grounded && Math.abs(d - r) < 1.1) hurt(e, w, 3, 2);
+      if (pl.grounded && Math.abs(d - r) < 1.1) hurt(e, w, 1, 2);
     }
     if (e.phase === 'attack' && e.attack === 'sweep') {
       const turn = -SWEEP_HALF + (2 * SWEEP_HALF * e.phaseT) / Math.max(0.01, e.phaseDur);
-      if (laneHits(e, w, turn, ANVIL_RANGE, 1.0, true)) hurt(e, w, 3);
+      if (laneHits(e, w, turn, ANVIL_RANGE, 1.0, true)) hurt(e, w, 1.5);
     }
     // the opening: begins when the combo's last attack has played out
     if (st.opening < 0 && e.phase !== 'windup' && e.phase !== 'attack' && e.phase !== 'recover') {

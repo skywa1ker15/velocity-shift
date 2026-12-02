@@ -21,8 +21,8 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import type { FightDef, ZoneCampaign } from '../../src/campaign/contract';
 import { buildZone } from '../../src/campaign/runtime';
 import { normaliseFloor } from '../../src/combat/Arena';
-import { campaignLevel } from '../../src/campaign/levels';
-import { MEASURED_PAR } from '../../src/campaign/runtime/par';
+import { campaignLevel, mergedLevelId, sourceLevelsOf } from '../../src/campaign/levels';
+import { levelPar } from '../../src/campaign/runtime/par';
 import { TELEGRAPH_TIME } from '../../src/entities/Entities';
 import { envPresets } from '../../src/environment/presets';
 import { campaignZones, isBuilt, zonesOf } from '../../src/levels/campaign';
@@ -95,15 +95,17 @@ const inside = (poly: [number, number][], x: number, z: number) => {
 test('the registry: at least the first two levels are built, with ids in the campaign form', () => {
   expect(isBuilt('c1-01')).toBe(true);
   expect(isBuilt('c1-02')).toBe(true);
-  expect(isBuilt('c6-10')).toBe(false);
+  expect(isBuilt('c6-05')).toBe(true);
+  expect(isBuilt('c6-06')).toBe(false);
   for (const id of LEVELS) {
-    expect(id).toMatch(/^c[1-6]-(0[1-9]|10)$/);
+    // five runs a chapter; a run of chapters 1-3 plays the zones of its two original levels
+    expect(id).toMatch(/^c[1-6]-0[1-5]$/);
     const zs = zonesOf(id);
     expect(zs.length, id).toBeGreaterThanOrEqual(3);
-    expect(zs.length, id).toBeLessThanOrEqual(6);
+    expect(zs.length, id).toBeLessThanOrEqual(12);
     expect(new Set(zs.map((z) => z.id)).size).toBe(zs.length);
     for (const z of zs) {
-      expect(z.id.startsWith(id), z.id).toBe(true);
+      expect(mergedLevelId(z.id.slice(0, 5)), z.id).toBe(id);
       expect(z.title, z.id).toBeTruthy();
       if (z.env) expect(envPresets[z.env], z.id).toBeDefined();
     }
@@ -286,7 +288,9 @@ describe.each(LEVELS)('campaign level %s', (id) => {
         if (cue.on && cue.on !== 'zone:start')
           expect(moments.has(cue.on) || bossMoment(cue.on), cue.id).toBe(true);
     });
-    expect(shards, 'one Keystone shard per level').toBe(1);
+    // one Keystone shard a run: a run of chapters 1-3 keeps both its original levels' hiding
+    // places (its hint names both), and either one holds the run's shard
+    expect(shards, 'one Keystone shard per level').toBe(/^c[123]-/.test(id) ? 2 : 1);
   });
 
   test('main line: the autopilot reaches every exit with all goals done, and the level gives its result', () => {
@@ -349,8 +353,10 @@ describe.each(LEVELS)('campaign level %s', (id) => {
 
   test('par: the level has a par measured from this run, and it is still right', () => {
     const t = runs.get(id)!.main.result!.seconds;
-    const par = MEASURED_PAR[id];
-    expect(par, `measure par for ${id}: the autopilot took ${t.toFixed(1)} s`).toBeDefined();
+    // five a chapter: a run's par is its two original levels' measured pars, added (chapters 1-3),
+    // or its own (chapters 4-6: GENERATED_PAR)
+    const par = levelPar(id);
+    expect(par, `measure par for ${id}: the autopilot took ${t.toFixed(1)} s`).toBeGreaterThan(0);
     // re-measure (campaign/runtime/par.ts) when a level changes by more than a tenth
     expect(Math.abs(par - t) / t, `${id}: par ${par} s, autopilot ${t.toFixed(1)} s`).toBeLessThan(0.1);
   });
@@ -362,7 +368,12 @@ describe.each(LEVELS)('campaign level %s', (id) => {
 
   test('length: the autopilot takes a fair share of the design estimate', () => {
     // levels-ch1a: levels without an entry here take their estimate from the campaign's metadata
-    const est = DESIGN_MINUTES[id] ?? campaignLevel(id)?.minutes;
+    // a run of chapters 1-3 is two original levels: their estimates added
+    const [sa, sb] = /^c[123]-/.test(id) ? sourceLevelsOf(id) : [id, id];
+    const est: [number, number] | undefined =
+      /^c[123]-/.test(id) && DESIGN_MINUTES[sa] && DESIGN_MINUTES[sb]
+        ? [DESIGN_MINUTES[sa][0] + DESIGN_MINUTES[sb][0], DESIGN_MINUTES[sa][1] + DESIGN_MINUTES[sb][1]]
+        : campaignLevel(id)?.minutes;
     if (!est) return;
     const t = runs.get(id)!.main.result!.seconds;
     const perZone = runs

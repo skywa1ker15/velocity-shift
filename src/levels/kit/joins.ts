@@ -4,21 +4,25 @@
  */
 import type { MatId } from '../types';
 import { steps } from './parts';
+import { nextBend } from './route';
 import type { Zone } from './zone';
 
 /** A plain stretch of floor: `len` long, `w` wide. With `cp`, a checkpoint near its start. */
 export function lane(zn: Zone, len: number, w = 10, o: { cp?: boolean; mat?: MatId } = {}) {
-  // the run winds: a sweeping turn before every other checkpoint lane, left and right in turn,
-  // and a climb or a drop every third (Zone.turny)
+  // the run winds, in its chapter's own way (overhaul phase 4: kit/route.ts): now and then a
+  // sweeping turn or an S-bend before a checkpoint lane, and a climb or a drop
   if (o.cp && zn.turny) {
-    const n = zn.turnN++;
-    if (n % 2 === 1) {
+    const bend = nextBend(zn.route, zn.turnN++, zn.y - zn.ground);
+    if (bend.turn) {
       zn.b.plat(zn.x, zn.y, zn.z + 3, Math.max(w, 12), 6);
+      // (a checkpoint before a long sweeping turn too, so retries stay short: overhaul phase 4)
+      if (bend.radius > 26 && !zn.route.style?.fixed) zn.checkpoint(zn.z + 2);
       zn.pt(0, 0, zn.z + 4);
       zn.z += 6;
-      zn.course.turn((n % 4 === 1 ? 1 : -1) as 1 | -1, 20 + (n % 3) * 6);
+      if (bend.sBend) zn.course.sBend(bend.turn, bend.radius, 12);
+      else zn.course.turn(bend.turn, bend.radius);
     }
-    if (n % 3 === 2) flight(zn, n % 2 ? -2.4 : 3, Math.max(8, Math.min(w, 12)));
+    if (bend.rise) flight(zn, bend.rise, Math.max(8, Math.min(w, 12)));
   }
   const z0 = zn.z;
   zn.b.plat(zn.x, zn.y, z0 + len / 2, w, len, { mat: o.mat ?? 'base' });

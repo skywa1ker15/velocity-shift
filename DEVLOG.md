@@ -4,3 +4,6 @@ New figures for the Chorus, Warden-Prime and the Curator, each with wind-up, str
 
 ## 2026-12-02 — Overhaul Phase 3: boss combat
 Fixed the root cause of idle bosses: stage bosses had a 14 m leash and went home 3 s into every fight. Each phase boss now has its own moveset in combos (the Chorus: chords and rings; Prime: thrust and sweep; the Curator: frame fans and stasis), followed by openings. Targets are guarded outside openings. Telegraphs are drawn on the floor, plus a finisher, and the autopilot dodges. See docs/campaign/OVERHAUL-PHASE-3.md.
+
+## 2026-12-02 — Overhaul Phase 4: level routes
+Each chapter now winds its own way (route.ts: turns, S-bends, climbs and drops, harder later in a chapter); Chapters 1 and 3 keep their tuned rhythm. Chapters 4–6 draw from chapter-weighted decks with two new sections (a fork and a tunnel), have a difficulty curve, and their pars are measured. Fixed checkpoint spacing, a lift run-off, arena run-ins, the shard ledge and the run pass's hazards near the route. Simulation failures fell from 119 to 75 with no new ones. See docs/campaign/OVERHAUL-PHASE-4.md.

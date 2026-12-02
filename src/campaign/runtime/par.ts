@@ -60,5 +60,24 @@ export function levelPar(levelId: string): number {
   return meta ? defaultPar(meta) : 0;
 }
 
-/** Par for the generated runs (chapters 4 to 6), set when their zones are generated. */
-export const GENERATED_PAR: Record<string, number> = {};
+/**
+ * Par for the generated runs (chapters 4 to 6): the autopilot's main-line time, measured after the
+ * overhaul's phase 4 route rework (2026-12-02, tests/sim/campaign-levels.test.ts re-checks it).
+ */
+export const GENERATED_PAR: Record<string, number> = {
+  'c4-01': 281,
+  'c4-02': 356,
+  'c4-03': 389,
+  'c4-04': 479,
+  'c4-05': 499,
+  'c5-01': 237,
+  'c5-02': 247,
+  'c5-03': 287,
+  'c5-04': 369,
+  'c5-05': 358,
+  'c6-01': 293,
+  'c6-02': 359,
+  'c6-03': 392,
+  'c6-04': 499,
+  'c6-05': 443,
+};

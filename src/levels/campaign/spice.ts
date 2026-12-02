@@ -95,6 +95,17 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
     segs.push({ a, b, len, d: dist, busy });
     dist += len;
   }
+  // overhaul phase 4: the run-up to a jump and the landing after it count as busy too (a crate on
+  // a narrow landing knocks the runner off its edge)
+  // (overhaul phase 4: the generated chapters (4 to 6). The hand-built chapters keep the run pass
+  // exactly as their routes were tuned with: their placements are left as they were)
+  const guard = Number(chapter) >= 4;
+  const near = segs.map((sg) => sg.busy);
+  if (guard) for (let i = 0; i < segs.length; i++) if (near[i - 1] || near[i + 1]) segs[i].busy = true;
+  /** No jump, wall-run or climb within `r` metres along the line either way (haste or sky there
+   * changes every jump after it). */
+  const calm = (z: number, r: number) =>
+    !guard || !segs.some((sg, i) => near[i] && sg.d + sg.len > z - r && sg.d < z + r);
   // fight floors: nothing of ours lands on them
   const floors = (d.campaign?.fights ?? []).flatMap((f) => f.floors ?? []);
   const onFight = (p: Vec3Tuple) =>
@@ -109,6 +120,25 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
         p[2] < Math.max(...zs) + 2
       );
     });
+  // overhaul phase 4: the level's own mechanisms (boost pads, collapsing floors, movers, fields,
+  // presses, lifts): a gravity pocket, a world flip or a power-up beside one of them throws the
+  // runner off the line (a boost in low gravity launches them into the void). Keep well clear.
+  const mech: Vec3Tuple[] = [];
+  for (const en of d.entities as { type: string; p?: Vec3Tuple; path?: Vec3Tuple[] }[]) {
+    const q = en.p ?? en.path?.[0];
+    if (q) mech.push(q);
+  }
+  const nearMech = (p: Vec3Tuple, r = 16) =>
+    guard && mech.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < r);
+  // and every jump, wall-run or wait on either route (the shard route leaves the main line and
+  // comes back to it: what is beside the main line can be on it)
+  const acts: Vec3Tuple[] = [...pts, ...(d.campaign?.shardRoute ?? [])].filter((q) => q.act).map((q) => q.p);
+  const nearAct = (p: Vec3Tuple, r = 22) =>
+    guard && acts.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < r);
+  // a drifting slab stays clear of both routes (a slab across a jump's arc ends the jump)
+  const route = [...pts, ...(d.campaign?.shardRoute ?? [])].map((q) => q.p);
+  const clearOfRoutes = (p: Vec3Tuple, r: number) =>
+    !guard || !route.some((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) < r && Math.abs(q[1] - p[1]) < 14);
   const at = (s: Seg, t: number): Vec3Tuple => [
     s.a[0] + (s.b[0] - s.a[0]) * t,
     s.a[1] + (s.b[1] - s.a[1]) * t,
@@ -148,6 +178,7 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
       z = p[2] + nz * off,
       y = p[1] + 2 + r() * 10;
     const w = 3 + r() * 5;
+    if (!clearOfRoutes([x, y, z], w + 9)) continue;
     d.entities.push({
       type: 'mover',
       id: `${zoneId}-drift-${k}`,
@@ -193,9 +224,9 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
   // ----- gravity pockets on long flat stretches ------------------------------------------------------
   let pockets = 0;
   for (const s of segs) {
-    if (boss || pockets >= 2 || s.busy || s.len < 14) continue;
+    if (boss || pockets >= 2 || s.busy || s.len < 14 || !calm(s.d + s.len / 2, s.len / 2 + 20)) continue;
     const mid = at(s, 0.5);
-    if (onFight(mid) || r() > 0.45) continue;
+    if (onFight(mid) || nearMech(mid, 24) || nearAct(mid, s.len / 2 + 16) || r() > 0.45) continue;
     const ax = Math.abs(s.b[0] - s.a[0]) > Math.abs(s.b[2] - s.a[2]);
     const len = s.len * 0.8;
     d.entities.push({
@@ -224,7 +255,7 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
     if (boss || flips.length >= (zoneIndex % 2 === 0 ? 1 : 2) || s.len < 10) continue;
     if (r() > 0.3) continue;
     const p = at(s, 0.3);
-    if (onFight(p)) continue;
+    if (onFight(p) || nearMech(p) || nearAct(p)) continue;
     flips.push({ p: [p[0], p[1] + 1.5, p[2]], s: [8, 4, 8], dir: r() < 0.5 ? 1 : -1 });
     comics.push({ p: [p[0], p[1] + 1.5, p[2]], s: [8, 4, 8], word: word(FLIP) });
   }
@@ -234,8 +265,9 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
   let pu = 0;
   for (let z = 30 + r() * 20; z < dist - 15 && pu < (boss ? 0 : 3); z += 70 + r() * 50) {
     const s = segs.find((q) => z >= q.d && z < q.d + q.len);
-    if (!s || s.busy) continue;
+    if (!s || s.busy || !calm(z, 30)) continue;
     const p = at(s, (z - s.d) / s.len);
+    if (nearMech(p, 12) || nearAct(p, 26)) continue;
     pus.push({ kind: POWERS[Math.floor(r() * POWERS.length)], p: [p[0], p[1] + 1.2, p[2]] });
     comics.push({ p: [p[0], p[1] + 1.2, p[2]], s: [3, 3, 3], word: word(POWERW) });
     pu++;

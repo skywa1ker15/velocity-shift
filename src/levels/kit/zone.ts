@@ -20,6 +20,7 @@
  *
  * Deterministic: the only random source is the seeded generator `rng`.
  */
+import { routeState, type RouteState } from './route';
 import type { CommsCue, EnemySpawn, FightDef, GoalDef, TrapDef, ZoneCampaign } from '../../campaign/contract';
 import { makeRng, type Vec3Tuple } from '../../core/math';
 import { applyBends, BendMap, mark, type Frame, type Marks } from '../bend';
@@ -82,10 +83,17 @@ export class Zone {
    */
   turny = false;
   turnN = 0;
+  /**
+   * Overhaul phase 4: how this zone's run winds (routeStyle in joins.ts): a chapter's own turns,
+   * climbs and drops, varied by its own seed, harder later in the chapter. Replaces the fixed
+   * left-right rhythm every zone used to share.
+   */
+  route: RouteState;
 
   constructor(o: ZoneOpts) {
     this.id = o.id;
     this.turny = /^c[13456]-\d\d-/.test(o.id) && !/^c3-07|^c3-10|^c1-10|^c[456]-05-[d-z]/.test(o.id);
+    this.route = routeState(o.id, o.seed);
     this.ground = o.ground;
     this.rng = makeRng(o.seed);
     this.seed = o.seed;

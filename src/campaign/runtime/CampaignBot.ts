@@ -260,20 +260,6 @@ export class CampaignBot {
         inp.jumpPressed = inp.dashPressed = inp.slidePressed = false;
         // length: waiting at something to cut (`x+until:<event>`): keep swinging at it until it gives
         if (this.swinging && !sim.sword.attacking) inp.attackPressed = true;
-        // overhaul phase 3: knocked off the spot by a boss while waiting: walk back to it
-        const back = this.untilAt >= 0 ? pts[this.untilAt]?.p : undefined;
-        if (back) {
-          const pl = sim.player;
-          const bx = back[0] - pl.pos.x,
-            bz = back[2] - pl.pos.z;
-          const bl = Math.hypot(bx, bz);
-          if (bl > 1.3) {
-            const fx = -Math.sin(inp.yaw),
-              fz = -Math.cos(inp.yaw);
-            inp.moveZ = (bx * fx + bz * fz) / bl;
-            inp.moveX = (bx * -fz + bz * fx) / bl;
-          }
-        }
         // overhaul phase 3: (a boss's target gives only in its opening: face it while waiting, so
         // the swings that land in the opening are at it, not at the route ahead)
         if (this.swinging) {
@@ -288,6 +274,21 @@ export class CampaignBot {
             inp.yaw = Math.atan2(-dx, -dz);
             inp.pitch = Math.atan2(dy, Math.hypot(dx, dz) || 1);
             break;
+          }
+        }
+        // overhaul phase 3: knocked off the spot by a boss while waiting: walk back to it (in the frame
+        // of the final facing: the move is relative to where the runner looks)
+        const back = this.untilAt >= 0 ? pts[this.untilAt]?.p : undefined;
+        if (back) {
+          const pl = sim.player;
+          const bx = back[0] - pl.pos.x,
+            bz = back[2] - pl.pos.z;
+          const bl = Math.hypot(bx, bz);
+          if (bl > 1.3) {
+            const fx = -Math.sin(inp.yaw),
+              fz = -Math.cos(inp.yaw);
+            inp.moveZ = (bx * fx + bz * fz) / bl;
+            inp.moveX = (bx * -fz + bz * fx) / bl;
           }
         }
         return inp;

@@ -19,7 +19,7 @@ import { LEVELS_PER_CHAPTER } from '../../campaign/levels';
 import { GENERATED_PAR } from '../../campaign/runtime/par';
 import { arena } from '../kit/arena';
 import { belt, press, rail } from '../kit/ember';
-import { lane } from '../kit/joins';
+import { flight, lane } from '../kit/joins';
 import type { Zone } from '../kit/zone';
 import type { LevelData } from '../types';
 import { done, lift, open } from './c3-common';
@@ -90,6 +90,7 @@ const THEME: Record<
   },
 };
 const FLYERS = new Set<EnemyKind>(['skimmer']);
+const HEAVY = new Set<EnemyKind>(['mason', 'forgehand', 'bulwark']);
 
 // ----- the dynamic sections ---------------------------------------------------------------------
 /** Gravity turns over: up onto the ceiling of a long tunnel, along it, and down again at the end. */
@@ -192,26 +193,118 @@ function pressRow(zn: Zone) {
   zn.z = z0 + 30;
 }
 
-/** The deck the sections are drawn from. */
-const DECK: [number, (zn: Zone, r: R) => void][] = [
-  [3, (zn, r) => zn.course.gaps(2 + Math.floor(r() * 2), 3.2 + r() * 0.5)],
-  [2, (zn) => zn.course.stairs(3, 0.8)],
-  [2, (zn) => zn.course.collapseRun(4)],
-  [2, (zn) => zn.course.wallChain()],
-  [1, (zn) => zn.course.chute(4, 20)],
-  [2, (zn) => lift(zn, 6)],
-  [1, (zn) => belt(zn, 30)],
-  [2, (zn, r) => rail(zn, 26 + Math.floor(r() * 8), { drop: 1 })],
-  [1, (zn) => pressRow(zn)],
-  [2, (zn) => flipTunnel(zn)],
-  [2, (zn) => floatGap(zn)],
-  [2, (zn) => topple(zn)],
+/**
+ * Two ways through (overhaul phase 4): the run forks round a gulf and meets again. The left fork
+ * is a row of jumps across stepping stones; the right a narrow walkway along a wall to run. The
+ * autopilot takes the walkway; both reach the same landing.
+ */
+function split(zn: Zone, r: R) {
+  const b = zn.b,
+    x = zn.x,
+    y = zn.y,
+    z0 = zn.z;
+  const L = 30,
+    off = 7;
+  b.plat(x, y, z0 + 4, 22, 8, { mat: 'base' });
+  zn.checkpoint(z0 + 2);
+  // the left fork: stones over the gulf
+  const stones = 3 + Math.floor(r() * 2);
+  const gap = 2.6 + r() * 0.6;
+  const each = (L - (stones - 1) * gap) / stones;
+  for (let k = 0; k < stones; k++) {
+    const zc = z0 + 8 + each / 2 + k * (each + gap);
+    b.plat(x - off, y, zc, 5, each, { mat: k % 2 ? 'alt' : 'base' });
+  }
+  // the right fork: a narrow walkway hugging a wall (wall-runnable), lit along its edge
+  b.plat(x + off, y, z0 + 8 + L / 2, 3, L, { mat: 'dark' });
+  b.solid({ p: [x + off + 3.2, y + 3, z0 + 8 + L / 2], s: [0.8, 6, L], mat: 'alt', wallrun: true } as never);
+  b.decor('box', [x + off - 1.6, y + 0.05, z0 + 8 + L / 2], [0.12, 0.06, L - 1], 'accent', { glow: 1 });
+  // the gulf between them, and a sign at the fork
+  b.decor('box', [x, y + 3.4, z0 + 7], [2, 0.5, 0.3], 'accent', { glow: 0.8 });
+  (b.data.comics ??= []).push({ p: [x, y + 1.5, z0 + 5], s: [10, 3, 2], word: 'PICK A SIDE!' });
+  // they meet again
+  b.plat(x, y, z0 + 8 + L + 6, 22, 12, { mat: 'base' });
+  // (the autopilot takes the walkway: the stones are the player's faster, riskier line)
+  zn.pt(off, 0, z0 + 7, undefined, 1.2);
+  zn.pt(off, 0, z0 + 8 + L / 2, undefined, 1.2);
+  zn.pt(off, 0, z0 + 8 + L + 3, undefined, 1.2);
+  zn.pt(0, 0, z0 + 8 + L + 9, undefined, 1.4);
+  zn.z = z0 + 8 + L + 12;
+}
+
+/**
+ * A tunnel (overhaul phase 4): a roofed run through the rock or the walls, lit by strips, with
+ * pillars to weave round and breakable screens across it to smash through.
+ */
+function tunnel(zn: Zone, r: R) {
+  const b = zn.b,
+    x = zn.x,
+    y = zn.y,
+    z0 = zn.z;
+  const L = 36 + Math.floor(r() * 10),
+    W = 9,
+    H = 5.2;
+  b.plat(x, y, z0 + L / 2, W, L, { mat: 'dark' });
+  b.solid({ p: [x, y + H + 0.5, z0 + L / 2], s: [W + 2, 1, L], mat: 'base' } as never);
+  for (const sx of [-1, 1]) {
+    b.solid({ p: [x + sx * (W / 2 + 0.4), y + H / 2, z0 + L / 2], s: [0.8, H, L], mat: 'alt' } as never);
+    b.decor('box', [x + sx * (W / 2 - 0.1), y + H - 0.4, z0 + L / 2], [0.12, 0.1, L - 2], 'accent', {
+      glow: 1,
+    });
+  }
+  // pillars, off the centre line in turn, and screens to smash
+  for (let k = 1; k * 9 < L - 6; k++) {
+    const zc = z0 + k * 9;
+    b.solid({ p: [x + (k % 2 ? -2.4 : 2.4), y + H / 2, zc], s: [1.2, H, 1.2], mat: 'base' } as never);
+    if (k % 2 === 0) b.breakable('glass', x + (k % 4 ? 1.2 : -1.2), y, zc + 3, { yaw: 0 } as never);
+  }
+  (b.data.comics ??= []).push({ p: [x, y + 1.5, z0 + 3], s: [9, 3, 2], word: 'IN THE DARK!' });
+  zn.checkpoint(z0 + 2);
+  for (let k = 1; k * 9 < L - 6; k++) zn.pt(k % 2 ? 1.6 : -1.6, 0, z0 + k * 9, undefined, 1.4);
+  zn.pt(0, 0, z0 + L - 2);
+  zn.z = z0 + L;
+}
+
+/** A section: its weight in each chapter's deck (4, 5, 6), and whether it is one of the hard ones. */
+type Section = { w: [number, number, number]; hard: boolean; build: (zn: Zone, r: R) => void };
+/**
+ * Each chapter's deck (overhaul phase 4). The Glass Wilds float, climb and fork across a canyon;
+ * the Gallery's halls are presses, belts, tunnels and collapsing floors; the Tear throws
+ * everything, upside down and drifting. Hard sections weigh less in a chapter's first level and
+ * more in its last (the difficulty curve).
+ */
+const DECK: Section[] = [
+  { w: [3, 2, 2], hard: false, build: (zn, r) => zn.course.gaps(2 + Math.floor(r() * 2), 3.0 + r() * 0.4) },
+  { w: [2, 2, 1], hard: false, build: (zn) => zn.course.stairs(3, 0.8) },
+  { w: [1, 3, 2], hard: true, build: (zn) => zn.course.collapseRun(4) },
+  { w: [2, 1, 2], hard: true, build: (zn) => zn.course.wallChain() },
+  { w: [2, 0, 1], hard: false, build: (zn) => zn.course.chute(4, 20) },
+  {
+    w: [2, 1, 1],
+    hard: false,
+    // (a run-off after the vent: the runner leaves it fast and high, too fast to meet a jump at once)
+    build: (zn) => {
+      lift(zn, 6);
+      lane(zn, 12, 10);
+    },
+  },
+  { w: [0, 2, 1], hard: false, build: (zn) => belt(zn, 30) },
+  { w: [2, 1, 2], hard: true, build: (zn, r) => rail(zn, 26 + Math.floor(r() * 8), { drop: 1 }) },
+  { w: [0, 3, 1], hard: true, build: (zn) => pressRow(zn) },
+  { w: [1, 1, 3], hard: true, build: (zn) => flipTunnel(zn) },
+  { w: [3, 0, 2], hard: false, build: (zn) => floatGap(zn) },
+  { w: [2, 1, 2], hard: false, build: (zn) => topple(zn) },
+  { w: [3, 2, 2], hard: true, build: (zn, r) => split(zn, r) },
+  { w: [0, 3, 1], hard: false, build: (zn, r) => tunnel(zn, r) },
 ];
-const DECK_W = DECK.reduce((n, d) => n + d[0], 0);
-function draw(r: R) {
-  let t = r() * DECK_W;
-  for (const d of DECK) if ((t -= d[0]) <= 0) return d[1];
-  return DECK[0][1];
+function draw(r: R, chapter: 4 | 5 | 6, level: number) {
+  const c = chapter - 4;
+  // level 1: hard sections at half weight; level 5: at one and a half
+  const hard = 0.5 + 0.25 * (Math.min(5, level) - 1);
+  const weight = (d: Section) => d.w[c] * (d.hard ? hard : 1);
+  let t = r() * DECK.reduce((n, d) => n + weight(d), 0);
+  for (const d of DECK) if ((t -= weight(d)) <= 0) return d.build;
+  return DECK[0].build;
 }
 
 // ----- a run zone -------------------------------------------------------------------------------
@@ -258,11 +351,18 @@ function runZone(o: {
   }
   const n = 6 + Math.min(4, o.level);
   let sinceCp = 0;
+  // overhaul phase 4: a checkpoint lane every two sections, or sooner when the run since the last
+  // one is long (checkpoints stay well within 95 m of each other)
+  let cpZ = zn.z;
   for (let i = 0; i < n; i++) {
-    draw(r)(zn, r);
-    if (++sinceCp >= 2) {
+    draw(r, o.chapter, o.level)(zn, r);
+    // (overhaul phase 4: chutes and drops never take the run down near the ground, where the void
+    // takes the runner: a flight of steps back up)
+    if (zn.y - zn.ground < 10) flight(zn, 4.2, 10);
+    if (++sinceCp >= 2 || zn.z - cpZ > 30) {
       lane(zn, 6, 10, { cp: true });
       sinceCp = 0;
+      cpZ = zn.z;
     }
     // the shard: once a level, off the line on the second zone
     if (o.zone === 1 && i === 2) {
@@ -270,13 +370,16 @@ function runZone(o: {
         x = zn.x,
         y = zn.y;
       b.plat(x, y, z0 + 8, 10, 16, { mat: 'dark' });
-      const sx = x + 9;
-      b.plat(sx, y + 1.6, z0 + 8, 5, 6, { mat: 'alt' });
-      zn.shard(sx, y + 2.8, z0 + 8);
+      // (a ledge a hop up, wide and deep enough to land on at full speed)
+      const sx = x + 8.5;
+      b.plat(sx, y + 1.0, z0 + 8, 6, 9, { mat: 'alt' });
+      // (the shard at the far end of the ledge: the runner lands, runs through it, drops back)
+      zn.shard(sx, y + 2.0, z0 + 10.5);
       zn.detour(
-        [x + 2.5, y, z0 + 6, 'j', 0.8],
-        [sx, y + 1.6, z0 + 8, undefined, 0.8],
-        [x + 2, y, z0 + 12, undefined, 1.2],
+        [x + 3, y, z0 + 5, 'j', 0.8],
+        [sx - 1, y + 1.0, z0 + 7.5, undefined, 1.0],
+        [sx, y + 1.0, z0 + 10.5, undefined, 0.6],
+        [x + 2, y, z0 + 13.5, undefined, 1.2],
       );
       zn.pt(0, 0, z0 + 14);
       zn.z = z0 + 16;
@@ -284,10 +387,17 @@ function runZone(o: {
     // the fight: one an zone, two thirds of the way along
     if (i === Math.floor(n * 0.66)) {
       const fight = `${o.id}-fight`;
-      const pool = th.enemies;
-      const count = 2 + Math.min(3, o.level);
+      // the difficulty curve (overhaul phase 4): the heavy kinds (Masons, Forgehands, Bulwarks)
+      // join from a chapter's third level on; a fight grows by one enemy a level, two to five
+      const pool = o.level >= 3 ? th.enemies : th.enemies.filter((k) => !HEAVY.has(k));
+      const count = 1 + Math.min(4, o.level);
+      const light = th.enemies.filter((k) => !HEAVY.has(k));
+      let heavies = 0;
       const spawns = Array.from({ length: count }, (_, k) => {
-        const kind = pool[(k + o.zone + o.level) % pool.length];
+        let kind = pool[(k + o.zone + o.level) % pool.length];
+        // no more heavy enemies in a fight than the level's place in the chapter allows (one at
+        // the third level, two at the fourth and fifth)
+        if (HEAVY.has(kind) && ++heavies > o.level - 2) kind = light[k % light.length];
         return {
           kind,
           x: (k % 3) * 6 - 6,
@@ -295,6 +405,8 @@ function runZone(o: {
           ...(k === 0 && o.level >= 4 ? { hardElite: true } : {}),
         };
       });
+      // (a run-in before every arena, so its trigger never reaches back over a press or a gap)
+      lane(zn, 10, 10);
       const a = arena(zn, {
         fight,
         w: 26,
@@ -340,7 +452,50 @@ function runZone(o: {
     zn.z = z0 + 18;
   }
   lane(zn, 8, 8);
+  fillCheckpoints(zn);
   return done(zn);
+}
+
+/**
+ * Overhaul phase 4: no stretch of the line goes more than 70 m without a checkpoint (the level
+ * suite allows 95 m straight-line). Where one does, a checkpoint is added at a calm point of the
+ * line (no jump, wall-run or wait at it or just after it).
+ */
+function fillCheckpoints(zn: Zone) {
+  const d = zn.b.data;
+  // the line as built (tuples, or points from the section library), unrolled
+  const pts = zn.course.bot.map((q) =>
+    Array.isArray(q) ? { p: [q[0], q[1], q[2]], act: q[3] as string | undefined } : { p: q.p, act: q.act },
+  );
+  const near = (p: readonly number[]) =>
+    d.checkpoints.some((c) => Math.hypot(c.p[0] - p[0], c.p[2] - p[2]) < 6);
+  let since = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1].p,
+      p = pts[i].p;
+    since += Math.hypot(p[0] - a[0], p[2] - a[2]);
+    if (near(p)) since = 0;
+    else if (since > 55 && !pts[i].act && !pts[i + 1]?.act) {
+      zn.b.checkpoint(p[0], p[1], p[2], Math.PI);
+      since = 0;
+    }
+  }
+  // checkpoints in the order the line meets them (the respawn order)
+  const order = (c: { p: readonly number[] }) => {
+    let best = 0,
+      bd = Infinity;
+    pts.forEach((q, i) => {
+      const dd = Math.hypot(q.p[0] - c.p[0], q.p[1] - c.p[1], q.p[2] - c.p[2]);
+      if (dd < bd) {
+        bd = dd;
+        best = i;
+      }
+    });
+    return best;
+  };
+  const [first, ...rest] = d.checkpoints;
+  const ranked = rest.map((c) => ({ c, k: order(c) })).sort((x, y) => x.k - y.k);
+  d.checkpoints.splice(0, d.checkpoints.length, first, ...ranked.map((r) => r.c));
 }
 
 // ----- the boss zones ---------------------------------------------------------------------------
@@ -363,7 +518,8 @@ function bossZone(
     const z0 = zn.z,
       x = zn.x,
       y = zn.y;
-    b.plat(x, y, z0 + 8, 12, 16, { mat: 'base' });
+    // (wide enough to dodge on: a boss's marked floor is stepped off sideways)
+    b.plat(x, y, z0 + 8, 18, 16, { mat: 'base' });
     zn.checkpoint(z0 + 2);
     const ev = `${id}-${PHASE_EV[phase]}-${i}`;
     cutPoint(zn, x - 4, y, z0 + 9, ev, phase === 1 ? 3 : 1.6);
