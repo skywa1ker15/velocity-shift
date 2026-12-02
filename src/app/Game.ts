@@ -2714,6 +2714,7 @@ export class Game {
       if (first) {
         set({ loadProgress: 0.45, loadLabel: 'Building geometry' });
         await nextFrame();
+        if (token !== this.loadToken || this.campaign !== cs) return false;
       }
       const meta = zoneMeta(cs.levelId, cs.zone, entry, data);
       this.clearLevel();
@@ -2784,6 +2785,8 @@ export class Game {
       for (const l of this.layers) l.level?.(this.sim, data, false);
       if (first) set({ loadProgress: 0.7, loadLabel: 'Compiling shaders' });
       await nextFrame();
+      // (a newer load, or leaving, took over while this one waited: it owns the level now)
+      if (token !== this.loadToken || !this.sim) return false;
       this.body.setVisible(true);
       this.placeCamera();
       await this.renderer.warm();
@@ -2800,6 +2803,9 @@ export class Game {
       this.pushCampaign(true);
       return true;
     } catch (err) {
+      // a load that a newer one replaced never takes the newer one down with it (it used to quit
+      // to the menu, ending the level the player had just started)
+      if (token !== this.loadToken) return false;
       console.error('Campaign zone failed to load', err);
       ui.getState().toast('info', 'Could not load level', 'Returning to the menu.');
       this.quitToMenu();

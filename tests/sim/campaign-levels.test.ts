@@ -495,7 +495,8 @@ describe("1-2 Statues Don't Blink", () => {
       expect(f[0].obstacles!.length).toBeGreaterThanOrEqual(4);
       expect(f[0].traps!.length).toBeGreaterThanOrEqual(1);
       expect(f[0].trigger).toBeDefined();
-      expect(f[0].barriers).toHaveLength(2);
+      // (fights never hold the way on: openFights.ts drops an ordinary fight's barriers)
+      expect(f[0].barriers).toEqual([]);
     }
     expect(zs.map((d) => d.campaign!.fights![0].traps!.map((t) => t.kind))).toEqual([
       ['topple', 'topple'],
@@ -512,14 +513,16 @@ describe("1-2 Statues Don't Blink", () => {
     expect(part('c1-02').main.result!.enemies.total).toBe(10);
   });
 
-  test('clearing each court is its goal and raises its gate; the third raises the aqueduct gate', () => {
+  test('clearing each court is its goal; its gate opens as the fight starts; the third raises the aqueduct gate', () => {
     const zs = part('c1-02').zs;
     zs.forEach((d) => {
-      const req = d.campaign!.goals!.filter((g) => !g.optional);
-      expect(req).toHaveLength(1);
-      expect(req[0].kind).toBe('clear');
-      // the court's own gate waits on that goal
-      expect(d.entities.some((e) => e.type === 'mover' && e.on === 'goal:' + req[0].id)).toBe(true);
+      // (fights never hold the way on, openFights.ts: the clear is optional now, and the court's
+      // gate, which waited on it, opens as the fight starts)
+      const clear = d.campaign!.goals!.filter((g) => g.kind === 'clear' && !g.untouched);
+      expect(clear).toHaveLength(1);
+      expect(clear[0].optional).toBe(true);
+      const fight = d.campaign!.fights![0].id;
+      expect(d.entities.some((e) => e.type === 'mover' && e.on === `fight:${fight}:start`)).toBe(true);
     });
     expect(zs[2].entities.some((e) => e.type === 'mover' && e.on === 'goals-done')).toBe(true);
     // the optional objective: a court cleared without being hit

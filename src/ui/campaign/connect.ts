@@ -123,6 +123,8 @@ export function connectCampaign(game: Game): () => void {
 export function startCampaignLevel(game: Game, id: string): void {
   const refused = () => {
     const st = levelState(game.save.data, id, campaignBuilt());
+    // (a start that another start replaced is not refused: say nothing, the newer one is loading)
+    if (st !== 'locked' && st !== 'unbuilt') return;
     ui.getState().toast(
       'info',
       st === 'locked' ? 'Locked' : 'Not in this build',

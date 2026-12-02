@@ -436,3 +436,25 @@ test('wiring captures: 1-2 played by the autopilot, and a five-Stalker fight mea
   writeFileSync(`${WSHOTS}/perf-five-stalkers.json`, JSON.stringify(perf, null, 2));
   await page.evaluate(() => ((window as any).__vs.debugAuto = false));
 });
+
+test('a level started while another is still loading plays; the replaced load never ends it', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => ((window as any).__vs.debugCampaignAny = true));
+  // (player report: after playing further on, a finished level in another chapter would not start.
+  // A load that was left half way ended the next level when it gave up, and said "Locked")
+  const r = await page.evaluate(async () => {
+    const g = (window as any).__vs;
+    const first = g.startCampaignLevel('c2-02');
+    await new Promise((res) => setTimeout(res, 300));
+    g.quitToMenu();
+    const second = await g.startCampaignLevel('c1-01');
+    const firstOk = await first;
+    await new Promise((res) => setTimeout(res, 2500));
+    return { firstOk, second, mode: g.mode, level: g.campaign?.levelId };
+  });
+  expect(r.firstOk).toBe(false);
+  expect(r.second).toBe(true);
+  expect(r.mode).toBe('ready');
+  expect(r.level).toBe('c1-01');
+  await expect(page.locator('.toast', { hasText: 'Locked' })).toHaveCount(0);
+});

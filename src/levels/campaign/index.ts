@@ -8,6 +8,7 @@ import type { ZoneEntry } from '../../campaign/contract';
 // bosses: Halcyon at dusk and stalled (1-7, 1-10)
 import '../../environment/presets-bosses';
 import { mixEncounters } from './encounters';
+import { openFights } from './openFights';
 import { spice } from './spice';
 import { generatedZones } from './generated';
 import { LEVELS_PER_CHAPTER, sourceLevelsOf } from '../../campaign/levels';
@@ -140,13 +141,14 @@ Object.assign(campaignZones, generatedZones());
 
 // progression: every zone is built through the encounter pass (encounters.ts), which brings the
 // Skitter and the Mason into Chapter 1's fights; then the run pass (spice.ts) fills the world and
-// adds the run's surprises (gravity pockets, flips, breakables to smash through, power-ups, words)
+// adds the run's surprises (gravity pockets, flips, breakables to smash through, power-ups, words);
+// last, ordinary fights stop holding the way on (openFights.ts: only a boss must be beaten)
 for (const entries of Object.values(campaignZones))
   entries.forEach((z, i) => {
     const load = z.load;
     z.load = async () => {
       const m = await load();
-      return { build: () => spice(mixEncounters(m.build()), z.id, i) };
+      return { build: () => openFights(spice(mixEncounters(m.build()), z.id, i)) };
     };
   });
 

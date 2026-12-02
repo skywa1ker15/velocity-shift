@@ -349,6 +349,11 @@ export class ZoneRuntime {
     if (this.goals.some((g) => !g.def.optional)) {
       this.sim.events.emit('campaign', { type: 'goals-done' });
       this.signal('goals-done');
+    } else if (this.goals.length) {
+      // (every goal is optional, as an ordinary fight's clear now is: whatever the level hung on
+      // 'goals-done' (a door, the exit) opens, without an announcement or its story line)
+      this.signalled.push('goals-done');
+      this.sim.fire('goals-done');
     }
   }
 
