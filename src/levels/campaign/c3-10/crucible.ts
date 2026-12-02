@@ -40,7 +40,7 @@ export function build() {
   b.decor('orb', [FORGE_X, 16, (zStart + zEnd) / 2], [9, 7, 9], 'dark');
   b.decor('box', [FORGE_X + 5, 12, (zStart + zEnd) / 2], [2, 1, 2], 'glass', { glow: 0.8 });
   forgePit(zn, zStart, zEnd + 10, 0);
-  const t = anvilSpawn(FORGE_X, 0, (zStart + zEnd) / 2, 'p3', gates);
+  const t = anvilSpawn(FORGE_X, 0, Math.min((zStart + zEnd) / 2, zStart + 18), 'p3', gates);
   zn.fight({
     id: FIGHT,
     floors: [t.floor],

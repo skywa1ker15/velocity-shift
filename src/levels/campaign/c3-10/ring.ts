@@ -71,7 +71,7 @@ export function build() {
   for (let k = 0; k < 3; k++)
     press(zn, FORGE_X + (k - 1) * 6, 0, (zStart + zEnd) / 2 + (k - 1) * 4, { w: 4, d: 4, rise: 9, rest: 3 });
   forgePit(zn, zStart, zEnd + 10, 0);
-  const t = anvilSpawn(FORGE_X, 0, (zStart + zEnd) / 2, 'p1', locks);
+  const t = anvilSpawn(FORGE_X, 0, Math.min((zStart + zEnd) / 2, zStart + 22), 'p1', locks);
   zn.fight({
     id: FIGHT,
     floors: [t.floor],

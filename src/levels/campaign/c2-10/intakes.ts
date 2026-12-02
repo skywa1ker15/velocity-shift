@@ -87,7 +87,7 @@ export function build(): LevelData {
   const zEnd = zn.z;
   pool(zn, zStart, zEnd + 10, WATER);
   const tx = -30,
-    tz = (zStart + zEnd) / 2;
+    tz = Math.min((zStart + zEnd) / 2, zStart + 24); // in view at the intro
   const t = tideSpawn(tx, WATER, tz, 'p1', hoses);
   zn.fight({
     id: FIGHT,

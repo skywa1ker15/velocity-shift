@@ -50,6 +50,7 @@ import { BellView, GatekeeperView, SableView, type GkDrive, type SableFrame } fr
 import { LineTellFx, newLineTell, type LineTell } from '../../fx/LineTellFx';
 import { TidemotherView } from './tidemotherView';
 import { AnvilView, PHASE_BOSS_LOOK } from './anvilView'; // chapter 3 (emberlock): Regent Anvil
+import { makePhaseBossView, type PhaseBossFigure } from './phaseBossViews'; // chapters 4 to 6
 import { PHASE_BOSS_KINDS } from '../../combat/kinds/anvil';
 
 const TITLES: Record<string, string> = {
@@ -135,7 +136,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
   // chapter 2 (maren): the Tidemother (one per phase zone) and its beam's line
   const tides = new Map<
     number,
-    { view: TidemotherView | AnvilView; line: LineTell; seen: number; stompSerial?: number }
+    { view: TidemotherView | AnvilView | PhaseBossFigure; line: LineTell; seen: number; stompSerial?: number }
   >();
   const tideLines = new LineTellFx();
   root.add(tideLines.mesh);
@@ -926,7 +927,9 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
             let slot = tides.get(e.id);
             if (!slot) {
               slot = {
-                view: isAnvil ? new AnvilView(PHASE_BOSS_LOOK[e.kind]) : new TidemotherView(),
+                view: isAnvil
+                  ? (makePhaseBossView(e.kind) ?? new AnvilView(PHASE_BOSS_LOOK[e.kind]))
+                  : new TidemotherView(),
                 line: newLineTell(),
                 seen: 0,
               };
@@ -972,6 +975,7 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
                 modeT: e.boss.modeT,
                 windup: winding && e.phaseDur > 0 ? clamp01(e.phaseT / e.phaseDur) : 0,
                 firing,
+                damage: e.boss.total,
               },
               dt,
               calm(),

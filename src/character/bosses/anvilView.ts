@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { clamp, damp } from '../../core/math';
 import { applyPalette, createEnemyMaterial, type EnemyMaterial } from '../enemies/enemyMaterial';
 import { PartBuilder } from '../../render/ink';
-import type { TideFrame } from './tidemotherView';
+import type { BossFrame } from './phaseBossViews';
 
 export const ANVIL_PALETTE = {
   plate: 0x4a4440,
@@ -194,6 +194,9 @@ export class AnvilView {
   private speed = 0;
   private lastX = NaN;
   private lastZ = NaN;
+  private lastDamage = -1;
+  private flinch = 0;
+  private worn = 0;
   /** Where the maul strikes, world space (where the shockwave's line starts). */
   readonly mouth = new THREE.Vector3();
 
@@ -243,8 +246,16 @@ export class AnvilView {
     this.torso.add(this.glow);
   }
 
-  update(f: TideFrame, dt: number, calm: boolean) {
+  update(f: BossFrame, dt: number, calm: boolean) {
     this.t += dt;
+    // a phase target struck: the damage steps up, and he flinches and flashes; worn, he dims
+    const dmg = f.damage ?? 0;
+    if (this.lastDamage >= 0 && dmg > this.lastDamage + 1e-3) this.flinch = 1;
+    this.lastDamage = dmg;
+    this.flinch = Math.max(0, this.flinch - dt * 1.6);
+    this.worn = damp(this.worn, dmg, 2, dt);
+    this.mat.userData.flash.value.set(1, 1, 1, this.flinch * this.flinch * 0.75);
+    this.mat.userData.glowK.value = (1 - 0.45 * this.worn) * (0.85 + 0.15 * Math.sin(this.t * 9 * this.worn));
     const sway = calm ? 0.5 : 1;
     // how fast he is walking (from where he is frame to frame)
     if (!Number.isNaN(this.lastX) && dt > 0) {
@@ -277,7 +288,11 @@ export class AnvilView {
     this.legL.rotation.set(sw * 0.55 * walk, 0, 0);
     this.legR.rotation.set(-sw * 0.55 * walk, 0, 0);
     const breathe = Math.sin(this.t * 1.4) * 0.03 * sway;
-    this.torso.rotation.set(0.08 * walk - roar * 0.25 + breathe, 0, sw * 0.06 * walk);
+    this.torso.rotation.set(
+      0.08 * walk - roar * 0.25 + breathe + this.flinch * 0.3 + this.worn * 0.12,
+      0,
+      sw * 0.06 * walk,
+    );
     // the head: looks at the runner (the body already faces them); thrown back in a roar
     this.head.rotation.set(
       -roar * 0.5 + Math.sin(this.t * 0.9) * 0.04 * sway,

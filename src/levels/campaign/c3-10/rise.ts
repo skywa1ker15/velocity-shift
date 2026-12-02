@@ -81,7 +81,7 @@ export function build() {
   b.decor('box', [FORGE_X, 22, (zStart + zEnd) / 2], [2, 1.2, 40], 'dark');
   b.decor('box', [FORGE_X, 14, (zStart + zEnd) / 2 + 10], [6, 1.6, 6], 'alt');
   forgePit(zn, zStart, zEnd + 10, 0);
-  const t = anvilSpawn(FORGE_X, 0, (zStart + zEnd) / 2 + 10, 'p2', chains);
+  const t = anvilSpawn(FORGE_X, 0, Math.min((zStart + zEnd) / 2 + 10, zStart + 18), 'p2', chains);
   zn.fight({
     id: FIGHT,
     floors: [t.floor],

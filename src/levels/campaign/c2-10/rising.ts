@@ -121,7 +121,8 @@ export function build(): LevelData {
   zn.fight({
     id: 'c2-10-casing-fight',
     floors: [t.floor],
-    trigger: { p: [0, 2, zStart + 8], s: [14, 4, 4] },
+    // she rises beside the wreckage as the runner reaches it (in view), not back at the zone's start
+    trigger: { p: [a.x, a.y + 2, a.z - a.d / 2 - 6], s: [16, 4, 4] },
     waves: [{ spawns: [t.spawn] }],
   });
   zn.goal({ id: FIGHT, kind: 'clear', fight: FIGHT, label: 'Break the Lancers on the wreckage' });

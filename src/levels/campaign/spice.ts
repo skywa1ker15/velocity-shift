@@ -68,10 +68,18 @@ interface Seg {
   busy: boolean;
 }
 
+/** Enemy kinds that make a zone a boss's stage. */
+const BOSS_KINDS = new Set(['gatekeeper', 'sable', 'tidemother', 'anvil', 'chorus', 'prime', 'curator']);
+
 export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelData {
   if (d.campaign?.spiced) return d;
   const r = rng(hash(zoneId) ^ 0x9e3779b9);
   const chapter = /^c(\d)/.exec(zoneId)?.[1] ?? '1';
+  // a boss zone is the boss's stage: no extra buildings or slabs in front of it, no world flips,
+  // gravity pockets or power-ups in the middle of its fight (smash-throughs off its floors stay)
+  const boss = (d.campaign?.fights ?? []).some((f) =>
+    f.waves.some((w) => w.spawns.some((sp) => BOSS_KINDS.has(sp.kind))),
+  );
   // campaign zones stand on a ground 20 m below their lowest line
   const ground = -20;
 
@@ -114,7 +122,7 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
   const word = (list: string[]) => list[Math.floor(r() * list.length)];
 
   // ----- fill the world: a second, denser pass of the chapter's districts --------------------------
-  if (dist > 40) {
+  if (dist > 40 && !boss) {
     try {
       dressZone(d, ground, {
         seed: hash(zoneId + ':fill'),
@@ -130,7 +138,7 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
   }
 
   // ----- the world moves: drifting slabs off the line ----------------------------------------------
-  for (let k = 0, n = Math.min(10, Math.floor(dist / 30)); k < n; k++) {
+  for (let k = 0, n = boss ? 0 : Math.min(10, Math.floor(dist / 30)); k < n; k++) {
     const s = segs[Math.floor(r() * segs.length)];
     if (!s || s.len < 1) continue;
     const p = at(s, r());
@@ -185,7 +193,7 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
   // ----- gravity pockets on long flat stretches ------------------------------------------------------
   let pockets = 0;
   for (const s of segs) {
-    if (pockets >= 2 || s.busy || s.len < 14) continue;
+    if (boss || pockets >= 2 || s.busy || s.len < 14) continue;
     const mid = at(s, 0.5);
     if (onFight(mid) || r() > 0.45) continue;
     const ax = Math.abs(s.b[0] - s.a[0]) > Math.abs(s.b[2] - s.a[2]);
@@ -213,7 +221,7 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
   // ----- world flips: once or twice a zone, on a long straight ---------------------------------------
   const flips = (d.flips ??= []);
   for (const s of segs) {
-    if (flips.length >= (zoneIndex % 2 === 0 ? 1 : 2) || s.len < 10) continue;
+    if (boss || flips.length >= (zoneIndex % 2 === 0 ? 1 : 2) || s.len < 10) continue;
     if (r() > 0.3) continue;
     const p = at(s, 0.3);
     if (onFight(p)) continue;
@@ -224,7 +232,7 @@ export function spice(d: LevelData, zoneId: string, zoneIndex: number): LevelDat
   // ----- special abilities: power-ups along the line ------------------------------------------------
   const pus = (d.powerups ??= []);
   let pu = 0;
-  for (let z = 30 + r() * 20; z < dist - 15 && pu < 3; z += 70 + r() * 50) {
+  for (let z = 30 + r() * 20; z < dist - 15 && pu < (boss ? 0 : 3); z += 70 + r() * 50) {
     const s = segs.find((q) => z >= q.d && z < q.d + q.len);
     if (!s || s.busy) continue;
     const p = at(s, (z - s.d) / s.len);

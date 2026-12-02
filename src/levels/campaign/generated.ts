@@ -376,7 +376,15 @@ function bossZone(
   }
   const zEnd = zn.z;
   forgePit(zn, zStart, zEnd + 10, 0);
-  const t = anvilSpawn(FORGE_X, 0, (zStart + zEnd) / 2, (['p1', 'p2', 'p3'] as const)[phase], targets, boss);
+  // in view at the intro: level with the trigger, just ahead of it, across the pit (not mid-zone)
+  const t = anvilSpawn(
+    FORGE_X,
+    0,
+    Math.min((zStart + zEnd) / 2, zStart + 20),
+    (['p1', 'p2', 'p3'] as const)[phase],
+    targets,
+    boss,
+  );
   const fight = `${id}-boss`;
   zn.fight({
     id: fight,
