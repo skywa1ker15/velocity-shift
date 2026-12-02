@@ -28,6 +28,8 @@ import type { TideFrame } from './tidemotherView';
 export interface BossFrame extends TideFrame {
   /** 0..1: the fight's progress (each phase target struck moves it on). */
   damage?: number;
+  /** An opening: spent, it sags and its light pulses (strike its targets now). */
+  opening?: boolean;
 }
 
 /** What BossPresentation needs of a phase boss's figure. */
@@ -134,6 +136,7 @@ abstract class BossFigure implements PhaseBossFigure {
     if (f.mode === 'wait') rise = 0;
     else if (f.mode === 'intro') rise = clamp(f.modeT / 1.6, 0, 1);
     else if (f.mode === 'under') rise = 1 - 0.35 * clamp(f.modeT / 1.4, 0, 1);
+    else if (f.opening) rise = 0.82;
     else if (f.mode === 'fall' || f.mode === 'fallen')
       down = f.mode === 'fallen' ? 1 : clamp(f.modeT / 2, 0, 1);
     this.rise = damp(this.rise, rise, 4, dt);
@@ -145,7 +148,15 @@ abstract class BossFigure implements PhaseBossFigure {
     this.flinch = Math.max(0, this.flinch - dt * 1.6);
     this.worn = damp(this.worn, dmg, 2, dt);
     this.turn = damp(this.turn, f.yaw, 4, dt);
-    const lit = f.firing ? 1 : f.windup > 0 ? 0.3 + 0.65 * f.windup : f.mode === 'roar' ? 0.8 : 0.22;
+    const lit = f.firing
+      ? 1
+      : f.windup > 0
+        ? 0.3 + 0.65 * f.windup
+        : f.mode === 'roar'
+          ? 0.8
+          : f.opening
+            ? 0.55 + 0.45 * Math.sin(this.t * 7)
+            : 0.22;
     this.gl = damp(this.gl, lit * (1 - this.down), f.firing ? 18 : 4, dt);
     // the hit flash (white, then gone), and the glow fading as it is worn down and as it falls
     const u = this.mat.userData;

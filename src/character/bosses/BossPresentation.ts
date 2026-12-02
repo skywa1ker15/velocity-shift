@@ -71,6 +71,15 @@ const TARGET = new THREE.Color(0xfff1c4);
 const TIDE_LIGHT = new THREE.Color(0xffb347);
 /** chapter 3 (emberlock): Regent Anvil's shockwave, furnace orange. */
 const ANVIL_LIGHT = new THREE.Color(0xff8a2a);
+/** Overhaul phase 3: each phase boss's light, for its floor marks and shocks. */
+const PHASE_LIGHT: Record<string, THREE.Color> = {
+  anvil: ANVIL_LIGHT,
+  chorus: new THREE.Color(0x7fffe0),
+  prime: new THREE.Color(0x5ab8ff),
+  curator: new THREE.Color(0xff4a64),
+};
+/** Marked floor to get off (not a wave to jump): one colour for every boss. */
+const MOVE_LIGHT = new THREE.Color(0xffe14a);
 /** The bells: hanging this far under their yoke, and how far they drop. */
 const FRAME_H = 6.5;
 const YOKE = FRAME_H + 6.6;
@@ -136,7 +145,14 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
   // chapter 2 (maren): the Tidemother (one per phase zone) and its beam's line
   const tides = new Map<
     number,
-    { view: TidemotherView | AnvilView | PhaseBossFigure; line: LineTell; seen: number; stompSerial?: number }
+    {
+      view: TidemotherView | AnvilView | PhaseBossFigure;
+      line: LineTell;
+      seen: number;
+      stompSerial?: number;
+      burst?: number;
+      felled?: number;
+    }
   >();
   const tideLines = new LineTellFx();
   root.add(tideLines.mesh);
@@ -940,8 +956,9 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
             if (e.boss.mode === 'intro') intro(e.fight);
             const stomping =
               isAnvil && e.alive && e.attack === 'stomp' && (e.phase === 'windup' || e.phase === 'attack');
-            const winding = e.alive && e.phase === 'windup' && (e.attack === atk || stomping);
-            const firing = e.alive && e.phase === 'attack' && (e.attack === atk || stomping);
+            // every phase-boss attack winds the figure up and fires it (overhaul phase 3)
+            const winding = e.alive && e.phase === 'windup' && (e.attack === atk || isAnvil);
+            const firing = e.alive && e.phase === 'attack' && (e.attack === atk || isAnvil);
             {
               // where to go: every target still standing gets a marker, the next one a tall beam
               // of light seen from anywhere on the route (the Tidemother's and the phase bosses')
@@ -955,6 +972,47 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
                 }
             }
             if (isAnvil) {
+              // overhaul phase 3: every attack marked on the floor where it will land, in the
+              // boss's light; brighter as the wind-up runs out, solid while it is out
+              const col = PHASE_LIGHT[e.kind] ?? ANVIL_LIGHT;
+              for (const t of e.boss.tells ?? [])
+                marks.add(
+                  t.shape,
+                  t.x,
+                  t.y,
+                  t.z,
+                  t.yaw,
+                  t.r0,
+                  t.r1,
+                  t.half,
+                  t.fill,
+                  1,
+                  t.live ? 1 : 0.6,
+                  t.dodge === 'move' ? MOVE_LIGHT : col,
+                  t.live ? 0.95 : 0.75,
+                );
+              // a ring or a stasis lands: a shock runs out and the view shakes a little
+              const out =
+                e.alive && e.phase === 'attack' && (e.attack === 'resonance' || e.attack === 'stasis');
+              if (out && !slot.burst) {
+                slot.burst = 1;
+                if (e.attack === 'resonance') {
+                  _v.set(e.pos.x, e.pos.y + 0.2, e.pos.z);
+                  fxHub.kit?.shock(_v, 50, col, 2.6);
+                  ctx.cameraFx.shake(0.25);
+                } else
+                  for (const t of e.boss.tells ?? []) {
+                    _v.set(t.x, t.y + 0.2, t.z);
+                    fxHub.kit?.shock(_v, 4, MOVE_LIGHT, 1.2);
+                  }
+              } else if (!out) slot.burst = 0;
+              // the finisher: the last target falls and the boss comes down with a great shock
+              if (e.boss.mode === 'fall' && !slot.felled) {
+                slot.felled = 1;
+                _v.set(e.pos.x, e.pos.y + 0.3, e.pos.z);
+                fxHub.kit?.shock(_v, 40, col, 3);
+                ctx.cameraFx.shake(0.9);
+              }
               // the stomp lands: a ring runs out across the floor and the view shakes
               if (stomping && e.phase === 'attack') {
                 if (!slot.stompSerial) {
@@ -976,16 +1034,18 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
                 windup: winding && e.phaseDur > 0 ? clamp01(e.phaseT / e.phaseDur) : 0,
                 firing,
                 damage: e.boss.total,
+                opening: (e.boss.opening ?? 0) > 0,
               },
               dt,
               calm(),
             );
             _v.set(e.aim.x, e.aim.y, e.aim.z);
+            const lined = !isAnvil || e.attack === 'wave';
             tideLines.line(
               slot.line,
-              winding,
-              winding && e.phaseT > e.phaseDur * 0.4,
-              firing,
+              winding && lined,
+              winding && lined && e.phaseT > e.phaseDur * 0.4,
+              firing && lined,
               true,
               slot.view.mouth,
               _v,

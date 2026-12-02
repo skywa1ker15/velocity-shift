@@ -123,6 +123,78 @@ export class CampaignBot {
   }
 
   step(): InputFrame {
+    return this.dodgeBoss(this.stepRoute());
+  }
+
+  /**
+   * Overhaul phase 3: a phase boss's attacks as a player meets them, from what the boss marks on
+   * the floor: a wave, ring, chord or sweep about to cross the runner is jumped as it arrives;
+   * marked floor (a stasis) is stepped off sideways. Only the ground under the runner counts.
+   */
+  private dodgeBoss(inp: InputFrame): InputFrame {
+    const sim = this.sim,
+      cb = sim.combat;
+    if (!cb || sim.dead) return inp;
+    const pl = sim.player,
+      p = pl.pos;
+    if (this.bossJump > 0) this.bossJump--;
+    for (const e of cb.enemies) {
+      const tells = e.alive ? e.boss?.tells : undefined;
+      if (!tells?.length) continue;
+      const left = e.phase === 'windup' ? e.phaseDur - e.phaseT : 0;
+      for (const t of tells) {
+        if (Math.abs(p.y - t.y) > 4) continue;
+        const dx = p.x - t.x,
+          dz = p.z - t.z;
+        const d = Math.hypot(dx, dz);
+        let inside: boolean;
+        if (t.shape === 'sector') inside = d >= t.r0 - 1.4 && d <= t.r1 + 1.4;
+        else {
+          const fx = -Math.sin(t.yaw),
+            fz = -Math.cos(t.yaw);
+          const along = dx * fx + dz * fz,
+            across = Math.abs(dx * -fz + dz * fx);
+          inside =
+            t.shape === 'lane'
+              ? along > -1 && along < t.r1 + 1 && across < t.r0 / 2 + 0.9
+              : along > -1 && d < t.r1 + 1 && Math.abs(Math.atan2(across, along)) < t.half + 0.15;
+        }
+        if (!inside) continue;
+        if (t.dodge === 'move') {
+          // off the marked floor: across the line from the boss, away from the mark's centre
+          // (a runner already on the move carries on and leaves it; one standing still steps off)
+          if (!t.live) {
+            // a lane is left sideways (the near side); a disc outward from its centre
+            let ux = dx / (d || 1),
+              uz = dz / (d || 1);
+            if (t.shape === 'lane') {
+              const fx = -Math.sin(t.yaw),
+                fz = -Math.cos(t.yaw);
+              const side = dx * -fz + dz * fx >= 0 ? 1 : -1;
+              ux = -fz * side;
+              uz = fx * side;
+            }
+            const fx = -Math.sin(inp.yaw),
+              fz = -Math.cos(inp.yaw);
+            inp.moveZ = ux * fx + uz * fz;
+            inp.moveX = ux * -fz + uz * fx;
+          }
+          continue;
+        }
+        // a ring is jumped as its front reaches the runner; anything else at the end of its wind-up
+        const now = t.shape === 'sector' && t.live ? true : !t.live && left < 0.2;
+        if (now && pl.grounded && this.bossJump === 0) {
+          inp.jumpPressed = inp.jumpHeld = true;
+          this.bossJump = 30;
+        }
+      }
+    }
+    return inp;
+  }
+
+  private bossJump = 0;
+
+  private stepRoute(): InputFrame {
     const sim = this.sim,
       pts = sim.data.bot;
     if (sim.stats.deaths !== this.deaths) {
@@ -132,6 +204,8 @@ export class CampaignBot {
       this.holding = false;
       this.respawned = true; // ch1b:
       this.phaseWait = null; // ch1b:
+      this.until = ''; // overhaul phase 3: the wait is taken up again at its waypoint
+      this.untilAt = -1;
     }
 
     if (this.blocked()) {
@@ -186,6 +260,36 @@ export class CampaignBot {
         inp.jumpPressed = inp.dashPressed = inp.slidePressed = false;
         // length: waiting at something to cut (`x+until:<event>`): keep swinging at it until it gives
         if (this.swinging && !sim.sword.attacking) inp.attackPressed = true;
+        // overhaul phase 3: knocked off the spot by a boss while waiting: walk back to it
+        const back = this.untilAt >= 0 ? pts[this.untilAt]?.p : undefined;
+        if (back) {
+          const pl = sim.player;
+          const bx = back[0] - pl.pos.x,
+            bz = back[2] - pl.pos.z;
+          const bl = Math.hypot(bx, bz);
+          if (bl > 1.3) {
+            const fx = -Math.sin(inp.yaw),
+              fz = -Math.cos(inp.yaw);
+            inp.moveZ = (bx * fx + bz * fz) / bl;
+            inp.moveX = (bx * -fz + bz * fx) / bl;
+          }
+        }
+        // overhaul phase 3: (a boss's target gives only in its opening: face it while waiting, so
+        // the swings that land in the opening are at it, not at the route ahead)
+        if (this.swinging) {
+          const bs = sim.data.breakables;
+          const pl = sim.player;
+          for (let i = 0; i < bs.length; i++) {
+            if (bs[i].fires !== this.until || sim.broken[i]) continue;
+            const dx = bs[i].p[0] - pl.pos.x,
+              dz = bs[i].p[2] - pl.pos.z;
+            const dy = bs[i].p[1] - (pl.pos.y + pl.height - 0.16);
+            if (Math.hypot(dx, dz) > 4) break;
+            inp.yaw = Math.atan2(-dx, -dz);
+            inp.pitch = Math.atan2(dy, Math.hypot(dx, dz) || 1);
+            break;
+          }
+        }
         return inp;
       }
     }

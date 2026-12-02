@@ -592,8 +592,21 @@ export class Simulation {
     return this.comboRun;
   }
 
+  /**
+   * Overhaul phase 3: level events a boss is guarding right now. A breakable that would fire one
+   * of them does not give (the blade rings off it) until the boss's opening.
+   */
+  shielded: ReadonlySet<string> | null = null;
+  /** How many blows have rung off a guarded target (for the view's feedback). */
+  deflected = 0;
+
   private breakObject(i: number, by: 'sword' | 'body', hit?: SwordHit, weapon: WeaponId = 'edge') {
     if (this.broken[i] || !this.breakPresent[i]) return;
+    const guard = this.data.breakables[i].fires;
+    if (guard && this.shielded?.has(guard)) {
+      this.deflected++;
+      return;
+    }
     this.broken[i] = true;
     this.targets[i] = null;
     const st = this.stats;

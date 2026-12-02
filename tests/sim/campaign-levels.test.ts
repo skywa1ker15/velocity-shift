@@ -16,6 +16,7 @@
  * The autopilot has no special powers (ordinary inputs through the real simulation), so a level it
  * finishes can be finished. Its main-line time is the level's par (campaign/runtime/par.ts).
  */
+import { PHASE_BOSS_KINDS } from '../../src/combat/kinds/anvil';
 import { beforeAll, describe, expect, test } from 'vitest';
 import type { FightDef, ZoneCampaign } from '../../src/campaign/contract';
 import { buildZone } from '../../src/campaign/runtime';
@@ -301,10 +302,12 @@ describe.each(LEVELS)('campaign level %s', (id) => {
       // (bosses: a chase is run, not fought: a zone whose only fights are chases has no fighting)
       const zd = built.get(id)![r.zones.indexOf(z)];
       // (chapter 2: the Tidemother is not fought either: its phases are played on the route;
-      // chapter 3: nor is Regent Anvil)
+      // chapter 3: nor is Regent Anvil; chapters 4 to 6: nor their phase bosses)
       const chase = zd?.campaign?.fights?.every((f) =>
         f.waves.every((w) =>
-          w.spawns.every((s) => s.role === 'chase' || s.kind === 'tidemother' || s.kind === 'anvil'),
+          w.spawns.every(
+            (s) => s.role === 'chase' || s.kind === 'tidemother' || PHASE_BOSS_KINDS.has(s.kind),
+          ),
         ),
       );
       if (z.fights.length && !chase) expect(z.fightSeconds, z.id).toBeGreaterThan(1);

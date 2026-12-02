@@ -105,7 +105,13 @@ export class Fight {
     if (this.sealed) this.closeBarriers();
 
     // the leash: enemies never follow the runner out of their encounter
-    const far = this.gap > LEASH || Math.abs(this.rise) > LEASH_HEIGHT;
+    // overhaul phase 3: a boss on its own stage (the Tidemother in her pool, the phase bosses on
+    // their decks) fights the runner across the gap for the whole fight: it has no leash. Before,
+    // it went home three seconds after the runner left its floor, and stood there doing nothing.
+    const stage = this.w.enemies.some(
+      (e) => e.alive && e.owner === this && e.boss && e.def.passive?.(e, this.w),
+    );
+    const far = !stage && (this.gap > LEASH || Math.abs(this.rise) > LEASH_HEIGHT);
     if (far) {
       this.away += dt;
       if (this.away >= LEASH_TIME) this.disengaged = true;

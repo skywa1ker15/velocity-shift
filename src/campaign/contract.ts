@@ -375,6 +375,29 @@ export interface BossState {
   /** The body's pose this tick and the last (a boss whose parts are terrain: joint values, see its rig). */
   readonly joints?: ArrayLike<number>;
   readonly prevJoints?: ArrayLike<number>;
+  /**
+   * Overhaul phase 3: where an attack is about to land (or is landing), for the view to mark on
+   * the ground. `fill` 0..1 through the wind-up (1 while it is out). `dodge` says how to beat it:
+   * 'jump' (a wave or ring along the ground), 'move' (marked floor: step off it).
+   */
+  readonly tells?: readonly BossTell[];
+  /** Seconds left in an opening: the boss is spent and does not attack (break its targets now). */
+  readonly opening?: number;
+}
+
+export interface BossTell {
+  readonly shape: 'lane' | 'sector' | 'sweep';
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly r0: number;
+  readonly r1: number;
+  readonly half: number;
+  readonly fill: number;
+  readonly dodge: 'jump' | 'move';
+  /** The attack is out now (not a wind-up). */
+  readonly live: boolean;
 }
 
 /** Simulation events the combat layer emits (merged into SimEvents). */

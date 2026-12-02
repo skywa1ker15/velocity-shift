@@ -269,6 +269,7 @@ export class AnvilView {
     let rise = 1,
       tilt = 0;
     if (f.mode === 'wait') rise = 0;
+    else if (f.opening) rise = 0.8;
     else if (f.mode === 'intro') rise = clamp(f.modeT / 1.6, 0, 1);
     else if (f.mode === 'under') rise = 1 - 0.5 * clamp(f.modeT / 1.4, 0, 1);
     else if (f.mode === 'fall' || f.mode === 'fallen') {
