@@ -35,7 +35,6 @@ export const PHASE_BOSS_LOOK: Record<string, Partial<typeof ANVIL_PALETTE> & { s
 };
 
 type Opts = Parameters<PartBuilder['add']>[3];
-const M = new THREE.Matrix4();
 const E = new THREE.Euler();
 const Q = new THREE.Quaternion();
 const V = new THREE.Vector3();
