@@ -60,9 +60,9 @@ const states = (save: ReturnType<typeof defaultSave>, built: Built = all) =>
 beforeEach(() => registry.built.clear());
 
 describe('level and chapter locking', () => {
-  test('a new save: the first level is open and the other fifty-nine are locked', () => {
+  test('a new save: the first level is open and the other twenty-nine are locked', () => {
     const save = defaultSave();
-    expect(states(save)).toEqual(['open', ...Array(59).fill('locked')]);
+    expect(states(save)).toEqual(['open', ...Array(29).fill('locked')]);
     expect(CHAPTERS.map((c) => chapterOpen(save, c.id))).toEqual([true, false, false, false, false, false]);
     expect(nextLevel(save, all)!.id).toBe('c1-01');
     expect(levelState(save, 'not-a-level', all)).toBe('locked');
@@ -101,12 +101,12 @@ describe('level and chapter locking', () => {
     expect(campaignProgress(save).complete).toBe(true);
   });
 
-  test('the next chapter opens on the tenth level and not before', () => {
+  test('the next chapter opens on the fifth level and not before', () => {
     const save = defaultSave();
-    for (const l of chapterLevels(1).slice(0, 9)) finish(save, l.id);
+    for (const l of chapterLevels(1).slice(0, 4)) finish(save, l.id);
     expect(chapterOpen(save, 2)).toBe(false);
     expect(levelState(save, 'c2-01', all)).toBe('locked');
-    const out = finish(save, 'c1-10');
+    const out = finish(save, 'c1-05');
     expect(chapterOpen(save, 2)).toBe(true);
     expect(levelState(save, 'c2-01', all)).toBe('open');
     expect(levelState(save, 'c2-02', all)).toBe('locked');
@@ -118,29 +118,29 @@ describe('level and chapter locking', () => {
   test('a save that claims levels out of order opens nothing beyond the first gap', () => {
     const save = defaultSave();
     // nine of chapter 1 and then, as a damaged or edited save might claim, all of chapter 2
-    for (const l of chapterLevels(1).slice(0, 9)) finish(save, l.id);
+    for (const l of chapterLevels(1).slice(0, 4)) finish(save, l.id);
     finishChapter(save, 2);
     expect(chapterOpen(save, 2)).toBe(false);
     expect(chapterOpen(save, 3)).toBe(false);
-    expect(levelState(save, 'c1-10', all)).toBe('open');
+    expect(levelState(save, 'c1-05', all)).toBe('open');
     expect(levelState(save, 'c3-01', all)).toBe('locked');
-    expect(nextLevel(save, all)!.id).toBe('c1-10');
+    expect(nextLevel(save, all)!.id).toBe('c1-05');
     // the gap closed: everything the records hold now counts
-    finish(save, 'c1-10');
+    finish(save, 'c1-05');
     expect(chapterOpen(save, 3)).toBe(true);
     expect(levelState(save, 'c3-01', all)).toBe('open');
 
     // inside a chapter too: 3-1 and 3-3 done does not open 3-4
     finish(save, 'c3-01');
     finish(save, 'c3-03');
-    expect(states(save).slice(20, 25)).toEqual(['done', 'open', 'done', 'locked', 'locked']);
+    expect(states(save).slice(10, 15)).toEqual(['done', 'open', 'done', 'locked', 'locked']);
   });
 });
 
 describe('levels that are not built', () => {
   test('an unbuilt level is reported as unbuilt, never as open, whatever the save says', () => {
     const save = defaultSave();
-    const built: Built = (id) => id === 'c1-01' || id === 'c1-02' || id === 'c1-08';
+    const built: Built = (id) => id === 'c1-01' || id === 'c1-02' || id === 'c1-04';
     expect(levelState(save, 'c1-01', built)).toBe('open');
     expect(levelState(save, 'c1-03', built)).toBe('unbuilt');
     finish(save, 'c1-01');
@@ -150,7 +150,7 @@ describe('levels that are not built', () => {
     expect(out.next).toEqual({ id: 'c1-03', state: 'unbuilt' });
     expect(levelState(save, 'c1-03', built)).toBe('unbuilt');
     // a built level further on stays locked: nothing can be skipped
-    expect(levelState(save, 'c1-08', built)).toBe('locked');
+    expect(levelState(save, 'c1-04', built)).toBe('locked');
     expect(nextLevel(save, built)).toBeNull();
     expect(states(save, built).filter((s) => s === 'open')).toEqual([]);
     const p = chapterProgress(save, 1, built);
@@ -187,28 +187,28 @@ describe('progress', () => {
     expect(chapterProgress(save, 1, all)).toEqual({
       chapter: 1,
       open: true,
-      built: 10,
+      built: 5,
       levelsDone: 0,
-      levelsTotal: 10,
+      levelsTotal: 5,
       shards: 0,
-      shardsTotal: 10,
+      shardsTotal: 5,
       complete: false,
       percent: 0,
     });
     // progression (save 5): a finished level holds its shard, found or not
     finish(save, 'c1-01', { shard: true });
     finish(save, 'c1-02');
-    expect(chapterProgress(save, 1, all)).toMatchObject({ levelsDone: 2, shards: 2, percent: 20 });
+    expect(chapterProgress(save, 1, all)).toMatchObject({ levelsDone: 2, shards: 2, percent: 40 });
     // a shard found and the level left through the menu: held, the level not yet done
     leaveLevel(save, 'c1-03', { shard: true });
-    expect(chapterProgress(save, 1, all)).toMatchObject({ levelsDone: 2, shards: 3, percent: 25 });
+    expect(chapterProgress(save, 1, all)).toMatchObject({ levelsDone: 2, shards: 3, percent: 50 });
     for (const l of chapterLevels(1).slice(2)) finish(save, l.id);
-    expect(chapterProgress(save, 1, all)).toMatchObject({ levelsDone: 10, shards: 10, percent: 100 });
+    expect(chapterProgress(save, 1, all)).toMatchObject({ levelsDone: 5, shards: 5, percent: 100 });
     expect(campaignProgress(save)).toEqual({
-      levelsDone: 10,
-      levelsTotal: 60,
-      shards: 10,
-      shardsTotal: 60,
+      levelsDone: 5,
+      levelsTotal: 30,
+      shards: 5,
+      shardsTotal: 30,
       chaptersDone: 1,
       complete: false,
       percent: 17,
@@ -219,7 +219,7 @@ describe('progress', () => {
     const save = defaultSave();
     for (const l of CAMPAIGN_LEVELS) if (l.id !== 'c4-04') finish(save, l.id);
     const p = campaignProgress(save);
-    expect(p).toMatchObject({ levelsDone: 59, shards: 59, complete: false });
+    expect(p).toMatchObject({ levelsDone: 29, shards: 29, complete: false });
     expect(p.percent).toBeLessThan(100);
     finish(save, 'c4-04');
     expect(campaignProgress(save)).toMatchObject({ complete: true, percent: 100 });
@@ -230,7 +230,7 @@ describe('Keystone shards', () => {
   test('one per level, tracked per level, per chapter and in total', () => {
     const save = defaultSave();
     expect(shardCount(save)).toBe(0);
-    expect(missingShards(save)).toHaveLength(60);
+    expect(missingShards(save)).toHaveLength(30);
     finish(save, 'c1-01', { shard: true });
     finish(save, 'c1-02');
     expect(hasShard(save, 'c1-01')).toBe(true);
@@ -245,13 +245,8 @@ describe('Keystone shards', () => {
       'c1-03',
       'c1-04',
       'c1-05',
-      'c1-06',
-      'c1-07',
-      'c1-08',
-      'c1-09',
-      'c1-10',
     ]);
-    expect(missingShards(save)).toHaveLength(58);
+    expect(missingShards(save)).toHaveLength(28);
   });
 
   test('a shard is never awarded twice, and a replay that misses it does not lose it', () => {
@@ -273,14 +268,14 @@ describe('Keystone shards', () => {
     const first = finish(save, 'c1-01');
     expect(first.shard).toBe('unlocked');
     expect(first.seeker).toBe('missed');
-    expect(first.shardHint).toBe('Behind cracked brick, under the first terrace.');
-    expect(first.rewards.find((r) => r.kind === 'shard')!.credits).toBe(200);
+    expect(first.shardHint).toBe('Behind cracked brick under the first terrace, or high in the clock tower.');
+    expect(first.rewards.find((r) => r.kind === 'shard')!.credits).toBe(400);
     const replay = finish(save, 'c1-01', { shard: true });
     expect(replay.shard).toBe('held');
     expect(replay.seeker).toBe('found');
     expect(replay.shardHint).toBeNull();
     expect(replay.rewards.some((r) => r.kind === 'shard')).toBe(false);
-    expect(replay.rewards.find((r) => r.kind === 'seeker')!.credits).toBe(150);
+    expect(replay.rewards.find((r) => r.kind === 'seeker')!.credits).toBe(300);
     // and only once
     expect(finish(save, 'c1-01', { shard: true }).rewards.some((r) => r.kind === 'seeker')).toBe(false);
   });
@@ -290,8 +285,8 @@ describe('Keystone shards', () => {
     const left = leaveLevel(save, 'c1-01', { shard: true, pagesFound: ['p1'] });
     expect(left).toMatchObject({
       shard: 'found',
-      credits: 350,
-      balance: 350,
+      credits: 700,
+      balance: 700,
       newPages: ['p1'],
       weapon: null,
     });
@@ -303,7 +298,7 @@ describe('Keystone shards', () => {
     expect(leaveLevel(save, 'c1-01', { shard: true })).toMatchObject({
       shard: 'held',
       credits: 0,
-      balance: 350,
+      balance: 700,
     });
     const done = finish(save, 'c1-01', { shard: false });
     expect(done.shard).toBe('held');
@@ -327,16 +322,16 @@ describe('weapon assembly', () => {
     for (const c of CHAPTERS) expect(weaponAssembly(save, c.id).state).toBe('locked');
   });
 
-  test('all ten shards and the final level done: the weapon assembles on the tenth level', () => {
+  test('all five shards and the final level done: the weapon assembles on the fifth level', () => {
     const save = defaultSave();
-    for (const l of chapterLevels(1).slice(0, 9)) finish(save, l.id, { shard: true });
+    for (const l of chapterLevels(1).slice(0, 4)) finish(save, l.id, { shard: true });
     expect(weaponAssembly(save, 1)).toMatchObject({
       state: 'locked',
       owned: false,
       finalDone: false,
-      shards: 9,
+      shards: 4,
     });
-    const out = finish(save, 'c1-10', { shard: true });
+    const out = finish(save, 'c1-05', { shard: true });
     expect(out.unlocked.weapon).toBe('fangs');
     expect(out.unlocked.weaponWaiting).toBeNull();
     expect(weaponAssembly(save, 1)).toEqual({
@@ -344,13 +339,13 @@ describe('weapon assembly', () => {
       weapon: 'fangs',
       owned: true,
       finalDone: true,
-      shards: 10,
+      shards: 5,
       missing: [],
       state: 'assembled',
     });
     expect(ownedWeapons(save)).toEqual(['edge', 'fangs']);
     // once
-    expect(finish(save, 'c1-10', { shard: true }).unlocked.weapon).toBeNull();
+    expect(finish(save, 'c1-05', { shard: true }).unlocked.weapon).toBeNull();
     expect(save.campaign.weapons).toEqual(['edge', 'fangs']);
   });
 
@@ -360,44 +355,44 @@ describe('weapon assembly', () => {
     for (const l of chapterLevels(1)) finish(save, l.id);
     save.campaign.weapons = ['edge'];
     save.campaign.shardSets = [];
-    save.campaign.levels['c1-04'].shard = save.campaign.levels['c1-07'].shard = false;
+    save.campaign.levels['c1-02'].shard = save.campaign.levels['c1-04'].shard = false;
     const a = weaponAssembly(save, 1);
-    expect(a).toMatchObject({ state: 'waiting', owned: false, finalDone: true, shards: 8 });
-    expect(a.missing).toEqual(['c1-04', 'c1-07']);
+    expect(a).toMatchObject({ state: 'waiting', owned: false, finalDone: true, shards: 3 });
+    expect(a.missing).toEqual(['c1-02', 'c1-04']);
     expect(hasWeapon(save, 'fangs')).toBe(false);
     expect(chapterOpen(save, 2)).toBe(true);
     expect(levelState(save, 'c2-01', all)).toBe('open');
 
     // one of the two fetched: still waiting, one level listed
-    expect(finish(save, 'c1-04', { shard: true }).unlocked.weapon).toBeNull();
-    expect(weaponAssembly(save, 1).missing).toEqual(['c1-07']);
+    expect(finish(save, 'c1-02', { shard: true }).unlocked.weapon).toBeNull();
+    expect(weaponAssembly(save, 1).missing).toEqual(['c1-04']);
     expect(hasWeapon(save, 'fangs')).toBe(false);
     // the last one: assembled
-    expect(finish(save, 'c1-07', { shard: true }).unlocked.weapon).toBe('fangs');
+    expect(finish(save, 'c1-04', { shard: true }).unlocked.weapon).toBe('fangs');
     expect(weaponAssembly(save, 1).state).toBe('assembled');
   });
 
   test('finishing the final level with shards missing reports the wait and the levels', () => {
     // (a save that lost two shards: see above)
     const save = defaultSave();
-    for (const l of chapterLevels(1).slice(0, 9)) finish(save, l.id);
+    for (const l of chapterLevels(1).slice(0, 4)) finish(save, l.id);
     save.campaign.levels['c1-01'].shard = save.campaign.levels['c1-02'].shard = false;
-    const out = finish(save, 'c1-10', { shard: true });
+    const out = finish(save, 'c1-05', { shard: true });
     expect(out.unlocked.weapon).toBeNull();
     expect(out.unlocked.weaponWaiting).toEqual({ weapon: 'fangs', missing: ['c1-01', 'c1-02'] });
     expect(out.unlocked.chapterOpened).toBe(2);
     // said once, on the first completion
-    expect(finish(save, 'c1-10').unlocked.weaponWaiting).toBeNull();
+    expect(finish(save, 'c1-05').unlocked.weaponWaiting).toBeNull();
   });
 
-  test('ten shards without the final level is not enough', () => {
+  test('five shards without the final level is not enough', () => {
     const save = defaultSave();
-    for (const l of chapterLevels(1).slice(0, 9)) finish(save, l.id, { shard: true });
-    leaveLevel(save, 'c1-10', { shard: true });
-    expect(shardCount(save, 1)).toBe(10);
+    for (const l of chapterLevels(1).slice(0, 4)) finish(save, l.id, { shard: true });
+    leaveLevel(save, 'c1-05', { shard: true });
+    expect(shardCount(save, 1)).toBe(5);
     expect(hasWeapon(save, 'fangs')).toBe(false);
-    expect(weaponAssembly(save, 1)).toMatchObject({ state: 'locked', finalDone: false, shards: 10 });
-    expect(finish(save, 'c1-10').unlocked.weapon).toBe('fangs');
+    expect(weaponAssembly(save, 1)).toMatchObject({ state: 'locked', finalDone: false, shards: 5 });
+    expect(finish(save, 'c1-05').unlocked.weapon).toBe('fangs');
   });
 
   test('the last shard banked by leaving a level assembles the weapon too', () => {
@@ -413,7 +408,7 @@ describe('weapon assembly', () => {
     expect(hasWeapon(save, 'fangs')).toBe(true);
   });
 
-  test('each chapter gives its own weapon, in order, and sixty shards are reported once', () => {
+  test('each chapter gives its own weapon, in order, and thirty shards are reported once', () => {
     const save = defaultSave();
     const got: string[] = [];
     let allShards = 0;
@@ -421,12 +416,12 @@ describe('weapon assembly', () => {
       const out = finish(save, l.id, { shard: true });
       if (out.unlocked.weapon) got.push(out.unlocked.weapon);
       if (out.unlocked.allShards) allShards++;
-      expect(out.unlocked.campaignComplete).toBe(l.id === 'c6-10');
+      expect(out.unlocked.campaignComplete).toBe(l.id === 'c6-05');
     }
     expect(got).toEqual(['fangs', 'caster', 'breaker', 'lash', 'gauntlets', 'line']);
     expect(ownedWeapons(save)).toEqual(['edge', 'fangs', 'caster', 'breaker', 'lash', 'gauntlets', 'line']);
     expect(allShards).toBe(1);
-    expect(finish(save, 'c6-10', { shard: true }).unlocked).toMatchObject({
+    expect(finish(save, 'c6-05', { shard: true }).unlocked).toMatchObject({
       campaignComplete: false,
       allShards: false,
     });

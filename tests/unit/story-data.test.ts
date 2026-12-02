@@ -6,7 +6,7 @@
  */
 import { beforeAll, describe, expect, test } from 'vitest';
 import { CHAPTER_WEAPON, type ChapterId, type LevelResult } from '../../src/campaign/contract';
-import { campaignLevel, chapterLevels } from '../../src/campaign/levels';
+import { campaignLevel, chapterLevels, mergedLevelId } from '../../src/campaign/levels';
 import { hasWeapon, ownedWeapons, weaponAssembly } from '../../src/campaign/progress';
 import { completeLevel, leaveLevel } from '../../src/campaign/rewards';
 import { buildZone } from '../../src/campaign/runtime';
@@ -48,17 +48,20 @@ describe.each(STORIES.map((s) => [s.chapter, s] as const))('chapter %i story', (
       const zones = raw.get(level);
       if (!zones) continue; // not built yet
       const placed = zones.flatMap((z) => (z.data.campaign?.comms ?? []).map((c) => c.id));
-      const written = Object.keys(st.comms[level]?.lines ?? {});
+      // the story is written per original level; a run holds two of them
+      const written = Object.entries(st.comms)
+        .filter(([src]) => mergedLevelId(src) === level)
+        .flatMap(([, lc]) => Object.keys(lc.lines));
       expect(new Set(written), level).toEqual(new Set(placed));
     }
     // and nothing is written for a level of another chapter or none
-    for (const level of Object.keys(st.comms)) expect(levels, level).toContain(level);
+    for (const level of Object.keys(st.comms)) expect(levels, level).toContain(mergedLevelId(level));
   });
 
   test('extra cues fire in a zone of their level, on a moment that zone has', () => {
     for (const [level, lc] of Object.entries(st.comms))
       for (const x of lc.extra ?? []) {
-        const z = raw.get(level)?.find((q) => q.zone === x.zone);
+        const z = raw.get(mergedLevelId(level))?.find((q) => q.zone === x.zone);
         expect(z, `${x.id}: zone ${x.zone}`).toBeTruthy();
         const c = z!.data.campaign ?? {};
         const moments = new Set(['zone:start', 'shard', 'goals-done']);
@@ -69,20 +72,20 @@ describe.each(STORIES.map((s) => [s.chapter, s] as const))('chapter %i story', (
       }
   });
 
-  test('after the story is applied: at most 8 lines a level, at most 20 words a line', async () => {
+  test('after the story is applied: at most 8 lines an original level, at most 20 words a line', async () => {
     for (const level of levels) {
       if (!campaignZones[level]) continue;
       const cues = [];
       for (const z of campaignZones[level]) cues.push(...((await buildZone(z)).campaign?.comms ?? []));
-      expect(cues.length, level).toBeLessThanOrEqual(8);
+      // a run of chapters 1 to 3 is two of the original levels: twice the budget, over twice the time
+      const parts = chapter <= 3 ? 2 : 1;
+      expect(cues.length, level).toBeLessThanOrEqual(8 * parts);
       expect(cues.length, level).toBeGreaterThanOrEqual(3);
       for (const c of cues) {
         expect(words(c.text), c.id).toBeLessThanOrEqual(20);
         // the line shown is the story's, not the level file's draft
-        expect(c.text, c.id).toBe(
-          (storyLine(c.id) ?? Object.values(st.comms[level].extra ?? []).find((x) => x.id === c.id)?.line)!
-            .text,
-        );
+        const extra = Object.values(st.comms).flatMap((lc) => lc.extra ?? []);
+        expect(c.text, c.id).toBe((storyLine(c.id) ?? extra.find((x) => x.id === c.id)?.line)!.text);
       }
     }
   });
@@ -132,7 +135,7 @@ describe.each(STORIES.map((s) => [s.chapter, s] as const))('chapter %i story', (
     }
     // an opening before the first level, an ending after the last, the weapon's assembly
     expect(beforeLevel(levels[0])?.kind).toBe('opening');
-    expect(afterLevel(levels[9])?.kind).toBe('ending');
+    expect(afterLevel(levels[levels.length - 1])?.kind).toBe('ending');
     expect(assemblyCinematic(CHAPTER_WEAPON[chapter as ChapterId])).toBeTruthy();
     expect(cinematicsOf(chapter as ChapterId)[0].kind).toBe('opening');
   });
@@ -161,7 +164,7 @@ test('applyStory is idempotent and leaves a zone without comms alone', () => {
   const none = { campaign: {} } as unknown as LevelData;
   applyStory('nowhere', none);
   expect(none.campaign!.comms).toBeUndefined();
-  expect(chapterStory(6)).toBeUndefined();
+  expect(chapterStory(6)?.chapter).toBe(6);
 });
 
 // ----- the weapon assembly ---------------------------------------------------------------------
@@ -187,12 +190,12 @@ const result = (id: string, shard: boolean): LevelResult => ({
 const all = () => true;
 
 describe('weapon assembly: owned only once the assembly has played or been skipped', () => {
-  test('ten shards and 1-10 done: ready, not owned; claimed: owned and recorded', () => {
+  test('five shards and 1-5 done: ready, not owned; claimed: owned and recorded', () => {
     const save = defaultCampaignBlocks();
-    for (const l of chapterLevels(1).slice(0, 9))
+    for (const l of chapterLevels(1).slice(0, 4))
       completeLevel(save, l, result(l.id, true), { built: all, holdWeapon: true });
     expect(weaponAssembly(save, 1).state).toBe('locked');
-    const out = completeLevel(save, 'c1-10', result('c1-10', true), { built: all, holdWeapon: true });
+    const out = completeLevel(save, 'c1-05', result('c1-05', true), { built: all, holdWeapon: true });
     expect(out.unlocked.weapon).toBe('fangs');
     expect(out.unlocked.weaponWaiting).toBeNull();
     expect(hasWeapon(save, 'fangs')).toBe(false);
@@ -215,13 +218,13 @@ describe('weapon assembly: owned only once the assembly has played or been skipp
     expect(hasWeapon(sanitizeCampaignBlocks(lost), 'fangs')).toBe(true);
   });
 
-  test('nine shards: the assembly waits on the missing level, and plays when it is fetched on a replay', () => {
+  test('four shards: the assembly waits on the missing level, and plays when it is fetched on a replay', () => {
     // (since save 5 a finished level holds its shard: a save that lost one recreates the wait)
     const save = defaultCampaignBlocks();
-    for (const l of chapterLevels(1).slice(0, 9))
+    for (const l of chapterLevels(1).slice(0, 4))
       completeLevel(save, l, result(l.id, l.id !== 'c1-04'), { built: all, holdWeapon: true });
     save.campaign.levels['c1-04'].shard = false;
-    const out = completeLevel(save, 'c1-10', result('c1-10', true), { built: all, holdWeapon: true });
+    const out = completeLevel(save, 'c1-05', result('c1-05', true), { built: all, holdWeapon: true });
     expect(out.unlocked.weapon).toBeNull();
     expect(out.unlocked.weaponWaiting).toEqual({ weapon: 'fangs', missing: ['c1-04'] });
     expect(weaponAssembly(save, 1)).toMatchObject({ state: 'waiting', missing: ['c1-04'] });

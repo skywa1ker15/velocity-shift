@@ -33,7 +33,7 @@ const levelAchievements: CampaignAchievementDef[] = ids.map((id) => ({
   name: LEVEL_NAMES[sourceLevelsOf(id)[1]]?.[0] ?? id,
   desc: LEVEL_NAMES[sourceLevelsOf(id)[1]]?.[1] ?? `Finish ${id}.`,
   category: 'levels',
-  tier: id === 'c1-10' ? 'silver' : 'bronze',
+  tier: id === 'c1-05' ? 'silver' : 'bronze',
   chapter: CH,
   test: (c) => levelDone(c.save, id),
 }));
@@ -162,7 +162,7 @@ registerAchievements([
     chapter: CH,
     secret: true,
     test: (c) =>
-      !!c.run && c.run.level.id === 'c1-10' && c.run.result.damageTaken === 0 && c.run.result.deaths === 0,
+      !!c.run && c.run.level.id === 'c1-05' && c.run.result.damageTaken === 0 && c.run.result.deaths === 0,
   },
   {
     id: 'c:splus',
@@ -175,11 +175,11 @@ registerAchievements([
   {
     id: 'c:ch1-speed',
     name: 'Express Post',
-    desc: 'Finish Last Delivery in under 3 minutes.',
+    desc: 'Finish Last Delivery in under 6½ minutes.',
     category: 'mastery',
     tier: 'silver',
     chapter: CH,
     test: (c) =>
-      !!c.run && c.run.level.id === 'c1-01' && c.run.result.seconds > 0 && c.run.result.seconds < 180,
+      !!c.run && c.run.level.id === 'c1-01' && c.run.result.seconds > 0 && c.run.result.seconds < 390,
   },
 ]);

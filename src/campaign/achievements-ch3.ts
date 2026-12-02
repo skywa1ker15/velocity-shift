@@ -32,7 +32,7 @@ const levelAchievements: CampaignAchievementDef[] = ids.map((id) => ({
   name: LEVEL_NAMES[sourceLevelsOf(id)[1]]?.[0] ?? id,
   desc: LEVEL_NAMES[sourceLevelsOf(id)[1]]?.[1] ?? `Finish ${id}.`,
   category: 'levels',
-  tier: id === 'c3-10' ? 'silver' : 'bronze',
+  tier: id === 'c3-05' ? 'silver' : 'bronze',
   chapter: CH,
   test: (c) => levelDone(c.save, id),
 }));
@@ -161,16 +161,16 @@ registerAchievements([
     chapter: CH,
     secret: true,
     test: (c) =>
-      !!c.run && c.run.level.id === 'c3-10' && c.run.result.damageTaken === 0 && c.run.result.deaths === 0,
+      !!c.run && c.run.level.id === 'c3-05' && c.run.result.damageTaken === 0 && c.run.result.deaths === 0,
   },
   {
     id: 'c:ch3-melt',
     name: 'Cool Head',
-    desc: 'Outrun the Meltdown in under 100 seconds.',
+    desc: 'Finish Meltdown, waves and all, in under 3½ minutes.',
     category: 'mastery',
     tier: 'silver',
     chapter: CH,
     test: (c) =>
-      !!c.run && c.run.level.id === 'c3-07' && c.run.result.seconds > 0 && c.run.result.seconds < 100,
+      !!c.run && c.run.level.id === 'c3-04' && c.run.result.seconds > 0 && c.run.result.seconds < 210,
   },
 ]);

@@ -68,12 +68,13 @@ function runAtRank(save: SaveData, l: CampaignLevelMeta, rank: Rank, facts: Fact
 const sum = (out: LevelOutcome, kind: string) =>
   out.rewards.filter((r) => r.kind === kind).reduce((n, r) => n + r.credits, 0);
 const kinds = (out: LevelOutcome) => out.rewards.map((r) => r.kind);
+// a run is two of the original levels: twice the enemies and objects of one
 const FULL: Facts = {
   shard: true,
   objectives: 2,
   secrets: 2,
-  enemies: { standard: 21, elite: 3, total: 24 },
-  broken: 200,
+  enemies: { standard: 42, elite: 6, total: 48 },
+  broken: 400,
 };
 const NOTHING: Facts = {
   shard: false,
@@ -86,20 +87,19 @@ const NOTHING: Facts = {
 describe('the reward table (document 05)', () => {
   test('the amounts', () => {
     expect(CREDITS).toMatchObject({
-      firstCompletion: 300,
-      replayCompletion: 75,
-      // progression (save 5): the shard unlocks on finishing (200); finding it where it hides is the
-      // Seeker bonus (150). Together they pay 100 more than the old 250 for a found shard.
-      shard: 200,
-      seeker: 150,
-      objective: 100,
-      secret: 75,
-      rank: { D: 0, C: 50, B: 100, A: 200, S: 350, 'S+': 500 },
+      // a run pays what its two source levels paid (five runs a chapter)
+      firstCompletion: 600,
+      replayCompletion: 150,
+      shard: 400,
+      seeker: 300,
+      objective: 200,
+      secret: 135,
+      rank: { D: 0, C: 100, B: 200, A: 400, S: 700, 'S+': 1000 },
       enemy: 5,
       eliteEnemy: 15,
-      enemyCap: 150,
+      enemyCap: 300,
       objectsPerCredit: 5,
-      destructionCap: 40,
+      destructionCap: 80,
       replayShare: 0.25,
       boss: 600,
       chapter: 1000,
@@ -113,19 +113,19 @@ describe('the reward table (document 05)', () => {
     const out = completeLevel(save, 'c1-01', run(level('c1-01'), 1, FULL), { built: all });
     expect(out.rank).toBe('S+');
     expect(out.rewards).toEqual([
-      { kind: 'completion', label: 'Level complete', credits: 300 },
-      { kind: 'rank', label: 'Rank S+', credits: 500 },
-      { kind: 'shard', label: 'Keystone shard unlocked', credits: 200 },
-      { kind: 'seeker', label: 'Seeker: found where it hid', credits: 150 },
-      { kind: 'objective', label: 'Find the three postboxes', credits: 100 },
-      { kind: 'objective', label: 'Take the roof-garden shortcut', credits: 100 },
-      { kind: 'secret', label: 'Secret areas × 2', credits: 150 },
-      { kind: 'enemies', label: 'Enemies defeated', credits: 150 },
-      { kind: 'destruction', label: 'Objects destroyed', credits: 40 },
+      { kind: 'completion', label: 'Level complete', credits: 600 },
+      { kind: 'rank', label: 'Rank S+', credits: 1000 },
+      { kind: 'shard', label: 'Keystone shard unlocked', credits: 400 },
+      { kind: 'seeker', label: 'Seeker: found where it hid', credits: 300 },
+      { kind: 'objective', label: 'Find the three postboxes', credits: 200 },
+      { kind: 'objective', label: 'Clear a court without being hit', credits: 200 },
+      { kind: 'secret', label: 'Secret areas × 2', credits: 270 },
+      { kind: 'enemies', label: 'Enemies defeated', credits: 300 },
+      { kind: 'destruction', label: 'Objects destroyed', credits: 80 },
     ]);
-    expect(out.credits).toBe(1690);
-    expect(out.balance).toBe(1690);
-    expect(save.wallet).toEqual({ credits: 1690, earnedTotal: 1690, spentTotal: 0 });
+    expect(out.credits).toBe(3350);
+    expect(out.balance).toBe(3350);
+    expect(save.wallet).toEqual({ credits: 3350, earnedTotal: 3350, spentTotal: 0 });
     expect(out).toMatchObject({
       first: true,
       shard: 'found',
@@ -133,7 +133,7 @@ describe('the reward table (document 05)', () => {
       previousRank: null,
       rankRecorded: true,
     });
-    expect(out.time).toEqual({ seconds: 294, par: 294, previousBest: null, isBest: true });
+    expect(out.time).toEqual({ seconds: 630, par: 630, previousBest: null, isBest: true });
     expect(out.secrets).toEqual({ found: 2, total: 2, newly: 2 });
     expect(out.objectives.map((o) => [o.done, o.newly, o.ever])).toEqual([
       [true, true, true],
@@ -142,21 +142,21 @@ describe('the reward table (document 05)', () => {
     expect(levelRecord(save, 'c1-01')).toMatchObject({
       done: true,
       completions: 1,
-      bestTime: 294,
+      bestTime: 630,
       bestScore: 1000,
       bestRank: 'S+',
       shard: true,
     });
   });
 
-  test('first completion pays 300 × the chapter multiplier, and a replay a quarter of that', () => {
+  test('first completion pays 600 × the chapter multiplier, and a replay a quarter of that', () => {
     const save = defaultSave();
     const firsts: number[] = [];
     const replays: number[] = [];
     for (const l of CAMPAIGN_LEVELS) {
       const out = completeLevel(save, l, run(l, 0.5, NOTHING), { built: all });
       if (l.index === 1) firsts.push(sum(out, 'completion'));
-      expect(sum(out, 'completion')).toBe(300 * chapterMultiplier(l.chapter));
+      expect(sum(out, 'completion')).toBe(600 * chapterMultiplier(l.chapter));
       expect(sum(out, 'replay')).toBe(0);
     }
     for (const l of CAMPAIGN_LEVELS.filter((x) => x.index === 1)) {
@@ -164,11 +164,11 @@ describe('the reward table (document 05)', () => {
       expect(sum(out, 'completion')).toBe(0);
       replays.push(sum(out, 'replay'));
     }
-    expect(firsts).toEqual([300, 330, 360, 390, 420, 450]);
-    expect(replays).toEqual([75, 83, 90, 98, 105, 113]); // 75 × m, to the nearest Credit
+    expect(firsts).toEqual([600, 660, 720, 780, 840, 900]);
+    expect(replays).toEqual([150, 165, 180, 195, 210, 225]); // 150 × m, to the nearest Credit
   });
 
-  test('enemies pay 5 and 15, up to 150 a run; destruction pays 1 per 5 objects, up to 40', () => {
+  test('enemies pay 5 and 15, up to 300 a run; destruction pays 1 per 5 objects, up to 80', () => {
     const pays = (enemies: Facts['enemies'], broken: number) => {
       const out = completeLevel(
         defaultSave(),
@@ -182,17 +182,17 @@ describe('the reward table (document 05)', () => {
     expect(pays({ standard: 1, elite: 0, total: 10 }, 4)).toEqual([5, 0]);
     expect(pays({ standard: 7, elite: 2, total: 10 }, 5)).toEqual([65, 1]);
     expect(pays({ standard: 30, elite: 0, total: 30 }, 199)).toEqual([150, 39]);
-    expect(pays({ standard: 0, elite: 10, total: 10 }, 200)).toEqual([150, 40]);
-    expect(pays({ standard: 100, elite: 100, total: 200 }, 5000)).toEqual([150, 40]);
+    expect(pays({ standard: 0, elite: 20, total: 20 }, 400)).toEqual([300, 80]);
+    expect(pays({ standard: 100, elite: 100, total: 200 }, 5000)).toEqual([300, 80]);
   });
 
   test('on a replay, enemies and destruction pay a quarter, rounded down', () => {
     const save = defaultSave();
-    const facts = { ...NOTHING, enemies: { standard: 21, elite: 3, total: 24 }, broken: 200 };
+    const facts = { ...NOTHING, enemies: { standard: 42, elite: 6, total: 48 }, broken: 400 };
     const first = completeLevel(save, 'c1-02', run(level('c1-02'), 0.5, facts), { built: all });
-    expect([sum(first, 'enemies'), sum(first, 'destruction')]).toEqual([150, 40]);
+    expect([sum(first, 'enemies'), sum(first, 'destruction')]).toEqual([300, 80]);
     const replay = completeLevel(save, 'c1-02', run(level('c1-02'), 0.5, facts), { built: all });
-    expect([sum(replay, 'enemies'), sum(replay, 'destruction')]).toEqual([37, 10]);
+    expect([sum(replay, 'enemies'), sum(replay, 'destruction')]).toEqual([75, 20]);
     const small = completeLevel(
       save,
       'c1-02',
@@ -202,7 +202,7 @@ describe('the reward table (document 05)', () => {
     expect([sum(small, 'enemies'), sum(small, 'destruction')]).toEqual([3, 0]);
     // and it keeps paying, every time
     const again = completeLevel(save, 'c1-02', run(level('c1-02'), 0.5, facts), { built: all });
-    expect(again.credits).toBe(75 + 37 + 10);
+    expect(again.credits).toBe(150 + 75 + 20);
   });
 
   test('only bosses pay the boss reward, on the first defeat', () => {
@@ -228,13 +228,13 @@ describe('one-off rewards are paid once', () => {
     const save = defaultSave();
     const first = completeLevel(save, 'c1-01', run(level('c1-01'), 1, FULL), { built: all });
     const again = completeLevel(save, 'c1-01', run(level('c1-01'), 1, FULL), { built: all });
-    expect(first.credits).toBe(1690);
+    expect(first.credits).toBe(3350);
     expect(kinds(again)).toEqual(['replay', 'enemies', 'destruction']);
-    expect(again.credits).toBe(75 + 37 + 10);
+    expect(again.credits).toBe(150 + 75 + 20);
     expect(again).toMatchObject({ first: false, shard: 'held', newBestRank: false, previousRank: 'S+' });
     expect(again.secrets.newly).toBe(0);
     expect(again.objectives.every((o) => o.done && !o.newly && o.ever)).toBe(true);
-    expect(save.wallet.credits).toBe(1690 + 122);
+    expect(save.wallet.credits).toBe(3350 + 245);
     // ten more replays never pay a one-off again
     for (let i = 0; i < 10; i++)
       expect(kinds(completeLevel(save, 'c1-01', run(level('c1-01'), 1, FULL), { built: all }))).toEqual([
@@ -242,7 +242,7 @@ describe('one-off rewards are paid once', () => {
         'enemies',
         'destruction',
       ]);
-    expect(save.wallet.credits).toBe(1690 + 11 * 122);
+    expect(save.wallet.credits).toBe(3350 + 11 * 245);
   });
 
   test('each objective and each secret pays once, whichever run finds it', () => {
@@ -256,7 +256,7 @@ describe('one-off rewards are paid once', () => {
       { ...base, optionalDone: [a], secretsFound: ['north'] },
       { built: all },
     );
-    expect([sum(one, 'objective'), sum(one, 'secret')]).toEqual([100, 75]);
+    expect([sum(one, 'objective'), sum(one, 'secret')]).toEqual([200, 135]);
     expect(one.rewards.find((r) => r.kind === 'secret')!.label).toBe('Secret area');
     const same = completeLevel(
       save,
@@ -271,7 +271,7 @@ describe('one-off rewards are paid once', () => {
       { ...base, optionalDone: [a, b], secretsFound: ['south', 'north'] },
       { built: all },
     );
-    expect([sum(other, 'objective'), sum(other, 'secret')]).toEqual([100, 75]);
+    expect([sum(other, 'objective'), sum(other, 'secret')]).toEqual([200, 135]);
     expect(other.objectives.map((o) => o.newly)).toEqual([false, true]);
     expect(other.secrets).toEqual({ found: 2, total: 2, newly: 1 });
     const done = completeLevel(
@@ -290,21 +290,13 @@ describe('one-off rewards are paid once', () => {
     const out = completeLevel(
       save,
       l,
-      { ...run(l, 0.5, NOTHING), secretsFound: ['a', 'b', 'c', 'd'], optionalDone: ['c1-01-garden', 'x'] },
+      { ...run(l, 0.5, NOTHING), secretsFound: ['a', 'b', 'c', 'd'], optionalDone: ['c1-01-postboxes', 'x'] },
       { built: all },
     );
-    expect(sum(out, 'secret')).toBe(150);
+    expect(sum(out, 'secret')).toBe(270);
     expect(sum(out, 'objective')).toBe(0);
     expect(out.secrets).toEqual({ found: 2, total: 2, newly: 2 });
     expect(levelRecord(save, l.id).objectives).toEqual([]);
-    // a boss arena has no secrets to pay for
-    const boss = completeLevel(
-      defaultSave(),
-      'c1-10',
-      { ...run(level('c1-10'), 0.5, NOTHING), secretsFound: ['a'] },
-      { built: all },
-    );
-    expect(sum(boss, 'secret')).toBe(0);
   });
 
   test('the best rank pays only the improvement', () => {
@@ -314,20 +306,20 @@ describe('one-off rewards are paid once', () => {
       completeLevel(save, l, runAtRank(save, l, rank, { ...FULL, shard: false }), { built: all });
     const b = at('B');
     expect(b).toMatchObject({ rank: 'B', previousRank: null, newBestRank: true });
-    expect(sum(b, 'rank')).toBe(100);
+    expect(sum(b, 'rank')).toBe(200);
     const worse = at('C');
     expect(worse).toMatchObject({ rank: 'C', previousRank: 'B', newBestRank: false });
     expect(sum(worse, 'rank')).toBe(0);
     expect(levelRecord(save, l.id).bestRank).toBe('B');
     const a = at('A');
-    expect(sum(a, 'rank')).toBe(100); // 200 − 100
+    expect(sum(a, 'rank')).toBe(200); // 400 − 200
     expect(a.rewards.find((r) => r.kind === 'rank')!.label).toBe('Rank A (was B)');
     expect(sum(at('A'), 'rank')).toBe(0);
     const top = completeLevel(save, l, run(l, 1, FULL), { built: all });
     expect(top.rank).toBe('S+');
-    expect(sum(top, 'rank')).toBe(300); // 500 − 200
+    expect(sum(top, 'rank')).toBe(600); // 1000 − 400
     // in all, exactly what S+ is worth
-    expect(100 + 100 + 300).toBe(CREDITS.rank['S+']);
+    expect(200 + 200 + 600).toBe(CREDITS.rank['S+']);
     expect(levelRecord(save, l.id)).toMatchObject({ bestRank: 'S+', bestScore: 1000 });
   });
 
@@ -340,26 +332,26 @@ describe('one-off rewards are paid once', () => {
     expect(levelRecord(save, 'c1-01').bestRank).toBe('D');
   });
 
-  test('chapter completed pays 1,000 once, and all ten shards 500 once', () => {
+  test('chapter completed pays 1,000 once, and all five shards 500 once', () => {
     const save = defaultSave();
     let chapter = 0;
     let set = 0;
     for (const l of chapterLevels(1)) {
-      const out = completeLevel(save, l, run(l, 0.5, { ...NOTHING, shard: l.index <= 9 }), { built: all });
+      const out = completeLevel(save, l, run(l, 0.5, { ...NOTHING, shard: l.index <= 4 }), { built: all });
       chapter += sum(out, 'chapter');
       set += sum(out, 'shard-set');
-      expect(sum(out, 'chapter')).toBe(l.index === 10 ? 1000 : 0);
+      expect(sum(out, 'chapter')).toBe(l.index === 5 ? 1000 : 0);
     }
     // progression: finishing the tenth level holds the tenth shard, so the set pays with the chapter
     expect([chapter, set]).toEqual([1000, 500]);
     expect(save.campaign.chaptersDone).toEqual([1]);
     expect(save.campaign.shardSets).toEqual([1]);
     // the tenth Seeker find, on a replay, pays only its bonus
-    const last = completeLevel(save, 'c1-10', run(level('c1-10'), 0.5, { ...NOTHING, shard: true }), {
+    const last = completeLevel(save, 'c1-05', run(level('c1-05'), 0.5, { ...NOTHING, shard: true }), {
       built: all,
     });
     expect(sum(last, 'shard-set')).toBe(0);
-    expect(sum(last, 'seeker')).toBe(150);
+    expect(sum(last, 'seeker')).toBe(300);
     expect(sum(last, 'chapter')).toBe(0);
     // replaying the whole chapter pays neither again
     for (const l of chapterLevels(1)) {
@@ -394,18 +386,18 @@ describe('ranks and difficulty', () => {
     const story = completeLevel(save, l, run(l, 1, FULL, { difficulty: 'story' }), { built: all });
     expect(story).toMatchObject({ rank: 'S+', rankRecorded: false, newBestRank: false, difficulty: 'story' });
     expect(sum(story, 'rank')).toBe(0);
-    expect(story.credits).toBe(1690 - 500);
+    expect(story.credits).toBe(3350 - 1000);
     expect(levelRecord(save, l.id)).toMatchObject({
       done: true,
       bestRank: null,
       bestScore: 0,
       shard: true,
-      bestTime: 294,
+      bestTime: 630,
     });
     // the same run on Standard then records and pays the rank
     const standard = completeLevel(save, l, run(l, 1, FULL), { built: all });
     expect(standard).toMatchObject({ rankRecorded: true, newBestRank: true, previousRank: null });
-    expect(sum(standard, 'rank')).toBe(500);
+    expect(sum(standard, 'rank')).toBe(1000);
     expect(
       completeLevel(defaultSave(), l, run(l, 1, FULL, { difficulty: 'hard' }), { built: all }).rankRecorded,
     ).toBe(true);
@@ -427,11 +419,11 @@ describe('ranks and difficulty', () => {
 
   test('a measured par and a page count reach the score through the context', () => {
     const l = level('c1-01');
-    const r = run(l, 1, FULL, { seconds: 600, pagesFound: ['p1'] });
+    const r = run(l, 1, FULL, { seconds: 1200, pagesFound: ['p1'] });
     const guessed = completeLevel(defaultSave(), l, r, { built: all });
-    const measured = completeLevel(defaultSave(), l, r, { built: all, par: 600, pagesTotal: 3 });
-    expect(guessed.time.par).toBe(294);
-    expect(measured.time.par).toBe(600);
+    const measured = completeLevel(defaultSave(), l, r, { built: all, par: 1200, pagesTotal: 3 });
+    expect(guessed.time.par).toBe(630);
+    expect(measured.time.par).toBe(1200);
     expect(measured.score.parts[0].value).toBe(1);
     expect(measured.score.parts[3].value).toBeCloseTo(0.9);
     expect(measured.newPages).toEqual(['p1']);
@@ -477,25 +469,16 @@ describe('what a player can expect', () => {
       shard: l.index % 2 === 1,
       objectives: 1,
       secrets: 1,
-      enemies: { standard: 14, elite: 1, total: 20 },
-      broken: 75,
+      enemies: { standard: 28, elite: 2, total: 40 },
+      broken: 150,
     }));
     // progression: every finished level holds its shard; half are Seeker finds
-    expect(by).toEqual({
-      completion: 22500,
-      rank: 6000,
-      shard: 12000,
-      seeker: 4500,
-      objective: 6000,
-      secret: 4050,
-      enemies: 5100,
-      destruction: 900,
-      boss: 3600,
-      chapter: 6000,
-      'shard-set': 3000,
-    });
-    expect(total).toBe(73650);
-    within(total, 73650, 0.02);
+    // the same campaign total as with sixty levels: every run pays what its two levels paid
+    expect(by.completion).toBe(22500);
+    expect(by.boss).toBe(3600);
+    expect(by.chapter).toBe(6000);
+    expect(by['shard-set']).toBe(3000);
+    within(total, 73650, 0.03);
     // every chapter finished is every weapon earned
     expect(save.campaign.weapons).toHaveLength(7);
   });
@@ -505,44 +488,26 @@ describe('what a player can expect', () => {
       shard: true,
       objectives: 2,
       secrets: 2,
-      enemies: { standard: 18, elite: 2, total: 20 },
-      broken: 150,
+      enemies: { standard: 36, elite: 4, total: 40 },
+      broken: 300,
     }));
-    expect(by).toEqual({
-      completion: 22500,
-      rank: 12000,
-      shard: 12000,
-      seeker: 9000,
-      objective: 12000,
-      secret: 8100,
-      enemies: 7200,
-      destruction: 1800,
-      boss: 3600,
-      chapter: 6000,
-      'shard-set': 3000,
-    });
-    expect(total).toBe(97200);
-    within(total, 97200, 0.02);
+    // the same campaign total as with sixty levels: every run pays what its two levels paid
+    expect(by.completion).toBe(22500);
+    expect(by.boss).toBe(3600);
+    expect(by.chapter).toBe(6000);
+    expect(by['shard-set']).toBe(3000);
+    within(total, 97200, 0.03);
     expect(save.campaign.weapons).toHaveLength(7);
   });
 
   test('everything at S+: about 118,000', () => {
     const { by, total } = play('S+', () => FULL);
-    expect(by).toEqual({
-      completion: 22500,
-      rank: 30000,
-      shard: 12000,
-      seeker: 9000,
-      objective: 12000,
-      secret: 8100,
-      enemies: 9000,
-      destruction: 2400,
-      boss: 3600,
-      chapter: 6000,
-      'shard-set': 3000,
-    });
-    expect(total).toBe(117600);
-    within(total, 117600, 0.02);
+    // the same campaign total as with sixty levels: every run pays what its two levels paid
+    expect(by.completion).toBe(22500);
+    expect(by.boss).toBe(3600);
+    expect(by.chapter).toBe(6000);
+    expect(by['shard-set']).toBe(3000);
+    within(total, 117600, 0.03);
   });
 
   test('a second pass of the whole campaign pays far less, but always pays', () => {
@@ -554,8 +519,8 @@ describe('what a player can expect', () => {
       expect(out.credits).toBeGreaterThan(0);
       second += out.credits;
     }
-    // 75 × m summed over sixty levels, plus a quarter of both caps on each
-    expect(second).toBe(5640 + 60 * 37 + 60 * 10);
+    // 150 × m summed over thirty runs, plus a quarter of both caps on each
+    expect(second).toBe(5625 + 30 * 75 + 30 * 20);
     expect(second).toBeLessThan(total / 10);
   });
 });

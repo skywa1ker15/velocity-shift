@@ -48,7 +48,7 @@ export type LevelKind =
 export type RankKind = 'traversal' | 'combat' | 'exploration' | 'mixed' | 'boss';
 export type Difficulty = 'story' | 'standard' | 'hard';
 
-/** Level ids are 'c<chapter>-<two digits>', e.g. 'c1-01' .. 'c6-10'. */
+/** Level ids are 'c<chapter>-<two digits>', e.g. 'c1-01' .. 'c6-05'. */
 export const levelId = (chapter: ChapterId, index: number) => `c${chapter}-${String(index).padStart(2, '0')}`;
 
 // ----- zones ----------------------------------------------------------------------------------

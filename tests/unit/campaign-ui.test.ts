@@ -117,7 +117,7 @@ describe('the campaign flag', () => {
     // nothing in this file changes what is built: the answer must match the registry, whatever it holds
     expect(typeof campaignBuilt()('c1-01')).toBe('boolean');
     setCampaignPreview({ built: sampleBuilt('all') });
-    expect(campaignBuilt()('c6-10')).toBe(true);
+    expect(campaignBuilt()('c6-05')).toBe(true);
     setCampaignPreview({ built: null });
   });
 });
@@ -214,7 +214,7 @@ describe('the HUD bridge', () => {
     connect(fakeGame([{ id: 'hold', label: 'Hold the plaza', kind: 'survive', seconds: 90 }]));
     ui.getState().set({
       campaign: snap({
-        levelId: 'c1-08',
+        levelId: 'c1-04',
         objective: { id: 'hold', label: 'Hold the plaza', done: 30.5, of: 90 },
       }),
     });
@@ -337,17 +337,19 @@ describe('"still to earn" agrees with the rewards', () => {
   }
 
   it('lists a new level in full, from the reward table', () => {
-    const level = campaignLevel('c3-10')!; // a boss, chapter multiplier 1.2
+    const level = campaignLevel('c3-05')!; // a boss, chapter multiplier 1.2
     const lines = stillToEarn(sampleSave('fresh'), level);
     expect(Object.fromEntries(lines.map((l) => [l.kind, l.credits]))).toEqual({
-      completion: 360,
+      completion: 720,
       boss: CREDITS.boss,
       shard: CREDITS.shard,
       seeker: CREDITS.seeker,
       objective: 2 * CREDITS.objective,
+      // a boss run is a level and its arena: the level's two secrets come with it
+      secret: 2 * CREDITS.secret,
       rank: CREDITS.rank['S+'],
     });
-    expect(earnTotal(lines)).toBe(360 + 600 + 200 + 150 + 200 + 500);
+    expect(earnTotal(lines)).toBe(720 + 600 + 400 + 300 + 400 + 270 + 1000);
   });
 });
 
@@ -363,7 +365,7 @@ describe('the samples are states the rules produce', () => {
     expect(early.wallet.credits).toBeGreaterThan(0);
 
     const waiting = sampleSave('waiting');
-    expect(weaponAssembly(waiting, 1)).toMatchObject({ state: 'waiting', missing: ['c1-04', 'c1-07'] });
+    expect(weaponAssembly(waiting, 1)).toMatchObject({ state: 'waiting', missing: ['c1-02', 'c1-04'] });
     expect(chapterProgress(waiting, 2, all).open).toBe(true);
     expect(nextLevel(waiting, all)?.id).toBe('c2-05');
 
@@ -373,24 +375,13 @@ describe('the samples are states the rules produce', () => {
     expect(campaignProgress(sampleSave('late')).chaptersDone).toBe(4);
 
     const complete = campaignProgress(sampleSave('complete'));
-    expect(complete).toMatchObject({ complete: true, levelsDone: 60, shards: 60, percent: 100 });
+    expect(complete).toMatchObject({ complete: true, levelsDone: 30, shards: 30, percent: 100 });
   });
 
   it('one chapter can show all four level states at once', () => {
-    const built = sampleBuilt(['c1-01', 'c1-02', 'c1-03', 'c1-04', 'c1-06']);
+    const built = sampleBuilt(['c1-01', 'c1-02', 'c1-03', 'c1-04']);
     const states = chapterLevels(1).map((l) => levelState(sampleSave('early'), l.id, built));
-    expect(states).toEqual([
-      'done',
-      'done',
-      'open',
-      'locked',
-      'unbuilt',
-      'locked',
-      'unbuilt',
-      'unbuilt',
-      'unbuilt',
-      'unbuilt',
-    ]);
+    expect(states).toEqual(['done', 'done', 'open', 'locked', 'unbuilt']);
   });
 
   it('sample outcomes carry what their names say', () => {
@@ -412,8 +403,8 @@ describe('the samples are states the rules produce', () => {
     expect(o['chapter-waiting'].unlocked.weapon).toBeNull();
     expect(o['chapter-waiting'].unlocked.weaponWaiting).toMatchObject({
       weapon: 'fangs',
-      // (finishing 1-10 holds its own shard since save 5)
-      missing: ['c1-04', 'c1-07'],
+      // (finishing 1-5 holds its own shard since save 5)
+      missing: ['c1-02', 'c1-04'],
     });
     expect(o['next-unbuilt'].next).toEqual({ id: 'c1-04', state: 'unbuilt' });
     expect(o['longest-name'].level.name).toBe(

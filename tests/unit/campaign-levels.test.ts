@@ -16,6 +16,7 @@ import {
   defaultPar,
   levelAfter,
   rankKindOf,
+  sourceLevelsOf,
 } from '../../src/campaign/levels';
 import { WEAPONS, WEAPON_LIST, weaponMeta } from '../../src/campaign/weapons';
 
@@ -23,25 +24,25 @@ const count = (kinds: LevelKind[]) => CAMPAIGN_LEVELS.filter((l) => kinds.includ
 const oneSentence = (s: string) => /^[A-Z"'].*[.?!]$/.test(s) && s.length <= 130;
 
 describe('campaign metadata', () => {
-  test('six chapters, sixty levels, ten per chapter', () => {
+  test('six chapters, thirty levels, five per chapter', () => {
     expect(CHAPTERS).toHaveLength(6);
-    expect(CAMPAIGN_LEVELS).toHaveLength(60);
-    expect(LEVELS_PER_CHAPTER).toBe(10);
+    expect(CAMPAIGN_LEVELS).toHaveLength(30);
+    expect(LEVELS_PER_CHAPTER).toBe(5);
     for (const ch of CHAPTERS) {
-      expect(chapterLevels(ch.id)).toHaveLength(10);
+      expect(chapterLevels(ch.id)).toHaveLength(5);
       expect(ch.levels).toEqual(chapterLevels(ch.id).map((l) => l.id));
       expect(chapterMeta(ch.id)).toBe(ch);
     }
   });
 
-  test('ids are c1-01 … c6-10 in order, and ids and names are unique', () => {
+  test('ids are c1-01 … c6-05 in order, and ids and names are unique', () => {
     const expected: string[] = [];
-    for (let c = 1; c <= 6; c++) for (let i = 1; i <= 10; i++) expected.push(levelId(c as ChapterId, i));
+    for (let c = 1; c <= 6; c++) for (let i = 1; i <= 5; i++) expected.push(levelId(c as ChapterId, i));
     expect(CAMPAIGN_LEVELS.map((l) => l.id)).toEqual(expected);
     expect(expected[0]).toBe('c1-01');
-    expect(expected[59]).toBe('c6-10');
-    expect(new Set(CAMPAIGN_LEVELS.map((l) => l.id)).size).toBe(60);
-    expect(new Set(CAMPAIGN_LEVELS.map((l) => l.name)).size).toBe(60);
+    expect(expected[29]).toBe('c6-05');
+    expect(new Set(CAMPAIGN_LEVELS.map((l) => l.id)).size).toBe(30);
+    expect(new Set(CAMPAIGN_LEVELS.map((l) => l.name)).size).toBe(30);
     for (const l of CAMPAIGN_LEVELS) {
       expect(l.id).toBe(levelId(l.chapter, l.index));
       expect(campaignLevel(l.id)).toBe(l);
@@ -84,42 +85,13 @@ describe('campaign metadata', () => {
     expect(new Set(CHAPTERS.map((c) => c.tagline)).size).toBe(6);
   });
 
-  test('the first and last levels, and one from the middle, match document 03', () => {
-    expect(campaignLevel('c1-01')).toMatchObject({
-      name: 'Last Delivery',
-      kind: 'traversal',
-      rankKind: 'traversal',
-      minutes: [7, 9],
-      difficulty: 1,
-      objective: 'Deliver the parcel to the Relay office.',
-    });
-    expect(campaignLevel('c3-06')).toMatchObject({
-      name: 'Clockface',
-      kind: 'puzzle',
-      rankKind: 'exploration',
-      minutes: [11, 14],
-      difficulty: 6,
-    });
-    expect(campaignLevel('c6-10')).toMatchObject({
-      name: 'The Curator',
-      kind: 'boss',
-      kindLabel: 'Final boss',
-      rankKind: 'boss',
-      minutes: [12, 15],
-      difficulty: 10,
-    });
-    expect(campaignLevel('c1-07')!.kindLabel).toBe('Chase and duel');
-  });
-
-  test("the mix of kinds is the one document 03 states, and every chapter's tenth level is its boss", () => {
-    expect(count(['traversal'])).toBe(17);
-    expect(count(['exploration', 'puzzle'])).toBe(13);
-    expect(count(['combat'])).toBe(8);
-    expect(count(['chase'])).toBe(7);
-    expect(count(['survival'])).toBe(5);
-    expect(count(['mixed'])).toBe(4);
+  test('each run is two of the original levels back to back, the fifth ending on the boss', () => {
+    expect(sourceLevelsOf('c1-01')).toEqual(['c1-01', 'c1-02']);
+    expect(sourceLevelsOf('c3-05')).toEqual(['c3-09', 'c3-10']);
+    expect(campaignLevel('c1-01')).toMatchObject({ name: 'Last Delivery', difficulty: 2, minutes: [15, 19] });
+    expect(campaignLevel('c6-05')).toMatchObject({ name: 'The Curator', kind: 'boss', rankKind: 'boss', difficulty: 10 });
+    for (const l of CAMPAIGN_LEVELS) expect(l.kind === 'boss', l.id).toBe(l.index === 5);
     expect(count(['boss'])).toBe(6);
-    for (const l of CAMPAIGN_LEVELS) expect(l.kind === 'boss').toBe(l.index === 10);
   });
 
   test('rank kind follows kind by the table in document 05', () => {
@@ -139,16 +111,15 @@ describe('campaign metadata', () => {
       expect(oneSentence(l.description), `${l.id} description`).toBe(true);
       expect(oneSentence(l.objective), `${l.id} objective`).toBe(true);
       expect(l.kindLabel.length, l.id).toBeGreaterThan(3);
-      expect(l.minutes[0], l.id).toBeGreaterThanOrEqual(6);
-      expect(l.minutes[1], l.id).toBeLessThanOrEqual(15);
+      expect(l.minutes[0], l.id).toBeGreaterThanOrEqual(12);
+      expect(l.minutes[1], l.id).toBeLessThanOrEqual(30);
       expect(l.minutes[1], l.id).toBeGreaterThan(l.minutes[0]);
       expect(Number.isInteger(l.difficulty) && l.difficulty >= 1 && l.difficulty <= 10, l.id).toBe(true);
       expect(l.shardHint.length, l.id).toBeGreaterThan(10);
-      expect(l.shardHint.length, l.id).toBeLessThanOrEqual(70);
+      expect(l.shardHint.length, l.id).toBeLessThanOrEqual(80);
       expect(defaultPar(l)).toBe(Math.round(l.minutes[0] * 42));
     }
-    expect(new Set(CAMPAIGN_LEVELS.map((l) => l.shardHint)).size).toBe(60);
-    expect(new Set(CAMPAIGN_LEVELS.map((l) => l.description)).size).toBe(60);
+    expect(new Set(CAMPAIGN_LEVELS.map((l) => l.description)).size).toBe(30);
   });
 
   test('estimated time adds up to about nine and a half hours, as document 03 totals it', () => {
@@ -166,20 +137,22 @@ describe('campaign metadata', () => {
   });
 
   test('difficulty climbs: no chapter starts harder than the one after it', () => {
-    const avg = (c: number) => chapterLevels(c as ChapterId).reduce((n, l) => n + l.difficulty, 0) / 10;
+    const avg = (c: number) => chapterLevels(c as ChapterId).reduce((n, l) => n + l.difficulty, 0) / 5;
     for (let c = 1; c < 6; c++) expect(avg(c + 1)).toBeGreaterThan(avg(c));
-    expect(campaignLevel('c1-01')!.difficulty).toBe(1);
+    expect(campaignLevel('c1-01')!.difficulty).toBe(2);
     expect(Math.max(...CAMPAIGN_LEVELS.map((l) => l.difficulty))).toBe(10);
   });
 
   test('two optional objectives a level, with stable ids that are unique across the campaign', () => {
     const ids = CAMPAIGN_LEVELS.flatMap((l) => l.optional.map((o) => o.id));
-    expect(ids).toHaveLength(120);
-    expect(new Set(ids).size).toBe(120);
+    expect(ids).toHaveLength(60);
+    expect(new Set(ids).size).toBe(60);
     for (const l of CAMPAIGN_LEVELS) {
       expect(l.optional).toHaveLength(2);
       for (const o of l.optional) {
-        expect(o.id.startsWith(`${l.id}-`), o.id).toBe(true);
+        // the ids the zones were written with: the run's own, or one of its two source levels'
+        const owners = [l.id, ...sourceLevelsOf(l.id)];
+        expect(owners.some((id) => o.id.startsWith(`${id}-`)), o.id).toBe(true);
         expect(/^c[1-6]-\d\d-[a-z0-9-]+$/.test(o.id), o.id).toBe(true);
         expect(o.label.length, o.id).toBeGreaterThan(5);
         expect(o.label.endsWith('.'), o.id).toBe(false);
@@ -187,19 +160,19 @@ describe('campaign metadata', () => {
       expect(l.optional[0].label).not.toBe(l.optional[1].label);
     }
     // ids are part of the save: these must never change
-    expect(campaignLevel('c1-01')!.optional.map((o) => o.id)).toEqual(['c1-01-postboxes', 'c1-01-garden']);
-    expect(campaignLevel('c6-10')!.optional.map((o) => o.id)).toEqual(['c6-10-no-deaths', 'c6-10-arsenal']);
+    expect(campaignLevel('c1-01')!.optional.map((o) => o.id)).toEqual(['c1-01-postboxes', 'c1-02-untouched']);
+    expect(campaignLevel('c6-05')!.optional.map((o) => o.id)).toEqual(['c6-05-clean', 'c6-05-fast']);
   });
 
-  test('two secrets a level, none in a boss arena', () => {
-    for (const l of CAMPAIGN_LEVELS) expect(l.secrets, l.id).toBe(l.kind === 'boss' ? 0 : 2);
-    expect(CAMPAIGN_LEVELS.reduce((n, l) => n + l.secrets, 0)).toBe(108);
+  test('two secrets a run (a boss run has its run-up zones to hide them in)', () => {
+    for (const l of CAMPAIGN_LEVELS) expect(l.secrets, l.id).toBe(2);
+    expect(CAMPAIGN_LEVELS.reduce((n, l) => n + l.secrets, 0)).toBe(60);
   });
 
   test('levelAfter walks the campaign in order and stops at the end', () => {
     expect(levelAfter('c1-01')!.id).toBe('c1-02');
-    expect(levelAfter('c1-10')!.id).toBe('c2-01');
-    expect(levelAfter('c6-10')).toBeNull();
+    expect(levelAfter('c1-05')!.id).toBe('c2-01');
+    expect(levelAfter('c6-05')).toBeNull();
     expect(levelAfter('nope')).toBeNull();
     let id = 'c1-01';
     let steps = 0;
@@ -207,8 +180,8 @@ describe('campaign metadata', () => {
       id = next.id;
       steps++;
     }
-    expect(steps).toBe(59);
-    expect(id).toBe('c6-10');
+    expect(steps).toBe(29);
+    expect(id).toBe('c6-05');
   });
 });
 

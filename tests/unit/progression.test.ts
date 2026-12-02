@@ -57,10 +57,10 @@ describe('Keystone shards unlock when a level is finished', () => {
     expect(shardCount(save, 1)).toBe(1);
   });
 
-  test("finishing the chapter holds all ten shards, so the chapter's weapon is ready at once", () => {
+  test("finishing the chapter holds all five shards, so the chapter's weapon is ready at once", () => {
     const save = defaultSave();
     for (const l of chapterLevels(1)) finish(save, l.id);
-    expect(shardCount(save, 1)).toBe(10);
+    expect(shardCount(save, 1)).toBe(5);
     expect(save.campaign.weapons).toContain('fangs');
     expect(weaponAssembly(save, 1).state).toBe('assembled');
   });
@@ -135,7 +135,7 @@ describe('campaign achievements', () => {
     const save = defaultSave();
     const o = finish(save, 'c1-01');
     expect(o.achievements?.map((a) => a.id)).toContain('c:c1-01');
-    const line = o.rewards.find((r) => r.kind === 'achievement' && r.label.includes('Signed For'));
+    const line = o.rewards.find((r) => r.kind === 'achievement' && r.label.includes(campaignAchievement('c:c1-01')!.name));
     expect(line?.credits).toBe(ACH_CREDITS.bronze);
     // the outcome's balance is the wallet's
     expect(o.balance).toBe(save.wallet.credits);
@@ -173,12 +173,12 @@ describe('campaign achievements', () => {
 
   test('a secret is hidden by the screen, not by the rules: the Gatekeeper untouched', () => {
     const save = defaultSave();
-    for (const l of chapterLevels(1).slice(0, 9)) finish(save, l.id);
-    const level = campaignLevel('c1-10')!;
+    for (const l of chapterLevels(1).slice(0, 4)) finish(save, l.id);
+    const level = campaignLevel('c1-05')!;
     const result = { ...sampleResult(level, 'perfect'), damageTaken: 0, deaths: 0 };
     const outcome = completeLevel(save, level, result, { built: all });
     const ids = checkCampaignAchievements(save, { level, result, outcome }).map((e) => e.def.id);
-    expect(ids).toEqual(expect.arrayContaining(['c:gatekeeper-clean', 'c:ch1', 'c:c1-10']));
+    expect(ids).toEqual(expect.arrayContaining(['c:gatekeeper-clean', 'c:ch1', 'c:c1-05']));
     expect(campaignAchievement('c:gatekeeper-clean')!.secret).toBe(true);
   });
 });
@@ -329,14 +329,15 @@ describe('the Chapter 1 encounter pass', () => {
   };
 
   test('the chapter teaches one thing at a time: Stalkers, then Skitters, the Bulwark, then the Mason', async () => {
-    expect([...(await kindsOf('c1-02'))]).toEqual(['stalker']);
-    expect(await kindsOf('c1-03')).toEqual(new Set(['stalker', 'skitter']));
-    expect((await kindsOf('c1-04')).has('mason')).toBe(false);
-    expect((await kindsOf('c1-05')).has('mason')).toBe(true);
-    expect(await kindsOf('c1-09')).toEqual(new Set(['stalker', 'bulwark', 'skitter', 'mason']));
+    // five runs a chapter: each run is two of the original levels, so each teaches two things
+    expect([...(await kindsOf('c1-01'))]).toEqual(['stalker']);
+    expect(await kindsOf('c1-02')).toEqual(new Set(['stalker', 'skitter', 'bulwark']));
+    expect(await kindsOf('c1-03')).toEqual(new Set(['stalker', 'bulwark', 'skitter', 'mason']));
+    expect((await kindsOf('c1-02')).has('mason')).toBe(false);
+    expect((await kindsOf('c1-05')).has('gatekeeper')).toBe(true);
     // every entry names a real fight
     const ids = new Set<string>();
-    for (let i = 1; i <= 10; i++)
+    for (let i = 1; i <= 5; i++)
       for (const z of zonesOf(`c1-${String(i).padStart(2, '0')}`))
         for (const f of (await z.load()).build().campaign?.fights ?? []) ids.add(f.id);
     for (const id of Object.keys(ENCOUNTER_MIX)) expect(ids, id).toContain(id);

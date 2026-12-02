@@ -63,19 +63,25 @@ import { levelState, missingShards, ownedWeapons, shardCount, type Built, type L
 import { emptyLevelRecord, hasWeapon, type CampaignBlocks } from './saveBlocks';
 import { rankIndex, scoreLevel, type LevelScore } from './scoring';
 
+/**
+ * The reward table (document 05), for runs of five a chapter: each run is two of the original
+ * levels back to back, so what a run pays (completion, rank, shard, objectives, secrets, caps) is
+ * what two levels paid, and the campaign's total is what it was with sixty levels. Kills pay per
+ * kill; the boss, the chapter and the shard set pay once, as before.
+ */
 export const CREDITS = {
-  firstCompletion: 300,
-  replayCompletion: 75,
-  shard: 200,
-  seeker: 150,
-  objective: 100,
-  secret: 75,
-  rank: { D: 0, C: 50, B: 100, A: 200, S: 350, 'S+': 500 } as Record<Rank, number>,
+  firstCompletion: 600,
+  replayCompletion: 150,
+  shard: 400,
+  seeker: 300,
+  objective: 200,
+  secret: 135,
+  rank: { D: 0, C: 100, B: 200, A: 400, S: 700, 'S+': 1000 } as Record<Rank, number>,
   enemy: 5,
   eliteEnemy: 15,
-  enemyCap: 150,
+  enemyCap: 300,
   objectsPerCredit: 5,
-  destructionCap: 40,
+  destructionCap: 80,
   /** Enemies and destruction pay this fraction on a replay. */
   replayShare: 1 / 4,
   boss: 600,
@@ -237,7 +243,7 @@ function settleChapter(
   if (shardCount(save, chapter) < levels.length) return null;
   if (!c.shardSets.includes(chapter)) {
     c.shardSets.push(chapter);
-    rewards.push({ kind: 'shard-set', label: 'All ten Keystone shards', credits: CREDITS.shardSet });
+    rewards.push({ kind: 'shard-set', label: 'All five Keystone shards', credits: CREDITS.shardSet });
   }
   const weapon = CHAPTER_WEAPON[chapter];
   if (hasWeapon(save, weapon) || !c.levels[levels[levels.length - 1].id]?.done) return null;

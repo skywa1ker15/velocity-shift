@@ -112,20 +112,20 @@ export function sampleSave(name: SaveSample): CampaignBlocks {
       // chapter 1 finished with two shards still out there (the weapon waits; an older save, see
       // withoutShards); four levels into chapter 2
       return withoutShards(
-        play(14, (_l, i) => ({ quality: MIXED[i % 10] })),
-        ['c1-04', 'c1-07'],
+        play(9, (_l, i) => ({ quality: MIXED[i % 10] })),
+        ['c1-02', 'c1-04'],
       );
     case 'assembled':
-      // chapter 1 finished with every shard (Twin Fangs assembled); six levels into chapter 2
-      return play(16, (l, i) => ({ quality: MIXED[i % 10], over: l.chapter === 1 ? { shard: true } : {} }));
+      // chapter 1 finished with every shard (Twin Fangs assembled); three levels into chapter 2
+      return play(8, (l, i) => ({ quality: MIXED[i % 10], over: l.chapter === 1 ? { shard: true } : {} }));
     case 'late':
-      // four chapters finished, five levels into the fifth
-      return play(45, (l, i) => ({
+      // four chapters finished, three levels into the fifth
+      return play(23, (l, i) => ({
         quality: MIXED[(i * 3) % 10],
         over: l.chapter % 2 ? { shard: true } : {},
       }));
     case 'complete':
-      return play(60, () => ({ quality: 'perfect' }));
+      return play(CAMPAIGN_LEVELS.length, () => ({ quality: 'perfect' }));
   }
 }
 
@@ -143,8 +143,8 @@ export function sampleBuilt(spec: BuiltSample | readonly string[]): Built {
     case 'two-chapters':
       return (id) => id.startsWith('c1-') || id.startsWith('c2-');
     case 'slice':
-      // the three-level slice of the roadmap (docs/campaign/08, phase 2a)
-      return (id) => id === 'c1-01' || id === 'c1-02' || id === 'c1-08';
+      // the three-level slice of the roadmap (docs/campaign/08, phase 2a), as five-a-chapter runs
+      return (id) => id === 'c1-01' || id === 'c1-02' || id === 'c1-04';
   }
 }
 
@@ -178,6 +178,14 @@ export function finishOn(
   return { outcome, save: next };
 }
 
+const LONGEST = (() => {
+  let at = 0;
+  CAMPAIGN_LEVELS.forEach((l, i) => {
+    if (l.name.length > CAMPAIGN_LEVELS[at].name.length) at = i;
+  });
+  return { at, id: CAMPAIGN_LEVELS[at].id };
+})();
+
 export function sampleOutcome(name: OutcomeSample, difficulty: Difficulty = 'standard'): LevelOutcome {
   const through = (n: number, shards = true) =>
     play(n, (_l, i) => ({ quality: MIXED[i % 10], over: { shard: shards } }));
@@ -197,15 +205,15 @@ export function sampleOutcome(name: OutcomeSample, difficulty: Difficulty = 'sta
       return finishOn(sampleSave('early'), 'c1-03', 'good', { difficulty: 'story' }).outcome;
     case 'chapter-weapon':
       // the boss falls with all five shards held: chapter done, next chapter open, weapon unlocked
-      return finishOn(through(9), 'c1-10', 'good', { difficulty, shard: true }).outcome;
+      return finishOn(through(4), 'c1-05', 'good', { difficulty, shard: true }).outcome;
     case 'chapter-waiting':
       // the boss falls with shards missing: the weapon waits, and the missing levels are listed
       return finishOn(
         withoutShards(
-          play(9, (_l, i) => ({ quality: MIXED[i % 10] })),
-          ['c1-04', 'c1-07'],
+          play(4, (_l, i) => ({ quality: MIXED[i % 10] })),
+          ['c1-02', 'c1-04'],
         ),
-        'c1-10',
+        'c1-05',
         'fair',
         { difficulty, shard: false },
       ).outcome;
@@ -219,13 +227,15 @@ export function sampleOutcome(name: OutcomeSample, difficulty: Difficulty = 'sta
         sampleBuilt(['c1-01', 'c1-02', 'c1-03']),
       ).outcome;
     case 'longest-name':
-      // the longest level name in the campaign ("Archive of the First Runner")
-      return finishOn(through(18), 'c2-09', 'fair', { difficulty }).outcome;
+      // the longest level name in the campaign, reached in order
+      return finishOn(through(LONGEST.at), LONGEST.id, 'fair', { difficulty }).outcome;
     case 'longest-objective':
       // the longest optional objective in the campaign, done on this run
-      return finishOn(through(11), 'c2-02', 'perfect', { difficulty }).outcome;
-    case 'last':
-      // the sixtieth level: nothing comes after it
-      return finishOn(through(59), 'c6-10', 'perfect', { difficulty }).outcome;
+      return finishOn(through(6), 'c2-02', 'perfect', { difficulty }).outcome;
+    case 'last': {
+      // the last level: nothing comes after it
+      const last = CAMPAIGN_LEVELS.length - 1;
+      return finishOn(through(last), CAMPAIGN_LEVELS[last].id, 'perfect', { difficulty }).outcome;
+    }
   }
 }

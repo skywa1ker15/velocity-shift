@@ -134,7 +134,7 @@ describe('a version 4 save', () => {
     expect(s.campaign.weapons).toEqual(['edge', 'fangs']);
     expect(s.campaign.chaptersDone).toEqual([1]);
     expect(s.campaign.shardSets).toEqual([1]);
-    expect(Object.keys(s.campaign.levels)).toHaveLength(11);
+    expect(Object.keys(s.campaign.levels)).toHaveLength(6);
     expect(s.wallet.credits).toBeGreaterThan(5000);
     expect(s.wallet.spentTotal).toBe(800 + 300 + 800 + 600 + 300);
     expect(s.wallet.earnedTotal - s.wallet.spentTotal).toBe(s.wallet.credits);
@@ -174,19 +174,18 @@ describe('validation: one bad value falls back alone', () => {
       raw.campaign.levels['c1-03'].bestTime = -4;
       raw.campaign.levels['c1-04'].bestRank = 'SSS';
       raw.campaign.levels['c1-05'].bestScore = 99999;
-      raw.campaign.levels['c1-06'].objectives = 'all of them';
-      raw.campaign.levels['c1-07'].secrets = [1, 's1', null, 's1'];
-      raw.campaign.levels['c1-08'].layout = 'new';
+      raw.campaign.levels['c1-01'].objectives = 'all of them';
+      raw.campaign.levels['c1-02'].secrets = [1, 's1', null, 's1'];
+      raw.campaign.levels['c1-02'].layout = 'new';
     });
     const g = good.campaign.levels;
     expect(s.campaign.levels['c1-03']).toEqual({ ...g['c1-03'], bestTime: null });
     expect(s.campaign.levels['c1-04']).toEqual({ ...g['c1-04'], bestRank: null });
     expect(s.campaign.levels['c1-05']).toEqual({ ...g['c1-05'], bestScore: 1000 });
-    expect(s.campaign.levels['c1-06']).toEqual({ ...g['c1-06'], objectives: [] });
-    expect(s.campaign.levels['c1-07']).toEqual({ ...g['c1-07'], secrets: ['s1'] });
-    expect(s.campaign.levels['c1-08']).toEqual({ ...g['c1-08'], layout: 1 });
+    expect(s.campaign.levels['c1-01']).toEqual({ ...g['c1-01'], objectives: [] });
+    expect(s.campaign.levels['c1-02']).toEqual({ ...g['c1-02'], secrets: ['s1'], layout: 1 });
     // every other record, and every other block, is untouched
-    for (const id of ['c1-01', 'c1-02', 'c1-09', 'c1-10', 'c2-01'])
+    for (const id of ['c2-01'])
       expect(s.campaign.levels[id]).toEqual(g[id]);
     expect(s.wallet).toEqual(good.wallet);
     expect(s.owned).toEqual(good.owned);
@@ -367,7 +366,7 @@ describe('validation: one bad value falls back alone', () => {
     expect(s.campaign.shardSets).toEqual([1]);
     expect(s.loadout.fangs).toEqual(good.loadout.fangs);
     // replaying the chapter's last level pays neither one-off again
-    const out = completeLevel(s, 'c1-10', result('c1-10'), { built: all });
+    const out = completeLevel(s, 'c1-05', result('c1-05'), { built: all });
     expect(out.rewards.map((r) => r.kind)).toEqual(['replay', 'enemies', 'destruction']);
     expect(out.unlocked.weapon).toBeNull();
     // out-of-range and repeated chapters go

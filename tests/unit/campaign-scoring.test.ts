@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { RANKS, type LevelResult, type RankKind } from '../../src/campaign/contract';
-import { CAMPAIGN_LEVELS, campaignLevel, defaultPar } from '../../src/campaign/levels';
+import { CAMPAIGN_LEVELS, campaignLevel, defaultPar, type CampaignLevelMeta } from '../../src/campaign/levels';
 import {
   RANK_AT,
   RANK_WEIGHTS,
@@ -12,14 +12,23 @@ import {
   type ScorePartId,
 } from '../../src/campaign/scoring';
 
-const level = (id: string) => campaignLevel(id)!;
-/** One level of each rank kind. */
+/**
+ * One level of each rank kind. The five-a-chapter campaign plays every run as 'mixed' (two levels
+ * back to back) or 'boss', so the other kinds are real runs with their kind set, as the scorer
+ * still supports them.
+ */
+const KINDED: Record<string, CampaignLevelMeta> = {
+  'x-traversal': { ...campaignLevel('c1-01')!, id: 'x-traversal', kind: 'traversal', rankKind: 'traversal' },
+  'x-combat': { ...campaignLevel('c1-02')!, id: 'x-combat', kind: 'combat', rankKind: 'combat' },
+  'x-exploration': { ...campaignLevel('c1-04')!, id: 'x-exploration', kind: 'exploration', rankKind: 'exploration' },
+};
+const level = (id: string) => KINDED[id] ?? campaignLevel(id)!;
 const SAMPLE: Record<RankKind, string> = {
-  traversal: 'c1-01',
-  combat: 'c1-02',
-  exploration: 'c1-04',
-  mixed: 'c1-09',
-  boss: 'c1-10',
+  traversal: 'x-traversal',
+  combat: 'x-combat',
+  exploration: 'x-exploration',
+  mixed: 'c1-03',
+  boss: 'c1-05',
 };
 
 /** A flawless run of a level with twenty enemies and two hundred breakable objects. */
@@ -120,10 +129,10 @@ describe('ranks', () => {
   });
 
   test('the score is the rounded sum of value × weight, stays within 0 … 1,000 and never changes its input', () => {
-    const r = flawless('c1-09', { seconds: 700, damageTaken: 3, falls: 1, bestChain: 2, optionalDone: [] });
+    const r = flawless(SAMPLE.mixed, { seconds: 700, damageTaken: 3, falls: 1, bestChain: 2, optionalDone: [] });
     const before = JSON.stringify(r);
-    const a = scoreLevel(level('c1-09'), r, { weaponsOwned: 1 });
-    const b = scoreLevel(level('c1-09'), r, { weaponsOwned: 1 });
+    const a = scoreLevel(level(SAMPLE.mixed), r, { weaponsOwned: 1 });
+    const b = scoreLevel(level(SAMPLE.mixed), r, { weaponsOwned: 1 });
     expect(a).toEqual(b);
     expect(JSON.stringify(r)).toBe(before);
     expect(a.score).toBe(Math.round(a.parts.reduce((n, p) => n + p.value * p.weight, 0)));
@@ -180,13 +189,13 @@ describe('time', () => {
 
   test('par comes from the context when given, and from the estimate otherwise', () => {
     const l = level('c1-01');
-    expect(defaultPar(l)).toBe(294); // 70% of seven minutes
-    expect(scoreLevel(l, flawless('c1-01', { seconds: 294 })).par).toBe(294);
-    expect(part('c1-01', flawless('c1-01', { seconds: 588 }), 'time')).toBeCloseTo(0.5);
+    expect(defaultPar(l)).toBe(630); // 70% of fifteen minutes
+    expect(scoreLevel(l, flawless('c1-01', { seconds: 630 })).par).toBe(630);
+    expect(part('c1-01', flawless('c1-01', { seconds: 1260 }), 'time')).toBeCloseTo(0.5);
     const measured = scoreLevel(l, flawless('c1-01', { seconds: 588 }), { par: 588 });
     expect(measured.par).toBe(588);
     expect(measured.score).toBe(1000);
-    expect(scoreLevel(l, flawless('c1-01'), { par: 0 }).par).toBe(294);
+    expect(scoreLevel(l, flawless('c1-01'), { par: 0 }).par).toBe(630);
   });
 
   test('speed is decisive only where speed is the point', () => {
@@ -349,8 +358,8 @@ describe('exploration', () => {
     expect(explore({ objects: { broken: 0, total: 0 } })).toBe(1);
     expect(explore({ shard: false, objects: { broken: 0, total: 0 } })).toBeCloseTo(0.25 / 0.65);
     // a boss arena has no secrets (and exploration has no weight there)
-    expect(part('c1-10', flawless('c1-10', { objects: { broken: 0, total: 0 } }), 'exploration')).toBe(1);
-    expect(scoreLevel(level('c1-10'), flawless('c1-10', { shard: false })).score).toBe(1000);
+    expect(part('c1-05', flawless('c1-05', { objects: { broken: 0, total: 0 } }), 'exploration')).toBe(1);
+    expect(scoreLevel(level('c1-05'), flawless('c1-05', { shard: false })).score).toBe(1000);
   });
 
   test('what was banked on an earlier run still counts on a replay', () => {
@@ -391,12 +400,12 @@ describe('the tip', () => {
     const l = level('c1-01');
     const slow = scoreLevel(l, flawless('c1-01', { seconds: defaultPar(l) * 3, falls: 1 }));
     expect(slow.tip).toBe(slow.parts[0].tip);
-    expect(slow.tip).toContain('Par is 4:54');
+    expect(slow.tip).toContain('Par is 10:30');
     const noShard = scoreLevel(l, flawless('c1-01', { shard: false }));
     expect(noShard.tip).toBe(`The Keystone shard is still here. ${l.shardHint}`);
     const open = scoreLevel(l, flawless('c1-01', { optionalDone: [l.optional[0].id] }));
     expect(open.tip).toBe(`Still open: ${l.optional[1].label}.`);
-    const hurt = scoreLevel(level('c1-10'), flawless('c1-10', { deaths: 2, damageTaken: 9 }));
+    const hurt = scoreLevel(level('c1-05'), flawless('c1-05', { deaths: 2, damageTaken: 9 }));
     expect(hurt.tip).toContain('Restarts cost the most');
   });
 });

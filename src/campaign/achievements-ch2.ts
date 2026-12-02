@@ -32,7 +32,7 @@ const levelAchievements: CampaignAchievementDef[] = ids.map((id) => ({
   name: LEVEL_NAMES[sourceLevelsOf(id)[1]]?.[0] ?? id,
   desc: LEVEL_NAMES[sourceLevelsOf(id)[1]]?.[1] ?? `Finish ${id}.`,
   category: 'levels',
-  tier: id === 'c2-10' ? 'silver' : 'bronze',
+  tier: id === 'c2-05' ? 'silver' : 'bronze',
   chapter: CH,
   test: (c) => levelDone(c.save, id),
 }));
@@ -151,16 +151,16 @@ registerAchievements([
     chapter: CH,
     secret: true,
     test: (c) =>
-      !!c.run && c.run.level.id === 'c2-10' && c.run.result.damageTaken === 0 && c.run.result.deaths === 0,
+      !!c.run && c.run.level.id === 'c2-05' && c.run.result.damageTaken === 0 && c.run.result.deaths === 0,
   },
   {
     id: 'c:ch2-flood',
     name: 'Ahead of the Tide',
-    desc: 'Outrun the Flood Line in under 2 minutes.',
+    desc: 'Finish Lighthouse Protocol, flood and all, in under 4 minutes.',
     category: 'mastery',
     tier: 'silver',
     chapter: CH,
     test: (c) =>
-      !!c.run && c.run.level.id === 'c2-08' && c.run.result.seconds > 0 && c.run.result.seconds < 120,
+      !!c.run && c.run.level.id === 'c2-04' && c.run.result.seconds > 0 && c.run.result.seconds < 240,
   },
 ]);
