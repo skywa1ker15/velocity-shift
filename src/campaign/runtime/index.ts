@@ -4,6 +4,7 @@ export {
   CampaignSession,
   buildZone,
   chapterUniverse,
+  chapterShifts,
   zoneMeta,
   zoneSimId,
   type CampaignSnapshot,

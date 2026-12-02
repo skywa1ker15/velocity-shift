@@ -7,3 +7,6 @@ Fixed the root cause of idle bosses: stage bosses had a 14 m leash and went home
 
 ## 2026-12-02 — Overhaul Phase 4: level routes
 Each chapter now winds its own way (route.ts: turns, S-bends, climbs and drops, harder later in a chapter); Chapters 1 and 3 keep their tuned rhythm. Chapters 4–6 draw from chapter-weighted decks with two new sections (a fork and a tunnel), have a difficulty curve, and their pars are measured. Fixed checkpoint spacing, a lift run-off, arena run-ins, the shard ledge and the run pass's hazards near the route. Simulation failures fell from 119 to 75 with no new ones. See docs/campaign/OVERHAUL-PHASE-4.md.
+
+## 2026-12-02 — Overhaul Phase 5: chapter identity
+Chapters 4–6 have their own families of looks (presets-late.ts), replacing the borrowed Trial skies. The multiverse shifts only among each chapter's own universes and never in a boss's stage. The Tidemother and the Gatekeeper now flash and wear like the other bosses. The registry no longer overwrites measured pars. New unit test chapter-identity covers all 30 runs. See docs/campaign/OVERHAUL-PHASE-5.md.

@@ -19,6 +19,7 @@ import { LEVELS_PER_CHAPTER } from '../../campaign/levels';
 import { GENERATED_PAR } from '../../campaign/runtime/par';
 import { arena } from '../kit/arena';
 import { belt, press, rail } from '../kit/ember';
+import { LATE_ENVS } from '../../environment/presets-late';
 import { flight, lane } from '../kit/joins';
 import type { Zone } from '../kit/zone';
 import type { LevelData } from '../types';
@@ -38,13 +39,12 @@ function rng(seed: number) {
 type R = () => number;
 const pick = <T>(r: R, a: readonly T[]): T => a[Math.floor(r() * a.length)];
 
-/** Each chapter's looks, one per zone in turn, and its enemies. */
+/** Each chapter's enemies, boss and zone names (its looks: environment/presets-late.ts). */
 const THEME: Record<
   4 | 5 | 6,
-  { envs: string[]; enemies: EnemyKind[]; boss: 'chorus' | 'prime' | 'curator'; names: string[] }
+  { enemies: EnemyKind[]; boss: 'chorus' | 'prime' | 'curator'; names: string[] }
 > = {
   4: {
-    envs: ['faceted', 'verticality', 'inkfalls', 'breakpoint'],
     enemies: ['skimmer', 'lancer', 'stalker', 'skitter', 'bulwark'],
     boss: 'chorus',
     names: [
@@ -59,7 +59,6 @@ const THEME: Record<
     ],
   },
   5: {
-    envs: ['awakening', 'breakpoint', 'faceted', 'training'],
     enemies: ['stalker', 'bulwark', 'mason', 'lancer', 'forgehand'],
     boss: 'prime',
     names: [
@@ -74,7 +73,6 @@ const THEME: Record<
     ],
   },
   6: {
-    envs: ['shiftpoint', 'core', 'momentum', 'blockfall'],
     enemies: ['stalker', 'skimmer', 'forgehand', 'mason', 'lancer', 'tinker', 'turret'],
     boss: 'curator',
     names: [
@@ -596,7 +594,8 @@ export function generatedZones(): Record<string, ZoneEntry[]> {
         list.push({
           id,
           title: th.names[(k * 3 + zi) % th.names.length],
-          env: th.envs[(k + zi) % th.envs.length],
+          // (overhaul phase 5: the chapter's own family of looks, environment/presets-late.ts)
+          env: LATE_ENVS[c].zones[(k + zi) % LATE_ENVS[c].zones.length],
           load: async () => ({
             build: () =>
               runZone({
@@ -617,13 +616,14 @@ export function generatedZones(): Record<string, ZoneEntry[]> {
           list.push({
             id,
             title: ['The Approach', 'The Rising', 'The Heart'][ph],
-            env: th.envs[ph % th.envs.length],
+            // the boss's own arena look, the same through all three phases
+            env: LATE_ENVS[c].boss,
             load: async () => ({ build: () => bossZone(id, seed0 + 500 + ph, th.boss, ph, ph === 2) }),
           });
         }
       out[lid] = list;
-      // par: about 75 s a run zone and 60 s a boss zone, for a good run
-      GENERATED_PAR[lid] = runZones * 75 + (k === LEVELS_PER_CHAPTER ? 180 : 0);
+      // (par: measured, runtime/par.ts GENERATED_PAR; an estimate only for a run not measured yet)
+      GENERATED_PAR[lid] ??= runZones * 75 + (k === LEVELS_PER_CHAPTER ? 180 : 0);
     }
   }
   return out;

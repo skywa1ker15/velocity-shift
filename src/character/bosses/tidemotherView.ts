@@ -207,6 +207,9 @@ export class TidemotherView {
   private readonly glow: THREE.Mesh;
   private readonly glowMat: THREE.MeshBasicMaterial;
   private t = 0;
+  private lastDamage = -1;
+  private flinch = 0;
+  private worn = 0;
   private rise = 0;
   private gl = 0;
   private turn = 0;
@@ -243,8 +246,17 @@ export class TidemotherView {
     for (const o of this.group.children) o.frustumCulled = false;
   }
 
-  update(f: TideFrame, dt: number, calm: boolean) {
+  update(f: TideFrame & { damage?: number }, dt: number, calm: boolean) {
     this.t += dt;
+    // overhaul phase 5 (the same in every boss): a target struck, she flinches and flashes; worn
+    // down, her light dims and flickers
+    const dmg = f.damage ?? 0;
+    if (this.lastDamage >= 0 && dmg > this.lastDamage + 1e-3) this.flinch = 1;
+    this.lastDamage = dmg;
+    this.flinch = Math.max(0, this.flinch - dt * 1.6);
+    this.worn += (dmg - this.worn) * Math.min(1, dt * 2);
+    this.mat.userData.flash.value.set(1, 1, 1, this.flinch * this.flinch * 0.75);
+    this.mat.userData.glowK.value = (1 - 0.45 * this.worn) * (0.85 + 0.15 * Math.sin(this.t * 9 * this.worn));
     const sway = calm ? 0.5 : 1;
     // rising out of the water at its intro; sinking at the end of a phase; falling at the last
     let rise = 1,

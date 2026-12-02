@@ -123,11 +123,19 @@ export class Director {
   }
 
   /** Begin a run: plan it from the seed and show the home universe everywhere. */
-  begin(levelId: string, level: EnvPreset, seed: number, checkpoints: number, home?: UniverseId) {
+  begin(
+    levelId: string,
+    level: EnvPreset,
+    seed: number,
+    checkpoints: number,
+    home?: UniverseId,
+    /** The universes this run may shift to (default: all of them). */
+    library: readonly UniverseId[] = UNIVERSE_IDS,
+  ) {
     this.level = level;
     this.levelId = levelId;
     const h = home ?? homeOf(levelId);
-    this.plan = this.enabled ? planRun(levelId, h, seed, checkpoints, UNIVERSE_IDS) : null;
+    this.plan = this.enabled ? planRun(levelId, h, seed, checkpoints, library) : null;
     mv.uFrontP.value.w = (seed % 9973) / 9973;
     this.pending.length = 0;
     this.returnTo = null;

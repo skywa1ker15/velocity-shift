@@ -78,6 +78,16 @@ import { WorldRuntime } from '../levels/world/WorldRuntime';
 import { BREAK_PROFILES } from '../levels/world/cascade';
 import type { ComicCategory, Tier } from '../comic/ComicDirector';
 // campaign: levels made of zones (the session, the zone autopilot, the shift veil)
+/** Overhaul phase 5: the bosses whose zones keep one look throughout (no multiverse shifts). */
+const BOSS_STAGE_KINDS = new Set([
+  'gatekeeper',
+  'sable',
+  'tidemother',
+  'anvil',
+  'chorus',
+  'prime',
+  'curator',
+]);
 /** campaign: the moments the capture autopilot can stop at (debugCampaignBot). */
 type CampaignStop = 'fight' | 'windup' | 'hit' | 'defeat' | 'trap' | 'shard' | 'shardNear' | 'exit';
 import type { LevelResult, WeaponId, ZoneEntry } from '../campaign/contract';
@@ -86,6 +96,7 @@ import {
   CampaignBot,
   CampaignSession,
   chapterUniverse,
+  chapterShifts,
   ShiftVeil,
   zoneMeta,
   type CampaignStart,
@@ -2738,7 +2749,13 @@ export class Game {
       const home = (
         this.settings.multiverse === 'classic' ? 'anime' : chapterUniverse(cs.levelId)
       ) as UniverseId;
-      const shifting = this.settings.multiverse === 'dynamic' && !this.campaignTrial;
+      // (overhaul phase 5: a boss's stage keeps its chapter's look from start to finish: no
+      // shift in the middle of a fight; elsewhere the world shifts only among the chapter's own
+      // universes)
+      const bossStage = (data.campaign?.fights ?? []).some((f) =>
+        f.waves.some((w) => w.spawns.some((sp) => BOSS_STAGE_KINDS.has(sp.kind))),
+      );
+      const shifting = this.settings.multiverse === 'dynamic' && !this.campaignTrial && !bossStage;
       if (!this.mvManual) this.multiverse.enabled = shifting;
       this.multiverse.begin(
         meta.id,
@@ -2746,6 +2763,7 @@ export class Game {
         meta.seed ?? 1,
         shifting ? Math.max(0, data.checkpoints.length - 1) : 0,
         home,
+        chapterShifts(cs.levelId) as UniverseId[],
       );
       this.view = new LevelView(data, this.env, this.sim);
       this.view.setDetailRange(tiers[this.renderer.tierName].detailRange);

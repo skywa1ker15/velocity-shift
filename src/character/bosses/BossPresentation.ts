@@ -105,6 +105,9 @@ interface GkSlot {
   tell: string;
   warm: number;
   seen: number;
+  /** Overhaul phase 5: the hit flash when a seal is cut, and the fight's progress last frame. */
+  hit: number;
+  total: number;
 }
 interface SableSlot {
   view: SableView;
@@ -252,6 +255,8 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
       tell: '',
       warm: 0,
       seen: 0,
+      hit: 0,
+      total: -1,
     };
   };
 
@@ -523,7 +528,12 @@ export function attachBosses(ctx: PresentationCtx): PresentationModule {
     // a wind-up warms the stone round its light; eased, never a strobe
     const want = e.phase === 'windup' ? 0.25 + 0.5 * clamp01(e.phaseT / Math.max(e.phaseDur, 0.01)) : 0;
     slot.warm += (want - slot.warm) * (1 - Math.exp(-dt * 8));
-    slot.view.tint(1, 0.5, 0.2, slot.warm * (calm() ? 0.25 : 0.4));
+    // a seal cut: the stone flashes white, as every boss does when struck (overhaul phase 5)
+    if (slot.total >= 0 && b.total > slot.total + 1e-3) slot.hit = 1;
+    slot.total = b.total;
+    slot.hit = Math.max(0, slot.hit - dt * 1.6);
+    if (slot.hit > slot.warm) slot.view.tint(1, 1, 1, slot.hit * slot.hit * 0.7);
+    else slot.view.tint(1, 0.5, 0.2, slot.warm * (calm() ? 0.25 : 0.4));
     // the tells
     const n = gatekeeperMarks(e, gkMarks);
     for (let i = 0; i < n; i++) {

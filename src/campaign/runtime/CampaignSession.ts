@@ -122,7 +122,25 @@ const CHAPTER_MUSIC: Record<string, string> = { c1: 'awakening' };
  * Halcyon instead, set c1 to 'painted' here: the Halcyon presets' colours then no longer apply.
  */
 const CHAPTER_UNIVERSE: Record<string, string> = { c1: 'anime' };
+/**
+ * A chapter's home is its own look ('anime' draws the zone's own environment, its chapter's family
+ * of skies and palettes). Overhaul phase 5: the world still shifts as the runner goes on, but only
+ * among universes that belong to the chapter, so a chapter keeps its identity: Halcyon's city goes
+ * comic-book and neon; Maren's harbour to watercolour and ink; Emberlock's foundry to comic, voxel
+ * and the Bloom; the Glass Wilds to facets, the Bloom and watercolour; the Still to ink, watercolour
+ * and facets; and the Tear, where the worlds collide, to every one of them.
+ */
+export const CHAPTER_SHIFTS: Record<string, readonly string[]> = {
+  c1: ['anime', 'comic', 'neon'],
+  c2: ['anime', 'painted', 'ink'],
+  c3: ['anime', 'comic', 'voxel', 'psyche'],
+  c4: ['anime', 'lowpoly', 'psyche', 'painted'],
+  c5: ['anime', 'ink', 'painted', 'lowpoly'],
+  c6: ['anime', 'synth', 'corrupt', 'neon', 'voxel', 'psyche', 'comic', 'ink', 'painted', 'lowpoly'],
+};
 export const chapterUniverse = (levelId: string): string => CHAPTER_UNIVERSE[levelId.slice(0, 2)] ?? 'anime';
+export const chapterShifts = (levelId: string): readonly string[] =>
+  CHAPTER_SHIFTS[levelId.slice(0, 2)] ?? CHAPTER_SHIFTS.c1;
 
 /** The id a zone's simulation runs under (never a course id, never saved as a course record). */
 export const zoneSimId = (levelId: string, zone: number) => `${levelId}/z${zone + 1}`;
