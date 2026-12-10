@@ -14,6 +14,7 @@ import { defaultSettings, type Settings } from '../settings/settings';
 import { Btn, Panel, useGame } from './App';
 // ui: the campaign's settings (src/ui/campaign): difficulty, progress codes, typed reset
 import { DifficultyRows, ProgressTools } from './campaign/CampaignSettings';
+import { crazyGames } from '../platform/crazygames';
 
 type Tab = 'Graphics' | 'Display' | 'Controls' | 'Comfort' | 'Audio' | 'Gameplay' | 'Data';
 const tabs: Tab[] = ['Graphics', 'Display', 'Controls', 'Comfort', 'Audio', 'Gameplay', 'Data'];
@@ -338,7 +339,9 @@ export function ControlsPanel({ onBack }: { onBack: () => void }) {
       notes.push(`${keyLabel(code)} was removed from: ${conflicts.map((c) => actionLabels[c]).join(', ')}.`);
     if (usesCtrl(next))
       notes.push(
-        'Ctrl + W closes browser tabs. Play in fullscreen (F11) in Chrome or Edge so the game can block that shortcut.',
+        crazyGames.active
+          ? 'Ctrl + W closes browser tabs, and the game cannot block that shortcut inside CrazyGames. A different key is safer.'
+          : 'Ctrl + W closes browser tabs. Play in fullscreen (F11) in Chrome or Edge so the game can block that shortcut.',
       );
     setWarning(notes.join(' '));
   };

@@ -1,12 +1,23 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
+
+/** CrazyGames build only (`vite build --mode crazygames`): load their HTML5 SDK v3 before the game. */
+const CRAZYGAMES_SDK = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
+function crazyGamesSdk(): Plugin {
+  return {
+    name: 'crazygames-sdk',
+    transformIndexHtml: () => [{ tag: 'script', attrs: { src: CRAZYGAMES_SDK }, injectTo: 'head-prepend' }],
+  };
+}
 
 // Static build, host-agnostic (relative base) so it runs on Cloudflare Pages or any static host.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [react()],
+  plugins: mode === 'crazygames' ? [react(), crazyGamesSdk()] : [react()],
   build: {
+    outDir: mode === 'crazygames' ? 'dist-crazygames' : 'dist',
     target: 'es2022',
     sourcemap: false,
     chunkSizeWarningLimit: 4600,
@@ -35,4 +46,4 @@ export default defineConfig({
     // setup hooks build and compose whole courses; on a busy machine that outlasts the 10 s default
     hookTimeout: 60000,
   },
-});
+}));

@@ -109,6 +109,7 @@ import { withAchievements } from '../campaign/achievementOutcome';
 import { FREE_ROAM_KINDS, WrongWay } from '../campaign/runtime/wrongWay';
 import { campaignLevel, mergedLevelId } from '../campaign/levels';
 import { levelPar } from '../campaign/runtime/par';
+import { crazyGames } from '../platform/crazygames';
 
 const SLOT_FILES = import.meta.glob('../evolution/slots/*.json', { import: 'default' }) as Record<
   string,
@@ -168,7 +169,16 @@ export class Game {
   readonly audio = new AudioEngine();
   readonly renderer: Renderer;
   readonly input: InputManager;
-  mode: Mode = 'idle';
+  private _mode: Mode = 'idle';
+  /** Current mode. Every change is also reported to the CrazyGames SDK bridge (a no-op elsewhere). */
+  get mode(): Mode {
+    return this._mode;
+  }
+  set mode(next: Mode) {
+    const prev = this._mode;
+    this._mode = next;
+    crazyGames.onModeChange(prev, next);
+  }
   sim: Simulation | null = null;
   meta: LevelMeta | null = null;
 
