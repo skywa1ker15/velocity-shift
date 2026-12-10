@@ -9,7 +9,7 @@ npm ci
 npm run build:crazygames      # -> dist-crazygames/ (adds the CrazyGames SDK v3 script)
 ```
 
-Zip the *contents* of `dist-crazygames/` (index.html at the root of the zip) and upload that.
+Zip the _contents_ of `dist-crazygames/` (index.html at the root of the zip) and upload that.
 The normal `npm run build` (Vercel) does not load the SDK.
 
 Measured: 8.5 MB, 182 files, relative paths only (limits: 50 MB initial download, 250 MB total,
