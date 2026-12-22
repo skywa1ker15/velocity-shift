@@ -90,11 +90,6 @@ export interface MoverDef extends EntityBase {
   /** Touching it is lethal (crushers, sweeping lasers). */
   lethal?: boolean;
   /** No collision, only the lethal volume (energy sweeps). */
-  /**
-   * chapter 3 (emberlock): a pursuit (the 3-7 flow) that sweeps the whole route behind the runner.
-   * Evolve leaves it out of its keep-clear volumes: what lies ahead of it is collected first.
-   */
-  pursuit?: boolean;
   ghost?: boolean;
   /** Draw nothing (an invisible blocker behind a glass pane). */
   visible?: boolean;
@@ -105,27 +100,6 @@ export interface MoverDef extends EntityBase {
    * signals a warning for TELEGRAPH_TIME before it leaves it, instead of glowing all the time.
    */
   telegraph?: boolean;
-  // levels-ch1a: campaign mechanisms built on a mover (entities/campaignEntities.ts). Each is
-  // drawn as an ordinary mover; none of them appears on a course.
-  /**
-   * A staged mover (a cistern's water, a counterweight gate): it rests at path[0] and travels, at
-   * `speed`, to path[at] whenever the level event `on` of one of its stages fires (the latest wins),
-   * or `add` points further along (back, if negative) from where it is heading.
-   */
-  stages?: { on: string; at?: number; add?: number }[];
-  /**
-   * A surge (a sluice's burst of water, a gust): it waits `rest` seconds at path[0] (glowing and
-   * shaking for TELEGRAPH_TIME before it goes), sweeps to path[1] at `speed`, then starts again.
-   * While it sweeps it shoves a runner it touches along its travel at `push` m/s. Use `ghost`.
-   */
-  surge?: { push: number };
-  /**
-   * A carried object (a key, a valve wheel): it waits at path[0]; touching it picks it up; carried
-   * within `r` metres (default 1.8) of `socket` it is set there and fires the level event `fires`.
-   */
-  carry?: { socket: Vec3Tuple; fires: string; r?: number };
-  /** chapter 2 (maren): a ride (a barge): back at path[0], waiting for `on` again, after a respawn. */
-  ride?: boolean;
 }
 
 /** A group of boxes rotating around an axis through `p`. */
@@ -190,11 +164,6 @@ export interface GravityDef extends EntityBase {
   p: Vec3Tuple;
   s: Vec3Tuple;
   scale: number;
-  // levels-ch1a: a stasis pocket (entities/campaignEntities.ts): inside it the runner's speed
-  // along the ground is held to at most `slow` m/s, until the level event `until` fires (its
-  // anchor is destroyed), after which it is gone for the rest of the run.
-  slow?: number;
-  until?: string;
 }
 
 // ----- Phase G: dynamic world ---------------------------------------------------------------
@@ -433,17 +402,12 @@ export interface LevelData {
   encounters?: EncounterDef[];
   /** Phase 5: the course's turns (the view follows the path through them; see levels/bend.ts). */
   turns?: TurnDef[];
-  /** Phase 5: timed power-up pickups (Evolve only; see evolution/powerups.ts). */
-  /** The run pass (levels/campaign/spice.ts): comic words that burst when the runner reaches them. */
+  /** Comic words that burst when the runner reaches them. */
   comics?: { p: Vec3Tuple; s: Vec3Tuple; word: string }[];
-  /** The run pass: volumes that flip the world over (a full barrel roll of the view) as you pass. */
+  /** Volumes that flip the world over (a full barrel roll of the view) as you pass. */
   flips?: { p: Vec3Tuple; s: Vec3Tuple; dir: 1 | -1 }[];
+  /** Phase 5: timed power-up pickups (Evolve only; see evolution/powerups.ts). */
   powerups?: { kind: PowerKind; p: Vec3Tuple }[];
-  /**
-   * Campaign zones only (see campaign/contract.ts): fights, goals, the Keystone shard, secrets,
-   * pages and story cues. Absent on every existing course, which is what keeps them untouched.
-   */
-  campaign?: import('../campaign/contract').ZoneCampaign;
 }
 
 /** A quarter turn of the course: centre of curvature, centreline radius, side and entry heading. */

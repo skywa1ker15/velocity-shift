@@ -41,9 +41,9 @@ export class WorldRuntime {
   private motionKey = '';
   /** Comic events for whoever else wants them (VFX: impact frames, hit-stop, in-world sprites). */
   onComic: ((ev: ComicEvent) => void) | null = null;
-  /** The run pass: a world-flip volume was entered (the camera turns the world over). */
+  /** A world-flip volume was entered (the camera turns the world over). */
   onFlip: ((dir: 1 | -1) => void) | null = null;
-  /** Which run-pass words and flips have gone off in this zone (each goes off once). */
+  /** Which comic words and flips have gone off on this run (each goes off once). */
   private marksDone = new Set<string>();
 
   /** Start for a freshly built simulation. `parent` hosts the lettering layer. */
@@ -137,7 +137,7 @@ export class WorldRuntime {
       );
       for (const g of done) this.reportCascade(g.group, g.count);
     }
-    // the run pass: comic words and world flips where the runner reaches them
+    // comic words and world flips where the runner reaches them
     const d = this.data;
     if (d && (d.comics || d.flips)) {
       const inside = (p: number[], s: number[]) =>

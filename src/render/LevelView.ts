@@ -3,7 +3,6 @@
  * Static solids and decoration are merged into two meshes; each dynamic entity gets one mesh
  * whose transform is interpolated from the simulation every frame.
  */
-import { hazardFxOf, holderFigures, isLightRay } from '../fx/hazardKinds'; // ch1-polish:
 import * as THREE from 'three';
 import type { EnvPreset } from '../environment/presets';
 import {
@@ -284,13 +283,9 @@ export class LevelView {
   }
 
   private buildDecor(b: GeoBuilder, done: Set<number>) {
-    // ch1-polish: a frozen stallholder's figure is drawn by its own view (it moves when freed)
-    const holders = new Set(holderFigures(this.data).flatMap((h) => h.decor));
     for (let i = 0; i < this.data.decor.length; i++) {
-      if (done.has(i) || holders.has(i)) continue;
+      if (done.has(i)) continue;
       const d = this.data.decor[i];
-      // ch1-polish: a shaft of light's rods are drawn as one soft beam by fx/HazardFx
-      if (isLightRay(this.data, d)) continue;
       const color = d.mat === 'base' ? this.structure : this.palette[d.mat];
       const fx = this.fxOf(d.mat, false, d.glow);
       const rot = d.r ? new THREE.Quaternion().setFromEuler(_e.set(d.r[0], d.r[1], d.r[2], 'XYZ')) : null;
@@ -410,8 +405,6 @@ export class LevelView {
       if (e instanceof Mover) {
         const d = e.def;
         if (d.visible === false) continue;
-        // ch1-polish: steam, a blast's flash and a sluice's surge are drawn by fx/HazardFx
-        if (hazardFxOf(this.data, d)) continue;
         const m: MatId = d.lethal ? 'hazard' : (d.mat ?? 'alt');
         if (d.lethal) {
           // a crusher shows teeth the way it travels; thin lethal pieces are lasers
@@ -869,7 +862,7 @@ export class LevelView {
  * A ring decor's tube radius. Rings are written two ways across the levels: [radius, tube, radius]
  * (LevelBuilder.ring) and [radius, radius, thickness] (a flat ring, as many levels place them).
  * Read the second as the first, its tube took the radius: a ring of radius 18 became an 18 m-thick
- * torus, a dome that rose between the runner and the boss on every forge stage (overhaul phase 6).
+ * torus: a dome across the course.
  */
 export function ringTube(s: readonly number[]): number {
   return s[0] === s[1] && s[2] < s[0] ? s[2] : s[1];

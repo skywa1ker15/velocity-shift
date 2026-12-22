@@ -313,6 +313,24 @@ export const achievements: AchievementDef[] = [
     desc: 'Vault 4 obstacles in a single run.',
     test: (c) => !!c.stats && c.stats.vaults >= 4,
   },
+  {
+    id: 'endless-1k',
+    name: 'Out of Sight',
+    desc: 'Run 1 km in one endless run.',
+    test: (c) => c.save.endless.best >= 1000,
+  },
+  {
+    id: 'endless-5k',
+    name: 'Past the Horizon',
+    desc: 'Run 5 km in one endless run.',
+    test: (c) => c.save.endless.best >= 5000,
+  },
+  {
+    id: 'endless-s10',
+    name: 'Ten Worlds Deep',
+    desc: 'Reach sector 10 in an endless run.',
+    test: (c) => c.save.endless.bestSector >= 10,
+  },
 ];
 
 // ----- cosmetics -------------------------------------------------------------------------
@@ -548,10 +566,24 @@ export function checkAchievements(
   return out;
 }
 
-/** Fold a run's totals into the save (called on finish and when abandoning a run). */
-export function addTotals(save: SaveData, stats: RunStats) {
+/** Keep an endless run's distance. True when it is the best so far. */
+export function recordEndless(save: SaveData, run: { distance: number; sector: number }): boolean {
+  if (run.distance <= 0) return false;
+  const e = save.endless;
+  const record = run.distance > e.best;
+  e.runs++;
+  e.best = Math.max(e.best, run.distance);
+  e.bestSector = Math.max(e.bestSector, run.sector);
+  return record;
+}
+
+/**
+ * Fold a run's totals into the save (called on finish and when abandoning a run). `part`: a sector
+ * of an endless run that goes on, which is not a run of its own.
+ */
+export function addTotals(save: SaveData, stats: RunStats, part = false) {
   const t = save.totals;
-  t.runs++;
+  if (!part) t.runs++;
   t.deaths += stats.deaths;
   t.distance += stats.distance;
   t.dashes += stats.dashes;

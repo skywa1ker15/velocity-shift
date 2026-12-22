@@ -9,16 +9,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useUi, type Flash } from '../app/store';
 import { formatTime } from '../core/math';
+import { FADE, MAX_LIVES } from '../endless/EndlessRun';
 import { keyLabel, type Action } from '../input/bindings';
 import { levelById } from '../levels/registry';
 import { useGame } from './App';
-// ui: the campaign's HUD additions (src/ui/campaign); they draw nothing on a course
-import { CampaignCaption, CampaignVitals, CampaignWhere, CampaignWrongWay } from './campaign/CampaignHud';
-// bosses: the boss bar and name card (src/ui/campaign/BossBar.tsx); nothing is drawn without a boss up
-import { BossBar } from './campaign/BossBar';
-// ch1-polish: a defended target's health (1-8's junction core), next to the boss bar
-import { DefendBar } from './campaign/DefendBar';
-
 // --- icons (inline, currentColor) -------------------------------------------------------
 const IconJump = () => (
   <svg viewBox="0 0 24 24" aria-hidden>
@@ -49,6 +43,7 @@ const IconBlade = ({ drawn }: { drawn: boolean }) => (
 // --- screen flashes (checkpoint banner, death wipe + caption) ---------------------------
 function FlashLayer() {
   const flash = useUi((s) => s.flash);
+  const endless = useUi((s) => s.endless);
   const [shown, setShown] = useState<Flash | null>(null);
   useEffect(() => {
     if (!flash) return;
@@ -84,11 +79,17 @@ function FlashLayer() {
       <div key={shown.id} className="flash death">
         <i className="wipe" />
         <div className="retry-cap">
-          <b>Fell</b>
-          <span>
-            Back at {shown.text}
-            {shown.deaths ? ` · fall ${shown.deaths}` : ''}
-          </span>
+          <b>{shown.cause === 'fade' ? 'The Fade' : 'Fell'}</b>
+          {endless ? (
+            <span>
+              {endless.lives ? `${endless.lives} ${endless.lives > 1 ? 'lives' : 'life'} left` : 'Run over'}
+            </span>
+          ) : (
+            <span>
+              Back at {shown.text}
+              {shown.deaths ? ` · fall ${shown.deaths}` : ''}
+            </span>
+          )}
         </div>
       </div>
     );
@@ -121,8 +122,10 @@ function Prompt() {
   useEffect(() => {
     if (drawn) setHintOn(false);
   }, [drawn]);
+  // the wrong-way banner takes this place while it is up
+  const wrong = useUi((s) => s.wrongWay !== null);
   const p = prompt ?? (hintOn && hint ? hint : null);
-  if (!p) return null;
+  if (!p || wrong) return null;
   const mouse = (game.save.data.bindings[p.action as Action] ?? []).includes('Mouse0');
   return (
     <div className={'prompt' + (prompt ? '' : ' hint')} key={p.text} role="status">
@@ -414,6 +417,7 @@ function EvoMeters() {
 
 function RestartRing() {
   const hold = useUi((s) => s.hud.restartHold);
+  const endless = useUi((s) => !!s.endless);
   const game = useGame();
   if (hold < 0.12) return null;
   const R = 15;
@@ -433,7 +437,74 @@ function RestartRing() {
         />
       </svg>
       <span>
-        <kbd>{keyFor(game, 'restart')}</kbd> restart level
+        <kbd>{keyFor(game, 'restart')}</kbd> {endless ? 'new run' : 'restart level'}
+      </span>
+    </div>
+  );
+}
+
+// --- endless run ------------------------------------------------------------------------
+/** Sector, distance and lives (where a course shows its name). */
+function EndlessWhere() {
+  const e = useUi((s) => s.endless);
+  const game = useGame();
+  if (!e) return null;
+  const best = game.save.data.endless.best;
+  return (
+    <div className="endless-where">
+      <div className="lvl">
+        <span>Sector {e.sector}</span>
+        <b className="mono-num" data-endless="distance">
+          {e.distance.toLocaleString('en-GB')} m
+        </b>
+      </div>
+      <div className="lives" role="img" aria-label={`${e.lives} of ${MAX_LIVES} lives`}>
+        {Array.from({ length: MAX_LIVES }, (_, i) => (
+          <i key={i} className={i < e.lives ? 'on' : ''} />
+        ))}
+        {best > 0 && <span className="mono-num">Best {best.toLocaleString('en-GB')} m</span>}
+      </div>
+    </div>
+  );
+}
+
+/** How far behind the Fade is, and the dark it brings to the edges of the view when it is close. */
+function FadeMeter() {
+  const e = useUi((s) => s.endless);
+  if (!e) return null;
+  const near = Math.max(0, Math.min(1, 1 - e.gap / 30));
+  return (
+    <>
+      <i className="fade-edge" style={{ opacity: near }} aria-hidden />
+      <div
+        className={'fade-meter' + (e.gap < 26 ? ' near' : '')}
+        aria-label={`The Fade is ${Math.round(e.gap)} metres behind`}
+      >
+        <span>
+          The Fade <b className="mono-num">{Math.round(e.gap)} m</b>
+        </span>
+        <div className="bar">
+          <i style={{ transform: `scaleX(${Math.min(1, e.gap / FADE.max)})` }} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** The runner is heading back along the route: an arrow to the way on. */
+function WrongWayBanner() {
+  const rel = useUi((s) => s.wrongWay);
+  if (rel === null) return null;
+  return (
+    <div className="wrongway" role="status" aria-live="polite">
+      <i className="ww-arrow" style={{ transform: `rotate(${(-rel * 180) / Math.PI}deg)` }} aria-hidden>
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2l8 11h-5v9H9v-9H4z" />
+        </svg>
+      </i>
+      <span>
+        <b>Wrong way</b>
+        <small>Turn around</small>
       </span>
     </div>
   );
@@ -467,12 +538,12 @@ export function Hud({ frozen }: { frozen?: boolean }) {
       <div className="hud-tl">
         {meta && (
           <div className="lvl">
-            <span>{meta.training ? 'Training' : `Level ${meta.index}`}</span>
+            <span>{meta.training ? 'Training' : `Course ${meta.index}`}</span>
             <b>{meta.name}</b>
           </div>
         )}
-        {/* ui: campaign level, zone progress, Keystone shard and the objective line */}
-        <CampaignWhere />
+        <EndlessWhere />
+        <FadeMeter />
         {hud.checkpoints > 0 && (
           <div className="cp" aria-label={`Checkpoint ${cpNow} of ${hud.checkpoints}`}>
             <span className="cp-label">
@@ -485,9 +556,7 @@ export function Hud({ frozen }: { frozen?: boolean }) {
             </span>
           </div>
         )}
-        {/* ui: story captions, under everything else on the left */}
-        {!frozen && <CampaignCaption />}
-        {!frozen && <CampaignWrongWay />}
+        {!frozen && <WrongWayBanner />}
       </div>
 
       <div className="hud-tc">
@@ -541,15 +610,11 @@ export function Hud({ frozen }: { frozen?: boolean }) {
       </div>
       <EvoRail />
       {/* ui: Integrity and the weapon in hand, bottom-left */}
-      <CampaignVitals />
 
       {s.crosshair !== 'off' && <div className={'crosshair ' + s.crosshair} aria-hidden />}
       {!frozen && <HitMarker />}
       {!frozen && <CalloutLine />}
       {!frozen && <RestartRing />}
-      {/* bosses: */}
-      {!frozen && <BossBar />}
-      {!frozen && <DefendBar />}
 
       {s.showFps && <div className="fps mono-num">{hud.fps} FPS</div>}
       {!frozen && <Prompt />}

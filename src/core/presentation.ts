@@ -6,11 +6,8 @@
  * `PresentationEvents` once; each layer subscribes from its own module (see `PresentationModule`),
  * so none of them needs to edit Game.ts. Everything here is presentation only: nothing in this
  * file may feed back into the simulation.
- *
- * See docs/parallel-development/PLAN-combat-world-character.md.
  */
 import type * as THREE from 'three';
-import type { WeaponId } from '../campaign/contract';
 import type { ComicEvent } from '../comic/ComicDirector';
 import type { PowerKind } from '../levels/types';
 import type { Simulation } from '../gameplay/Simulation';
@@ -142,11 +139,6 @@ export interface CharacterView {
   // hold), for effects drawn in the view scene exactly on the blade (the aura). When absent the
   // effects layer derives it from bladeLine() through the main camera.
   bladeLineView?(base: THREE.Vector3, tip: THREE.Vector3): boolean;
-  // fangs: optional. The weapon the first-person body shows in hand ('edge' when absent), and the
-  // blade line of a two-bladed weapon's blade `i` (0 the right hand's, 1 the left's) in the hands
-  // camera's own space; false while it is not on show.
-  readonly weapon?: WeaponId;
-  weaponLineView?(i: 0 | 1, base: THREE.Vector3, tip: THREE.Vector3): boolean;
 }
 
 /** Read-only destructible state. Provided by the world layer. */
@@ -177,18 +169,6 @@ export interface PresentationCtx {
   destructibles: DestructibleView | null;
   /** The form the sword has right now. */
   form(): SwordForm;
-  /**
-   * progression: the shop cosmetics worn (finish per weapon; effect and trail of the weapon in
-   * hand). Cosmetic only. Absent or null: the weapons' own looks.
-   */
-  cosmetic?(): WornCosmetics | null;
-}
-
-/** What the runner's weapons wear (shop item ids; null is the weapon's own look). */
-export interface WornCosmetics {
-  finish: { edge: string | null; fangs: string | null };
-  effect: string | null;
-  trail: string | null;
 }
 
 /** A layer's entry point: `attach(ctx)` returns this; Game.ts calls the hooks. */

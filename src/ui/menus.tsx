@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useUi } from '../app/store';
 import { formatTime } from '../core/math';
+import { MAX_LIVES } from '../endless/EndlessRun';
 import { getEnv } from '../environment/presets';
 import { keyLabel } from '../input/bindings';
 import { levelById, levels } from '../levels/registry';
@@ -17,14 +18,6 @@ import { GRADES, gradeOf } from '../progression/Rating';
 import { Btn, Panel, useGame, useMenuNav } from './App';
 import { Arrow, LockIcon, MedalIcon } from './parts';
 import { previewFor } from './previews';
-// ui: the campaign entry and the campaign's loading and intro cards (src/ui/campaign)
-import { campaignLevel } from '../campaign/levels';
-import { CampaignLoading, CampaignReady } from './campaign/LevelIntro';
-import { CampaignEntry } from './campaign/MenuEntry';
-import { campaignAvailable } from './campaign/connect';
-import { CampaignAchievements } from './campaign/Achievements';
-import { campaignAchievementCount, campaignAchievements } from '../campaign/achievements-all';
-import { weaponMeta } from '../campaign/weapons';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -70,71 +63,41 @@ export function MainMenu() {
   useUi((s) => s.saveRev);
   const ref = useMenuNav();
   const next = levelById(game.nextUnfinished())!;
-  const rec = game.save.data.levels[next.meta.id];
   const anyProgress = Object.keys(game.save.data.levels).length > 0;
   const total = achievements.length;
   const got = achievements.filter((a) => game.save.data.achievements[a.id]).length;
-  // ui: with the campaign available, it is the front door and the nine courses are the Trials
-  const campaign = campaignAvailable();
-  // progression: achievements a save already qualifies for (an older save, a purchase) are
-  // awarded when the menu opens, with their toasts and Credits
-  useEffect(() => {
-    if (campaign) game.checkProgression();
-  }, [campaign, game]);
+  const best = game.save.data.endless.best;
   return (
-    <div className={'screen menu' + (campaign ? ' has-campaign' : '')}>
+    <div className="screen menu">
       <i className="streaks" aria-hidden />
       <div className="menu-col" ref={ref}>
         <Logo stack />
         <p className="menu-tag">A first-person movement game</p>
         <nav aria-label="Main menu">
-          {campaign ? (
-            <CampaignEntry />
-          ) : (
-            <Btn className="play" data-autofocus onClick={() => void game.loadLevel(next.meta.id)}>
-              <span className="play-top">{anyProgress ? 'Continue' : 'Play'}</span>
-              <span className="play-sub">
-                {next.meta.name}
-                {rec?.best ? <em className="mono-num">Best {formatTime(rec.best)}</em> : null}
-              </span>
-              <Arrow />
-            </Btn>
-          )}
+          <Btn className="play" data-autofocus data-menu="endless" onClick={() => void game.startEndless()}>
+            <span className="play-top">Play</span>
+            <span className="play-sub">
+              Endless Run
+              {best > 0 ? <em className="mono-num">Best {best.toLocaleString('en-GB')} m</em> : null}
+            </span>
+            <Arrow />
+          </Btn>
           <div className="menu-list">
-            {campaign ? (
-              <Btn onClick={() => set({ screen: 'levels' })} data-menu="trials">
-                Trials{' '}
-                <em>
-                  {anyProgress ? 'Next' : 'Start'} · {next.meta.name}
-                </em>
-              </Btn>
-            ) : (
-              <Btn onClick={() => set({ screen: 'levels' })}>Level Select</Btn>
-            )}
-            {campaign && (
-              <>
-                <Btn onClick={() => set({ screen: 'shop' })} data-menu="shop">
-                  Shop{' '}
-                  <em className="mono-num">
-                    {game.save.data.wallet.credits.toLocaleString('en-GB')} Credits
-                  </em>
-                </Btn>
-                <Btn onClick={() => set({ screen: 'armoury' })} data-menu="armoury">
-                  Armoury <em>{weaponMeta(game.save.data.campaign.lastWeapon).name}</em>
-                </Btn>
-              </>
-            )}
+            <Btn onClick={() => set({ screen: 'levels' })} data-menu="courses">
+              Courses{' '}
+              <em>
+                {anyProgress ? 'Next' : 'Start'} · {next.meta.name}
+              </em>
+            </Btn>
             <Btn onClick={() => void game.loadLevel('training')}>Training</Btn>
             <Btn onClick={() => set({ screen: 'collection' })}>
               Achievements{' '}
               <em>
-                {got + (campaign ? campaignAchievementCount(game.save.data) : 0)}/
-                {total + (campaign ? campaignAchievements().length : 0)}
+                {got}/{total}
               </em>
             </Btn>
             <Btn onClick={() => set({ overlay: 'settings' })}>Settings</Btn>
             <Btn onClick={() => set({ overlay: 'controls' })}>Controls</Btn>
-            {/* ui: "Credits" is now the campaign's currency; the page about who made the game is About */}
             <Btn onClick={() => set({ screen: 'credits' })}>About</Btn>
           </div>
         </nav>
@@ -150,16 +113,8 @@ export function LevelSelect() {
   useUi((s) => s.saveRev);
   const back = useCallback(() => set({ screen: 'menu' }), [set]);
   const save = game.save.data;
-  // ui: with the campaign available the nine courses are presented as the Trials; nothing else changes
-  const trials = campaignAvailable();
   return (
-    <Panel
-      title={trials ? 'Trials' : 'Level Select'}
-      kicker={trials ? 'Nine time-trial courses · choose one' : 'Choose a course'}
-      wide
-      grid
-      onBack={back}
-    >
+    <Panel title="Courses" kicker="Timed runs · choose a course" wide grid onBack={back}>
       <div className="lv-grid">
         {levels.map((l, i) => {
           const m = l.meta;
@@ -254,8 +209,7 @@ export function Collection() {
   const game = useGame();
   const set = useUi((s) => s.set);
   useUi((s) => s.saveRev);
-  const campaign = campaignAvailable();
-  const [tab, setTab] = useState<'camp' | 'ach' | 'cos' | 'stats'>(campaign ? 'camp' : 'ach');
+  const [tab, setTab] = useState<'ach' | 'cos' | 'stats'>('ach');
   const back = useCallback(() => set({ screen: 'menu' }), [set]);
   const save = game.save.data;
   const got = achievements.filter((a) => save.achievements[a.id]).length;
@@ -263,22 +217,13 @@ export function Collection() {
   return (
     <Panel
       title="Achievements & Collection"
-      kicker={
-        campaign
-          ? `${got + campaignAchievementCount(save)} / ${achievements.length + campaignAchievements().length} achievements`
-          : `${got} / ${achievements.length} achievements`
-      }
+      kicker={`${got} / ${achievements.length} achievements`}
       wide
       onBack={back}
     >
       <div className="tabs">
-        {campaign && (
-          <Btn className={tab === 'camp' ? 'on' : ''} onClick={() => setTab('camp')} data-tab="campaign">
-            Campaign
-          </Btn>
-        )}
         <Btn className={tab === 'ach' ? 'on' : ''} onClick={() => setTab('ach')}>
-          {campaign ? 'Trials' : 'Achievements'}
+          Achievements
         </Btn>
         <Btn className={tab === 'cos' ? 'on' : ''} onClick={() => setTab('cos')}>
           Cosmetics
@@ -287,7 +232,6 @@ export function Collection() {
           Career
         </Btn>
       </div>
-      {tab === 'camp' && <CampaignAchievements />}
       {tab === 'ach' && (
         <div className="grid ach">
           {achievements.map((a) => (
@@ -343,6 +287,9 @@ export function Collection() {
           <Stat label="Slide distance" value={Math.round(t.slideDistance) + ' m'} />
           <Stat label="Longest wall chain" value={String(t.longestWallChain)} />
           <Stat label="Falls" value={String(t.deaths)} />
+          <Stat label="Endless runs" value={String(save.endless.runs)} />
+          <Stat label="Best endless run" value={save.endless.best.toLocaleString('en-GB') + ' m'} />
+          <Stat label="Furthest sector" value={String(save.endless.bestSector)} />
         </div>
       )}
     </Panel>
@@ -396,11 +343,10 @@ export function Loading() {
   const p = useUi((s) => s.loadProgress);
   const label = useUi((s) => s.loadLabel);
   const id = useUi((s) => s.levelId);
-  const meta = id ? levelById(id)?.meta : null;
+  const game = useGame();
+  const endless = useUi((s) => !!s.endless);
+  const meta = endless ? game.endless?.sector.meta : id ? levelById(id)?.meta : null;
   const env = meta ? getEnv(meta.env) : null;
-  // ui: a campaign level names its chapter and level while it loads
-  const campaign = id && !meta ? campaignLevel(id) : undefined;
-  if (campaign) return <CampaignLoading level={campaign} />;
   return (
     <div
       className="screen loading"
@@ -416,7 +362,7 @@ export function Loading() {
     >
       <div className="loading-card">
         {meta && <span className="kicker">{meta.subtitle}</span>}
-        <h2>{meta?.name ?? 'Loading'}</h2>
+        <h2>{endless ? 'Endless Run' : (meta?.name ?? 'Loading')}</h2>
         <div
           className="progress"
           role="progressbar"
@@ -434,10 +380,75 @@ export function Loading() {
 
 /** Level intro card: shown once the level is loaded; the click is the gesture that locks the pointer. */
 export function Ready() {
-  const id = useUi((s) => s.levelId);
-  // ui: a campaign level has its own intro card; a course gets the card below, unchanged
-  const campaign = id && !levelById(id) ? campaignLevel(id) : undefined;
-  return campaign ? <CampaignReady level={campaign} /> : <CourseReady />;
+  const endless = useUi((s) => !!s.endless);
+  return endless ? <EndlessReady /> : <CourseReady />;
+}
+
+/** The controls, as they are bound now. */
+function Keys() {
+  const b = useGame().save.data.bindings;
+  const atk = (b.attack ?? []).find((c) => !c.startsWith('Mouse')) ?? b.attack?.[0];
+  return (
+    <div className="keys" aria-label="Controls">
+      <span>
+        <kbd>{keyLabel(b.jump[0])}</kbd> jump
+      </span>
+      <span>
+        <kbd>{keyLabel(b.slide[0])}</kbd> slide
+      </span>
+      <span>
+        <kbd>{keyLabel(b.dash[0])}</kbd> dash
+      </span>
+      <span className="sw">
+        <kbd>{keyLabel(atk)}</kbd>
+        <kbd>LMB</kbd> sword
+      </span>
+      <span>
+        <kbd>{keyLabel(b.surge[0])}</kbd> surge
+      </span>
+      <span>
+        <kbd>{keyLabel(b.restart[0])}</kbd> restart
+      </span>
+      <span>
+        <kbd>ESC</kbd> pause
+      </span>
+    </div>
+  );
+}
+
+function EndlessReady() {
+  const game = useGame();
+  const lockHint = useUi((s) => s.lockHint);
+  const begin = useCallback(() => void game.begin(), [game]);
+  const back = useCallback(() => game.quitToMenu(), [game]);
+  const ref = useMenuNav(back);
+  const best = game.save.data.endless.best;
+  const env = game.endless ? getEnv(game.endless.sector.meta.env) : null;
+  return (
+    <div className="screen ready" style={env ? { ['--lv' as any]: hex(env.palette.accent) } : undefined}>
+      <div className="ready-card" ref={ref}>
+        <span className="kicker">A new route every run</span>
+        <h2>Endless Run</h2>
+        <p className="desc">Go as far as you can. Every sector is harder than the last.</p>
+        <ul className="objectives">
+          <li>The Fade follows you. If it catches you, you lose a life.</li>
+          <li>You have {MAX_LIVES} lives. A fall costs one.</li>
+          <li>Finish a sector without a fall to win a life back.</li>
+        </ul>
+        <Keys />
+        <div className="row">
+          <Btn className="primary" data-autofocus onClick={begin}>
+            {best > 0 ? `Start · best ${best.toLocaleString('en-GB')} m` : 'Start'}
+          </Btn>
+          <Btn className="ghost" onClick={back}>
+            Back
+          </Btn>
+        </div>
+        {lockHint && <p className="fine warn">The browser did not capture the mouse — click Start again.</p>}
+        <p className="fine">The Fade starts to move when you do.</p>
+      </div>
+    </div>
+  );
 }
 
 function CourseReady() {
@@ -451,9 +462,7 @@ function CourseReady() {
   if (!entry) return null;
   const m = entry.meta;
   const rec = game.save.data.levels[m.id];
-  const b = game.save.data.bindings;
   const medal = rec?.medal ?? 0;
-  const atk = (b.attack ?? []).find((c) => !c.startsWith('Mouse')) ?? b.attack?.[0];
   const tiers = [
     { t: 1, label: 'BRONZE', time: m.medals.bronze },
     { t: 2, label: 'SILVER', time: m.medals.silver },
@@ -482,30 +491,7 @@ function CourseReady() {
             </li>
           ))}
         </ul>
-        <div className="keys" aria-label="Controls">
-          <span>
-            <kbd>{keyLabel(b.jump[0])}</kbd> jump
-          </span>
-          <span>
-            <kbd>{keyLabel(b.slide[0])}</kbd> slide
-          </span>
-          <span>
-            <kbd>{keyLabel(b.dash[0])}</kbd> dash
-          </span>
-          <span className="sw">
-            <kbd>{keyLabel(atk)}</kbd>
-            <kbd>LMB</kbd> sword
-          </span>
-          <span>
-            <kbd>{keyLabel(b.surge[0])}</kbd> surge
-          </span>
-          <span>
-            <kbd>{keyLabel(b.restart[0])}</kbd> restart
-          </span>
-          <span>
-            <kbd>ESC</kbd> pause
-          </span>
-        </div>
+        <Keys />
         <div className="row">
           <Btn className="primary" data-autofocus onClick={begin}>
             {rec?.best ? `Start · best ${formatTime(rec.best)}` : 'Start'}

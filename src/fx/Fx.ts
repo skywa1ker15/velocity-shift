@@ -19,7 +19,7 @@ const STEP_FPS = 12;
 // ---------------------------------------------------------------------------------------
 /**
  * Sprite-sheet cells (8 x 8 grid). Animated sprites occupy consecutive cells. The top four rows
- * are the movement and destruction sprites; the bottom four are the combat set (sword forms,
+ * are the movement and destruction sprites; the bottom four are the sword set (sword forms,
  * hit marks, debris and dust).
  *
  * Sprites are painted in three tones, not one: the sheet marks a SHADE band and a hot CORE band
@@ -49,7 +49,7 @@ export const Sprite = {
   shnk: 29, // a heavy blade cut
   wham: 30, // a body smash
   vwoom: 31, // a power-up / burst
-  // ----- the combat set (rows 4..7) -----
+  // ----- the sword set (rows 4..7) -----
   bolt: 32, // 3 frames: a forked lightning arc along +X, redrawn each frame
   shard: 35, // an ice crystal pointing along +X
   frost: 36, // 2 frames: a six-armed frost crystal that opens
@@ -676,7 +676,7 @@ function paintSheet(): THREE.Texture {
   word(Sprite.wham, 'WHAM', -0.08);
   word(Sprite.vwoom, 'VWOOM', 0.12);
 
-  // ===== the combat set ===========================================================================
+  // ===== the sword set ===========================================================================
   const poly = (pts: number[][]) => {
     g.beginPath();
     pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -1608,7 +1608,7 @@ export class Stickers {
 
   /**
    * The painted sprite sheet as a PNG data URL (visual tests and the art docs): half 0 is the
-   * movement and destruction set (rows 0..3), half 1 the combat set (rows 4..7).
+   * movement and destruction set (rows 0..3), half 1 the sword set (rows 4..7).
    */
   sheetDataUrl(half = 0): string {
     const src = this.tex.image as HTMLCanvasElement;

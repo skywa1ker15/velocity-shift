@@ -66,7 +66,6 @@ export function exclusionZones(entities: readonly EntityDef[]): Box[] {
         break;
       }
       case 'mover':
-        if (e.pursuit) continue; // chapter 3 (emberlock): the flow chases, it does not sit on the line
         for (const q of e.path) grow(b, q[0], q[1], q[2], Math.max(e.s[0], e.s[1], e.s[2]) / 2 + 2.5);
         break;
       case 'collapse':
@@ -183,17 +182,17 @@ export function recordSlots(sim: Simulation, step: () => InputFrame, maxTicks = 
   return sim.stats.finished ? slots : null;
 }
 
-// ----- campaign: slots along a zone's line, without a slot file -------------------------------------
+// ----- slots along a course's line, without a slot file --------------------------------------------
 /**
- * Collectible slots for a campaign zone, read straight from its level data: points along the
- * stretches of the bot's main line that are plain running (two waypoints at one height, no move
- * asked for in between), over ground that is really there (an unrotated, colliding solid whose top
- * is at the line's height), away from anything that moves or hurts, checkpoints, the exit,
- * breakables and the zone's fights. Every slot is a 'ground' slot at the body's centre, so a
- * collectible there is picked up by running the line. Deterministic; no simulation is needed.
+ * Collectible slots read straight from a course's level data: points along the stretches of the
+ * bot's main line that are plain running (two waypoints at one height, no move asked for in
+ * between), over ground that is really there (an unrotated, colliding solid whose top is at the
+ * line's height), away from anything that moves or hurts, checkpoints, the exit and breakables.
+ * Every slot is a 'ground' slot at the body's centre, so a collectible there is picked up by
+ * running the line. Deterministic; no simulation is needed.
  *
- * Courses keep their recorded slot files (recordSlots); zones are built in code and change as
- * they are authored, so they are read this way instead.
+ * The authored courses keep their recorded slot files (recordSlots); generated courses (an
+ * endless run's sectors) are read this way instead.
  */
 export function routeSlots(d: {
   bot: readonly { p: readonly [number, number, number]; act?: string }[];
@@ -202,12 +201,6 @@ export function routeSlots(d: {
   checkpoints: readonly { p: readonly [number, number, number] }[];
   finish: { p: readonly [number, number, number] };
   breakables: readonly { p: readonly [number, number, number] }[];
-  campaign?: {
-    fights?: readonly {
-      floors: readonly { y: number; poly: readonly (readonly [number, number])[] }[];
-      trigger?: { p: readonly number[]; s: readonly number[] };
-    }[];
-  };
 }): Slot[] {
   const zones = exclusionZones(d.entities);
   const out: Slot[] = [];
@@ -221,45 +214,12 @@ export function routeSlots(d: {
     }
     return false;
   };
-  const inFight = (x: number, y: number, z: number) => {
-    for (const f of d.campaign?.fights ?? [])
-      for (const fl of f.floors) {
-        if (Math.abs(fl.y - y) > 2) continue;
-        let a = 0;
-        const P = fl.poly;
-        for (let i = 0; i < P.length; i++) {
-          const p = P[i],
-            q = P[(i + 1) % P.length];
-          a += p[0] * q[1] - q[0] * p[1];
-        }
-        const sgn = a < 0 ? -1 : 1;
-        let ins = P.length >= 3;
-        for (let i = 0; i < P.length && ins; i++) {
-          const p = P[i],
-            q = P[(i + 1) % P.length];
-          if (sgn * ((q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (x - p[0])) < -0.5) ins = false;
-        }
-        if (ins) return true;
-      }
-    return false;
-  };
   const blocked = (x: number, y: number, z: number) => {
     for (const c of d.checkpoints) if (Math.hypot(c.p[0] - x, c.p[1] + BODY - y, c.p[2] - z) < 4) return true;
     if (Math.hypot(d.finish.p[0] - x, d.finish.p[1] - y, d.finish.p[2] - z) < 8) return true;
     for (const b of d.breakables) if (Math.hypot(b.p[0] - x, b.p[1] + 1 - y, b.p[2] - z) < 2.2) return true;
     for (const z0 of zones) if (inside(z0, x, y, z)) return true;
-    // nothing to pick up in a fight's doorway either (its trigger, grown by a few metres)
-    for (const f of d.campaign?.fights ?? []) {
-      const t = f.trigger;
-      if (
-        t &&
-        Math.abs(x - t.p[0]) < t.s[0] / 2 + 8 &&
-        Math.abs(z - t.p[2]) < t.s[2] / 2 + 8 &&
-        Math.abs(y - t.p[1]) < t.s[1] / 2 + 3
-      )
-        return true;
-    }
-    return inFight(x, y - BODY, z);
+    return false;
   };
   let dist = 0,
     next = 6;

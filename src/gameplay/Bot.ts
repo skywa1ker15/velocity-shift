@@ -63,14 +63,6 @@ export class Bot {
     this.gating = false;
   }
 
-  // combat: the campaign bot hands control back here after a fight.
-  /** Pick the route up again from wherever the runner now stands, looking the way they look. */
-  resume() {
-    this.resync();
-    this.inp.yaw = this.sim.player.yaw;
-    this.deaths = this.sim.stats.deaths;
-  }
-
   step(): InputFrame {
     const out = this.stepMove();
     out.attackPressed = this.autoSlash && this.wantsSlash();
@@ -140,7 +132,7 @@ export class Bot {
       dz = dl.z;
     const dist = Math.hypot(dx, dz);
     let targetYaw = Math.atan2(-dx, -dz);
-    // overhaul phase 7: `line`: a take-off on a line of small platforms (stepping stones). Steering at
+    // `line`: a take-off on a line of small platforms (stepping stones). Steering at
     // the take-off point from off the line, then jumping, carries the sideways step into the air and
     // the next landing is further off (it grows stone by stone). Aim at the landing beyond it instead,
     // so the take-off is along the jump (the take-off still counts once it is passed)
@@ -160,8 +152,8 @@ export class Bot {
     inp.moveX = 0;
     inp.sprint = true;
     inp.jumpHeld = true;
-    // overhaul phase 7: Evolve's Spring (and the Skybound power-up) jumps higher, and so further: the routes are laid out for the
-    // plain jump (a run's later zones carry Spring in, and a Spring jump overshoots a short step or
+    // Evolve's Spring (and the Skybound power-up) jumps higher, and so further: the routes are laid
+    // out for the plain jump (a run can carry Spring in, and a Spring jump overshoots a short step or
     // a stepping stone). Like a player who knows the course, let go of the jump as soon as it is as
     // high as a plain one would go (once per take-off: never a double jump)
     if (pl.grounded) {

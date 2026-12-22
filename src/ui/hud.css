@@ -1570,3 +1570,133 @@ html[data-universe='ink'] .callout.synergy b {
     animation: none;
   }
 }
+
+/* ---------- endless run ---------- */
+.endless-where {
+  display: grid;
+  gap: 0.45em;
+}
+.endless-where .lvl b {
+  font-size: 1.5em;
+}
+.lives {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.lives i {
+  width: 0.95em;
+  height: 0.95em;
+  background: rgba(255, 255, 255, 0.18);
+  border: 2px solid rgba(4, 5, 9, 0.75);
+  transform: rotate(45deg) scale(0.8);
+  transition: background 0.2s;
+}
+.lives i.on {
+  background: var(--accent);
+}
+.lives span {
+  margin-left: 0.6em;
+  font-size: 0.72em;
+  opacity: 0.88;
+}
+.fade-meter {
+  display: grid;
+  gap: 0.3em;
+  width: 11em;
+}
+.fade-meter span {
+  font-size: 0.7em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.fade-meter .bar {
+  height: 6px;
+  background: rgba(4, 5, 9, 0.55);
+  box-shadow: 0 0 0 1px rgba(4, 5, 9, 0.75);
+  transform: skewX(-25deg);
+  overflow: hidden;
+}
+.fade-meter .bar i {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transform-origin: left;
+  transition: transform 0.12s linear;
+}
+.fade-meter.near b {
+  color: #ff8a6a;
+}
+.fade-meter.near .bar i {
+  background: #ff5d3a;
+}
+.fade-edge {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(8, 4, 20, 0.88) 100%);
+  transition: opacity 0.2s linear;
+  pointer-events: none;
+}
+.wrongway {
+  position: fixed;
+  z-index: 3;
+  top: 17vh;
+  white-space: nowrap;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px 8px 10px;
+  background: rgba(10, 12, 22, 0.9);
+  border: 3px solid #06070c;
+  border-left: 6px solid #ff5d3a;
+  box-shadow: 5px 5px 0 rgba(6, 7, 12, 0.55);
+  transform: translateX(-50%) skewX(-8deg);
+  animation: wwIn 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  pointer-events: none;
+}
+.wrongway > span {
+  display: grid;
+  transform: skewX(8deg);
+}
+.wrongway b {
+  font-family: var(--display);
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffd2c2;
+}
+.wrongway small {
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #ff8a6a;
+  font-weight: 700;
+}
+.ww-arrow {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  transition: transform 0.2s ease-out;
+}
+.ww-arrow svg {
+  width: 30px;
+  height: 30px;
+  fill: #ff5d3a;
+  stroke: #06070c;
+  stroke-width: 1.5;
+}
+@keyframes wwIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-14px) skewX(-8deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrongway {
+    animation: none;
+  }
+}

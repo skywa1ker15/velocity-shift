@@ -12,8 +12,7 @@ import {
 } from '../input/bindings';
 import { defaultSettings, type Settings } from '../settings/settings';
 import { Btn, Panel, useGame } from './App';
-// ui: the campaign's settings (src/ui/campaign): difficulty, progress codes, typed reset
-import { DifficultyRows, ProgressTools } from './campaign/CampaignSettings';
+import { ProgressTools } from './ProgressTools';
 
 type Tab = 'Graphics' | 'Display' | 'Controls' | 'Comfort' | 'Audio' | 'Gameplay' | 'Data';
 const tabs: Tab[] = ['Graphics', 'Display', 'Controls', 'Comfort', 'Audio', 'Gameplay', 'Data'];
@@ -243,8 +242,6 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
         )}
         {tab === 'Gameplay' && (
           <>
-            {/* ui: campaign difficulty (shown only when the campaign is available) */}
-            <DifficultyRows />
             <Row
               label="Multiverse"
               hint="Shifting: the world changes universe as you run, differently every run. Home: each level keeps one universe. Classic: the original hand-drawn look. Takes effect on the next run."
@@ -270,7 +267,7 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
             <Row label="HUD size">{slider('hudScale', 0.7, 1.4, 0.05, pct)}</Row>
             <Row label="HUD opacity">{slider('hudOpacity', 0.2, 1, 0.05, pct)}</Row>
             <Row label="Hide HUD">{toggle('hideHud')}</Row>
-            <Row label="Unlock all levels">{toggle('unlockAll')}</Row>
+            <Row label="Unlock all courses">{toggle('unlockAll')}</Row>
           </>
         )}
         {tab === 'Data' && (
@@ -298,7 +295,6 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
                 Reset settings
               </Btn>
             </Row>
-            {/* ui: progress as a text code, and reset behind a typed confirmation (docs/campaign/08 §4) */}
             <ProgressTools />
             {note && <p className="fine">{note}</p>}
             {!game.save.available && (

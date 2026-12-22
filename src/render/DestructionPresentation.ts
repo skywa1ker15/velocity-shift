@@ -6,7 +6,7 @@
  * distance, whether a blade, a body, a chain reaction or an explosion did it), keeps the crack
  * marks on objects that are next in a chain, sets the fragment budget from the graphics tier, and
  * provides `ctx.destructibles`. Particles, dust, lettering and camera effects belong to the
- * effects layer (fx/CombatFx.ts), driven by the same events.
+ * effects layer (fx/SwordFx.ts), driven by the same events.
  */
 import type { DestructibleView, PresentationCtx, PresentationModule } from '../core/presentation';
 import type { Simulation } from '../gameplay/Simulation';

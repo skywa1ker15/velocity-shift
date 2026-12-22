@@ -15,6 +15,10 @@ import {
   sanitizeSave,
   SAVE_VERSION,
   bestsMergedOnLoad,
+  decodeSaveCode,
+  encodeSaveCode,
+  loadSave,
+  SAVE_KEYS,
 } from '../../src/save/SaveSystem';
 import { defaultSettings, motionProfile, sanitizeSettings } from '../../src/settings/settings';
 
@@ -38,7 +42,7 @@ describe('one mode', () => {
     };
     expect(bestsMergedOnLoad(raw).sort()).toEqual(['awakening', 'momentum']);
     const s = sanitizeSave(raw);
-    expect(s.version).toBe(3);
+    expect(s.version).toBe(SAVE_VERSION);
     expect(s.levels.awakening.best).toBe(30);
     expect(s.levels.awakening.splits).toEqual([]);
     expect(s.levels.awakening.medal).toBe(2);
@@ -218,6 +222,79 @@ describe('save data', () => {
     expect(s.levels.a.bestScore).toBe(1000);
     expect(s.levels.a.bestCombo).toBe(0);
     expect(s.levels.b.bestScore).toBe(0);
+  });
+});
+
+describe('version 6: the campaign goes, everything else stays', () => {
+  const v5 = {
+    version: 5,
+    settings: { fov: 104 },
+    levels: { awakening: { best: 40, medal: 3, completions: 2 } },
+    achievements: { awakened: 5 },
+    campaign: { levels: { 'c1-01': { done: true } }, weapons: ['edge', 'fangs'] },
+    wallet: { credits: 900 },
+    owned: ['x'],
+    loadout: {},
+  };
+  const store = (init: Record<string, string> = {}) => {
+    const m = new Map(Object.entries(init));
+    return {
+      m,
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    };
+  };
+
+  test('a version 5 save keeps its course records and settings and loses the campaign blocks', () => {
+    const s = sanitizeSave(v5);
+    expect(s.version).toBe(SAVE_VERSION);
+    expect(s.levels.awakening).toMatchObject({ best: 40, medal: 3, completions: 2 });
+    expect(s.settings.fov).toBe(104);
+    expect(s.achievements.awakened).toBe(5);
+    expect(s.endless).toEqual({ best: 0, bestSector: 0, runs: 0 });
+    for (const k of ['campaign', 'wallet', 'owned', 'loadout']) expect(k in s).toBe(false);
+  });
+
+  test('the save that held the campaign is archived once, word for word', () => {
+    const text = JSON.stringify(v5);
+    const st = store({ [SAVE_KEYS.main]: text });
+    expect(loadSave(st).source).toBe('main');
+    expect(st.m.get(SAVE_KEYS.campaign)).toBe(text);
+    // a later campaign save (an old tab) does not replace it
+    st.setItem(SAVE_KEYS.main, JSON.stringify({ ...v5, wallet: { credits: 1 } }));
+    loadSave(st);
+    expect(st.m.get(SAVE_KEYS.campaign)).toBe(text);
+    // a save without a campaign makes no archive
+    const plain = store({ [SAVE_KEYS.main]: JSON.stringify(defaultSave()) });
+    loadSave(plain);
+    expect(plain.m.has(SAVE_KEYS.campaign)).toBe(false);
+  });
+
+  test('an unreadable save falls back to the backup and is kept aside', () => {
+    const st = store({ [SAVE_KEYS.main]: '{broken', [SAVE_KEYS.backup]: JSON.stringify(v5) });
+    const r = loadSave(st);
+    expect(r.source).toBe('backup');
+    expect(r.data.levels.awakening.best).toBe(40);
+    expect(st.m.get(SAVE_KEYS.corrupt)).toBe('{broken');
+  });
+
+  test('the endless record is repaired field by field', () => {
+    const s = sanitizeSave({ version: 6, levels: {}, endless: { best: -4, bestSector: 'x', runs: 3.7 } });
+    expect(s.endless).toEqual({ best: 0, bestSector: 0, runs: 3 });
+  });
+
+  test('a progress code round-trips; one from version 5 still imports; damage and newer ones are refused', () => {
+    const save = defaultSave();
+    save.endless = { best: 2345, bestSector: 3, runs: 4 };
+    const code = encodeSaveCode(save);
+    const back = decodeSaveCode(code);
+    expect(back.ok && back.data).toEqual(save);
+    const old = decodeSaveCode(encodeSaveCode(v5 as never).replace(/^VS\d+/, 'VS5'));
+    expect(old.ok && old.data.levels.awakening.best).toBe(40);
+    expect(decodeSaveCode(code.slice(0, -4))).toEqual({ ok: false, reason: 'checksum' });
+    expect(decodeSaveCode(code.replace(/^VS\d+/, 'VS99'))).toEqual({ ok: false, reason: 'version' });
+    expect(decodeSaveCode('hello')).toEqual({ ok: false, reason: 'format' });
   });
 });
 

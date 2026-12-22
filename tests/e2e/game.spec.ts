@@ -47,7 +47,7 @@ test('boots to the title, then every menu screen opens and returns', async ({ pa
   await boot(page);
   await expect(page.locator('.logo').first()).toBeVisible();
 
-  await page.click('[data-menu="trials"]'); // the nine courses are the Trials now
+  await page.click('[data-menu="courses"]');
   await expect(page.locator('.lv-card')).toHaveCount(10);
   await expect(page.locator('.lv-card.locked')).toHaveCount(8); // only training and level 1 start open
   await page.keyboard.press('Escape');
@@ -64,9 +64,6 @@ test('boots to the title, then every menu screen opens and returns', async ({ pa
   await page.keyboard.press('Escape');
 
   await page.click('text=Achievements');
-  // (with the campaign released, it opens on the campaign's achievements; the courses' are Trials)
-  await expect(page.locator('.cach-item').first()).toBeVisible();
-  await page.click('.tabs >> text=Trials');
   await expect(page.locator('.ach-item').first()).toBeVisible();
   await page.click('.tabs >> text=Cosmetics');
   await expect(page.locator('.cos').first()).toBeVisible();
@@ -74,7 +71,7 @@ test('boots to the title, then every menu screen opens and returns', async ({ pa
   await expect(page.locator('.stat').first()).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // the page about who made the game: "Credits" is now the campaign's currency, so it is About
+  // the page about who made the game
   await page.click('nav >> text=About');
   await expect(page.locator('.credits')).toBeVisible();
   await page.keyboard.press('Escape');

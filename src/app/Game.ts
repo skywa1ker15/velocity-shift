@@ -28,16 +28,12 @@ import {
   type PresentationModule,
   type Strength,
   type SwordForm,
-  type WornCosmetics,
 } from '../core/presentation';
 import { attachCharacter } from '../character/CharacterPresentation';
-import { attachEnemies } from '../character/enemies/EnemyPresentation';
-import { attachBosses } from '../character/bosses/BossPresentation'; // bosses:
-import { attachCombatFx } from '../fx/CombatFx';
+import { attachSwordFx } from '../fx/SwordFx';
 import { attachDestruction } from '../render/DestructionPresentation';
 import { getEnv, type EnvPreset } from '../environment/presets';
 import { Motes, Sparks, Sprite, Stickers } from '../fx/Fx';
-import { Rain } from '../fx/Rain';
 import { worldUniforms } from '../render/WorldMaterial';
 import { Director } from '../multiverse/Director';
 import { Scenery } from '../multiverse/Scenery';
@@ -56,6 +52,7 @@ import {
   cosmeticFor,
   finishRun,
   isUnlocked,
+  recordEndless,
   type CosmeticCategory,
 } from '../progression/Progression';
 import { LevelView } from '../render/LevelView';
@@ -77,38 +74,8 @@ import { routeSlots, type Slot } from '../evolution/slots';
 import { WorldRuntime } from '../levels/world/WorldRuntime';
 import { BREAK_PROFILES } from '../levels/world/cascade';
 import type { ComicCategory, Tier } from '../comic/ComicDirector';
-// campaign: levels made of zones (the session, the zone autopilot, the shift veil)
-/** Overhaul phase 5: the bosses whose zones keep one look throughout (no multiverse shifts). */
-const BOSS_STAGE_KINDS = new Set([
-  'gatekeeper',
-  'sable',
-  'tidemother',
-  'anvil',
-  'chorus',
-  'prime',
-  'curator',
-]);
-/** campaign: the moments the capture autopilot can stop at (debugCampaignBot). */
-type CampaignStop = 'fight' | 'windup' | 'hit' | 'defeat' | 'trap' | 'shard' | 'shardNear' | 'exit';
-import type { LevelResult, WeaponId, ZoneEntry } from '../campaign/contract';
-import {
-  buildZone,
-  CampaignBot,
-  CampaignSession,
-  chapterUniverse,
-  chapterShifts,
-  ShiftVeil,
-  zoneMeta,
-  type CampaignStart,
-} from '../campaign/runtime';
-import { zonesOf } from '../levels/campaign';
-import { campaignSimOptions, hasSeeker, levelState, setLastWeapon } from '../campaign/progress';
-import { completeLevel, leaveLevel } from '../campaign/rewards';
-import { checkCampaignAchievements, recordRunStats } from '../campaign/achievements-all';
-import { withAchievements } from '../campaign/achievementOutcome';
-import { FREE_ROAM_KINDS, WrongWay } from '../campaign/runtime/wrongWay';
-import { campaignLevel, mergedLevelId } from '../campaign/levels';
-import { levelPar } from '../campaign/runtime/par';
+import { EndlessRun, type EndlessSnapshot } from '../endless/EndlessRun';
+import { ShiftVeil } from '../endless/ShiftVeil';
 
 const SLOT_FILES = import.meta.glob('../evolution/slots/*.json', { import: 'default' }) as Record<
   string,
@@ -177,7 +144,7 @@ export class Game {
   private body: Body;
   private stickers!: Stickers;
   private sparks = new Sparks(420);
-  /** fx: the effects kit (sprite and particle pools, drawn-effect helpers), shared with fx/CombatFx. */
+  /** fx: the effects kit (sprite and particle pools, drawn-effect helpers), shared with fx/SwordFx. */
   readonly fx!: FxKit;
   private debrisLook: { shape: 'cube' | 'shard' | 'slab'; amount: number; push: number } = {
     shape: 'slab',
@@ -214,7 +181,6 @@ export class Game {
   private streakAcc = 0;
   private streakSeq = 0;
   private motes: Motes | null = null;
-  private rain: Rain | null = null;
   private view: LevelView | null = null;
   private data: LevelData | null = null;
   private env: EnvPreset = getEnv('awakening');
@@ -292,7 +258,6 @@ export class Game {
       character: null,
       destructibles: null,
       form: () => this.swordForm,
-      cosmetic: () => this.wornCosmetics(),
     };
     for (const type of [
       'slash',
@@ -309,10 +274,8 @@ export class Game {
     this.layers = [
       attachCharacter(this.pctx),
       attachDestruction(this.pctx),
-      attachEnemies(this.pctx),
-      attachBosses(this.pctx), // bosses: the Chapter 1 bosses' figures, tells and moments
       // fx: the effects layer draws through the kit and letters through the course's comic director
-      attachCombatFx(this.pctx, { kit: this.fx, director: () => this.world.director }),
+      attachSwordFx(this.pctx, { kit: this.fx, director: () => this.world.director }),
     ];
     this.renderer.viewScene.add(this.slash.group);
     this.renderer.scene.add(this.stickers.mesh, this.sparks.points);
@@ -399,7 +362,6 @@ export class Game {
     });
     this.renderer.setHazardAlt(s.colorblind);
     this.renderer.universeFx.intensity = s.shiftIntensity * (s.reduceMotion ? 0.3 : 1);
-    this.renderer.stormScale = s.reduceMotion ? 0.35 : 1;
     this.renderer.universeFx.setLook(...this.renderer.screenLook);
     if (this.loop) this.loop.fpsCap = s.fpsCap;
     this.audio.applySettings(s);
@@ -496,8 +458,6 @@ export class Game {
     this.sim = null;
     this.motes?.dispose();
     this.motes = null;
-    this.rain?.dispose();
-    this.rain = null;
     this.data = null;
     this.meta = null;
     this.ghost.load(null);
@@ -511,8 +471,6 @@ export class Game {
     ambient: (a) => this.renderer.applyAmbient(a.light, a.post),
     screen: (a, b, k) => this.renderer.setScreen(a, b, k),
     cross: (kind, def) => {
-      // campaign: a campaign level holds one look; nothing passes over the lens there
-      if (this.campaign) return;
       const fx = this.renderer.universeFx;
       // each transition leaves its own mark on the lens as it passes
       fx.flash = kind === 3 ? 0.9 : kind === 2 || kind === 5 ? 0.25 : 0.6;
@@ -523,9 +481,7 @@ export class Game {
     arrive: (def, env, announce) => {
       this.applyFxLook(def.id, env);
       this.audio.setUniverse(def.id);
-      // (campaign: a zone names itself when it arrives; the look behind it is not announced)
-      if (announce && this.mode === 'playing' && !this.campaign)
-        ui.getState().call('shift', def.name, def.tagline);
+      if (announce && this.mode === 'playing') ui.getState().call('shift', def.name, def.tagline);
       document.documentElement.dataset.universe = def.id;
       this.body.setPalette(env.hands);
       this.menuRunner.setPalette(env.hands);
@@ -749,7 +705,7 @@ export class Game {
       const it = index >= 0 ? evo.powerItems[index] : null;
       if (it) _v.set(it.p[0], it.p[1], it.p[2]);
       else _v.set(pl.pos.x, pl.pos.y + 1, pl.pos.z);
-      // (the pickup's effects and camera beat hang off this event: fx/CombatFx.ts)
+      // (the pickup's effects and camera beat hang off this event: fx/SwordFx.ts)
       this.bus.emit('power', { kind, left, extended, at: _v });
     });
     evo.events.on('pwave', ({ x, y, z }) => {
@@ -953,17 +909,6 @@ export class Game {
     this.motes.setViewportHeight(window.innerHeight);
     this.motes.points.visible = this.settings.particles > 0.05;
     this.renderer.scene.add(this.motes.points);
-    // chapter 2 (maren): rain
-    this.rain?.dispose();
-    this.rain = null;
-    if (env.rain) {
-      const n = Math.round(
-        env.rain.count * this.renderer.tier.particles * Math.max(0.25, this.settings.particles),
-      );
-      this.rain = new Rain(n, env.rain);
-      this.renderer.scene.add(this.rain.lines);
-    }
-    this.renderer.setStorm(0);
   }
 
   private setEnv(id: string) {
@@ -1028,7 +973,7 @@ export class Game {
 
   quitToMenu() {
     this.abandonRun();
-    this.endCampaign(); // campaign:
+    this.endEndless();
     this.input.exitLock();
     this.audio.setMuted(false);
     this.showMenuScene();
@@ -1049,10 +994,10 @@ export class Game {
     this.debugFrozen = false;
     const entry = levelById(id);
     if (!entry || !isUnlocked(this.save.data, id)) return;
-    this.endCampaign(); // campaign: a course is not part of a campaign run
     const token = ++this.loadToken;
     const set = ui.getState().set;
     this.abandonRun();
+    this.endEndless();
     this.mode = 'loading';
     this.input.enabled = false;
     set({
@@ -1098,14 +1043,7 @@ export class Game {
       this.buildScenery(id, data);
       this.body.setSword(this.sim.sword);
       this.wireSim(this.sim);
-      // world-variety: cascades and comic events for this course
-      this.world.attach(this.sim, data, entry.meta.seed, this.renderer.canvas);
-      // the comic director's biggest moments land with a held beat; a page-stopper gets a print frame
-      this.world.onComic = (ev) => {
-        if (ev.tier >= 4) this.heavyMoment({ stop: 0.06, frame: 0.7 });
-        else if (ev.tier >= 3) this.heavyMoment({ stop: 0.04 });
-        this.bus.emit('comic', ev);
-      };
+      this.attachWorld(this.sim, data, entry.meta.seed);
       for (const l of this.layers) l.level?.(this.sim, data, false);
       set({ loadProgress: 0.7, loadLabel: 'Compiling shaders' });
       await nextFrame();
@@ -1126,6 +1064,18 @@ export class Game {
       ui.getState().toast('info', 'Could not load level', 'Returning to the menu.');
       this.quitToMenu();
     }
+  }
+
+  /** World-variety: cascades, comic events and barrel rolls for the level just built. */
+  private attachWorld(sim: Simulation, data: LevelData, seed: number) {
+    this.world.attach(sim, data, seed, this.renderer.canvas);
+    this.world.onFlip = (dir) => this.rig.flip(dir);
+    // the comic director's biggest moments land with a held beat; a page-stopper gets a print frame
+    this.world.onComic = (ev) => {
+      if (ev.tier >= 4) this.heavyMoment({ stop: 0.06, frame: 0.7 });
+      else if (ev.tier >= 3) this.heavyMoment({ stop: 0.04 });
+      this.bus.emit('comic', ev);
+    };
   }
 
   private placeCamera() {
@@ -1188,16 +1138,16 @@ export class Game {
   }
 
   restartCheckpoint() {
-    if (!this.sim || this.sim.stats.finished) return;
+    // (not in an endless run: it would undo a fall before it costs a life)
+    if (!this.sim || this.sim.stats.finished || this.endless) return;
     this.sim.restartFromCheckpoint();
     ui.getState().fire('respawn');
   }
 
   restartLevel() {
     if (!this.sim) return;
-    // campaign: a level restart goes back to the level's first zone with a fresh run
-    if (this.campaign) {
-      this.restartCampaign();
+    if (this.endless) {
+      void this.startEndless();
       return;
     }
     this.abandonRun();
@@ -1217,68 +1167,13 @@ export class Game {
 
   /** Count an unfinished run's totals (distance, deaths…) before it is discarded. */
   private abandonRun() {
-    // campaign: a zone's counts belong to the campaign run, not to the courses' lifetime totals
-    if (this.campaign) return;
+    if (this.endless && this.endlessBanked) return;
     const st = this.sim?.stats;
     if (st && st.started && !st.finished && st.ticks > 120) {
       addTotals(this.save.data, st);
       this.announce(checkAchievements(this.save.data, null, null, null));
       this.save.save();
     }
-  }
-
-  /** progression: what the weapons wear from the shop (the loadout), for the effects and character layers. */
-  private wornCosmetics(): WornCosmetics {
-    const l = this.save.data.loadout;
-    const inHand = this.sim?.combat?.weapon ?? 'edge';
-    const w = l[inHand] ?? l.edge;
-    const key = `${l.edge.finish}|${l.fangs.finish}|${w.effect}|${w.trail}`;
-    if (key !== this.cosmeticKey) {
-      this.cosmeticKey = key;
-      this.cosmeticNow = {
-        finish: { edge: l.edge.finish, fangs: l.fangs.finish },
-        effect: w.effect,
-        trail: w.trail,
-      };
-    }
-    return this.cosmeticNow;
-  }
-  private cosmeticKey = '';
-  private cosmeticNow: WornCosmetics = { finish: { edge: null, fangs: null }, effect: null, trail: null };
-
-  /**
-   * progression: on a campaign level's intro card, choose the weapon to start with. It is saved as
-   * the weapon levels start with (the armoury's choice) and put in hand now. False when the level
-   * has begun, is not the first zone, or the weapon is not unlocked.
-   */
-  chooseStartWeapon(id: WeaponId): boolean {
-    const cs = this.campaign;
-    const combat = this.sim?.combat;
-    if (!cs || !combat || this.mode !== 'ready' || cs.zone !== 0) return false;
-    if (!setLastWeapon(this.save.data, id)) return false;
-    if (!combat.rack.startWith(id)) return false;
-    cs.weapon = id;
-    this.save.save();
-    this.save.flush();
-    ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
-    return true;
-  }
-
-  /**
-   * progression: award campaign achievements that hold outside a level (a purchase, an equip, a
-   * weapon claimed, a migrated save), with their toasts and Credits, and write the save at once.
-   */
-  checkProgression(): number {
-    const earned = checkCampaignAchievements(this.save.data, null);
-    for (const e of earned)
-      ui.getState().toast('achievement', e.def.name, e.def.desc, { tier: e.def.tier, credits: e.credits });
-    if (earned.length) {
-      this.audio.achievement();
-      this.save.save();
-      this.save.flush();
-      ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
-    }
-    return earned.length;
   }
 
   private announce(list: { name: string; desc: string }[]) {
@@ -1588,8 +1483,7 @@ export class Game {
       _n.set(-Math.sin(this.input.yaw), 0, -Math.cos(this.input.yaw));
       this.multiverse.checkpoint(index, _v.set(pl.pos.x, pl.pos.y, pl.pos.z), _n);
       // split deltas against the personal best's splits
-      // (campaign: zones keep no course record, so there is no best split to compare with)
-      const best = this.campaign ? undefined : this.save.record(sim.meta.id).splits[index];
+      const best = this.endless ? undefined : this.save.record(sim.meta.id).splits[index];
       ui.getState().fire(
         'checkpoint',
         `CHECKPOINT ${index}/${sim.data.checkpoints.length - 1}`,
@@ -1607,14 +1501,17 @@ export class Game {
       _v.y += 1;
       this.fx.glints(_v, 6, 3, 0.3, this.accent, 1);
     });
-    sim.events.on('death', () => {
+    sim.events.on('death', ({ reason }) => {
       audio.death();
       ui.getState().fire(
         'death',
         sim.checkpoint > 0 ? `Checkpoint ${sim.checkpoint}` : 'Start',
         null,
         sim.stats.deaths,
+        reason,
       );
+      // the last life: let the fall land, then the result
+      if (this.endless?.over) this.finishDelay = 0.9;
     });
     sim.events.on('respawn', () => {
       audio.respawn();
@@ -1696,7 +1593,7 @@ export class Game {
       else if (action === 'slash' && kind !== undefined) {
         const sw = sim.sword;
         audio.slash(kind, sw.attacking ? 0.5 + 0.5 * (kind === 1 ? 1 : kind === 3 ? 0.8 : 0.5) : 0.5);
-        // (the stroke, the form's trail and the camera kick hang off the slash event: fx/CombatFx.ts)
+        // (the stroke, the form's trail and the camera kick hang off the slash event: fx/SwordFx.ts)
         // presentation contract: Vertical closes the ground combo; quick-draws and aerial cuts are heavy
         const pwr = sim.evo?.power;
         const special = !!pwr && (pwr.blade > 0 || pwr.wave > 0 || pwr.burst > 0);
@@ -1765,9 +1662,8 @@ export class Game {
       );
     });
     sim.events.on('finish', () => {
-      // campaign: a zone's exit (not the level's last) is a shift to the next zone, not a finish
-      if (this.campaign && !this.campaign.last) {
-        this.campaignExit();
+      if (this.endless) {
+        this.leaveSector();
         return;
       }
       this.finishDelay = 0.9; // let the moment land before the results screen
@@ -1955,14 +1851,10 @@ export class Game {
     if (this.mode !== 'playing' || !this.sim) return;
     const sim = this.sim;
     if (this.debugFrozen) return;
-    // campaign: between zones the simulation holds still (the shift's time never counts)
-    if (this.campaignShift) return;
+    // between sectors, and once a run is over, the simulation holds still
+    if (this.sectorShift || this.endless?.over) return;
     let inp = this.input.sample();
-    if (this.debugAuto && this.campaign) {
-      // campaign: the zone autopilot (it also cuts cracked walls and waits for goals)
-      inp = this.campaignBot(sim).step();
-      this.input.setLook(inp.yaw, inp.pitch);
-    } else if (this.debugAuto) {
+    if (this.debugAuto) {
       // visual tests: the autopilot plays through the real game loop
       if (!this.dbgBot || (this.dbgBot as unknown as { sim: Simulation }).sim !== sim)
         this.dbgBot = new Bot(sim);
@@ -1983,7 +1875,7 @@ export class Game {
     }
     sim.tick(inp);
     this.world.tick(sim); // world-variety
-    this.campaign?.tick(); // campaign: the zone runtime ticks straight after the simulation
+    this.endless?.tick();
     // Phase G: a gravity round trip folded its leftover turn into the look; keep the view still
     const fix = sim.gravity.takeYawFix();
     if (fix) this.input.setLook(this.input.yaw + fix, this.input.pitch);
@@ -2057,14 +1949,13 @@ export class Game {
       }
       if (this.finishDelay >= 0) {
         this.finishDelay -= dt;
-        // campaign: the exit of a zone leads on (or, from the last zone, to the level's result)
         if (this.finishDelay < 0) {
-          if (this.campaign) this.campaignAdvance();
+          if (this.endless) this.endlessAdvance();
           else this.showResults();
         }
       }
     }
-    if (this.campaign) this.frameCampaign(dt); // campaign:
+    if (this.endless) this.frameEndless(dt);
   }
 
   private groundRay = { dist: 0, nx: 0, ny: 0, nz: 0, id: 0, wallrun: false };
@@ -2497,8 +2388,8 @@ export class Game {
     const pl = sim.player;
     const prev = ui.getState().hud;
     const wall = pl.state === MoveState.WallRun ? Math.max(0, 1 - pl.wallTime / pl.wallMax) : 0;
-    // campaign: the clock shows the level's time (every zone so far), not the zone's own
-    const time = this.campaign ? this.campaign.seconds : sim.runTime;
+    // an endless run's clock runs on through its sectors
+    const time = this.endless ? this.endless.snapshot().seconds : sim.runTime;
     const sw = sim.sword;
     const swordHud = {
       phase: sw.phase,
@@ -2575,124 +2466,63 @@ export class Game {
   }
 
   // =====================================================================================
-  // campaign: levels made of zones (campaign/runtime). Everything the campaign needs from this
-  // file is in this block or on a line marked `// campaign:`. The courses never reach any of it:
-  // `campaign` is null unless startCampaignLevel() was called.
+  // endless run: sector after sector (src/endless)
   // =====================================================================================
-  /** The running campaign level (null on the courses and in the menus). */
-  campaign: CampaignSession | null = null;
-  /** Called with the result when a level's last zone is finished (the campaign core sets this). */
-  onCampaignResult: ((r: LevelResult) => void) | null = null;
-  private campaignVeil = new ShiftVeil();
+  /** The endless run under way (null on the courses and in the menus). */
+  endless: EndlessRun | null = null;
+  private veil = new ShiftVeil();
   /**
-   * A zone shift under way: 'load' while the next zone is built behind the veil, 'in' while the
-   * veil lifts. The simulation does not tick during either, so the shift never counts.
+   * Between two sectors: 'load' while the next is built behind the veil, 'in' while the veil
+   * lifts. The simulation does not tick during either, so the change never counts.
    */
-  private campaignShift: { phase: 'load' | 'in'; t: number } | null = null;
-  private campaignCommsSerial = 0;
-  private campaignComms: NonNullable<import('./store').CampaignUi['comms']> | null = null;
-  private campaignHudT = 0;
-  private campaignAuto: CampaignBot | null = null;
-  /** What finishing the level did to the save (null until the last zone is finished). */
-  private campaignOutcome: import('../campaign/rewards').LevelOutcome | null = null;
-  /** Tests: the line the zone autopilot follows ('shard': the zone's shard route). */
-  campaignRoute: 'main' | 'shard' = 'main';
-
-  /** Tests and tools: any built campaign level may start, whatever the save says. */
-  debugCampaignAny = false;
+  private sectorShift: { phase: 'load' | 'in'; t: number } | null = null;
+  private endlessHudT = 0;
+  /** The run's result and totals are in the save already. */
+  private endlessBanked = false;
+  /** The Fade is close (the warning sounds once each time it comes near). */
+  private fadeNear = false;
   /** Captures only: look at a point from an orbit (world point, yaw round it, pitch, distance). */
   debugOrbit: { x: number; y: number; z: number; yaw: number; pitch: number; dist: number } | null = null;
 
-  /**
-   * Start a campaign level at its first zone. Only a level that is open or done in the save may
-   * start (`debugCampaignAny` lifts that for tests). Returns false when it may not, or when the
-   * level has no zones built. The difficulty and the weapons come from the save
-   * (campaignSimOptions); `start` overrides them (tests).
-   */
-  async startCampaignLevel(id: string, start: CampaignStart = {}): Promise<boolean> {
-    const zones = zonesOf(id);
-    if (!zones.length) return false;
-    const state = levelState(this.save.data, id);
-    if (!this.debugCampaignAny && state !== 'open' && state !== 'done') return false;
+  /** Start an endless run. `seed`: replay a given run (tests); a new one each time otherwise. */
+  async startEndless(seed = (Math.random() * 0x7fffffff) >>> 0): Promise<boolean> {
     this.debugFrozen = false;
     this.abandonRun();
-    this.endCampaign();
-    this.campaign = new CampaignSession(id, zones, {
-      ...campaignSimOptions(this.save.data),
-      shardOwned: hasSeeker(this.save.data, id),
-      ...start,
-    });
-    ui.getState().set({ campaignLeft: null });
-    return this.loadZone(true);
+    this.endEndless();
+    this.endless = new EndlessRun(seed);
+    this.endlessBanked = false;
+    this.fadeNear = false;
+    return this.loadSector(true);
   }
 
-  // story: a weapon's trial room (src/ui/story/trial.ts): one short zone run as a campaign session
-  // that is not a level. It is never scored and banks nothing. Reaching its exit calls `onDone`;
-  // leaving it any other way (the menu, another level) just ends it.
-  private campaignTrial: { onDone: () => void } | null = null;
-  async startCampaignTrial(
-    id: string,
-    zones: ZoneEntry[],
-    start: CampaignStart,
-    onDone: () => void,
-  ): Promise<boolean> {
-    if (!zones.length) return false;
-    this.debugFrozen = false;
-    this.abandonRun();
-    this.endCampaign();
-    this.campaign = new CampaignSession(id, zones, { ...campaignSimOptions(this.save.data), ...start });
-    this.campaignTrial = { onDone };
-    ui.getState().set({ campaignLeft: null });
-    return this.loadZone(true);
-  }
-
-  /**
-   * The level is being left unfinished (the menu, a restart, another level): what the run picked
-   * up is kept (a shard is banked, pages are kept), and the save is written at once.
-   */
-  private leaveCampaignRun() {
-    const cs = this.campaign;
-    if (!cs || cs.result || this.campaignTrial) return; // story: a trial room banks nothing
-    const left = leaveLevel(this.save.data, cs.levelId, {
-      shard: cs.shardHeld,
-      pagesFound: cs.pagesHeld,
-      holdWeapon: true, // story: a weapon made ready waits for its assembly
-    });
-    setLastWeapon(this.save.data, cs.runtime?.sim.combat?.weapon ?? cs.weapon);
-    this.save.save();
-    this.save.flush();
-    ui.getState().set({ campaignLeft: left, saveRev: ui.getState().saveRev + 1 });
-  }
-
-  /** Leave the campaign run (to the menu, or to a course). */
-  private endCampaign() {
-    if (!this.campaign) return;
-    this.leaveCampaignRun();
-    this.campaign.leave();
-    this.campaign = null;
-    this.campaignTrial = null; // story:
-    this.campaignShift = null;
-    this.campaignAuto = null;
-    this.campaignComms = null;
-    this.campaignOutcome = null;
+  /** Leave the run (to the menu, a course or a new run). An unfinished one still counts. */
+  private endEndless() {
+    const run = this.endless;
+    if (!run) return;
+    if (!this.endlessBanked) {
+      recordEndless(this.save.data, run.snapshot());
+      this.save.save();
+    }
+    run.leave();
+    this.endless = null;
+    this.sectorShift = null;
     this.finishDelay = -1;
-    this.campaignVeil.clear();
-    ui.getState().set({ campaign: null });
+    this.veil.clear();
+    ui.getState().set({ endless: null, wrongWay: null });
   }
 
   /**
-   * Build the session's current zone and make it the loaded level: the same steps as a course
-   * (simulation, views, scenery, presentation layers), with the zone runtime attached and no
-   * course record, ghost or seeded world. `first`: show the loading screen and the ready state;
-   * otherwise the swap happens behind the shift veil and play carries straight on.
+   * Make the run's current sector the loaded level: the same steps as a course, with no record,
+   * ghost or slot file. `first`: show the loading screen and the ready card; otherwise the swap
+   * happens behind the veil and play carries straight on.
    */
-  private async loadZone(first: boolean): Promise<boolean> {
-    const cs = this.campaign;
-    if (!cs) return false;
-    const entry = cs.entry;
+  private async loadSector(first: boolean): Promise<boolean> {
+    const run = this.endless;
+    if (!run) return false;
+    const { meta, look, n } = run.sector;
     const token = ++this.loadToken;
+    const stale = () => token !== this.loadToken || this.endless !== run;
     const set = ui.getState().set;
-    const title = entry.title ?? entry.id;
     if (first) {
       this.mode = 'loading';
       this.input.enabled = false;
@@ -2700,98 +2530,54 @@ export class Game {
         screen: 'loading',
         overlay: null,
         loadProgress: 0.05,
-        loadLabel: 'Loading ' + title,
-        levelId: cs.levelId,
+        loadLabel: 'Laying out the run',
+        levelId: null,
         results: null,
+        endlessResult: null,
         prompt: null,
       });
+      this.pushEndless(true);
     }
     try {
       await initPhysics();
-      if (first) set({ loadProgress: 0.25 });
-      const data = await buildZone(entry);
-      if (token !== this.loadToken || this.campaign !== cs) return false;
       if (first) {
-        set({ loadProgress: 0.45, loadLabel: 'Building geometry' });
+        set({ loadProgress: 0.4, loadLabel: 'Building geometry' });
         await nextFrame();
-        if (token !== this.loadToken || this.campaign !== cs) return false;
       }
-      const meta = zoneMeta(cs.levelId, cs.zone, entry, data);
+      if (stale()) return false;
+      const slots = routeSlots(run.sector.data);
+      const data = withSlashables(run.sector.data, slots, meta.seed, look);
       this.clearLevel();
       this.meta = meta;
       this.data = data;
       this.setEnv(meta.env);
-      // every run is an Evolve run: a zone's collectibles are seeded along its own line (no slot
-      // file), its power-ups are where the author put them, and what was gained carries on
-      const evolve = { seed: this.evoSeed ?? (Math.random() * 2 ** 31) >>> 0, slots: routeSlots(data) };
-      if (token !== this.loadToken) return false;
-      this.sim = new Simulation(meta, data, { evolve, campaign: cs.simOptions() });
-      cs.enter(this.sim, data);
-      // progression: the wrong-way warning follows this zone's authored route (not in a trial room,
-      // nor in levels built to be roamed)
-      const lvMeta = campaignLevel(cs.levelId);
-      this.wrongWay =
-        !this.campaignTrial && lvMeta && !FREE_ROAM_KINDS.has(lvMeta.kind)
-          ? new WrongWay(
-              data.bot.map((b) => b.p),
-              [data.finish.p[0], data.finish.p[1], data.finish.p[2]],
-            )
-          : null;
-      this.setWrongWay(null);
-      this.campaignAuto = null;
-      if (this.sim.evo) {
-        this.evoView = new EvoView(this.sim.evo);
+      const sim = new Simulation(meta, data, { evolve: { seed: this.evoSeed ?? meta.seed, slots } });
+      this.sim = sim;
+      run.enter(sim);
+      if (sim.evo) {
+        this.evoView = new EvoView(sim.evo);
         this.renderer.scene.add(this.evoView.group);
-        this.powerView = new PowerView(this.sim.evo);
+        this.powerView = new PowerView(sim.evo);
         this.renderer.scene.add(this.powerView.group);
       }
-      // the run's look: the chapter's own look to start, then, like the Trials, the world shifts
-      // between universes at the zone's checkpoints as the runner goes on (dynamic setting)
-      const home = (
-        this.settings.multiverse === 'classic' ? 'anime' : chapterUniverse(cs.levelId)
-      ) as UniverseId;
-      // (overhaul phase 5: a boss's stage keeps its chapter's look from start to finish: no
-      // shift in the middle of a fight; elsewhere the world shifts only among the chapter's own
-      // universes)
-      const bossStage = (data.campaign?.fights ?? []).some((f) =>
-        f.waves.some((w) => w.spawns.some((sp) => BOSS_STAGE_KINDS.has(sp.kind))),
-      );
-      const shifting = this.settings.multiverse === 'dynamic' && !this.campaignTrial && !bossStage;
-      if (!this.mvManual) this.multiverse.enabled = shifting;
-      this.multiverse.begin(
-        meta.id,
-        this.env,
-        meta.seed ?? 1,
-        shifting ? Math.max(0, data.checkpoints.length - 1) : 0,
-        home,
-        chapterShifts(cs.levelId) as UniverseId[],
-      );
-      this.view = new LevelView(data, this.env, this.sim);
+      this.beginMultiverse(look, data.checkpoints.length - 1);
+      this.view = new LevelView(data, this.env, sim);
       this.view.setDetailRange(tiers[this.renderer.tierName].detailRange);
-      this.breaks = new BreakableView(data.breakables, this.env.palette, this.sim);
+      this.breaks = new BreakableView(data.breakables, this.env.palette, sim);
       this.breaks.onCrumble = (at) => this.fx.puffs(at, 5, 1.2, 0.45);
       this.renderer.scene.add(this.view.group, this.breaks.group);
-      this.buildScenery(meta.id, data);
-      this.body.setSword(this.sim.sword);
-      this.wireSim(this.sim);
-      this.wireCampaign(this.sim);
-      this.world.attach(this.sim, data, meta.seed, this.renderer.canvas);
-      this.world.onFlip = (dir) => this.rig.flip(dir);
-      this.world.onComic = (ev) => {
-        if (ev.tier >= 4) this.heavyMoment({ stop: 0.06, frame: 0.7 });
-        else if (ev.tier >= 3) this.heavyMoment({ stop: 0.04 });
-        this.bus.emit('comic', ev);
-      };
-      for (const l of this.layers) l.level?.(this.sim, data, false);
+      this.buildScenery(look, data);
+      this.body.setSword(sim.sword);
+      this.wireSim(sim);
+      this.attachWorld(sim, data, meta.seed);
+      for (const l of this.layers) l.level?.(sim, data, false);
       if (first) set({ loadProgress: 0.7, loadLabel: 'Compiling shaders' });
       await nextFrame();
-      // (a newer load, or leaving, took over while this one waited: it owns the level now)
-      if (token !== this.loadToken || !this.sim) return false;
+      if (stale()) return false;
       this.body.setVisible(true);
       this.placeCamera();
       await this.renderer.warm();
-      if (token !== this.loadToken) return false;
-      this.ghost.load(null);
+      if (stale()) return false;
       this.recorder.reset();
       this.finishDelay = -1;
       this.audio.playMusic(meta.music);
@@ -2800,212 +2586,88 @@ export class Game {
         set({ loadProgress: 1, screen: 'ready' });
       }
       this.pushHud(true);
-      this.pushCampaign(true);
+      this.pushEndless(true);
       return true;
     } catch (err) {
-      // a load that a newer one replaced never takes the newer one down with it (it used to quit
-      // to the menu, ending the level the player had just started)
-      if (token !== this.loadToken) return false;
-      console.error('Campaign zone failed to load', err);
-      ui.getState().toast('info', 'Could not load level', 'Returning to the menu.');
+      if (stale()) return false; // a newer load owns the level now
+      console.error(`Sector ${n} failed to load`, err);
+      ui.getState().toast('info', 'Could not load the next sector', 'Returning to the menu.');
       this.quitToMenu();
       return false;
     }
   }
 
-  private readonly campaignHit = {
-    at: new THREE.Vector3(),
-    normal: new THREE.Vector3(),
-    along: new THREE.Vector3(),
-  };
-
-  /** Zone events → the store (story cues) and small, calm feedback. */
-  private wireCampaign(sim: Simulation) {
-    // a blade blow on an enemy reaches the presentation bus as a cut object's does: the cut's mark,
-    // the camera's answer and the slash lettering; one that lands also counts for the comic call-outs
-    const h = this.campaignHit,
-      pl = sim.player;
-    sim.events.on('enemy', (e) => {
-      if (e.type !== 'hit' || e.by !== 'edge') return;
-      const blocked = e.blocked ?? !(e.damage && e.damage > 0);
-      h.at.set(e.at.x, e.at.y + 1, e.at.z);
-      h.along.set(e.dir?.x ?? 0, e.dir?.y ?? 0, e.dir?.z ?? 0);
-      if (h.along.lengthSq() < 1e-6) this.renderer.camera.getWorldDirection(h.along);
-      h.along.normalize();
-      h.normal.set(-h.along.z, 0, h.along.x);
-      if (h.normal.lengthSq() < 1e-6) h.normal.set(1, 0, 0);
-      h.normal.normalize();
-      this.bus.emit('hit', {
-        index: -1,
-        target: 'sentinel',
-        role: 'guardian',
-        mat: blocked ? 'metal' : 'stone',
-        at: h.at,
-        normal: h.normal,
-        along: h.along,
-        power: e.heavy ? 1 : 0.6,
-        strength:
-          this.swordForm !== this.equippedForm
-            ? 3
-            : e.heavy
-              ? (Math.max(2, this.lastStrength) as Strength)
-              : this.lastStrength,
-        form: this.swordForm,
-        by: 'sword',
-        bullseye: false,
-      });
-      if (blocked) return;
-      const hv = Math.hypot(pl.vel.x, pl.vel.z);
-      this.world.director.broke({
-        by: 'sword',
-        pos: [h.at.x, h.at.y, h.at.z],
-        combo: sim.cutChain,
-        air: !pl.grounded && pl.state !== MoveState.WallRun,
-        wall: pl.state === MoveState.WallRun,
-        dir: hv > 0.5 ? [pl.vel.x / hv, pl.vel.z / hv] : [0, 1],
-      });
-    });
-    sim.events.on('campaign', (e) => {
-      if (e.type === 'comms') this.campaignComms = { serial: ++this.campaignCommsSerial, cue: e.cue };
-      else if (e.type === 'shard' || e.type === 'page' || e.type === 'secret') this.audio.collect();
-      else if (e.type === 'goals-done') this.audio.checkpoint();
-      this.pushCampaign(true);
-    });
-  }
-
-  /** The runner reached a zone's exit (not the last): the veil closes while they coast through. */
-  private campaignExit() {
-    const cs = this.campaign;
-    if (!cs) return;
-    this.finishDelay = 0.42; // input is held and the runner coasts, as at a course's finish
+  /** The runner is through a sector's gate: the veil closes while they coast. */
+  private leaveSector() {
+    this.finishDelay = 0.42;
     this.audio.checkpoint();
-    this.campaignVeil.cover(this.renderer.canvas, this.env.fog.color, this.env.sky.horizon, 0.4);
-    this.pushCampaign(true);
+    this.veil.cover(this.renderer.canvas, this.env.fog.color, this.env.sky.horizon, 0.4);
   }
 
-  /** The veil is closed (or the last zone is done): bank the zone, then the next zone or the result. */
-  private campaignAdvance() {
-    const cs = this.campaign,
+  /** The veil is closed: on to the next sector. Or the last life is gone: the result. */
+  private endlessAdvance() {
+    const run = this.endless,
       sim = this.sim;
-    if (!cs || !sim || this.campaignShift) return;
-    const step = cs.completeZone();
-    // story: a trial room's exit ends the trial; nothing is scored
-    if (step === 'done' && this.campaignTrial) {
-      const trial = this.campaignTrial;
+    if (!run || !sim || this.sectorShift) return;
+    addTotals(this.save.data, sim.stats, !run.over);
+    if (run.over) {
+      this.endlessBanked = true;
+      const snap = run.snapshot();
+      const was = this.save.data.endless.best;
+      const record = recordEndless(this.save.data, snap);
       this.mode = 'results';
       this.input.enabled = false;
       this.input.exitLock();
       this.audio.silenceLoops();
-      trial.onDone();
-      return;
-    }
-    if (step === 'done') {
-      const result = cs.result!;
-      this.mode = 'results';
-      this.input.enabled = false;
-      this.input.exitLock();
-      this.audio.silenceLoops();
-      // the save: score, rank, records, rewards and unlocks, written at once
-      this.campaignOutcome = completeLevel(this.save.data, cs.levelId, result, {
-        par: levelPar(cs.levelId),
-        pagesTotal: cs.pagesTotal,
-        holdWeapon: true, // story: the weapon is owned once its assembly has played (campaign/story)
+      ui.getState().set({
+        screen: 'endlessResults',
+        endlessResult: { ...snap, best: this.save.data.endless.best, was, record },
+        prompt: null,
+        wrongWay: null,
+        saveRev: ui.getState().saveRev + 1,
       });
-      // progression: lifetime counters, then the achievements this run earned (paid at once)
-      recordRunStats(this.save.data, result);
-      this.campaignOutcome = withAchievements(
-        this.campaignOutcome,
-        checkCampaignAchievements(this.save.data, {
-          level: this.campaignOutcome.level,
-          result,
-          outcome: this.campaignOutcome,
-        }),
-      );
-      setLastWeapon(this.save.data, cs.weapon);
+      this.announce(checkAchievements(this.save.data, null, null, null));
       this.save.save();
-      this.save.flush();
-      ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
-      this.pushCampaign(true);
-      ui.getState().set({ screen: 'campaignResults', prompt: null });
-      this.onCampaignResult?.(result);
       return;
     }
-    this.swapZone();
-  }
-
-  /** Build the session's current zone behind the veil, then lift it. */
-  private swapZone() {
-    const cs = this.campaign;
-    if (!cs) return;
-    this.campaignShift = { phase: 'load', t: 0 };
-    this.pushCampaign(true);
-    void this.loadZone(false).then((ok) => {
-      if (!ok || this.campaign !== cs) return;
-      this.campaignShift = { phase: 'in', t: 0 };
-      this.campaignVeil.lift(0.55);
-      // the zone names itself the way a universe does when the world shifts
-      ui.getState().call('shift', cs.entry.title ?? cs.entry.id, `Zone ${cs.zone + 1} of ${cs.zones.length}`);
+    const lives = run.lives;
+    run.next();
+    this.sectorShift = { phase: 'load', t: 0 };
+    void this.loadSector(false).then((ok) => {
+      if (!ok || this.endless !== run) return;
+      this.sectorShift = { phase: 'in', t: 0 };
+      this.veil.lift(0.55);
+      ui.getState().call('shift', `SECTOR ${run.sector.n}`, run.lives > lives ? 'Life regained' : undefined);
       this.audio.shift(4);
     });
   }
 
-  /** A level restart: back to the first zone with a fresh run, behind a short veil. */
-  private restartCampaign() {
-    const cs = this.campaign;
-    if (!cs || this.campaignShift) return;
-    const resume = this.mode === 'results' || this.mode === 'paused';
-    // an unfinished run keeps what it picked up; the new one starts from the save as it is now
-    this.leaveCampaignRun();
-    this.campaignOutcome = null;
-    this.campaign = cs.restarted({ shardOwned: hasSeeker(this.save.data, cs.levelId) });
-    this.finishDelay = -1;
-    ui.getState().set({ results: null });
-    this.campaignVeil.cover(this.renderer.canvas, this.env.fog.color, this.env.sky.horizon, 0.15);
-    this.swapZone();
-    if (resume) {
-      this.mode = 'paused';
-      void this.begin();
-    }
-  }
-
-  /** Per frame while a campaign level is up: the shift's phases and the HUD state. */
-  private frameCampaign(dt: number) {
-    const sh = this.campaignShift;
+  /** Per frame while a run is up: the change of sector, the HUD and the wrong-way warning. */
+  private frameEndless(dt: number) {
+    const sh = this.sectorShift,
+      run = this.endless!;
     if (sh && sh.phase === 'in') {
       sh.t += dt;
       // play resumes once the view is mostly clear
       if (sh.t >= 0.3) {
-        this.campaignShift = null;
+        this.sectorShift = null;
         this.loop.resetClock();
-        this.pushCampaign(true);
       }
     }
-    this.campaignHudT += dt;
-    if (this.campaignHudT >= 0.1) this.pushCampaign(false);
-    // progression: the wrong-way warning
-    const ww = this.wrongWay,
-      sim = this.sim;
-    if (ww && sim) {
-      const pl = sim.player;
-      const fighting = !!sim.combat?.fights.some((f) => f.state === 'active');
-      const suppressed =
-        this.mode !== 'playing' || !!this.campaignShift || this.finishDelay >= 0 || sim.dead || fighting;
-      const on = ww.update(dt, {
-        x: pl.pos.x,
-        y: pl.pos.y,
-        z: pl.pos.z,
-        vx: pl.vel.x,
-        vz: pl.vel.z,
-        suppressed,
-      });
-      this.setWrongWay(on ? wrapAngle(ww.heading - pl.yaw) : null);
+    this.endlessHudT += dt;
+    if (this.endlessHudT >= 0.1) this.pushEndless(false);
+    const on =
+      run.route.active && this.mode === 'playing' && !sh && !run.over && !!this.sim && !this.sim.dead;
+    const gap = run.snapshot().gap;
+    if (!run.over && this.fadeNear !== gap < (this.fadeNear ? 26 : 18)) {
+      this.fadeNear = !this.fadeNear;
+      if (this.fadeNear && this.mode === 'playing') this.audio.warn();
     }
+    this.setWrongWay(on ? wrapAngle(run.route.heading - this.sim!.player.yaw) : null);
   }
 
-  private wrongWay: WrongWay | null = null;
-  // (relative heading of the route for the banner's arrow, -π … π)
+  /** The heading the wrong-way banner shows (relative, -π … π), null when hidden. */
   private wrongShown: number | null = null;
-  /** The HUD's wrong-way banner: the route's heading, or null when hidden (sent only on change). */
   private setWrongWay(heading: number | null) {
     const was = this.wrongShown;
     if (heading === null ? was === null : was !== null && Math.abs(heading - was) < 0.05) return;
@@ -3014,156 +2676,36 @@ export class Game {
     ui.getState().set({ wrongWay: heading });
   }
 
-  private pushCampaign(force: boolean) {
-    const cs = this.campaign;
-    if (!cs) return;
-    this.campaignHudT = 0;
-    const prev = ui.getState().campaign;
-    const snap = cs.snapshot();
-    const shifting = !!this.campaignShift || (this.finishDelay >= 0 && !cs.result && !cs.last);
+  private pushEndless(force: boolean) {
+    const run = this.endless;
+    if (!run) return;
+    this.endlessHudT = 0;
+    const prev = ui.getState().endless;
+    const snap = run.snapshot();
     if (
       !force &&
       prev &&
-      prev.zone === snap.zone &&
-      prev.shifting === shifting &&
-      Math.floor(prev.seconds * 10) === Math.floor(snap.seconds * 10) &&
-      prev.integrity === snap.integrity &&
-      prev.weapon === snap.weapon &&
-      prev.objective?.id === snap.objective?.id &&
-      prev.objective?.done === snap.objective?.done &&
-      prev.comms === this.campaignComms
+      prev.distance === snap.distance &&
+      prev.lives === snap.lives &&
+      prev.sector === snap.sector &&
+      Math.round(prev.gap) === Math.round(snap.gap)
     )
       return;
-    ui.getState().set({
-      campaign: {
-        ...snap,
-        shifting,
-        comms: this.campaignComms,
-        result: cs.result,
-        outcome: cs.result ? this.campaignOutcome : null,
-      },
-    });
+    ui.getState().set({ endless: snap });
   }
 
-  private campaignBot(sim: Simulation): CampaignBot {
-    const cs = this.campaign!;
-    if (!this.campaignAuto) {
-      // the shard route is the same zone with its detours taken
-      const route = sim.data.campaign?.shardRoute;
-      if (this.campaignRoute === 'shard' && route) sim.data.bot = route;
-      this.campaignAuto = new CampaignBot(sim, cs.runtime);
-    }
-    this.campaignAuto.autoSlash = this.debugSlash;
-    return this.campaignAuto;
-  }
-
-  /** Tests: the campaign run's state (null when no campaign level is up). */
-  debugCampaign() {
-    const cs = this.campaign;
-    if (!cs) return null;
+  /** Tests: the endless run's state (null when none is up). */
+  debugEndless(): (EndlessSnapshot & { mode: Mode; shifting: boolean; look: string; plan: string[] }) | null {
+    const run = this.endless;
+    if (!run) return null;
     return {
-      ...cs.snapshot(),
+      ...run.snapshot(),
       mode: this.mode,
-      shifting: !!this.campaignShift,
-      veil: this.campaignVeil.target,
-      simId: this.sim?.meta.id ?? null,
-      zoneTime: this.sim?.runTime ?? 0,
-      finished: this.sim?.stats.finished ?? false,
-      checkpoint: this.sim?.checkpoint ?? 0,
-      runtime: cs.runtime?.debug() ?? null,
-      result: cs.result,
-      outcome: this.campaignOutcome,
-      universe: this.multiverse.here.id,
+      shifting: !!this.sectorShift,
+      look: run.sector.look,
+      plan: run.sector.plan,
     };
   }
-
-  /**
-   * Tests: overhaul phase 1 made each run of Chapters 1-3 out of two old levels. The run an old
-   * level is in, and the index of its first zone there (old ids of Chapters 4-6 are runs: 0).
-   */
-  debugSourceLevel(old: string): { run: string; first: number } {
-    const run = mergedLevelId(old);
-    const first = zonesOf(run).findIndex((z) => z.id.startsWith(old + '-'));
-    return { run, first: Math.max(0, first) };
-  }
-
-  /** Tests: jump to zone `n` (0-based) of the running level, keeping what the run carries. */
-  async debugCampaignJump(n: number): Promise<boolean> {
-    const cs = this.campaign;
-    if (!cs) return false;
-    cs.jumpTo(n);
-    this.campaignShift = { phase: 'load', t: 0 };
-    const ok = await this.loadZone(false);
-    this.campaignShift = null;
-    this.campaignVeil.clear();
-    if (ok && this.mode !== 'playing' && this.mode !== 'ready') this.mode = 'ready';
-    return ok;
-  }
-
-  /**
-   * Tests: let the zone autopilot play up to `seconds` of simulated time through the real zone
-   * runtime (stops at the zone's exit). Returns the run's state.
-   */
-  debugCampaignBot(seconds = 60, stopOn?: CampaignStop) {
-    const sim = this.sim;
-    if (!sim || !this.campaign) return null;
-    const bot = this.campaignBot(sim);
-    // captures: stop at a moment worth looking at (see CampaignStop)
-    let hit = false;
-    const offs: (() => void)[] = [];
-    if (stopOn === 'hit' || stopOn === 'defeat' || stopOn === 'trap')
-      offs.push(
-        sim.events.on('enemy', (e) => {
-          if (stopOn === 'hit' && e.type === 'hit' && e.by === 'edge' && !e.blocked) hit = true;
-          if (stopOn === 'defeat' && e.type === 'death' && e.by !== 'env') hit = true;
-          if (stopOn === 'trap' && e.type === 'death' && e.by === 'env') hit = true;
-        }),
-      );
-    if (stopOn === 'shard') offs.push(sim.events.on('campaign', (e) => e.type === 'shard' && (hit = true)));
-    if (stopOn === 'fight') offs.push(sim.events.on('fight', (e) => e.type === 'start' && (hit = true)));
-    // (moments inside a fight are only waited for while it lasts)
-    let over = false;
-    if (stopOn === 'windup' || stopOn === 'hit' || stopOn === 'defeat' || stopOn === 'trap')
-      offs.push(sim.events.on('fight', (e) => e.type === 'clear' && (over = true)));
-    const fin = sim.data.finish.p,
-      sh = sim.data.campaign?.shard?.taken ? null : sim.data.campaign?.shard?.p;
-    const windup = () =>
-      (stopOn === 'windup' &&
-        !!sim.combat?.enemies.some((e) => e.alive && e.phase === 'windup' && e.phaseT > e.phaseDur * 0.55)) ||
-      (stopOn === 'exit' &&
-        !!this.campaign?.runtime?.goalsDone &&
-        Math.hypot(sim.player.pos.x - fin[0], sim.player.pos.z - fin[2]) < 9) ||
-      (stopOn === 'shardNear' &&
-        !!sh &&
-        Math.hypot(sim.player.pos.x - sh[0], sim.player.pos.y + 1 - sh[1], sim.player.pos.z - sh[2]) < 5);
-    for (
-      let i = 0;
-      i < Math.round(seconds / SIM_DT) && !sim.stats.finished && !hit && !over && !windup();
-      i++
-    ) {
-      const inp = bot.step();
-      this.input.setLook(inp.yaw, inp.pitch);
-      sim.tick(inp);
-      this.world.tick(sim);
-      this.campaign.tick();
-    }
-    for (const f of offs) f();
-    return { ...this.debugCampaign()!, stopped: hit || windup() };
-  }
-
-  /** Tests: what the zone's enemies are doing (ids, kinds, phases, attacks, positions). */
-  debugEnemies() {
-    return (this.sim?.combat?.enemies ?? []).map((e) => ({
-      id: e.id,
-      kind: e.kind,
-      phase: e.phase,
-      attack: e.attack,
-      alive: e.alive,
-      reach: e.reach,
-      pos: [e.pos.x, e.pos.y, e.pos.z],
-    }));
-  }
-  // ===== end campaign =================================================================
 
   /** Read-only snapshot used by the end-to-end tests and the dev panel. */
   debugState() {
@@ -3216,7 +2758,7 @@ export class Game {
         surgePressed: !!keys.surge && i === 0,
       });
       this.world.tick(this.sim); // world-variety
-      this.campaign?.tick(); // campaign:
+      this.endless?.tick();
       // as in the real loop: the view follows gravity round trips and the course's turns
       const fix = this.sim.gravity.takeYawFix() + this.sim.takeTurnYaw();
       if (fix) this.input.setLook(this.input.yaw + fix, this.input.pitch);
@@ -3359,7 +2901,7 @@ export class Game {
       }
       sim.tick(inp);
       this.world.tick(sim); // world-variety
-      this.campaign?.tick(); // campaign:
+      this.endless?.tick();
     }
     this.debugFrozen = true;
     this.inManual = true;
@@ -3392,7 +2934,7 @@ export class Game {
       this.input.setLook(inp.yaw, inp.pitch);
       sim.tick(inp);
       this.world.tick(sim); // world-variety
-      this.campaign?.tick(); // campaign:
+      this.endless?.tick();
       held = until && moveStateNames[sim.player.state] === until ? held + SIM_DT : 0;
       if (until && held >= hold) break;
     }

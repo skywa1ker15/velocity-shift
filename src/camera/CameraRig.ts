@@ -33,7 +33,7 @@ export class CameraRig {
   readonly feet = new THREE.Vector3();
   fov = 74;
   roll = 0;
-  /** The run pass's world flip: seconds into it (−1: none), and which way it turns. */
+  /** The world flip: seconds into it (−1: none), and which way it turns. */
   private flipT = -1;
   private flipDir: 1 | -1 = 1;
   /** How fast the course is turning under the runner (rad/s, + = left); set by the game each frame. */
@@ -80,7 +80,7 @@ export class CameraRig {
     camera.rotation.order = 'YXZ';
   }
 
-  /** Turn the world over once (the run pass's flips). */
+  /** Turn the world over once (the course's flip volumes). */
   flip(dir: 1 | -1) {
     this.flipT = 0;
     this.flipDir = dir;

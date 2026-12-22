@@ -49,7 +49,7 @@ export const KINDS: Record<CollectibleKind, CollectibleKindDef> = {
     name: 'Fracture Glyph',
     rarity: 'uncommon',
     how: 'cut it with the sword',
-    gives: 'a combat ability',
+    gives: 'a blade ability',
     radius: 0,
   },
   vein: {

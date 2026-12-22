@@ -32,6 +32,8 @@ export interface Theme {
   level: number;
   base?: MatId;
   alt?: MatId;
+  /** The course starts here, on a checkpoint of its own: the first section does not add another. */
+  fresh?: boolean;
 }
 
 export class Course {
@@ -54,6 +56,7 @@ export class Course {
     [this.x, this.y, this.z] = start;
     b.data.encounters ??= [];
     this.marks = mark(b.data);
+    if (theme.fresh) this.lastCp = this.z;
   }
 
   private get base(): MatId {

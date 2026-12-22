@@ -5,15 +5,10 @@
  * No rendering, audio or DOM — the browser Game wraps this, and tests/bots drive it directly.
  * One call to tick() advances exactly 1/120 s.
  */
-import type { CampaignSimEvents, CampaignSimOptions, CombatSimEvents } from '../campaign/contract';
-// combat: the campaign's combat layer (created only for level data with a `campaign` block)
-import { CombatSim } from '../combat/Combat';
-import type { WeaponId } from '../campaign/contract'; // ch1-polish:
 import { Emitter } from '../core/events';
 import { SIM_DT } from '../core/loop';
 import { quatFromEuler, wrapAngle, type Vec3Tuple } from '../core/math';
 import { createEntity, playerInVolume, type Entity, type EntityCtx } from '../entities/Entities';
-import { createCampaignEntity } from '../entities/campaignEntities'; // levels-ch1a:
 import type { LevelData, LevelMeta } from '../levels/types';
 import { MovementController } from '../movement/MovementController';
 import { MoveState, type InputFrame } from '../movement/types';
@@ -52,8 +47,6 @@ export interface RunStats {
   slashes: number;
   cuts: number;
   smashes: number;
-  // ch1-polish: objects cut by a weapon other than the sword (the Twin Fangs); not sword cuts.
-  weaponCuts: number;
   /** Sword mastery: longest run of blade cuts each within COMBO_WINDOW of the last, cuts made in the air / on a wall, and points. */
   bestCombo: number;
   airCuts: number;
@@ -103,14 +96,13 @@ export const newStats = (): RunStats => ({
   slashes: 0,
   cuts: 0,
   smashes: 0,
-  weaponCuts: 0, // ch1-polish:
   bestCombo: 0,
   airCuts: 0,
   wallCuts: 0,
   cutPoints: 0,
 });
 
-export interface SimEvents extends CombatSimEvents, CampaignSimEvents {
+export interface SimEvents {
   start: Record<string, never>;
   checkpoint: { index: number; time: number };
   death: { reason: string };
@@ -132,8 +124,6 @@ const RESPAWN_TICKS = 30; // 0.25 s
 export interface SimOptions {
   /** Evolve: collectibles and upgrades. The game always passes it; absent = the base simulation (reference runs and tests). */
   evolve?: { seed: number; slots: readonly Slot[] };
-  /** Campaign zones only: difficulty and what the runner carries in (see campaign/contract.ts). */
-  campaign?: CampaignSimOptions;
 }
 
 export class Simulation {
@@ -142,13 +132,6 @@ export class Simulation {
   readonly entities: Entity[] = [];
   readonly events = new Emitter<SimEvents>();
   stats: RunStats = newStats();
-  /**
-   * Campaign: the combat layer for this zone (null on courses), and a gate the zone runtime sets
-   * so the exit only counts once the zone's goals are done. See campaign/contract.ts.
-   */
-  // combat: the concrete combat simulation; it implements the contract's CombatView.
-  combat: CombatSim | null = null;
-  finishGate: (() => boolean) | null = null;
   /** Level clock in seconds (drives all dynamic terrain). */
   time = 0;
   checkpoint = 0;
@@ -199,7 +182,7 @@ export class Simulation {
       );
     }
     data.entities.forEach((def, i) => {
-      const e = createCampaignEntity(def) ?? createEntity(def); // levels-ch1a: campaign mechanisms
+      const e = createEntity(def);
       e.index = i;
       this.entities.push(e);
       e.init(this.physics);
@@ -212,7 +195,6 @@ export class Simulation {
       signal: (kind, entity) => this.events.emit('signal', { kind, entity }),
       gravity: (dx, dy, dz, scale, priority) => this.gravity.request(dx, dy, dz, scale, priority),
       byId: (id) => this.byId.get(id),
-      fire: (name) => this.fire(name), // levels-ch1a:
     };
     for (const e of this.entities) if (e.def.id) this.byId.set(e.def.id, e);
     this.targetsLive = (data.breakables ?? []).map((b) => breakableCentre(b));
@@ -220,15 +202,11 @@ export class Simulation {
     for (let i = 0; i < this.targetsLive.length; i++) this.breakPresent.push(true);
     this.director = new Director(this);
     if (opts.evolve) this.evo = new Evolution(this, opts.evolve.slots, opts.evolve.seed);
-    // combat: a campaign zone gets Integrity, the weapon rack, its fights and their enemies.
-    // Courses have no `campaign` block, so for them this never exists.
-    if (data.campaign) this.combat = new CombatSim(this, data.campaign, opts.campaign ?? CAMPAIGN_DEFAULTS);
     this.physics.step();
     this.restart();
   }
 
   dispose() {
-    this.combat?.dispose(); // combat:
     this.events.clear();
     this.player.events.clear();
     this.physics.dispose();
@@ -268,7 +246,6 @@ export class Simulation {
     for (let i = 0; i < this.targets.length; i++) this.broken.push(false);
     this.director?.reset(true);
     this.evo?.newRun();
-    this.combat?.restart(); // combat:
     this.placeAtCheckpoint();
   }
 
@@ -291,7 +268,6 @@ export class Simulation {
         this.setPresent(e.index, this.director.allows(e.def));
       } else if (!e.present) this.physics.setEntityEnabled(e.index, false);
     this.director.reset(false);
-    this.combat?.respawn(); // combat: running fights start over; down means full Integrity
   }
 
   /** Director: entity `i` exists (or not) in this attempt. */
@@ -337,25 +313,6 @@ export class Simulation {
     this.events.emit('death', { reason });
   }
 
-  // ch1-polish: a trap set again for a fight's next wave (combat/Combat.ts): its trigger (the
-  // breakable that fires `name`) is put back, the mechanism it set off returns to where it waits,
-  // and the event may fire again. Campaign fights only; nothing in a course calls it.
-  rearmEvent(name: string) {
-    this.fired.delete(name);
-    const bs = this.data.breakables ?? [];
-    for (let i = 0; i < bs.length; i++)
-      if (bs[i].fires === name && this.broken[i]) {
-        this.broken[i] = false;
-        this.targets[i] = this.targetsLive[i];
-      }
-    for (const e of this.entities) if (e.def.on === name) e.reset(this.physics, true);
-  }
-
-  // chapter 2 (maren): whether a level event has fired in this attempt (a boss reading its targets)
-  hasFired(name: string): boolean {
-    return this.fired.has(name);
-  }
-
   fire(name: string) {
     if (this.fired.has(name)) return;
     this.fired.add(name);
@@ -368,12 +325,6 @@ export class Simulation {
       }
     }
     this.events.emit('event', { name });
-    // chapter 2 (maren): a relay fires its own event once all of the events it waits on have fired
-    // (a tank held by two stays). Campaign zones only: a course has no campaign block.
-    const relays = this.data.campaign?.relays;
-    if (relays)
-      for (const r of relays)
-        if (!this.fired.has(r.fires) && r.all.every((n) => this.fired.has(n))) this.fire(r.fires);
   }
 
   tick(inp: InputFrame) {
@@ -407,14 +358,8 @@ export class Simulation {
 
     if (evo) evo.preTick(inp, SIM_DT);
     pl.tick(inp, SIM_DT);
-    // combat: in a campaign zone the weapon rack takes the tick's input (the sword is the first
-    // weapon on it and still runs through tickBlade), then enemies, fights and Integrity advance.
-    const cb = this.combat;
-    if (cb) {
-      cb.tick(inp);
-      this.smashByBody();
-      if (this.dead) return;
-    } else this.tickSword(inp);
+    this.tickSword(inp);
+    this.smashByBody();
     if (evo) {
       evo.postTick(SIM_DT);
       if (this.dead) return;
@@ -471,9 +416,8 @@ export class Simulation {
     this.targets[this.targetsLive.length + j] = t;
   }
   /** Break breakable `i` (Evolve area cuts use this as well as the blade and the body). */
-  // ch1-polish: `weapon`: the blade that cut it ('edge', the sword, when not given)
-  cutObject(i: number, by: 'sword' | 'body', hit?: SwordHit, weapon: WeaponId = 'edge') {
-    this.breakObject(i, by, hit, weapon);
+  cutObject(i: number, by: 'sword' | 'body', hit?: SwordHit) {
+    this.breakObject(i, by, hit);
   }
 
   private lastCutTick = -1;
@@ -524,22 +468,12 @@ export class Simulation {
     this.turnRate += (d / SIM_DT - this.turnRate) * 0.08;
   }
 
-  private tickSword(inp: InputFrame) {
-    this.tickBlade(inp);
-    this.smashByBody();
-  }
-
-  // combat: the sword's own step, apart from the body-smash below, so that the weapon rack can
-  // give it the tick when the sword is in hand. On a course it runs exactly as before.
   /** Advance the sword one tick: state, swing events, and the blade's sweep. */
-  tickBlade(inp: InputFrame) {
+  private tickSword(inp: InputFrame) {
     const sw = this.sword;
     const before = sw.phase,
       serial = sw.serial;
-    const cb = this.combat;
-    const opened = cb
-      ? sw.tick(inp, this.player, SIM_DT, this.targets, this.onHit, cb.targets, cb.onSwordHit)
-      : sw.tick(inp, this.player, SIM_DT, this.targets, this.onHit);
+    const opened = sw.tick(inp, this.player, SIM_DT, this.targets, this.onHit);
     if (sw.serial !== serial) {
       this.stats.slashes++;
       if (sw.pose.fromSheath) this.events.emit('sword', { action: 'draw' });
@@ -568,12 +502,8 @@ export class Simulation {
     }
   }
 
-  /**
-   * A blade cut landed: the combo chain, air and wall cuts, and its points. Breaking an object
-   * calls this; so does the combat layer (// wiring:) when the blade lands on an enemy, so cutting
-   * enemies and objects make one chain.
-   */
-  landCut(pts: number) {
+  /** A blade cut landed: the combo chain, air and wall cuts, and its points. */
+  private landCut(pts: number) {
     const st = this.stats;
     const within = this.lastCutTick >= 0 && st.ticks - this.lastCutTick <= COMBO_WINDOW * 120;
     this.comboRun = within ? this.comboRun + 1 : 1;
@@ -592,29 +522,14 @@ export class Simulation {
     return this.comboRun;
   }
 
-  /**
-   * Overhaul phase 3: level events a boss is guarding right now. A breakable that would fire one
-   * of them does not give (the blade rings off it) until the boss's opening.
-   */
-  shielded: ReadonlySet<string> | null = null;
-  /** How many blows have rung off a guarded target (for the view's feedback). */
-  deflected = 0;
-
-  private breakObject(i: number, by: 'sword' | 'body', hit?: SwordHit, weapon: WeaponId = 'edge') {
+  private breakObject(i: number, by: 'sword' | 'body', hit?: SwordHit) {
     if (this.broken[i] || !this.breakPresent[i]) return;
-    const guard = this.data.breakables[i].fires;
-    if (guard && this.shielded?.has(guard)) {
-      this.deflected++;
-      return;
-    }
     this.broken[i] = true;
     this.targets[i] = null;
     const st = this.stats;
     const pts = CUT_POINTS[this.data.breakables[i].kind] ?? 40;
     if (by === 'sword') {
-      // ch1-polish: another weapon's cut is not a sword cut in the statistics
-      if (weapon === 'edge') st.cuts++;
-      else st.weaponCuts++;
+      st.cuts++;
       this.landCut(pts);
     } else {
       st.smashes++;
@@ -693,19 +608,12 @@ export class Simulation {
       this.activePrompt = prompt;
       this.events.emit('prompt', { index: prompt });
     }
-    if (
-      st.started &&
-      !st.finished &&
-      playerInVolume(pl, d.finish.p, d.finish.s) &&
-      (!this.finishGate || this.finishGate())
-    ) {
+    if (st.started && !st.finished && playerInVolume(pl, d.finish.p, d.finish.s)) {
       st.finished = true;
       this.events.emit('finish', { time: this.runTime });
     }
   }
 }
 
-// combat: a campaign zone simulated without options (tests, tools): standard, sword only.
-const CAMPAIGN_DEFAULTS: CampaignSimOptions = { difficulty: 'standard', weapons: ['edge'], weapon: 'edge' };
 const DEFAULT_CP: Vec3Tuple = [7, 6, 3];
 const VOL: Vec3Tuple = [0, 0, 0];

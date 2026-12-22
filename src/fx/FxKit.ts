@@ -3,7 +3,7 @@
  * with the small set of drawn-effect helpers everything else is composed from (dust puffs, glints,
  * the cel explosion, tongues of flame, the rolling ground shock).
  *
- * `app/Game.ts` builds one and hands it to the combat effects layer (`fx/CombatFx.ts`); the
+ * `app/Game.ts` builds one and hands it to the sword effects layer (`fx/SwordFx.ts`); the
  * movement feedback in Game.ts draws through the same kit, so every effect shares one sprite pool,
  * one palette of dust and one set of comfort rules:
  *  - nothing is drawn against the lens: effects near the eye are sized to their distance;
@@ -40,10 +40,6 @@ export interface MenuBreak {
   power: number;
 }
 
-// enemy-view: where a layer that Game.ts does not hand the kit to finds it. The kit registers
-// itself when built, so enemy effects draw through the same pools and comfort rules as the rest.
-export const fxHub: { kit: FxKit | null } = { kit: null };
-
 const UP = new THREE.Vector3(0, 1, 0);
 const _p0 = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -64,9 +60,9 @@ export class FxKit {
   /** A cheap deterministic sequence for effect variation. */
   private seed = 0.123;
   private turn = 0;
-  /** Set by the combat layer: effects for a break in the menu backdrop. */
+  /** Set by the sword layer: effects for a break in the menu backdrop. */
   menuBreak: (info: MenuBreak) => void = () => {};
-  /** Set by the combat layer: what it did lately (tests and captures; see CombatFxDebug). */
+  /** Set by the sword layer: what it did lately (tests and captures; see SwordFxDebug). */
   debug: () => unknown = () => null;
 
   constructor(d: FxKitDeps) {
@@ -79,7 +75,6 @@ export class FxKit {
     this.carry = d.carry;
     this.eyeDist = d.eyeDist;
     this.density = d.density;
-    fxHub.kit = this; // enemy-view
   }
 
   /** The next value of the variation sequence (0..1). */

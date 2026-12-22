@@ -33,21 +33,10 @@ import { MoveState } from '../movement/types';
 import type { Strength, SwordForm } from '../core/presentation';
 import { createCharacterMaterial, lathe, PartBuilder, xf, type CharacterMaterial } from '../render/ink';
 import type { Sword } from '../gameplay/Sword';
-import type { WeaponId } from '../campaign/contract';
-import { SWITCH_TIME } from '../combat/config';
-import type { WeaponRack } from '../combat/Weapon';
-import type { FangsWeapon } from '../combat/weapons/fangs';
-import type { CasterWeapon } from '../combat/weapons/caster';
-import { CasterView } from './weapons/CasterView';
-import type { BreakerWeapon } from '../combat/weapons/breaker';
-import { BreakerView } from './weapons/BreakerView'; // chapter 3 (emberlock)
 import { SwordRig } from './SwordRig';
 import { buildArm, type ArmRig, type FingerRig } from './ArmRig';
 import { characterHub } from './hub';
-import { FANG } from './FangsModel';
-import { FangsView } from './weapons/FangsView';
-import { SwordView } from './weapons/SwordView';
-import type { BodyFrame, Stow, WeaponView } from './weapons/WeaponView';
+import { SwordView, type BodyFrame } from './SwordView';
 import { outfit } from './outfit';
 import { box, taper } from './shapes';
 
@@ -268,13 +257,13 @@ export class Body {
     this.arms[0].rig.mesh.onBeforeRender = (_r, _s, camera) => {
       this.viewCam = camera as THREE.PerspectiveCamera;
     };
-    for (const v of this.views) this.armRoot.add(v.group);
+    this.armRoot.add(this.edge.group);
     viewScene.add(this.armRoot);
     worldScene.add(this.bodyRoot);
     characterHub.body = this;
   }
 
-  // ----- the sword (the first weapon view) --------------------------------------------------
+  // ----- the sword --------------------------------------------------------------------------
   /** The sword: one skinned mesh that changes form (see SwordRig). */
   get swordRig(): SwordRig {
     return this.edge.rig;
@@ -365,25 +354,6 @@ export class Body {
     return true;
   }
 
-  /**
-   * The line of fang `i` (0 right, 1 left) in the hands camera's own space, as `bladeView` gives
-   * the sword's. False while the Fangs are not on show.
-   */
-  weaponLineView(i: 0 | 1, base: THREE.Vector3, tip: THREE.Vector3): boolean {
-    if (!this.armRoot.visible || !this.fangs.line(i, base, tip)) return false;
-    const m = this.fangs.meshOf(i);
-    m.updateWorldMatrix(true, false);
-    base.set(0, 0, 0).applyMatrix4(m.matrixWorld);
-    tip.set(0, FANG.bladeLength, 0).applyMatrix4(m.matrixWorld);
-    const v = this.viewCam;
-    if (v) {
-      v.updateMatrixWorld();
-      base.applyMatrix4(v.matrixWorldInverse);
-      tip.applyMatrix4(v.matrixWorldInverse);
-    }
-    return true;
-  }
-
   /** The simulation's sword, whose state drives the sword arm (null: no sword). */
   setSword(sw: Sword | null) {
     this.edge.sword = sw;
@@ -391,23 +361,17 @@ export class Body {
   /** Evolve: how strongly the accent trims and fingertips glow (1 = normal). */
   setGlow(k: number) {
     this.mat.userData.glowK.value = k;
-    for (const v of this.views) v.setGlow(k);
+    this.edge.setGlow(k);
   }
   setAccent(hex: number) {
     this.mat.userData.accent.value.set(hex);
-    for (const v of this.views) v.setAccent(hex);
-  }
-  /** progression: the shop finishes the two weapons wear (cosmetic only). */
-  setFinishes(f: { edge: string | null; fangs: string | null }) {
-    this.swordRig.setFinish(f.edge);
-    this.fangs.setFinish(f.fangs);
+    this.edge.setAccent(hex);
   }
   /** Per-level sleeve / glove / trim colours so the hands contrast with the surfaces around them. */
   setPalette(h: { sleeve: number; glove: number; trim: number }) {
     this.mat.userData.sleeve.value.set(h.sleeve);
     this.mat.userData.glove.value.set(h.glove);
     this.mat.userData.trim.value.set(h.trim);
-    this.fangs.setPalette(h);
   }
   setVisible(v: boolean) {
     this.armRoot.visible = v;
@@ -883,7 +847,7 @@ export class Body {
   };
   setMotion(m: MotionProfile) {
     this.motion = m;
-    for (const v of this.views) v.setMotion(m);
+    this.edge.setMotion(m);
   }
 
   private updateArms(
@@ -921,13 +885,13 @@ export class Body {
     this.carryRun = this.stateW[POSE_RUN] / sum;
     this.idleW = this.stateW[POSE_IDLE] / sum;
     this.landK = grounded ? landK : 0;
-    const view = this.poseWeapon(dt);
+    const view = this.poseSword(dt);
     for (const a of this.arms) {
       const s = a.side;
       const t = a.target;
       const grip = view ? view.grips[s > 0 ? 0 : 1] : null;
       if (view && grip && grip.held) {
-        // a hand the weapon holds: its pose comes from the weapon (see weapons/*View), only the IK runs here
+        // the hand that holds the sword: its pose comes from the sword (see SwordView), only the IK runs here
         t.copy(grip.wrist);
         a.tCurl = grip.curl;
         a.tSplay = 0;
@@ -995,9 +959,9 @@ export class Body {
         t.x -= this.lateral * 0.045 * sway;
         a.tRoll += this.lateral * 0.35 * sway;
       }
-      // a free hand while a weapon is out acts its strokes too (the sword's off hand guards, then
+      // the free hand while the sword is out acts its strokes too (it guards, then
       // whips out of the blade's way and back to the hip as the cut goes through)
-      if (view && view.overlay) stiff = view.overlay(s, t, a, stiff);
+      if (view) stiff = view.overlay(s, t, a, stiff);
       // out of a slide: the hands drive forward and up as the body rises
       if (ti !== POSE_SLIDE && this.exitT < 0.3) {
         const ek = 1 - this.exitT / 0.3;
@@ -1062,7 +1026,7 @@ export class Body {
       Math.sin(this.phase) * 0.022 * swayK,
       -camRoll * 0.45 + Math.cos(this.phase) * 0.014 * swayK + Math.sin(this.t * 0.45) * 0.005 * idle,
     );
-    // the weapon's stroke turns the shoulders and torso on top of that (see poseWeapon)
+    // the sword's stroke turns the shoulders and torso on top of that (see poseSword)
     this.armRoot.quaternion.multiply(this.swingQ);
   }
 
@@ -1297,8 +1261,8 @@ export class Body {
     d.rotation.x = -a.curl * 0.45;
   }
 
-  // ----- the weapon in hand (see weapons/WeaponView.ts) -------------------------------------
-  /** How much of the body's pose is slide / run / idle right now (a carried weapon follows it). */
+  // ----- the sword in hand (see SwordView.ts) ------------------------------------------------
+  /** How much of the body's pose is slide / run / idle right now (the carried sword follows it). */
   private carrySlide = 0;
   private carryRun = 0;
   private idleW = 1;
@@ -1309,23 +1273,8 @@ export class Body {
   private swingQ = new THREE.Quaternion();
   private turnInv = new THREE.Quaternion();
   private torsoSet = false;
-  /** The weapon views, by weapon (the sword is always there). */
   private readonly edge = new SwordView();
-  private readonly fangs = new FangsView();
-  // chapter 2 (maren): the Arc Caster
-  private readonly caster = new CasterView();
-  // chapter 3 (emberlock): the Breaker
-  private readonly breaker = new BreakerView();
-  private readonly views: WeaponView[] = [this.edge, this.fangs, this.caster, this.breaker];
-  /** The campaign's weapon rack (null on the courses: the sword alone, as it always was). */
-  private rack: WeaponRack | null = null;
-  /** The view acting this frame, and the switch as it sees it. */
-  private active: WeaponView | null = null;
-  private stow: Stow = { away: 0, drawing: false };
-  private stowing: Stow | null = null;
-  private switchTo: WeaponId | null = null;
-  private switchFromShown = true;
-  /** What a view reads of the body (live getters, no copies). */
+  /** What the sword view reads of the body (live getters, no copies). */
   private readonly frame: BodyFrame = (() => {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const b = this;
@@ -1383,25 +1332,7 @@ export class Body {
     };
   })();
 
-  /** The campaign zone's weapon rack (null: the sword alone). */
-  setRack(r: WeaponRack | null) {
-    this.rack = r;
-    this.switchTo = null;
-  }
-  /** The weapon the body shows in hand (or is switching to). */
-  get weapon(): WeaponId {
-    return this.active?.id ?? 'edge';
-  }
-  /** The Fangs' view (effects read their blade lines). */
-  /** chapter 3 (emberlock): the Breaker's first-person view (for the budget measurements). */
-  get breakerView(): BreakerView {
-    return this.breaker;
-  }
-  get fangsView(): FangsView {
-    return this.fangs;
-  }
-
-  /** Drive the shoulders and torso this frame (a view calls it once, through its BodyFrame). */
+  /** Drive the shoulders and torso this frame (the sword view calls it once, through its BodyFrame). */
   private driveTorso(tw: THREE.Vector3, ps: THREE.Vector3, k: number, ratio: number, dt: number) {
     this.torsoSet = true;
     this.twist.k = this.push.k = k;
@@ -1413,54 +1344,9 @@ export class Body {
     this.turnInv.copy(this.swingQ).invert();
   }
 
-  private viewOf(id: WeaponId): WeaponView | null {
-    for (const v of this.views) if (v.id === id) return v;
-    return null;
-  }
-
-  /**
-   * Pick the view that acts this frame and pose it. On a course (no rack) that is the sword. A
-   * weapon switch is the old view's stow over the first half of the rack's switch and the new
-   * view's draw over the second. Returns the active view if it holds or shows anything.
-   */
-  private poseWeapon(dt: number): WeaponView | null {
-    const r = this.rack;
-    let view: WeaponView | null = this.edge;
-    this.stowing = null;
-    if (r) {
-      this.fangs.weapon = (r.weaponOf('fangs') as FangsWeapon | undefined) ?? null;
-      this.caster.weapon = (r.weaponOf('caster') as CasterWeapon | undefined) ?? null; // chapter 2 (maren)
-      this.breaker.weapon = (r.weaponOf('breaker') as BreakerWeapon | undefined) ?? null; // chapter 3 (emberlock)
-      const cur = this.viewOf(r.current);
-      if (r.pending) {
-        if (this.switchTo !== r.pending) {
-          // a switch has begun: was the weapon going away on show? (a sheathed sword has nothing to put away)
-          this.switchTo = r.pending;
-          this.switchFromShown = !!cur && cur.shown;
-        }
-        const u = clamp(1 - r.switchLeft / SWITCH_TIME, 0, 1);
-        if (u < 0.5) {
-          view = this.switchFromShown ? cur : null;
-          this.stow.away = u / 0.5;
-          this.stow.drawing = false;
-        } else {
-          view = this.viewOf(r.pending);
-          this.stow.away = 1 - (u - 0.5) / 0.5;
-          this.stow.drawing = true;
-        }
-        this.stowing = this.stow;
-      } else {
-        this.switchTo = null;
-        view = cur;
-      }
-    }
-    for (const v of this.views) if (v !== view) v.hide();
-    this.active = view;
-    this.torsoSet = false;
-    const on = view ? view.pose(dt, this.frame, this.stowing) : false;
-    // (no view this frame: the shoulders come back to rest)
-    if (!this.torsoSet) this.driveTorso(_tw0.set(0, 0, 0), _ps0.set(0, 0, 0), 150, 0.8, dt);
-    return on ? view : null;
+  /** Pose the sword for this frame. Returns its view while it is held, null while it is on the back. */
+  private poseSword(dt: number): SwordView | null {
+    return this.edge.pose(dt, this.frame) ? this.edge : null;
   }
 
   private updateLegs(
@@ -1606,7 +1492,7 @@ export class Body {
     for (const sk of this.skeletons) sk.dispose();
     this.mat.dispose();
     this.shadowMat.dispose();
-    for (const v of this.views) v.dispose();
+    this.edge.dispose();
     this.armRoot.removeFromParent();
     this.bodyRoot.removeFromParent();
     if (characterHub.body === this) characterHub.body = null;

@@ -1,5 +1,14 @@
 # Changelog
 
+## Pure parkour: the endless run
+
+- **Endless Run** is the main Play button. Each run is generated from the movement sections the courses use (wall-runs, gaps, chutes, rolls, bends, collapsing floors, lasers and more). It goes sector by sector: each is longer and harder than the last and set in the look of a different course. Your speed and part of your upgrades carry through each gate.
+- **The Fade** follows you along the route, faster every sector. A fall, or being caught, costs one of three lives. A sector without a fall wins a life back. The best distance is kept, with three new achievements.
+- **Courses**: the nine courses and the training gym are unchanged, with their times, medals, ghosts, shards and hidden routes. They are now called Courses instead of Trials.
+- **Removed**: the campaign (levels, chapters, story and bosses), enemies, combat weapons, the shop, the armoury, Credits and the difficulty setting. The sword stays, for cutting a way through the route.
+- **Saves carry over (save version 6).** Course records, medals, achievements, cosmetics, settings and key bindings are kept. A save that held campaign progress is copied once, as it was, to `velocity-shift.save.campaign` in the browser's storage. Old progress codes still import.
+- Movement is unchanged.
+
 ## Blade, body and breakage: the sword, the runner and the world rebuilt, with effects to match
 
 Three connected pieces of work built against one shared contract (`src/core/presentation.ts`), so the blade, its effects and what it breaks read as one thing.

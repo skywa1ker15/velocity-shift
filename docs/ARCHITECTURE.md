@@ -8,6 +8,7 @@ src/
   physics/      PhysicsWorld: Rapier wrapper — collision queries only
   movement/     MovementController (state machine), movementConfig, types
   entities/     dynamic terrain simulation (movers, rotators, collapse, blink, hazards, pads, zones)
+  endless/      EndlessRun (rules, headless), sector (generator), WrongWay, ShiftVeil
   gameplay/     Simulation (one level: physics + player + entities + checkpoints + stats), Bot
   levels/       data format, LevelBuilder authoring kit, registry, data/<level>.ts
   camera/       CameraRig: additive camera effects on top of raw look
@@ -82,10 +83,17 @@ make movers and rotators solid; the player rides them through `surfaceDelta`. An
 drop or kill telegraphs for at least 0.75 s (`warn` → glow, flicker, shake and a sound).
 On respawn, triggered terrain is restored and triggers are re-armed so set-pieces replay fairly.
 
+## Endless run
+
+`endless/sector.ts` turns (run seed, sector number) into an ordinary `LevelData`, laid with the same
+section library as the courses. `EndlessRun` holds what outlives a sector: distance, lives, the Fade
+and what Evolve carries. `Game.loadSector` loads a sector the way `loadLevel` loads a course, behind
+`ShiftVeil`; the simulation does not tick until the veil lifts. One sector is loaded at a time.
+
 ## Saving
 
 `save/SaveSystem.ts`: one versioned JSON document in localStorage (settings, bindings, records,
-achievements, totals) with a `migrate()` chain and full validation; ghost recordings go to
+achievements, totals, the best endless run) with a `migrate()` chain and full validation; ghost recordings go to
 IndexedDB. Writes are debounced. If storage is unavailable the game still runs and says so.
 
 ## Adding things

@@ -462,3 +462,15 @@
   font-size: 0.8em;
   color: #ff9cf6;
 }
+
+/* ---------- endless run: the result ---------- */
+.endless-results h2 {
+  font-size: clamp(40px, 6vw, 72px);
+}
+.endless-results .record,
+.endless-results .vs {
+  margin-top: 6px;
+}
+.endless-results .stats-grid {
+  margin: 14px 0;
+}

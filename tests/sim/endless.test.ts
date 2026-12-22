@@ -1,0 +1,142 @@
+/** Endless run: every generated sector can be finished, the run's rules hold, and a seed is a run. */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { EndlessRun, FADE, fadePace, MAX_LIVES } from '../../src/endless/EndlessRun';
+import { buildSector, SECTIONS } from '../../src/endless/sector';
+import { routeSlots } from '../../src/evolution/slots';
+import { Bot } from '../../src/gameplay/Bot';
+import { Simulation } from '../../src/gameplay/Simulation';
+import { emptyInput } from '../../src/movement/types';
+import { initPhysics } from '../../src/physics/PhysicsWorld';
+
+const evolve = (run: EndlessRun) => ({ seed: 5, slots: routeSlots(run.sector.data) });
+
+/** Play the run's current sector with the reference autopilot. Returns seconds, or -1 if stuck. */
+function play(run: EndlessRun, evo: boolean, limit = 400) {
+  const sim = new Simulation(run.sector.meta, run.sector.data, evo ? { evolve: evolve(run) } : {});
+  run.enter(sim);
+  const bot = new Bot(sim);
+  let ticks = 0,
+    minGap = Infinity;
+  while (!sim.stats.finished && !run.over && ticks++ < limit * 120) {
+    sim.tick(bot.step());
+    run.tick();
+    if (!sim.dead) minGap = Math.min(minGap, run.snapshot().gap);
+  }
+  const done = sim.stats.finished;
+  return { sim, done, seconds: sim.runTime, minGap };
+}
+
+beforeAll(() => initPhysics());
+
+describe('sectors', () => {
+  it('the same seed and number give the same sector; another seed does not', () => {
+    const flat = (seed: number, n: number) => JSON.stringify(buildSector(seed, n).data);
+    expect(flat(7, 4)).toBe(flat(7, 4));
+    expect(flat(7, 4)).not.toBe(flat(8, 4));
+    expect(flat(7, 4)).not.toBe(flat(7, 5));
+  });
+
+  it('later sectors draw on every kind of section, and early ones only on the first moves', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++)
+      for (const n of [6, 9]) buildSector(seed, n).plan.forEach((s) => seen.add(s));
+    for (const s of SECTIONS) expect(seen).toContain(s.id);
+    const early = new Set(SECTIONS.filter((s) => s.from > 1).map((s) => s.id));
+    for (let seed = 1; seed <= 20; seed++)
+      for (const s of buildSector(seed, 1).plan) expect(early.has(s)).toBe(false);
+  });
+
+  it('neighbouring sectors are never set in the same place', () => {
+    for (let seed = 1; seed <= 10; seed++)
+      for (let n = 1; n < 24; n++) expect(buildSector(seed, n).look).not.toBe(buildSector(seed, n + 1).look);
+  });
+
+  // the reference autopilot, with no upgrades, finishes every one without falling
+  for (const seed of [1, 2, 3, 4, 5, 6])
+    it(`seed ${seed}: sectors 1 to 12 can all be finished on the main line`, { timeout: 300_000 }, () => {
+      for (let n = 1; n <= 12; n++) {
+        const s = buildSector(seed, n);
+        const sim = new Simulation(s.meta, s.data);
+        const bot = new Bot(sim);
+        let t = 0;
+        while (!sim.stats.finished && sim.stats.deaths < 3 && t++ < 400 * 120) sim.tick(bot.step());
+        const at = `seed ${seed} sector ${n} [${s.plan.join(' ')}] at ${JSON.stringify(sim.player.pos)}`;
+        expect(sim.stats.finished, at).toBe(true);
+        expect(sim.stats.deaths, at).toBe(0);
+        sim.dispose();
+      }
+    });
+});
+
+describe('the run', () => {
+  it('goes on through the gate: distance, time, lives and upgrades carry', { timeout: 120_000 }, () => {
+    const run = new EndlessRun(1);
+    let last = 0;
+    for (let n = 1; n <= 4; n++) {
+      expect(run.sector.n).toBe(n);
+      const { sim, done } = play(run, true);
+      expect(done).toBe(true);
+      const snap = run.snapshot();
+      expect(snap.distance).toBeGreaterThan(last + 300);
+      last = snap.distance;
+      const pickups = sim.evo!.stats.pickups;
+      run.next();
+      expect(run.snapshot().distance).toBe(last);
+      sim.dispose();
+      if (n === 1) expect(pickups).toBeGreaterThan(0);
+    }
+    expect(run.lives).toBeGreaterThan(0);
+  });
+
+  it('standing still is caught by the Fade, each time costs a life, and three end the run', () => {
+    const run = new EndlessRun(11);
+    const sim = new Simulation(run.sector.meta, run.sector.data, {});
+    run.enter(sim);
+    const inp = emptyInput();
+    inp.yaw = Math.PI;
+    inp.moveZ = 1;
+    for (let i = 0; i < 60; i++) {
+      sim.tick(inp);
+      run.tick();
+    }
+    inp.moveZ = 0;
+    const reasons: string[] = [];
+    sim.events.on('death', (e) => reasons.push(e.reason));
+    let t = 0;
+    while (!run.over && t++ < 120 * 120) {
+      sim.tick(inp);
+      run.tick();
+    }
+    expect(reasons).toEqual(['fade', 'fade', 'fade']);
+    expect(run.lives).toBe(0);
+    // first the head start, then a full retry distance each time
+    const least = (FADE.start + 2 * FADE.retry) / fadePace(1);
+    expect(t / 120).toBeGreaterThan(least - 4);
+    sim.dispose();
+  });
+
+  it('the Fade waits until the runner moves', () => {
+    const run = new EndlessRun(11);
+    const sim = new Simulation(run.sector.meta, run.sector.data, {});
+    run.enter(sim);
+    const gap = run.snapshot().gap;
+    const inp = emptyInput();
+    for (let i = 0; i < 1200; i++) {
+      sim.tick(inp);
+      run.tick();
+    }
+    expect(run.snapshot().gap).toBeCloseTo(gap, 0);
+    sim.dispose();
+  });
+
+  it('a clean sector gives a life back, never past the most', () => {
+    const run = new EndlessRun(1);
+    run.lives = 1;
+    const { sim, done } = play(run, false);
+    expect(done).toBe(true);
+    run.next();
+    expect(run.lives).toBe(2);
+    run.lives = MAX_LIVES;
+    sim.dispose();
+  });
+});

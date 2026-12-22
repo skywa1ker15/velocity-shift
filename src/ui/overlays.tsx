@@ -21,30 +21,33 @@ export function Pause() {
   const resume = useCallback(() => void game.begin(), [game]);
   const ref = useMenuNav(resume);
   const meta = game.meta;
+  const endless = useUi((s) => s.endless);
   return (
     <div className="screen dim pause">
       <div className="panel narrow" ref={ref}>
         <header>
-          <span className="kicker">{meta?.name}</span>
+          <span className="kicker">{endless ? `Endless Run · sector ${endless.sector}` : meta?.name}</span>
           <h2>Paused</h2>
           <p className="uni-line">
             <b>{game.multiverse.here.name}</b>
-            {game.multiverse.plan && <span> · run seed {game.multiverse.plan.seed}</span>}
+            {game.multiverse.plan && !endless && <span> · run seed {game.multiverse.plan.seed}</span>}
           </p>
         </header>
         <nav>
           <Btn className="primary" data-autofocus onClick={resume}>
             Resume
           </Btn>
-          <Btn
-            onClick={() => {
-              game.restartCheckpoint();
-              resume();
-            }}
-          >
-            Restart Checkpoint
-          </Btn>
-          <Btn onClick={() => game.restartLevel()}>Restart Level</Btn>
+          {!endless && (
+            <Btn
+              onClick={() => {
+                game.restartCheckpoint();
+                resume();
+              }}
+            >
+              Restart Checkpoint
+            </Btn>
+          )}
+          <Btn onClick={() => game.restartLevel()}>{endless ? 'New Run' : 'Restart Level'}</Btn>
           <Btn onClick={() => set({ overlay: 'settings' })}>Settings</Btn>
           <Btn onClick={() => set({ overlay: 'controls' })}>Controls</Btn>
           {!confirm ? (
@@ -82,6 +85,46 @@ function Delta({ a, b }: { a: number; b: number | null | undefined }) {
 }
 
 const TIER_KEYS = ['bronze', 'silver', 'gold', 'platinum'] as const;
+
+/** An endless run is over: how far it went, against the best. */
+export function EndlessResults() {
+  const game = useGame();
+  const r = useUi((s) => s.endlessResult);
+  const menu = useCallback(() => game.quitToMenu(), [game]);
+  const ref = useMenuNav(menu);
+  if (!r) return null;
+  return (
+    <div className="screen dim endless-results">
+      <div className="panel narrow" ref={ref}>
+        <header>
+          <span className="kicker">Endless Run · sector {r.sector}</span>
+          <h2 className="mono-num" data-endless="result">
+            {r.distance.toLocaleString('en-GB')} m
+          </h2>
+          {r.record ? (
+            <p className="record">{r.was > 0 ? 'New best' : 'First run'}</p>
+          ) : (
+            <p className="vs">
+              {(r.best - r.distance).toLocaleString('en-GB')} m short of your best (
+              {r.best.toLocaleString('en-GB')} m)
+            </p>
+          )}
+        </header>
+        <div className="stats-grid">
+          <Stat label="Time" value={formatTime(r.seconds)} />
+          <Stat label="Pace" value={(r.seconds > 0 ? r.distance / r.seconds : 0).toFixed(1) + ' m/s'} />
+          <Stat label="Falls" value={String(r.falls)} />
+        </div>
+        <nav>
+          <Btn className="primary" data-autofocus onClick={() => void game.startEndless()}>
+            Run Again
+          </Btn>
+          <Btn onClick={menu}>Main Menu</Btn>
+        </nav>
+      </div>
+    </div>
+  );
+}
 
 export function Results() {
   const game = useGame();

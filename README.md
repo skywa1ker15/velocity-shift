@@ -1,7 +1,7 @@
 # VELOCITY: SHIFT
 
 A browser-based first-person movement game. Sprint, slide, dash, double jump, wall-run and vault —
-then chain it all together through three shifting courses and chase your own ghost.
+then chain it all together in an endless run that never repeats, or against the clock on nine courses.
 
 **Play:** https://velocity-shift.vercel.app
 
@@ -32,16 +32,18 @@ it; run straight at a waist-high obstacle to vault it.
 - **Evolve, the one mode**: every run grows as you play it — collectibles, upgrades that change how
   you move and cut, timed power-ups, Flow and the Kinetic Chain. There is no mode to pick.
 - **A visible body**: arms, hands, legs and torso animated in code and reacting to every move.
-- **Four places to run**: Training, The Awakening (dawn marble ruins), Verticality (a climb through
-  violet spires) and Momentum (a neon chrome canyon), each with its own look, moving terrain,
-  three hidden shards, optional objectives and a hidden route.
+- **Endless Run**: a new route every run, sector after sector, each longer and harder than the last
+  and set in a different place. The Fade follows you along the route: being caught, or falling,
+  costs one of three lives, and a clean sector wins one back. Distance is the score.
+- **Nine timed courses** and a training gym, each with its own look, moving terrain, three hidden
+  shards, optional objectives and a hidden route.
 - **Dynamic terrain**: drifting and rising platforms, a turning carousel, a lift, sliding shutters,
   a low-gravity spire, collapsing bridges, a chute that drops one lane, blinking platforms,
   crushers, laser beams, boost and launch pads — all telegraphed.
-- **Speedrunning**: tick-accurate timer, checkpoint splits against your best, bronze / silver / gold
+- **Speedrunning** (courses): tick-accurate timer, checkpoint splits against your best, bronze / silver / gold
   medals plus a hidden tier, a results screen with movement statistics, and a ghost of your best run.
-- **Progression**: 22 achievements and 15 cosmetic unlocks (suit colours, burst styles, speed-line
-  colours, HUD themes), all earned by playing.
+- **Progression**: 42 achievements and cosmetic unlocks (suit colours, burst styles, speed-line
+  colours, HUD themes, sword forms), all earned by playing.
 - **Settings**: quality presets with an adaptive Auto mode, field of view, sensitivity, full key
   rebinding, Reduce Motion and other comfort options, separate volume controls, save export / import.
 - **Sound**: every effect and all music is synthesised at runtime and follows your speed.

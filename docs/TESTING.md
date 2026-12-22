@@ -16,14 +16,16 @@ CI (`.github/workflows/ci.yml`) runs all five on every push.
 |---|---|---|
 | Unit | `tests/unit/core.test.ts` | fixed timestep gives the same tick count at 30–360 fps and under uneven frames; hitches are clamped; math helpers; springs stay stable down to 4 fps |
 | Unit | `tests/unit/save.test.ts` | settings and bindings are validated and clamped; old saves migrate forward without losing progress; corrupt saves are repaired |
-| Unit | `tests/unit/progression.test.ts` | medal thresholds, records never regress, objectives, achievements, cosmetic unlocks, level unlock order |
+| Unit | `tests/unit/endless.test.ts` | what Evolve carries between sectors, wrong-way detection, the endless record and its achievements |
 | Simulation | `tests/sim/movement.test.ts` | every ability against the real controller and physics: sprint ramp, stopping, steps, walls, jump arc, variable height, coyote time, jump buffer / bunny hop, double jump, air control, ceilings, slide timing and distance, slide boost cooldown, sliding under a 1 m gap and not standing up beneath it, downhill gain, slide-jump, dash distance / charges / recharge / gravity, **no tunnelling through a 0.2 m wall at dash speed from six start distances**, wall-run attach / duration / kick-off / same-wall lock / non-runnable walls, vault, moving-platform carry and velocity inheritance, rising platforms, moving walls shoving and crushing, **determinism** |
 | Simulation | `tests/sim/chains.test.ts` | the seven movement chains as continuous state sequences with momentum preserved; ramps, steep slopes, ledge catches, void death and sub-0.5 s respawn |
 | Simulation | `tests/sim/levels.test.ts` | for each level: the bot completes the main line **without dying**, the run is exactly reproducible, a clean run earns gold but not the hidden tier, three collectibles, ordered checkpoints, a hidden route, telegraph times ≥ 0.75 s, sane geometry |
+| Simulation | `tests/sim/endless.test.ts` | a seed always gives the same run; sectors 1 to 12 of six seeds are finished by the bot **without falling**; the Fade, lives and what carries through a gate |
 | Simulation | `tests/sim/hazards.test.ts` | hazard fairness, measured with the real entity code: Momentum crusher hall pass rate ≥ 35% and safe window ≥ 0.35 s at sprint pace, ≥ 20% at 8 m/s, ≤ 80% at any pace (still a challenge); every telegraphing lethal mover warns ≥ 0.5 s before moving; the laser run is cleared at sprint with input ±0.15 s early/late |
 | End-to-end | `tests/e2e/game.spec.ts` | in a real browser, failing on **any console error**: boot → title → every menu; load → move with real key events → pause (simulation frozen) → resume → restart → finish → results → retry → main menu; settings and records persist across a reload; all three courses load, render and tick; leaving a level releases GPU resources; key rebinding with conflict handling |
+| End-to-end | `tests/e2e/endless.spec.ts` | Play → ready → run → the next sector → out of lives → result → new run, then an ordinary course |
 
-Current totals: **109 unit and simulation tests, 5 end-to-end tests, all passing.**
+Current totals (22 December 2026): **677 unit and simulation tests, 46 end-to-end tests, all passing.**
 
 ## What automation cannot cover — manual checklist
 

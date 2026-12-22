@@ -24,19 +24,8 @@ import {
   TouchNotice,
   Unsupported,
 } from './menus';
-import { Pause, Results } from './overlays';
+import { EndlessResults, Pause, Results } from './overlays';
 import { ControlsPanel, SettingsPanel } from './Settings';
-// ui: the campaign interface (src/ui/campaign)
-import { Shop } from './campaign/Shop';
-import { Armoury } from './campaign/Armoury';
-import { CampaignResults } from './campaign/CampaignResults';
-import { ChapterLevels } from './campaign/ChapterLevels';
-import { ChapterSelect } from './campaign/ChapterSelect';
-import { connectCampaign } from './campaign/connect';
-import { installUiDebug } from './campaign/debug';
-// story: cinematics, the weapon assembly, the Archive and the trial room (src/ui/story)
-import { StoryLayer } from './story/StoryLayer';
-
 const GameCtx = createContext<Game | null>(null);
 export const useGame = (): Game => useContext(GameCtx)!;
 
@@ -201,26 +190,16 @@ function ToastItem({ t, hidden }: { t: Toast; hidden: boolean }) {
   }, [t.id, major, dismiss]);
   return (
     <div
-      className={
-        'toast ' +
-        t.kind +
-        (major ? ' major' : ' minor') +
-        (t.tier ? ' tier-' + t.tier : '') +
-        (leaving ? ' leaving' : '')
-      }
+      className={'toast ' + t.kind + (major ? ' major' : ' minor') + (leaving ? ' leaving' : '')}
       hidden={hidden}
-      data-tier={t.tier}
     >
       <span className="toast-ico">
         <ToastIcon kind={t.kind} />
       </span>
       <span className="toast-body">
-        {major && (
-          <span className="toast-kind">{t.tier ? `${t.tier} achievement` : TOAST_LABEL[t.kind]}</span>
-        )}
+        {major && <span className="toast-kind">{TOAST_LABEL[t.kind]}</span>}
         <strong>{t.title}</strong>
         <span className="toast-text">{t.text}</span>
-        {!!t.credits && <span className="toast-credits">+{t.credits.toLocaleString('en-GB')} Credits</span>}
       </span>
     </div>
   );
@@ -235,7 +214,7 @@ function Toasts() {
       {toasts.map((t) => (
         // the results card lists everything new (achievements, unlocks, shards) itself, so no
         // toast is ever drawn over its statistics
-        <ToastItem key={t.id} t={t} hidden={screen === 'results' || screen === 'campaignResults'} />
+        <ToastItem key={t.id} t={t} hidden={screen === 'results' || screen === 'endlessResults'} />
       ))}
     </div>
   );
@@ -248,11 +227,6 @@ export function App({ game }: { game: Game | null }) {
   const storageOk = useUi((s) => s.storageOk);
   const set = useUi((s) => s.set);
   const closeOverlay = () => set({ overlay: null });
-  // ui: the `__vsUi` debug hook (sample progress and outcomes for tests and captures)
-  useEffect(() => (game ? installUiDebug(game) : undefined), [game]);
-  // ui: the campaign HUD follows the level runtime, and a finished level is scored and shown
-  useEffect(() => (game ? connectCampaign(game) : undefined), [game]);
-
   let body: ReactNode;
   switch (screen) {
     case 'title':
@@ -290,21 +264,8 @@ export function App({ game }: { game: Game | null }) {
     case 'results':
       body = <Results />;
       break;
-    // ui: the campaign interface's screens
-    case 'chapters':
-      body = <ChapterSelect />;
-      break;
-    case 'chapter':
-      body = <ChapterLevels />;
-      break;
-    case 'campaignResults':
-      body = <CampaignResults />;
-      break;
-    case 'shop':
-      body = <Shop />;
-      break;
-    case 'armoury':
-      body = <Armoury />;
+    case 'endlessResults':
+      body = <EndlessResults />;
       break;
     case 'unsupported':
       body = <Unsupported />;
@@ -321,7 +282,6 @@ export function App({ game }: { game: Game | null }) {
       {body}
       {overlay === 'settings' && <SettingsPanel onBack={closeOverlay} />}
       {overlay === 'controls' && <ControlsPanel onBack={closeOverlay} />}
-      {game && <StoryLayer />}
       <Toasts />
       {contextLost && (
         <div className="banner">Graphics context lost — waiting for the browser to restore it…</div>

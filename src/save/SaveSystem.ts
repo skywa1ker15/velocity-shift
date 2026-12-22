@@ -7,55 +7,28 @@
  *   backup under a third key) is restored in its place.
  * - Writes are debounced, and the game still runs when storage is unavailable (private mode).
  *
- * Version 4 (the campaign) is additive over version 3: it adds the `campaign`, `wallet`, `owned`
- * and `loadout` blocks (src/campaign/saveBlocks.ts) and changes nothing that was there. A save of
- * version 1, 2 or 3 therefore loads with every record it had, plus the new blocks at their defaults.
- *
- * Version 5 (progression) is additive over version 4, and its migration is field by field in
- * saveBlocks.sanitizeCampaignBlocks: a finished level now holds its Keystone shard (a shard found
- * before version 5 also counts as a Seeker find), and the campaign block gains lifetime `stats`.
- * Nothing is taken away, and nothing already paid is paid again.
- *
- * Public API (the campaign additions; everything that existed before is unchanged)
- *   CAMPAIGN_SAVE_VERSION            5: the version the game stores and holds in memory
- *   SAVE_KEYS                        the three localStorage keys (main, backup, corrupt)
- *   upgradeSave(raw)                 any version in, a validated version-5 save out
- *   loadSave(storage)                read, validate, back up or restore: what SaveSystem does at start
- *   encodeSaveCode(data)             the save as a text code ("VS4.<checksum>.<payload>")
- *   decodeSaveCode(code)             the save in a code, or why the code was refused
- *   clearProgress(data, scope)       a save with progress removed and settings kept
- *   SaveSystem.loadedFrom            'fresh' | 'main' | 'backup' | 'unavailable'
- *   SaveSystem.campaignRestored      the campaign blocks were taken back from the backup (see loadSave)
- *   SaveSystem.exportCode()          text code of the current save
- *   SaveSystem.importCode(code)      replace the save from a code; a bad code changes nothing
- *   SaveSystem.resetProgress(scope)  'campaign' or 'all'; settings, bindings and difficulty are kept
- *   types: StorageLike, LoadReport, LoadSource, ImportResult, ResetScope
+ * Version 6 has one block over version 3: `endless`, the best endless run. Versions 4 and 5 carried
+ * a campaign that is no longer in the game; its blocks are dropped on load, and the save that held
+ * them is kept once, untouched, under its own key (SAVE_KEYS.campaign).
  */
-import {
-  defaultCampaignBlocks,
-  sanitizeCampaignBlocks,
-  type CampaignSave,
-  type Loadout,
-  type Wallet,
-} from '../campaign/saveBlocks';
 import { defaultBindings, sanitizeBindings, type Bindings } from '../input/bindings';
 import { defaultSettings, sanitizeSettings, type Settings } from '../settings/settings';
 
-/**
- * The version `migrate` and `sanitizeSave` stamp. It stays 3: tests/unit/save.test.ts pins both to
- * 3 and must pass unchanged, and version 4 changes nothing in the blocks they migrate. The game
- * itself loads through `upgradeSave`, which stamps CAMPAIGN_SAVE_VERSION.
- */
-export const SAVE_VERSION = 3;
-/** The version the game stores: the version-3 blocks plus campaign, wallet, owned and loadout. */
-export const CAMPAIGN_SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 const KEY = 'velocity-shift.save';
 /** A main save that could not be read is moved here, untouched, for recovery by hand. */
 const CORRUPT_KEY = 'velocity-shift.save.corrupt';
 /** The rolling backup: the main save as it was at the last start-up that could read it. */
 const BACKUP_KEY = 'velocity-shift.save.backup';
-export const SAVE_KEYS = { main: KEY, backup: BACKUP_KEY, corrupt: CORRUPT_KEY } as const;
+/** The last save that held campaign progress, as it was (the campaign is no longer in the game). */
+const CAMPAIGN_KEY = 'velocity-shift.save.campaign';
+export const SAVE_KEYS = {
+  main: KEY,
+  backup: BACKUP_KEY,
+  corrupt: CORRUPT_KEY,
+  campaign: CAMPAIGN_KEY,
+} as const;
 
 export interface LevelRecord {
   best: number | null;
@@ -91,6 +64,13 @@ export interface Equipped {
   blade: string;
 }
 
+/** Endless runs: the furthest distance (m), the furthest sector and how many were run. */
+export interface EndlessRecord {
+  best: number;
+  bestSector: number;
+  runs: number;
+}
+
 export interface SaveData {
   version: number;
   settings: Settings;
@@ -100,12 +80,7 @@ export interface SaveData {
   equipped: Equipped;
   totals: Totals;
   seenPrompts: string[];
-  // version 4: the campaign (src/campaign/saveBlocks.ts)
-  campaign: CampaignSave;
-  wallet: Wallet;
-  /** Shop item ids. */
-  owned: string[];
-  loadout: Loadout;
+  endless: EndlessRecord;
 }
 
 export const emptyRecord = (layout = 1): LevelRecord => ({
@@ -147,7 +122,7 @@ export function applyLayouts(data: SaveData, layouts: Record<string, number>): s
 export const ghostKey = (levelId: string, layout = 1) => (layout > 1 ? `${levelId}@${layout}` : levelId);
 
 export const defaultSave = (): SaveData => ({
-  version: CAMPAIGN_SAVE_VERSION,
+  version: SAVE_VERSION,
   settings: { ...defaultSettings },
   bindings: structuredClone(defaultBindings),
   levels: {},
@@ -165,13 +140,12 @@ export const defaultSave = (): SaveData => ({
     longestWallChain: 0,
   },
   seenPrompts: [],
-  ...defaultCampaignBlocks(),
+  endless: { best: 0, bestSector: 0, runs: 0 },
 });
 
 /**
- * Upgrade an older save shape, one version bump per step, up to version 3. There is no step from
- * 3 to 4: version 4 only adds blocks, and `sanitizeSave` fills a missing block with its defaults.
- * A save that is already version 4 passes through untouched.
+ * Upgrade an older save shape, one version bump per step. `sanitizeSave` fills a missing block with
+ * its defaults and drops any block the game no longer has.
  */
 export function migrate(raw: any): any {
   const d = raw;
@@ -196,6 +170,8 @@ export function migrate(raw: any): any {
     }
     d.version = 3;
   }
+  // v3, v4, v5 → v6: the campaign blocks of v4 and v5 go, and `endless` starts from its defaults
+  if (d.version < SAVE_VERSION) d.version = SAVE_VERSION;
   return d;
 }
 
@@ -218,13 +194,11 @@ const strArr = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x) => typ
 const numOr = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /**
- * Validate + repair a parsed save of any version. Never throws; unknown or malformed parts fall
- * back to defaults, each on its own. The result has every block of the current save, the campaign's
- * included, and is stamped SAVE_VERSION (see the note there). The game uses `upgradeSave`.
+ * Any parsed save, of any version, as a validated save of this version. Never throws; unknown or
+ * malformed parts fall back to defaults, each on its own.
  */
 export function sanitizeSave(raw: unknown): SaveData {
   const base = defaultSave();
-  base.version = SAVE_VERSION;
   if (!raw || typeof raw !== 'object') return base;
   const d = migrate(structuredClone(raw));
   base.settings = sanitizeSettings(d.settings);
@@ -254,15 +228,9 @@ export function sanitizeSave(raw: unknown): SaveData {
   for (const k of Object.keys(base.totals) as (keyof Totals)[])
     base.totals[k] = Math.max(0, numOr(d.totals?.[k], 0));
   base.seenPrompts = strArr(d.seenPrompts);
-  Object.assign(base, sanitizeCampaignBlocks(d));
+  for (const k of Object.keys(base.endless) as (keyof EndlessRecord)[])
+    base.endless[k] = Math.max(0, Math.floor(numOr(d.endless?.[k], 0)));
   return base;
-}
-
-/** Any parsed save, of any version, as a validated version-4 save. What the game loads and stores. */
-export function upgradeSave(raw: unknown): SaveData {
-  const data = sanitizeSave(raw);
-  data.version = CAMPAIGN_SAVE_VERSION;
-  return data;
 }
 
 // ----- reading from storage: backup and restore -------------------------------------------------
@@ -286,8 +254,6 @@ export interface LoadReport {
   available: boolean;
   /** Courses whose best time this load took from the old Evolve best (their ghosts are stale). */
   mergedBests: string[];
-  /** The main save had no campaign blocks but the backup did, so they were taken from the backup. */
-  campaignRestored: boolean;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -302,7 +268,7 @@ function readBlob(text: string | null): { raw: Record<string, unknown>; data: Sa
   if (!text) return null;
   try {
     const raw = JSON.parse(text);
-    return isRecord(raw) && looksLikeSave(raw) ? { raw, data: upgradeSave(raw) } : null;
+    return isRecord(raw) && looksLikeSave(raw) ? { raw, data: sanitizeSave(raw) } : null;
   } catch {
     return null;
   }
@@ -317,11 +283,7 @@ function readBlob(text: string | null): { raw: Record<string, unknown>; data: Sa
  *     backup is used instead, and the main key is rewritten from it.
  *  3. Neither reads: a new save.
  *
- * One more case protects campaign progress from an old build. A build from before the campaign
- * (an old tab, a rolled-back deploy) rewrites the main save without the campaign blocks. Such a
- * save still reads, so step 1 alone would start the campaign again from nothing. A version-4 build
- * always writes those blocks, so a main save without a `campaign` key can only have come from an
- * old build: when the backup has the blocks, they are taken from it.
+ * A save that holds campaign progress is copied to its own key first, once.
  */
 export function loadSave(storage: StorageLike): LoadReport {
   const none = (source: LoadSource, available: boolean): LoadReport => ({
@@ -329,7 +291,6 @@ export function loadSave(storage: StorageLike): LoadReport {
     source,
     available,
     mergedBests: [],
-    campaignRestored: false,
   });
   let text: string | null;
   let backupText: string | null;
@@ -357,37 +318,38 @@ export function loadSave(storage: StorageLike): LoadReport {
     }
   };
 
+  const archive = (raw: Record<string, unknown>, blob: string) => {
+    if (!isRecord(raw.campaign) || !available) return;
+    try {
+      if (storage.getItem(CAMPAIGN_KEY) === null) put(CAMPAIGN_KEY, blob);
+    } catch {
+      /* the archive is a courtesy: loading goes on without it */
+    }
+  };
+
   const main = readBlob(text);
   if (main) {
+    archive(main.raw, text!);
     const report: LoadReport = {
       data: main.data,
       source: 'main',
       available,
       mergedBests: bestsMergedOnLoad(main.raw),
-      campaignRestored: false,
     };
-    const backup = 'campaign' in main.raw ? null : readBlob(backupText);
-    if (backup && isRecord(backup.raw.campaign)) {
-      const { campaign, wallet, owned, loadout } = backup.data;
-      Object.assign(report.data, { campaign, wallet, owned, loadout });
-      report.campaignRestored = true;
-      const merged = JSON.stringify(report.data);
-      put(KEY, merged);
-      put(BACKUP_KEY, merged);
-    } else put(BACKUP_KEY, text!);
+    put(BACKUP_KEY, text!);
     return report;
   }
 
   if (text) put(CORRUPT_KEY, text); // keep the broken blob for recovery
   const backup = readBlob(backupText);
   if (!backup) return none('fresh', available);
+  archive(backup.raw, backupText!);
   put(KEY, JSON.stringify(backup.data));
   return {
     data: backup.data,
     source: 'backup',
     available,
     mergedBests: bestsMergedOnLoad(backup.raw),
-    campaignRestored: false,
   };
 }
 
@@ -440,7 +402,7 @@ function checksum(bytes: Uint8Array): string {
  */
 export function encodeSaveCode(data: SaveData): string {
   const bytes = new TextEncoder().encode(JSON.stringify(data));
-  return `VS${CAMPAIGN_SAVE_VERSION}.${checksum(bytes)}.${toBase64Url(bytes)}`;
+  return `VS${SAVE_VERSION}.${checksum(bytes)}.${toBase64Url(bytes)}`;
 }
 
 export type ImportResult =
@@ -459,34 +421,24 @@ export function decodeSaveCode(code: string): ImportResult {
   if (!m) return { ok: false, reason: 'format' };
   const version = Number(m[1]);
   if (version < 1) return { ok: false, reason: 'format' };
-  if (version > CAMPAIGN_SAVE_VERSION) return { ok: false, reason: 'version' };
+  if (version > SAVE_VERSION) return { ok: false, reason: 'version' };
   const bytes = fromBase64Url(m[3]);
   if (!bytes || checksum(bytes) !== m[2]) return { ok: false, reason: 'checksum' };
   try {
     const raw = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     if (!isRecord(raw) || !('levels' in raw)) return { ok: false, reason: 'data' };
-    return { ok: true, data: upgradeSave(raw) };
+    return { ok: true, data: sanitizeSave(raw) };
   } catch {
     return { ok: false, reason: 'data' };
   }
 }
 
 // ----- reset --------------------------------------------------------------------------------------
-/** 'campaign': the campaign, Credits, purchases and loadout. 'all': those and the Trials' records too. */
-export type ResetScope = 'campaign' | 'all';
-
-/**
- * A copy of the save with progress removed. Settings, key bindings and the difficulty setting are
- * kept in both scopes. 'campaign' leaves the Trials alone: course records, medals, achievements,
- * the cosmetics they unlock and the lifetime totals.
- */
-export function clearProgress(data: SaveData, scope: ResetScope): SaveData {
-  const fresh = defaultSave();
-  const out: SaveData = scope === 'all' ? fresh : { ...structuredClone(data), ...defaultCampaignBlocks() };
-  out.version = CAMPAIGN_SAVE_VERSION;
+/** A new save with this one's settings and key bindings. */
+export function clearProgress(data: SaveData): SaveData {
+  const out = defaultSave();
   out.settings = structuredClone(data.settings);
   out.bindings = structuredClone(data.bindings);
-  out.campaign.difficulty = data.campaign.difficulty;
   return out;
 }
 
@@ -507,8 +459,6 @@ export class SaveSystem {
   mergedBests: string[] = [];
   /** Where this session's save came from; 'backup' means the main save was missing or unreadable. */
   loadedFrom: LoadSource = 'fresh';
-  /** The campaign blocks were taken back from the backup at start-up (see loadSave). */
-  campaignRestored = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly storage: StorageLike | null;
 
@@ -534,7 +484,6 @@ export class SaveSystem {
     this.available = report.available;
     this.mergedBests = report.mergedBests;
     this.loadedFrom = report.source;
-    this.campaignRestored = report.campaignRestored;
     return report.data;
   }
 
@@ -583,20 +532,12 @@ export class SaveSystem {
     return JSON.stringify(this.data, null, 2);
   }
 
-  /**
-   * Replace the save from an exported JSON file. A file from before the campaign has no campaign
-   * blocks to bring: the campaign progress already here is then kept, not erased.
-   */
+  /** Replace the save from an exported JSON file. */
   importJson(text: string): boolean {
     try {
       const parsed = JSON.parse(text);
       if (!parsed || typeof parsed !== 'object' || !('levels' in parsed)) return false;
-      const next = upgradeSave(parsed);
-      if (!('campaign' in parsed)) {
-        const { campaign, wallet, owned, loadout } = this.data;
-        Object.assign(next, { campaign, wallet, owned, loadout });
-      }
-      this.data = next;
+      this.data = sanitizeSave(parsed);
       this.commit();
       return true;
     } catch {
@@ -621,19 +562,9 @@ export class SaveSystem {
     return { ok: true };
   }
 
-  /**
-   * Remove progress and keep settings, key bindings and the difficulty setting. 'campaign' removes
-   * the campaign, Credits, purchases and loadout; 'all' also removes the Trials' records, medals,
-   * achievements and ghosts. Not undoable: the confirmation belongs to the caller.
-   */
-  resetProgress(scope: ResetScope = 'all') {
-    this.data = clearProgress(this.data, scope);
-    this.commit();
-    if (scope === 'all') void clearGhosts();
-  }
-
+  /** Remove all progress, ghosts included. Settings and key bindings are kept unless told not to. */
   reset(keepSettings = true) {
-    this.data = keepSettings ? clearProgress(this.data, 'all') : defaultSave();
+    this.data = keepSettings ? clearProgress(this.data) : defaultSave();
     this.commit();
     void clearGhosts();
   }

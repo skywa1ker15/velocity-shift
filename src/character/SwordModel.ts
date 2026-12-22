@@ -554,7 +554,7 @@ function formInferno(k: Kit): SwordBuild {
     ],
   ];
   sec.forEach((st, i) => addBlade(k, st, B.blade0 + i, L));
-  // flame tongues rising off the spine, one fang under the edge
+  // flame tongues rising off the spine, one spur under the edge
   const tongue = (x: number, y: number, s: number): [number, number][] => [
     [x, y],
     [x - 0.02 * s, y + 0.012 * s],
@@ -1137,9 +1137,8 @@ const FORMS: Record<SwordForm, (k: Kit) => SwordBuild> = {
  * Build the sword in one form. `skinned` binds every part to its bone (for `SwordRig`); without
  * it the result is a plain rigid mesh in the settled shape.
  */
-export function buildSwordForm(form: SwordForm, skinned = true, tint?: (c: number) => number): SwordBuild {
-  // progression: a finish recolours the base form only; the Evolve forms keep their own looks
-  const k = new Kit(skinned, null, new PartBuilder(form === 'base' ? tint : undefined));
+export function buildSwordForm(form: SwordForm, skinned = true): SwordBuild {
+  const k = new Kit(skinned, null, new PartBuilder());
   addHilt(k);
   return FORMS[form](k);
 }
