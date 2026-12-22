@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import type { Kit, Paint } from '../geometry/kit';
+import type { JumpPadDef, RailDef, SwingDef } from '../levels/types';
 
 export interface EntityPaints {
   hazard: Paint;
@@ -294,4 +295,89 @@ export function rotorHub(kit: Kit, parts: readonly { p: Size; s: Size }[], p: En
       kit.box(c[0], c[1], c[2], sz[0], sz[1], sz[2], p.light);
     }
   }
+}
+
+/**
+ * A grind rail: a lit bar on a dark spine, with clamps along it, a flared lip where it is caught
+ * and a lit stop at the far end. The lit bar's top is the line the runner's feet follow.
+ */
+export function railArt(kit: Kit, d: RailDef, p: EntityPaints) {
+  const v = d.pts.map((q) => new THREE.Vector3(q[0] - d.p[0], q[1] - d.p[1], q[2] - d.p[2]));
+  const top = (a: THREE.Vector3, dy: number) => new THREE.Vector3(a.x, a.y + dy, a.z);
+  for (let i = 1; i < v.length; i++) {
+    kit.beam(top(v[i - 1], -0.05), top(v[i], -0.05), 0.2, 0.1, p.light);
+    kit.beam(top(v[i - 1], -0.2), top(v[i], -0.2), 0.34, 0.2, p.dark);
+    if (i % 3 === 0)
+      kit.beam(top(v[i], -0.24), top(v[i].clone().lerp(v[i - 1], 0.25), -0.24), 0.62, 0.16, p.body);
+  }
+  // the lip: two arms opening toward the runner, to be seen from the floor
+  const a = v[0],
+    f = v[1].clone().sub(a).setY(0).normalize();
+  const side = new THREE.Vector3(f.z, 0, -f.x);
+  for (const s of [-1, 1])
+    kit.beam(
+      top(a, -0.06),
+      top(
+        a
+          .clone()
+          .addScaledVector(f, -1.1)
+          .addScaledVector(side, s * 0.9),
+        -0.1,
+      ),
+      0.16,
+      0.08,
+      p.light,
+    );
+  const e = v[v.length - 1];
+  const g = e
+    .clone()
+    .sub(v[v.length - 2])
+    .normalize();
+  kit.beam(top(e, -0.12), top(e.clone().addScaledVector(g, 0.22), -0.12), 0.7, 0.34, p.light);
+}
+
+/** A bounce pad: a sprung plate in a dark frame, with a chevron pointing where it throws. */
+export function bouncePad(kit: Kit, d: JumpPadDef, p: EntityPaints) {
+  const [w, h, l] = d.s;
+  const y = -h / 2;
+  kit.box(0, y + 0.02, 0, w, 0.1, l, p.dark);
+  kit.box(0, y + 0.09, 0, w - 0.5, 0.06, l - 0.5, p.light);
+  kit.box(0, y + 0.13, 0, w - 0.95, 0.04, l - 0.95, p.body);
+  const dir = new THREE.Vector3(d.to![0] - d.p[0], 0, d.to![2] - d.p[2]).normalize();
+  const r = Math.min(w, l) * 0.26;
+  const side = new THREE.Vector3(dir.z, 0, -dir.x);
+  for (const at of [-0.5, 0.5]) {
+    const tip = dir
+      .clone()
+      .multiplyScalar(r * (at + 0.6))
+      .setY(y + 0.17);
+    for (const s of [-1, 1])
+      kit.beam(
+        tip,
+        tip
+          .clone()
+          .addScaledVector(dir, -r * 0.8)
+          .addScaledVector(side, s * r),
+        0.22,
+        0.05,
+        p.light,
+      );
+  }
+}
+
+/** A swinging bar in its beam's frame: a hub, two ropes, and the lit bar with dark grips. */
+export function swingArt(kit: Kit, d: SwingDef, p: EntityPaints) {
+  const side = new THREE.Vector3(d.dir[2], 0, -d.dir[0]);
+  const at = (s: number, y: number) => side.clone().multiplyScalar(s).setY(y);
+  const w = d.width / 2,
+    y = -d.rope;
+  for (const s of [-1, 1]) {
+    kit.beam(at(s * w * 0.86, 0.1), at(s * w * 0.86, y), 0.07, 0.07, p.dark);
+    kit.beam(at(s * w * 0.86 - 0.12, -0.05), at(s * w * 0.86 + 0.12, -0.05), 0.26, 0.26, p.body);
+    // the grips, a hand's width either side of the middle, and the lit ends
+    kit.beam(at(s * 0.12, y), at(s * 0.46, y), 0.15, 0.15, p.dark);
+    kit.beam(at(s * 0.5, y), at(s * w, y), 0.13, 0.13, p.light);
+    kit.beam(at(s * w, y), at(s * (w + 0.14), y), 0.24, 0.24, p.body);
+  }
+  kit.beam(at(-0.5, y), at(0.5, y), 0.09, 0.09, p.light);
 }

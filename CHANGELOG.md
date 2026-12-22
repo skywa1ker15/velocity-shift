@@ -1,5 +1,16 @@
 # Changelog
 
+## Every run different: doors, rides, twists and style
+
+- **Two doors.** Every sector ends in a safe door and a risky one. Run through one to choose; each shows the world behind it. A risky sector plays like four sectors later, pays half as much style again and always gives a life back. Ghosts remember their doors and appear only where you take the same one.
+- **Three rides.** Grind rails over a drop (from sector 2), chains of bounce pads (from the start) and swinging bars (from sector 3).
+- **Sector twists.** From sector 5, low gravity, night or a floor that crumbles behind you. Never the same one twice running.
+- **Style score.** Varied moves build points and a multiplier up to ×5 beside your distance. The same move again pays less each time; a fall resets the multiplier, not the points. Your best style is a second record.
+- **Music that follows the chase.** Drums and melody build with your speed, tension rises as the Fade closes in, and each part of a surge has its own music.
+- **A richer end screen.** What ended the run, what cost each life, your best moment, and a strip of the whole run sector by sector.
+- **Fixed:** a runner stopped against a low arch can now slide under it without backing up first. Music no longer plays a burst of missed notes after a stall.
+- Ghosts recorded before this version cannot be raced: the routes have changed. Distance records stay.
+
 ## The chase: surges, a daily run and a ghost to beat
 
 - **The Fade surges.** At set places along every sector (one at first, three from sector 6) it gives a warning, lunges most of the way to you, then hunts at nearly running pace for seven seconds. A lunge never catches a moving runner by itself, and the Fade holds back for up to five seconds at a laser gate. Its steady pace also keeps rising after sector 10.

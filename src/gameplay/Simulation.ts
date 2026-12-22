@@ -351,7 +351,7 @@ export class Simulation {
       this.dt = SIM_DT * evo.worldScale;
       this.time += this.dt;
     } else this.time += SIM_DT;
-    pl.gravityScale = 1;
+    pl.gravityScale = this.meta.gravity ?? 1;
     this.director.tick(SIM_DT);
     this.updateEntities();
     if (this.dead) return;
@@ -383,7 +383,7 @@ export class Simulation {
       const s = pl.state;
       if (s === MoveState.Slide) st.slideDistance += Math.hypot(dx, dz);
       else if (s === MoveState.WallRun) st.wallTime += SIM_DT;
-      if (!pl.grounded && s !== MoveState.WallRun) st.airTime += SIM_DT;
+      if (!pl.grounded && s !== MoveState.WallRun && s !== MoveState.Rail) st.airTime += SIM_DT;
     }
 
     this.tickTurns();

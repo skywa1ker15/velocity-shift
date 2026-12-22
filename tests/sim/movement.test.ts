@@ -630,3 +630,26 @@ describe('moving solids', () => {
     expect(d.sim.stats.deaths).toBe(1);
   });
 });
+
+describe('sliding from a standstill', () => {
+  /** Run into whatever is ahead, stop against it, then hold slide for a second. */
+  const go = async (beam: number) => {
+    const d = await makeSim((b) => {
+      b.plat(0, 0, 0, 12, 60);
+      b.solid({ p: [0, beam + 0.7, 8], s: [12, 1.4, 1.6], mat: 'alt' });
+      b.solid({ p: [0, beam + 3, 8.4], s: [12, 4, 0.8], mat: 'alt' });
+    });
+    d.run(2, { moveZ: 1, sprint: true });
+    const at = d.pl.pos.z;
+    d.run(1, { moveZ: 1, sprint: true, slide: true });
+    return { at, moved: d.pl.pos.z - at };
+  };
+  test('goes under a low arch the runner has stopped against', async () => {
+    const r = await go(1.05);
+    expect(r.at).toBeLessThan(7.3);
+    expect(r.moved).toBeGreaterThan(2);
+  });
+  test('does nothing against a wall', async () => {
+    expect((await go(0)).moved).toBeLessThan(0.1);
+  });
+});

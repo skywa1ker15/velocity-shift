@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { DANGER } from '../core/danger';
 import { surfaceDecl } from '../multiverse/surface';
 import { mv, mvGLSL } from '../multiverse/uniforms';
+import { nightWorldGLSL } from './night';
 
 export interface WorldUniforms {
   uTime: { value: number };
@@ -47,6 +48,8 @@ export interface WorldUniforms {
   /** The Fade's front: x, z of its middle, the way it heads (x, z packed in uFadeDir), strength. */
   uFade: { value: THREE.Vector3 };
   uFadeDir: { value: THREE.Vector2 };
+  /** 0..1: how much of the night grade (render/night.ts) is on. */
+  uNight: { value: number };
 }
 
 export const worldUniforms: WorldUniforms = {
@@ -75,6 +78,7 @@ export const worldUniforms: WorldUniforms = {
   uGlow: { value: 1 },
   uFade: { value: new THREE.Vector3(0, 0, 0) },
   uFadeDir: { value: new THREE.Vector2(0, -1) },
+  uNight: { value: 0 },
 };
 
 /** Light bands for cel shading (shared by the world and the character). */
@@ -179,6 +183,7 @@ uniform vec2 uFadeDir;
 ${fogGLSL}
 ${mvGLSL}
 ${surfaceDecl}
+${nightWorldGLSL}
 float vsHash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
   p *= 17.0;
@@ -386,6 +391,7 @@ vec3 vsMotif(vec2 p, float px) {
       .replace(
         '#include <fog_fragment>',
         `gl_FragColor.rgb = mvCompose(cameraPosition);
+if (uNight > 0.001) gl_FragColor.rgb = nightWorld(gl_FragColor.rgb);
 // the Fade takes the world: ahead of it colour drains and cracks open, behind it nothing is left
 if (uFade.z > 0.001) {
   vec2 rel = vWPos.xz - uFade.xy;

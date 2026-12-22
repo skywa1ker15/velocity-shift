@@ -1578,6 +1578,9 @@ html[data-universe='psyche'] .hud-tl {
   }
 }
 /* Ink is black brush on paper: no colour in the lettering */
+html[data-universe='ink'] .callout.shift b {
+  color: #fff;
+}
 html[data-universe='ink'] .callout.evolve b,
 html[data-universe='ink'] .callout.rare b,
 html[data-universe='ink'] .callout.synergy b {
@@ -1598,6 +1601,19 @@ html[data-universe='ink'] .callout.synergy b {
 }
 .endless-where .lvl b {
   font-size: 1.5em;
+}
+.endless-where .twist {
+  margin-left: 0.7em;
+  padding: 0.1em 0.55em;
+  font-style: normal;
+  color: #fff;
+  background: rgba(8, 10, 18, 0.78);
+  border-left: 3px solid var(--accent);
+}
+/* (at night the paper looks' dark lettering has nothing pale behind it) */
+.hud:has([data-twist='night']) .callout.shift b,
+.hud:has([data-twist='night']) .callout.shift span {
+  color: #fff;
 }
 .lives {
   display: flex;
@@ -1657,6 +1673,63 @@ html[data-universe='ink'] .callout.synergy b {
 .fade-meter.near .bar i {
   background: #ff1f2e;
 }
+/* the two doors ahead: a plate on each side of the middle, the one being aimed at lit */
+.doors-line {
+  position: fixed;
+  top: 1.8vh;
+  left: 50%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  transform: translateX(-50%);
+  transition: opacity 0.2s ease-out;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.doors-line.off {
+  opacity: 0;
+}
+.doors-line > div {
+  --door: #4fe3cf;
+  display: grid;
+  gap: 1px;
+  justify-items: center;
+  padding: 5px 14px 6px;
+  background: rgba(8, 10, 18, 0.78);
+  border-bottom: 4px solid var(--door);
+  opacity: 0.62;
+  transition: opacity 0.16s ease-out;
+}
+.doors-line > div.risky {
+  --door: #ffb020;
+}
+.doors-line > div.aim {
+  opacity: 1;
+}
+.doors-line b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--display);
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+}
+.doors-line i {
+  width: 13px;
+  height: 14px;
+  background: var(--door);
+  clip-path: polygon(50% 0, 100% 16%, 94% 62%, 50% 100%, 6% 62%, 0 16%);
+}
+.doors-line .risky i {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.doors-line small {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.86);
+}
 .fade-edge {
   position: fixed;
   inset: 0;
@@ -1664,6 +1737,68 @@ html[data-universe='ink'] .callout.synergy b {
   background: radial-gradient(ellipse at center, transparent 42%, rgba(8, 4, 20, 0.88) 100%);
   transition: opacity 0.2s linear;
   pointer-events: none;
+}
+/* the plate is as wide as it will ever need to be, so figures change without it moving */
+.style-meter {
+  display: grid;
+  width: 13.5em;
+  white-space: nowrap;
+}
+.style-meter .total,
+.style-meter .move {
+  padding: 0.3em 0.7em;
+  background: rgba(7, 9, 15, 0.6);
+}
+.style-meter .total {
+  padding-inline: 0.8em;
+  display: flex;
+  align-items: baseline;
+  gap: 0.55em;
+  font-size: 0.7em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.style-meter b {
+  letter-spacing: 0.02em;
+}
+.style-meter .total b {
+  font-size: 1.35em;
+}
+.style-meter em {
+  margin-left: auto;
+  font-size: 1.35em;
+  letter-spacing: 0.02em;
+  opacity: 0.7;
+  transition:
+    color 0.3s,
+    opacity 0.3s;
+}
+.style-meter em.up {
+  color: var(--accent);
+  opacity: 1;
+}
+/* the move that paid fades in and out in place; a newer one only swaps the words */
+.style-meter .move {
+  justify-self: start;
+  padding-top: 0;
+  font-size: 0.8em;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.35s ease-in;
+}
+.style-meter .move.on {
+  opacity: 1;
+  transition: opacity 0.12s ease-out;
+}
+@media (max-height: 640px) {
+  /* a short screen: keep the checkpoint line above a full rail of abilities */
+  .hud:has(.style-meter) .cp-dots {
+    display: none;
+  }
+  .hud:has(.style-meter) .evo-rail {
+    top: 53%;
+  }
 }
 .wrongway {
   position: fixed;

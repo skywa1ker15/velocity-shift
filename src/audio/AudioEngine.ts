@@ -7,6 +7,7 @@
  * player's speed and state; one-shots are short synthesised voices with pitch variation.
  */
 import type { Settings } from '../settings/settings';
+import { ChaseMix, homeChord, leadLine, warnLine, type ChaseInput, type ChaseLayers } from './chase';
 
 type Bus = 'sfx' | 'ambience' | 'music' | 'ui';
 
@@ -18,6 +19,8 @@ export class AudioEngine {
   private wind?: { gain: GainNode; filter: BiquadFilterNode };
   private slide?: { gain: GainNode; filter: BiquadFilterNode };
   private wall?: { gain: GainNode; filter: BiquadFilterNode };
+  /** Metal on metal while a rail is ground. */
+  private grind?: { gain: GainNode; filter: BiquadFilterNode };
   /** The thin whistle over the wind at speed, wandering from ear to ear. */
   private whistle?: { gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode };
   /** The Fade behind the runner: a low growl that opens up as it closes in. */
@@ -68,10 +71,11 @@ export class AudioEngine {
     this.wind = this.loop('ambience', 'bandpass', 400, 0.6);
     this.slide = this.loop('sfx', 'bandpass', 1400, 1.2);
     this.wall = this.loop('sfx', 'highpass', 2200, 0.7);
+    this.grind = this.loop('sfx', 'bandpass', 2600, 6);
     this.whistle = this.buildWhistle();
     this.fade = this.buildFade();
     this.buildRoom();
-    this.music = new Music(ctx, this.buses.music);
+    this.music = new Music(ctx, this.buses.music, this.noise);
     if (this.settings) this.applySettings(this.settings);
   }
 
@@ -195,6 +199,16 @@ export class AudioEngine {
     this.music?.setIntensity(intensity);
   }
 
+  /** Sliding along a rail at `speed` m/s (0: not on one). Every frame. */
+  grinding(speed: number) {
+    if (!this.ctx || !this.grind) return;
+    const t = this.ctx.currentTime;
+    const k = Math.min(1, speed / 20);
+    this.grind.gain.gain.setTargetAtTime(speed > 0 ? 0.35 + k * 0.4 : 0, t, speed > 0 ? 0.03 : 0.05);
+    if (speed > 0)
+      this.grind.filter.frequency.setTargetAtTime(1700 + k * 1500 + Math.sin(t * 5) * 140, t, 0.06);
+  }
+
   /** How close the Fade is: 0 (far, or none) .. 1 (at the runner's back). Every frame of a run. */
   fadeNear(k: number) {
     if (!this.ctx || !this.fade) return;
@@ -210,6 +224,7 @@ export class AudioEngine {
     this.fade?.gain.gain.setTargetAtTime(0, t, 0.15);
     this.wind?.gain.gain.setTargetAtTime(0.02, t, 0.1);
     this.slide?.gain.gain.setTargetAtTime(0, t, 0.05);
+    this.grind?.gain.gain.setTargetAtTime(0, t, 0.05);
     this.wall?.gain.gain.setTargetAtTime(0, t, 0.05);
   }
 
@@ -343,6 +358,11 @@ export class AudioEngine {
     this.burst('sfx', 'bandpass', 900, 4200, 0.12, 0.6, 1.6, 0, pan);
     this.burst('sfx', 'bandpass', 4200, 500, 0.26, 0.5, 1.4, 0.09, pan * 0.4);
   }
+  /** Style points: a soft tick that climbs a fourth at a time with the multiplier (1..5). */
+  styleTick(mult: number) {
+    const f = 587 * Math.pow(2, ((mult - 1) * 2) / 7);
+    this.tone('ui', 'sine', f, f * 1.01, 0.07, 0.035);
+  }
   /** Sprint kicking in: a short rising rush of air. */
   sprint() {
     this.burst('sfx', 'bandpass', 700, 2600, 0.22, 0.18);
@@ -408,12 +428,36 @@ export class AudioEngine {
     this.tone('sfx', 'sine', 260, 1040, 0.28, 0.3);
     this.tone('sfx', 'triangle', 390, 1560, 0.3, 0.14, 0.02);
   }
+  /** A bounce pad: the plate giving, then the spring throwing you up. */
+  bounce() {
+    this.tone('sfx', 'sine', 140 * this.vary(0.04), 62, 0.12, 0.4);
+    this.tone('sfx', 'triangle', 220 * this.vary(0.04), 880, 0.3, 0.26, 0.04);
+    this.burst('sfx', 'bandpass', 500, 2600, 0.32, 0.2, 0.9, 0.05);
+  }
+  /** Feet meeting a rail: a bright knock that rings on under the grind. */
+  grindOn() {
+    this.burst('sfx', 'highpass', 2400, 4800, 0.07, 0.3);
+    this.tone('sfx', 'triangle', 1180 * this.vary(0.04), 1120, 0.35, 0.12);
+    this.tone('sfx', 'sine', 170, 80, 0.12, 0.35);
+  }
+  /** Hands closing on a bar, and the ropes taking the weight. */
+  barCatch() {
+    this.burst('sfx', 'bandpass', 1500, 700, 0.06, 0.4, 1.4);
+    this.tone('sfx', 'triangle', 620 * this.vary(0.05), 580, 0.22, 0.14);
+    this.tone('sfx', 'sawtooth', 120, 92, 0.24, 0.05, 0.05);
+  }
+  /** Letting go at the top of a swing: the air opening up ahead. */
+  barRelease() {
+    this.burst('sfx', 'bandpass', 420, 3400, 0.34, 0.42, 0.8);
+    this.tone('sfx', 'sine', 300 * this.vary(0.04), 720, 0.22, 0.18);
+  }
   death() {
     this.tone('sfx', 'sawtooth', 300, 40, 0.35, 0.22);
     this.burst('sfx', 'lowpass', 3000, 100, 0.35, 0.4);
   }
   /** The Fade is about to surge: the ground hums up under a rising wind. As long as the warning. */
   fadeSurge() {
+    this.music?.duck(0.6, 1.5);
     this.tone('sfx', 'sawtooth', 48, 128, 1.6, 0.3);
     this.tone('sfx', 'sawtooth', 48.9, 131, 1.6, 0.24);
     this.burst('sfx', 'bandpass', 220, 1500, 1.6, 0.42, 1.4);
@@ -421,6 +465,7 @@ export class AudioEngine {
   }
   /** It lunges: a heavy drop and the tear of everything it takes. */
   fadeLunge() {
+    this.music?.duck(0.6, 0.6);
     this.tone('sfx', 'sine', 120, 26, 0.8, 0.6);
     this.burst('sfx', 'lowpass', 3000, 140, 0.9, 0.6, 0.7);
     this.burst('sfx', 'bandpass', 2600, 420, 0.5, 0.3, 1.2, 0.08, -0.6);
@@ -450,6 +495,7 @@ export class AudioEngine {
   }
   /** Telegraph: terrain about to move / collapse. */
   warn() {
+    this.music?.duck(0.7, 0.4);
     for (let i = 0; i < 3; i++) this.tone('sfx', 'square', 520, 500, 0.07, 0.09, i * 0.14);
   }
   /** A crusher is about to drop: a short mechanical double tick, quieter with distance (0..1). */
@@ -530,6 +576,32 @@ export class AudioEngine {
   collapse() {
     this.burst('sfx', 'lowpass', 900, 80, 0.7, 0.55, 0.6);
     this.tone('sfx', 'sine', 70, 28, 0.6, 0.5);
+  }
+  /** A crumbling floor cracks underfoot: a dry, short snap (quiet: there is one every few metres). */
+  crack() {
+    this.burst('sfx', 'bandpass', 1900 * this.vary(0.2), 700, 0.07, 0.15, 2.2);
+    this.burst('sfx', 'bandpass', 1300 * this.vary(0.2), 500, 0.05, 0.1, 2.5, 0.05);
+  }
+  /** A piece of it falls away behind: stone giving, then the drop (0..1: how near). */
+  crumble(near: number) {
+    const k = 0.25 + 0.75 * Math.max(0, Math.min(1, near));
+    this.burst('sfx', 'lowpass', 620 * this.vary(0.15), 90, 0.55, 0.34 * k, 0.7);
+    this.tone('sfx', 'sine', 74 * this.vary(0.1), 30, 0.5, 0.3 * k);
+    for (let i = 0; i < 3; i++)
+      this.burst('sfx', 'bandpass', 900 * this.vary(0.4), 320, 0.06, 0.1 * k, 2, 0.12 + i * 0.09);
+  }
+  /** A sector's twist is announced: low gravity lifts, night settles, a crumbling floor groans. */
+  twist(id: 'lowGravity' | 'night' | 'crumble') {
+    if (id === 'lowGravity') {
+      this.tone('sfx', 'sine', 130, 520, 1.1, 0.2);
+      this.tone('sfx', 'triangle', 196, 784, 1.2, 0.09, 0.1);
+    } else if (id === 'night') {
+      this.tone('sfx', 'sine', 330, 110, 1.4, 0.18);
+      this.tone('sfx', 'triangle', 247, 82, 1.6, 0.09, 0.12);
+    } else {
+      this.tone('sfx', 'sawtooth', 58, 40, 1.0, 0.16);
+      this.burst('sfx', 'lowpass', 500, 90, 1.1, 0.35, 0.7);
+    }
   }
   /** Phase G: gravity turning (0..1 = how far): a falling-then-rising sweep under a soft whoosh. */
   gravityShift(amount: number) {
@@ -658,6 +730,14 @@ export class AudioEngine {
   }
   stopMusic() {
     this.music?.stop();
+  }
+
+  /**
+   * The music follows the chase: every frame of an endless run ('rest' while nobody is running).
+   * null when no run is up: the music is then as it always was.
+   */
+  setChase(c: ChaseInput | null) {
+    this.music?.setChase(c);
   }
 
   /** The music takes on the character of the universe the player is in (same tune, new instrument). */
@@ -811,6 +891,8 @@ const PRESETS: Record<
     wave: 'sawtooth',
   },
 };
+/** The most voices the chase layers may have sounding or scheduled at once, over the base. */
+const MAX_VOICES = 32;
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
 class Music {
@@ -823,6 +905,15 @@ class Music {
   private filter: BiquadFilterNode;
   private name = '';
   private tone: MusicTone = UNI_TONE.anime;
+  /** Everything but the surge: turned down for a moment under the Fade's own sounds. */
+  private bed: GainNode;
+  // the chase (see chase.ts): what is playing, and a gain for each layer
+  private chase: ChaseMix | null = null;
+  private mix: ChaseLayers | null = null;
+  private layers: Record<'arp' | 'drums' | 'tension' | 'surge', GainNode>;
+  private levels = { arp: 0, drums: 0, tension: 0, surge: 0 };
+  /** When each chase voice ends: never more than MAX_VOICES at once. */
+  private ends: number[] = [];
 
   /** Takes effect from the next scheduled note, so the change lands on the beat. */
   setTone(t: MusicTone) {
@@ -833,6 +924,7 @@ class Music {
   constructor(
     private ctx: AudioContext,
     dest: AudioNode,
+    private noise: AudioBuffer,
   ) {
     this.out = ctx.createGain();
     this.out.gain.value = 0;
@@ -840,7 +932,52 @@ class Music {
     this.filter.type = 'lowpass';
     this.filter.frequency.value = 900;
     this.filter.Q.value = 0.7;
-    this.filter.connect(this.out).connect(dest);
+    this.bed = ctx.createGain();
+    this.filter.connect(this.bed).connect(this.out).connect(dest);
+    const layer = (to: AudioNode) => {
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      g.connect(to);
+      return g;
+    };
+    // the Fade's growl owns the bottom, so the tension sits above it; the surge has its own way out
+    const over = ctx.createBiquadFilter();
+    over.type = 'highpass';
+    over.frequency.value = 130;
+    const soft = ctx.createBiquadFilter();
+    soft.type = 'lowpass';
+    soft.frequency.value = 900;
+    over.connect(soft).connect(this.bed);
+    const edge = ctx.createBiquadFilter();
+    edge.type = 'lowpass';
+    edge.frequency.value = 2600;
+    edge.connect(this.out);
+    this.layers = {
+      arp: layer(this.filter),
+      drums: layer(this.bed),
+      tension: layer(over),
+      surge: layer(edge),
+    };
+    // a gain with nothing coming in freezes halfway through a fade: silence keeps them all moving
+    const still = ctx.createConstantSource();
+    still.offset.value = 0;
+    for (const g of Object.values(this.layers)) still.connect(g);
+    still.start();
+  }
+
+  setChase(c: ChaseInput | null) {
+    if (!c) this.chase = null;
+    else (this.chase ??= new ChaseMix()).feed(c);
+  }
+
+  /** Make room for a sound that matters (only during a chase: elsewhere the mix is as it was). */
+  duck(to: number, seconds: number) {
+    if (!this.mix) return;
+    const g = this.bed.gain,
+      t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(to, t, 0.04);
+    g.setTargetAtTime(1, t + seconds, 0.25);
   }
 
   setIntensity(v: number) {
@@ -876,9 +1013,16 @@ class Music {
     const tone = this.tone;
     const root = p.root + tone.shift;
     const sixteenth = 60 / p.bpm / 4;
+    // a timer that was held up (a hidden tab) drops the notes it missed, not plays them all at once
+    const late = Math.ceil((this.ctx.currentTime - 0.1 - this.nextTime) / sixteenth);
+    if (late > 0) {
+      this.step += late;
+      this.nextTime += late * sixteenth;
+    }
     // look-ahead scheduling keeps timing tight regardless of frame rate
     while (this.nextTime < this.ctx.currentTime + 0.2) {
       const t = this.nextTime;
+      if (this.step % 4 === 0) this.onBeat(t);
       const s = this.step;
       const bar = Math.floor(s / 16);
       const chord = p.chords[bar % p.chords.length];
@@ -889,7 +1033,8 @@ class Music {
       if (s % 4 === 0) this.voice('sine', mtof(root - 12 + chord[0]), t, sixteenth * 3, 0.16 + k * 0.1, 0.02);
       else if (s % 4 === 2 && k > 0.3)
         this.voice('sine', mtof(root - 12 + chord[0]), t, sixteenth * 1.5, 0.1 * k, 0.02);
-      if (k > 0.12 || this.name === 'menu') {
+      if (this.mix) this.playChase(this.mix, t, s, chord[0], sixteenth);
+      else if (k > 0.12 || this.name === 'menu') {
         // arpeggio walks the scale against the chord
         const idx = (s * 3 + bar * 2) % (p.scale.length * 2);
         const oct = Math.floor(idx / p.scale.length);
@@ -904,14 +1049,126 @@ class Music {
             0.01,
           );
       }
-      if (k > 0.45 && s % 2 === 1) this.hat(t, 0.02 + k * 0.03);
-      if (k > 0.25 && s % 8 === 0) this.kick(t, 0.2 + k * 0.2);
+      if (!this.mix && k > 0.45 && s % 2 === 1) this.hat(t, 0.02 + k * 0.03);
+      if (!this.mix && k > 0.25 && s % 8 === 0) this.kick(t, 0.2 + k * 0.2);
       this.step++;
       this.nextTime += sixteenth;
     }
   }
 
-  private voice(type: OscillatorType, freq: number, t: number, dur: number, vol: number, attack: number) {
+  /** On each beat: what the chase asks for from here on, every layer eased to its new level. */
+  private onBeat(t: number) {
+    const was = this.mix;
+    this.mix = this.chase?.beat((this.step / 4) % 4) ?? null;
+    const m = this.mix;
+    // the release comes home: the tune starts over from its key chord, on a new bar
+    if (m?.part === 'home' && was?.part !== 'home') this.step = 0;
+    this.level('arp', m?.arp ?? 0, t, 0.25);
+    this.level('drums', m?.drums ?? 0, t, m && m.drums > this.levels.drums ? 0.05 : 0.15);
+    this.level('tension', m?.tension ?? 0, t, 0.5);
+    this.level('surge', m?.part ? 1 : 0, t, m?.part ? 0.03 : 0.3);
+  }
+  private level(id: keyof Music['levels'], v: number, t: number, ease: number) {
+    if (Math.abs(v - this.levels[id]) < 0.02 && (v > 0 || this.levels[id] === 0)) return;
+    this.levels[id] = v;
+    this.layers[id].gain.setTargetAtTime(v, t, ease);
+  }
+
+  /** One sixteenth of the chase's layers, over the bar's chord (`over`: its lowest note). */
+  private playChase(m: ChaseLayers, t: number, s: number, over: number, sixteenth: number) {
+    const { arp, drums, tension, surge } = this.layers;
+    const { scale, wave } = this.preset;
+    const tone = this.tone;
+    const root = this.preset.root + tone.shift;
+    // buzzy waves carry further than soft ones at the same gain
+    const even = (w: OscillatorType) => (w === 'triangle' || w === 'sine' ? 1 : 0.5);
+    const beat = Math.floor(s / 4) % 4,
+      q = s % 4;
+
+    if (m.arp > 0 && (q % 2 === 0 || m.arp > 0.65)) {
+      const idx = (s * 3 + Math.floor(s / 16) * 2) % (scale.length * 2);
+      const note = root + 24 + over + scale[idx % scale.length] + (idx >= scale.length ? 12 : 0);
+      this.voice(tone.arp, mtof(note), t, sixteenth * 1.6, 0.085 * even(tone.arp), 0.01, arp);
+    }
+    if (m.drums > 0) {
+      if (q === 0) this.kick(t, 0.42, drums);
+      if (q === 0 && beat % 2 === 1 && m.drums > 0.4) this.snare(t, 0.2, drums);
+      if (q === 2 || (q % 2 === 1 && m.drums > 0.75)) this.hat(t, q === 2 ? 0.045 : 0.025, drums);
+    }
+    if (m.tension > 0 && q % 2 === 0) {
+      // the key note, pulsing, with the scale's next note leaning on it
+      const w = tone.pad ?? wave;
+      this.voice(w, mtof(root), t, sixteenth * 1.9, 0.16 * even(w), 0.02, tension);
+      if (m.tension > 0.45)
+        this.voice(w, mtof(root + scale[1]), t, sixteenth * 1.9, 0.12 * even(w), 0.02, tension);
+    }
+    const stab = (notes: number[], dur: number, vol: number) => {
+      for (const n of notes) this.voice('sawtooth', mtof(root + n), t, sixteenth * dur, vol, 0.008, surge);
+    };
+    switch (m.part) {
+      case 'warn': // a climb, twice as fast from its second beat
+        if (q % 2 === 0 || m.beats > 0) {
+          const n = 12 + warnLine(scale, m.beats * 2 + (q >> 1));
+          this.voice(
+            'square',
+            mtof(root + n),
+            t,
+            sixteenth * 1.4,
+            0.13 + 0.02 * Math.min(3, m.beats),
+            0.01,
+            surge,
+          );
+        }
+        break;
+      case 'lunge': // the weight of it: toms on every eighth, a bare fifth on every beat
+        if (q % 2 === 0) this.kick(t, q === 0 ? 0.4 : 0.28, surge, 190, 62, 0.26);
+        if (q === 0) stab([0, 7, 12], 3.4, 0.1);
+        break;
+      case 'hunt': // running for it: a sixteenth-note bass, and stabs that push across the beat
+        this.voice('sawtooth', mtof(root + [0, 0, 12, 0][q]), t, sixteenth * 1.1, 0.2, 0.006, surge);
+        if ([0, 6, 12].includes(s % 16)) stab([over + 12, over + 19], 2.4, 0.11);
+        break;
+      case 'lead':
+        if (q % 2 === 0) {
+          const n = 12 + leadLine(scale)[Math.min(3, m.beats * 2 + (q >> 1))];
+          this.voice('triangle', mtof(root + n), t, sixteenth * 3, 0.15, 0.01, surge);
+        }
+        break;
+      case 'home': // the key chord, opened from the bottom up and left to ring
+        if (m.beats === 0) {
+          const n = homeChord(scale)[q];
+          this.voice('triangle', mtof(root + 12 + n), t, sixteenth * (14 - q), 0.15, 0.015, surge);
+        }
+        break;
+    }
+  }
+
+  /** Room for one more chase voice? (The base always plays.) */
+  private room(to: AudioNode, end: number): boolean {
+    if (to === this.filter || to === this.bed) return true;
+    const now = this.ctx.currentTime;
+    this.ends = this.ends.filter((e) => e > now);
+    if (this.ends.length >= MAX_VOICES) return false;
+    this.ends.push(end);
+    return true;
+  }
+  /** Start a voice, and take it apart once it has ended. */
+  private run(src: AudioScheduledSourceNode, t: number, end: number, ...rest: AudioNode[]) {
+    src.onended = () => [src, ...rest].forEach((n) => n.disconnect());
+    src.start(t);
+    src.stop(end);
+  }
+
+  private voice(
+    type: OscillatorType,
+    freq: number,
+    t: number,
+    dur: number,
+    vol: number,
+    attack: number,
+    to: AudioNode = this.filter,
+  ) {
+    if (vol <= 0.001 || !this.room(to, t + dur)) return;
     const o = this.ctx.createOscillator();
     o.type = type;
     o.frequency.value = freq;
@@ -920,22 +1177,36 @@ class Music {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(vol, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.filter);
-    o.start(t);
-    o.stop(t + dur + 0.05);
+    o.connect(g).connect(to);
+    this.run(o, t, t + dur + 0.05, g);
   }
-  private kick(t: number, vol: number) {
+  private kick(t: number, vol: number, to: AudioNode = this.bed, from = 130, low = 42, dur = 0.22) {
+    if (vol <= 0.001 || !this.room(to, t + dur)) return;
     const o = this.ctx.createOscillator();
-    o.frequency.setValueAtTime(130, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(low, t + 0.12);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-    o.connect(g).connect(this.out);
-    o.start(t);
-    o.stop(t + 0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(to);
+    this.run(o, t, t + dur + 0.03, g);
   }
-  private hat(t: number, vol: number) {
+  private snare(t: number, vol: number, to: AudioNode) {
+    if (vol <= 0.001 || !this.room(to, t + 0.16)) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1900;
+    f.Q.value = 0.6;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    src.connect(f).connect(g).connect(to);
+    this.run(src, t, t + 0.16, f, g);
+  }
+  private hat(t: number, vol: number, to: AudioNode = this.bed) {
+    if (vol <= 0.001 || !this.room(to, t + 0.05)) return;
     const o = this.ctx.createOscillator();
     o.type = 'square';
     o.frequency.value = 8200;
@@ -945,8 +1216,7 @@ class Music {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
-    o.connect(f).connect(g).connect(this.out);
-    o.start(t);
-    o.stop(t + 0.05);
+    o.connect(f).connect(g).connect(to);
+    this.run(o, t, t + 0.05, f, g);
   }
 }

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { makeRng } from '../core/math';
 import type { EnvPreset } from '../environment/presets';
 import type { LevelData } from '../levels/types';
+import { nightPropGLSL } from '../render/night';
 import { worldUniforms } from '../render/WorldMaterial';
 import { hashSeed } from './plan';
 import { mv, mvGLSL } from './uniforms';
@@ -567,6 +568,7 @@ varying vec3 vW;
 varying vec3 vN;
 varying float vGlow;
 varying float vShow;
+${nightPropGLSL}
 float sH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   if (vShow < 0.01) discard;
@@ -651,6 +653,8 @@ void main() {
   float f = clamp(fd * (0.3 + 0.7 * hf) + below * smoothstep(20.0, 160.0, dist), 0.0, 1.0);
   float s = pow(max(dot(-view, uSunDir), 0.0), 6.0);
   c = mix(c, mix(uFogC, uFogSunC, s * 0.7), f);
+  // (fog swallows their lights by day; by night the nearer ones shine through)
+  if (uNight > 0.001) c = nightProp(c, vGlow * (1.0 - f), 0.0);
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -681,6 +685,7 @@ export class Scenery {
           ...mv,
           uMine: { value: def.index },
           uTime: worldUniforms.uTime,
+          uNight: worldUniforms.uNight,
           uSunDir: worldUniforms.uSunDir,
           uSunC: { value: new THREE.Color(env.light.sun).multiplyScalar(env.light.sunIntensity / 2.2) },
           uAmbC: { value: new THREE.Color(env.light.skyAmbient).multiplyScalar(env.light.ambient * 0.42) },

@@ -11,6 +11,9 @@ import { levels } from '../levels/registry';
 import { Course } from '../levels/sections';
 import { LevelBuilder } from '../levels/LevelBuilder';
 import type { LevelData, LevelMeta, PowerKind } from '../levels/types';
+import { layDoors } from './doors';
+import type { Risk, TwistId } from './kinds';
+import { LOW_GRAVITY, twistOf } from './twists';
 
 type Rng = () => number;
 
@@ -19,8 +22,12 @@ interface SectionKind {
   /** First sector it appears in. */
   from: number;
   weight: number;
+  /** Twists it is left out of: ones that would make it unfair, or take the point out of it. */
+  not?: readonly TwistId[];
+  /** The runner may have to stop on it: its floor stays whole in a crumbling sector. */
+  waits?: boolean;
   /** Lays it; `h` is how hard this sector is, 0..1. */
-  lay(c: Course, r: Rng, h: number): void;
+  lay(c: Course, r: Rng, h: number, twist: TwistId | null): void;
 }
 
 const either = (r: Rng): 1 | -1 => (r() < 0.5 ? 1 : -1);
@@ -29,35 +36,96 @@ const scaled = (r: Rng, h: number, a: number, b: number) =>
   Math.round(a + (b - a) * Math.min(1, h * 0.7 + r() * 0.5));
 
 export const SECTIONS: readonly SectionKind[] = [
-  { id: 'hurdles', from: 1, weight: 3, lay: (c, r, h) => c.hurdles(scaled(r, h, 2, 5)) },
+  // (low gravity carries a hurdle jump into the next arch)
+  { id: 'hurdles', from: 1, weight: 3, not: ['lowGravity'], lay: (c, r, h) => c.hurdles(scaled(r, h, 2, 5)) },
   // (the islands stretch as the run goes on: upgrades and a sprint make the runner faster too)
-  { id: 'gaps', from: 1, weight: 3, lay: (c, r, h) => c.gaps(scaled(r, h, 3, 6), 3.5, 0.4 + 0.6 * h) },
-  { id: 'wallChain', from: 1, weight: 3, lay: (c) => c.wallChain() },
-  // (never steeper than 6 m in 26: past that the beams leave too little room to slide under)
+  {
+    id: 'gaps',
+    from: 1,
+    weight: 3,
+    lay: (c, r, h, twist) =>
+      // (in low gravity a jump goes half as far again: wider gaps between the longest islands)
+      twist === 'lowGravity'
+        ? c.gaps(scaled(r, h, 3, 6), 6, 1.6)
+        : c.gaps(scaled(r, h, 3, 6), 3.5, 0.4 + 0.6 * h),
+  },
+  {
+    id: 'wallChain',
+    from: 1,
+    weight: 3,
+    lay: (c, _r, _h, twist) => (twist === 'lowGravity' ? c.wallChain(16, 22) : c.wallChain()),
+  },
+  // (never steeper than 6 m in 26: past that the beams leave too little room to slide under. In low
+  // gravity a slide leaves the ramp and meets the beams)
   {
     id: 'chute',
     from: 1,
     weight: 2,
+    not: ['lowGravity'],
     lay: (c, r, h) => {
       const drop = scaled(r, h, 4, 9);
       c.chute(drop, Math.max(26, Math.ceil((drop * 26) / 6)));
     },
   },
-  { id: 'doubleGap', from: 1, weight: 2, lay: (c) => c.doubleGap() },
-  { id: 'stairs', from: 1, weight: 1.5, lay: (c, r) => c.stairs(3 + Math.floor(r() * 3), 0.6) },
+  {
+    id: 'doubleGap',
+    from: 1,
+    weight: 2,
+    lay: (c) => c.doubleGap(),
+  },
+  {
+    id: 'stairs',
+    from: 1,
+    weight: 1.5,
+    lay: (c, r, _h, twist) => c.stairs(3 + Math.floor(r() * 3), 0.6, twist === 'lowGravity' ? 16 : 10),
+  },
   { id: 'pillarHall', from: 1, weight: 1, lay: (c) => c.pillarHall() },
   { id: 'collapseRun', from: 2, weight: 3, lay: (c, r, h) => c.collapseRun(scaled(r, h, 4, 8)) },
   { id: 'breakWall', from: 2, weight: 1.5, lay: (c) => c.breakWall() },
-  { id: 'splitRoute', from: 2, weight: 2, lay: (c) => c.splitRoute() },
+  { id: 'splitRoute', from: 2, weight: 2, not: ['lowGravity'], lay: (c) => c.splitRoute() },
   { id: 'sBend', from: 2, weight: 1.5, lay: (c, r) => c.sBend(either(r)) },
-  { id: 'laserGate', from: 3, weight: 2, lay: (c) => c.laserGate() },
-  { id: 'drawbridge', from: 3, weight: 1.5, lay: (c) => c.drawbridge() },
+  { id: 'laserGate', from: 3, weight: 2, waits: true, lay: (c) => c.laserGate() },
+  { id: 'drawbridge', from: 3, weight: 1.5, waits: true, lay: (c) => c.drawbridge() },
   { id: 'roll', from: 3, weight: 2, lay: (c, r, h) => c.roll(either(r), h > 0.6 && r() < 0.4 ? 180 : 90) },
+  // rides: things that carry the runner. Harder ones are longer, weave and climb; rails switch
+  // sides, at first by themselves (their throws are measured for ordinary gravity)
+  {
+    id: 'bouncePads',
+    from: 1,
+    weight: 2.5,
+    not: ['lowGravity'],
+    lay: (c, r, h) =>
+      c.bouncePads(scaled(r, h, 1, 3), Math.round(r() * (2 + 4 * h)), 5.5 - 1.7 * h, h * (0.5 + r()) * 1.6),
+  },
+  {
+    id: 'grindRails',
+    from: 2,
+    weight: 3,
+    not: ['lowGravity'],
+    lay: (c, r, h) =>
+      c.grindRails(
+        h < 0.5 ? 1 : h < 0.8 ? 2 : 3,
+        h < 0.5 ? 40 + 20 * h : 48 + 36 * h,
+        0.5 + 0.9 * h,
+        either(r),
+        h < 0.75,
+      ),
+  },
+  {
+    id: 'swingBars',
+    from: 3,
+    weight: 3,
+    not: ['lowGravity'],
+    lay: (c, r, h) => c.swingBars(scaled(r, h, 2, 4), 11.5 + 2 * h, h * r() * 1.4),
+  },
   { id: 'climbOver', from: 4, weight: 1.5, lay: (c) => c.climbOver() },
 ];
 
 /** Raise when a seed no longer gives the route it used to: stored ghosts then no longer apply. */
-export const ROUTE_GEN = 1;
+export const ROUTE_GEN = 2;
+
+/** Sections that hand the runner on at speed: never straight into short islands. */
+const FAST = new Set(['chute', 'bouncePads', 'grindRails', 'swingBars']);
 
 const POWERS: readonly PowerKind[] = ['haste', 'sky', 'blade', 'wave', 'burst'];
 
@@ -67,6 +135,9 @@ const LOOKS = levels.filter((l) => !l.meta.training).map((l) => l.meta);
 export interface Sector {
   /** From 1. */
   n: number;
+  /** The door that led here (sector 1 is always 'safe'). */
+  risk: Risk;
+  twist: TwistId | null;
   /** The course whose place this sector is set in. */
   look: string;
   meta: LevelMeta;
@@ -98,13 +169,55 @@ function lookOf(seed: number, n: number): LevelMeta {
   return list[(n - 1) % LOOKS.length];
 }
 
-export function buildSector(seed: number, n: number): Sector {
-  const r = makeRng(mix(seed, n));
-  const h = hardness(n);
-  const look = lookOf(seed, n);
+/**
+ * The look behind a door. The safe one follows the order above; the risky one is somewhere else
+ * again, and neither is ever the place on either side of it, whichever doors are taken.
+ */
+function lookBehind(seed: number, n: number, risk: Risk): LevelMeta {
+  if (risk === 'safe') return lookOf(seed, n);
+  let last: LevelMeta | null = null;
+  for (let k = 2; k <= n; k++) {
+    const not: (LevelMeta | null)[] = [lookOf(seed, k - 1), lookOf(seed, k), lookOf(seed, k + 1), last];
+    const free = LOOKS.filter((l) => !not.includes(l));
+    last = free[Math.floor(makeRng(mix(seed, 104729 + k))() * free.length)];
+  }
+  return last ?? lookOf(seed, n);
+}
+
+/** Behind the risky door, a sector is built as if it were this many sectors further on. */
+export const RISKY_AHEAD = 4;
+
+/** Crumbling sector, before it is bent: the piece of floor under each checkpoint never falls. */
+function firmCheckpoints(b: LevelBuilder) {
+  const d = b.data;
+  b.crumble = false;
+  d.entities = d.entities.filter((e) => {
+    if (e.type !== 'collapse' || !e.trail) return true;
+    const top = e.p[1] + e.s[1] / 2;
+    const held = d.checkpoints.some(
+      (c) =>
+        Math.abs(c.p[2] - e.p[2]) < e.s[2] / 2 + 2 &&
+        Math.abs(c.p[0] - e.p[0]) < e.s[0] / 2 &&
+        Math.abs(c.p[1] - top) < 0.5,
+    );
+    if (held) b.plat(e.p[0], top, e.p[2], e.s[0], e.s[2], { h: e.s[1], mat: e.mat });
+    return !held;
+  });
+}
+
+/** A sector depends on the seed, its number and the door taken into it, and on nothing before that. */
+export function buildSector(seed: number, n: number, risk: Risk = 'safe'): Sector {
+  const risky = risk === 'risky';
+  // how far into the run it plays like
+  const level = risky ? n + RISKY_AHEAD : n;
+  const r = makeRng(mix(risky ? seed ^ 0x2f6e2b1 : seed, n));
+  const h = hardness(level);
+  const look = lookBehind(seed, n, risk);
+  const twist = twistOf(seed, n);
+  const loose = twist === 'crumble';
   const b = new LevelBuilder();
   b.spawnCheckpoint(0, 0, 4);
-  const c = new Course(b, [0, 0, 0], { id: `e${n}`, level: Math.min(9, 1 + n), fresh: true });
+  const c = new Course(b, [0, 0, 0], { id: `e${n}`, level: Math.min(9, 1 + level), fresh: true });
   const plan: string[] = [];
 
   // Turns only ever go out to one side and come back, so the course is a staircase that can never
@@ -127,35 +240,54 @@ export function buildSector(seed: number, n: number): Sector {
     const last = plan[plan.length - 1];
     const pool = SECTIONS.filter(
       (s) =>
-        n >= s.from &&
+        level >= s.from &&
+        !(twist && s.not?.includes(twist)) &&
         !recent.includes(s.id) &&
         !(last === 'turn' && s.id === 'sBend') &&
-        !(last === 'chute' && s.id === 'gaps'),
+        !(FAST.has(last) && s.id === 'gaps'),
     );
     let pick = r() * pool.reduce((t, s) => t + s.weight, 0);
     const s = pool.find((x) => (pick -= x.weight) < 0) ?? pool[pool.length - 1];
     if (i > 0 && i % 3 === 0) c.power(POWERS[Math.floor(r() * POWERS.length)]);
-    s.lay(c, r, h);
+    b.crumble = loose && !s.waits;
+    s.lay(c, r, h, twist);
+    b.crumble = loose;
     plan.push(s.id);
     recent.push(s.id);
     if (recent.length > 3) recent.shift();
-    // a turn every second or third section, and a breather about half way
+    // a turn every second or third section, and a breather about half way (none behind a risky door)
     if (i < count - 1 && s.id !== 'sBend' && r() < 0.4) turn();
-    if (i === Math.floor(count / 2)) {
+    if (!risky && i === Math.floor(count / 2)) {
       c.runway(36);
       plan.push('runway');
     }
   }
-  c.runway(48);
+  b.crumble = false; // (the doors' own floor stays)
+  // a long straight to the two doors: time to read them and choose
+  c.runway(60);
   plan.push('runway');
-  c.finish(c.z - 9);
+  if (loose) firmCheckpoints(b);
+  // (the doors are drawn on their own, in place of a course's single gate; the finish is wider than
+  // the floor, so nobody runs past them)
+  const drawn = b.data.decor.length;
+  c.finish(c.z - 9, 15);
+  b.data.decor.length = drawn;
   const data = b.data;
   data.bot = c.bot.map((p) => (Array.isArray(p) ? { p: [p[0], p[1], p[2]], act: p[3], r: p[4] } : p));
+  const to = (door: Risk) => {
+    const l = lookBehind(seed, n + 1, door);
+    return { look: l.id, env: l.env, name: l.name };
+  };
+  layDoors(data, mix(seed, 1299709 + n) % 2 ? 1 : -1, { safe: to('safe'), risky: to('risky') });
 
   let lowest = Infinity;
   for (const s of data.solids) lowest = Math.min(lowest, s.p[1] - s.s[1] / 2);
+  for (const e of data.entities)
+    if (e.type === 'collapse' && e.trail) lowest = Math.min(lowest, e.p[1] - e.s[1] / 2);
   return {
     n,
+    risk,
+    twist,
     look: look.id,
     plan,
     data,
@@ -169,6 +301,7 @@ export function buildSector(seed: number, n: number): Sector {
       music: look.music,
       spawn: { p: [0, 0, 4], yaw: Math.PI },
       killY: lowest - 25,
+      ...(twist === 'lowGravity' && { gravity: LOW_GRAVITY }),
       medals: { bronze: 4, silver: 3, gold: 2, platinum: 1 },
       objectives: [],
       seed: mix(seed, n),

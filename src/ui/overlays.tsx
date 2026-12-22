@@ -3,6 +3,7 @@ import { RUN_NAMES } from './menus';
 import { useCallback, useEffect, useState } from 'react';
 import { useUi } from '../app/store';
 import { formatTime } from '../core/math';
+import { causeText, causeTip, tallyFalls } from '../endless/causes';
 import { getEnv } from '../environment/presets';
 import { keyLabel } from '../input/bindings';
 import { levelById } from '../levels/registry';
@@ -11,6 +12,7 @@ import { GRADES } from '../progression/Rating';
 import { Btn, useGame, useMenuNav } from './App';
 import { Stat } from './menus';
 import { Arrow, MedalIcon } from './parts';
+import { lookName, RunStrip } from './RunStrip';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -87,43 +89,124 @@ function Delta({ a, b }: { a: number; b: number | null | undefined }) {
 
 const TIER_KEYS = ['bronze', 'silver', 'gold', 'platinum'] as const;
 
-/** An endless run is over: how far it went, against the best. */
+const metres = (n: number) => n.toLocaleString('en-GB') + ' m';
+/** A distance against another: "120 m past your ghost". */
+const against = (d: number, other: number, what: string) =>
+  d === other
+    ? `Level with ${what}`
+    : d > other
+      ? `${metres(d - other)} past ${what}`
+      : `${metres(other - d)} short of ${what}`;
+
+/** An endless run is over: how far it went, against the best, and the story of how. */
 export function EndlessResults() {
   const game = useGame();
   const r = useUi((s) => s.endlessResult);
   const menu = useCallback(() => game.quitToMenu(), [game]);
-  const ref = useMenuNav(menu);
+  const ref = useMenuNav(menu, true, true);
   if (!r) return null;
+  const last = r.story.sectors[r.story.sectors.length - 1];
+  const cause = r.causes[r.causes.length - 1];
+  const tip = causeTip(cause);
+  const toGate = Math.round(last.length - last.ran);
+  // (the ghost of a race is nearly always the best run: then one line says both)
+  const ghostIsBest = r.kind === 'race' && r.rival === r.best;
   return (
     <div className="screen dim endless-results">
-      <div className="panel narrow" ref={ref}>
+      <div className="panel run-card" ref={ref}>
         <header>
-          <span className="kicker">
-            {RUN_NAMES[r.kind]} · sector {r.sector}
-          </span>
-          <h2 className="mono-num" data-endless="result">
-            {r.distance.toLocaleString('en-GB')} m
-          </h2>
-          {r.record ? (
-            <p className="record">{r.was > 0 ? 'New best' : 'First run'}</p>
-          ) : (
-            <p className="vs">
-              {(r.best - r.distance).toLocaleString('en-GB')} m short of your best (
-              {r.best.toLocaleString('en-GB')} m)
-            </p>
-          )}
-          {r.kind === 'daily' && (
-            <p className="vs" data-endless="day">
-              {r.dayRecord
-                ? 'Your best today. It is the ghost to beat next time.'
-                : `Today’s best: ${r.dayBest.toLocaleString('en-GB')} m`}
-            </p>
+          <div className="run-far">
+            <span className="kicker">
+              {RUN_NAMES[r.kind]} · sector {r.sector}
+            </span>
+            <h2 className="mono-num" data-endless="result">
+              {r.distance.toLocaleString('en-GB')}
+              <small> m</small>
+            </h2>
+            <div className="run-vs">
+              {r.record && <p className="record">{r.was > 0 ? 'New best' : 'First run'}</p>}
+              {r.record && r.was > 0 && (
+                <p className="vs">{metres(r.distance - r.was)} further than before</p>
+              )}
+              {!r.record && r.best > 0 && !ghostIsBest && (
+                <p className="vs">
+                  {against(r.distance, r.best, 'your best')} ({metres(r.best)})
+                </p>
+              )}
+              {r.kind === 'race' && r.rival > 0 && (
+                <p className="vs" data-endless="ghost">
+                  {against(r.distance, r.rival, 'your ghost')} ({metres(r.rival)})
+                </p>
+              )}
+              {r.kind === 'daily' && (
+                <p className="vs" data-endless="day">
+                  {r.dayRecord
+                    ? 'Your best today. It is the ghost to beat next time.'
+                    : `${against(r.distance, r.dayBest, 'today’s best')} (${metres(r.dayBest)})`}
+                </p>
+              )}
+            </div>
+          </div>
+          {cause && (
+            <div className="run-end">
+              <strong>{causeText(cause)}</strong>
+              <span>
+                Sector {last.n}, {lookName(last.look)}
+                {toGate > 0 && <> · {metres(toGate)} from its gate</>}
+              </span>
+              {tip && <p>{tip}</p>}
+            </div>
           )}
         </header>
-        <div className="stats-grid">
-          <Stat label="Time" value={formatTime(r.seconds)} />
-          <Stat label="Pace" value={(r.seconds > 0 ? r.distance / r.seconds : 0).toFixed(1) + ' m/s'} />
-          <Stat label="Falls" value={String(r.falls)} />
+        <RunStrip story={r.story} best={r.bestMoment?.distance ?? null} />
+        <div className="run-facts">
+          {r.story.falls.length > 0 && (
+            <div className="run-lives">
+              <span>What cost each life</span>
+              <ul>
+                {tallyFalls(r.story.falls).map((t) => (
+                  <li key={t.text}>
+                    <b>
+                      {t.text}
+                      {t.count > 1 && ` ×${t.count}`}
+                    </b>{' '}
+                    {t.sectors.length > 1 ? 'sectors' : 'sector'} {t.sectors.join(', ')}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {(r.style > 0 || r.bestMoment) && (
+            <div className="run-style">
+              {r.style > 0 && (
+                <div>
+                  <span>Style</span>
+                  <strong className="mono-num" data-endless="style">
+                    {r.style.toLocaleString('en-GB')}
+                  </strong>
+                  {r.styleRecord ? (
+                    <em className="new">Best yet</em>
+                  ) : (
+                    r.bestStyle > 0 && <em>Best {r.bestStyle.toLocaleString('en-GB')}</em>
+                  )}
+                </div>
+              )}
+              {r.bestMoment && (
+                <div>
+                  <span>Best moment</span>
+                  <strong data-endless="moment">{r.bestMoment.label}</strong>
+                  <em>
+                    +{r.bestMoment.points.toLocaleString('en-GB')} · sector {r.bestMoment.sector}
+                  </em>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="stats-grid">
+            <Stat label="Time" value={formatTime(r.seconds)} />
+            <Stat label="Pace" value={(r.seconds > 0 ? r.distance / r.seconds : 0).toFixed(1) + ' m/s'} />
+            <Stat label="Falls" value={String(r.falls)} />
+          </div>
         </div>
         <nav>
           <Btn className="primary" data-autofocus onClick={() => game.runAgain(r.kind)}>

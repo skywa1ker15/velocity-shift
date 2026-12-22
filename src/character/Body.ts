@@ -70,10 +70,14 @@ const POSE_IDLE = 0,
   POSE_SLIDE = 2,
   POSE_WALL = 3,
   POSE_DASH = 4,
-  POSE_VAULT = 5;
+  POSE_VAULT = 5,
+  // (6 is the air, the default)
+  POSE_RAIL = 7,
+  POSE_SWING = 8,
+  POSES = 9;
 // how fast each state's weight eases in / out (per second): quick for impacts, softer for settles
-const W_IN = [8, 12, 18, 14, 30, 20, 12];
-const W_OUT = [8, 10, 9, 9, 18, 12, 10];
+const W_IN = [8, 12, 18, 14, 30, 20, 12, 14, 30];
+const W_OUT = [8, 10, 9, 9, 18, 12, 10, 10, 16];
 function stateIndex(st: MoveState): number {
   switch (st) {
     case MoveState.Idle:
@@ -89,6 +93,10 @@ function stateIndex(st: MoveState): number {
       return POSE_DASH;
     case MoveState.Vault:
       return POSE_VAULT;
+    case MoveState.Rail:
+      return POSE_RAIL;
+    case MoveState.Swing:
+      return POSE_SWING;
     default:
       return 6;
   }
@@ -893,8 +901,8 @@ export class Body {
   //     hand counter-swinging a sword stroke), driven by the event timers.
   //  3. SECONDARY MOTION: look lag and air-steering sway, scaled by the player's sway setting.
   // The blended target then goes through the spring (follow-through) and the IK.
-  private stateW = new Float32Array(7).fill(0).map((_, i) => (i === 0 ? 1 : 0));
-  private poseScratch: ArmPose[] = Array.from({ length: 7 }, mkPose);
+  private stateW = new Float32Array(POSES).fill(0).map((_, i) => (i === 0 ? 1 : 0));
+  private poseScratch: ArmPose[] = Array.from({ length: POSES }, mkPose);
   private blend: ArmPose = mkPose();
   private cx = { sp: 0, breathe: 0, rise: 0, fall: 0, longFall: 0, speed: 0 };
   private motion: MotionProfile = {
@@ -938,7 +946,7 @@ export class Body {
     // state weights: the active state eases in, the others ease out
     const ti = stateIndex(st);
     let sum = 0;
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < POSES; i++) {
       this.stateW[i] = damp(this.stateW[i], i === ti ? 1 : 0, i === ti ? W_IN[i] : W_OUT[i], dt);
       sum += this.stateW[i];
     }
@@ -977,7 +985,7 @@ export class Body {
       // ---- layer 1: blend the state poses
       const bl = this.blend;
       bl.x = bl.y = bl.z = bl.roll = bl.bend = bl.curl = bl.splay = bl.pole = bl.stiff = 0;
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < POSES; i++) {
         const w = this.stateW[i] / sum;
         if (w < 0.003) continue;
         const p = this.poseScratch[i];
@@ -1255,6 +1263,29 @@ export class Body {
         p.stiff = 300;
         break;
       }
+      case POSE_RAIL: {
+        // on a rail: arms out for balance, palms down, tipping slowly against each other
+        const tip = Math.sin(this.t * 2.3) * 0.022 + Math.sin(this.t * 5.1) * 0.008;
+        p.x = s * 0.4;
+        p.y = -0.17 + s * tip * this.motion.armSway;
+        p.z = -0.4 - (s < 0 ? 0.05 : 0);
+        p.curl = 0.12;
+        p.splay = 0.7;
+        p.roll = s * 0.5;
+        p.bend = -0.3;
+        p.pole = 0.9;
+        break;
+      }
+      case POSE_SWING:
+        // hanging: both hands up and closed on the bar
+        p.x = s * 0.2;
+        p.y = 0.12;
+        p.z = -0.46;
+        p.curl = 1;
+        p.bend = -0.5;
+        p.pole = 0.9;
+        p.stiff = 320;
+        break;
       default: {
         // airborne. Rising: arms drive up, lead arm ahead. At the top of the arc the body
         // floats: hands open, a slow drift. Falling: arms spread wide and high with open

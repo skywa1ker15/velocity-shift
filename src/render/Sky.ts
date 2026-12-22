@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import type { EnvPreset } from '../environment/presets';
 import { skyStyles } from '../multiverse/sky';
 import { mv, mvGLSL } from '../multiverse/uniforms';
+import { nightSkyGLSL } from './night';
+import { worldUniforms } from './WorldMaterial';
 
 /** The sky is treated as a shell this far from the camera, so it flips a few seconds after the ground. */
 export const SKY_SHELL = 300;
@@ -36,6 +38,7 @@ export class Sky {
         uSpires: { value: 0 },
         uWindows: { value: 0 },
         uAccentSky: { value: new THREE.Color() },
+        uNight: worldUniforms.uNight,
         ...mv,
       },
       vertexShader: /* glsl */ `
@@ -84,6 +87,7 @@ export class Sky {
         uniform vec3 uSkyA[4];
         uniform vec3 uSkyB[4];
         ${skyStyles}
+        ${nightSkyGLSL}
         vec3 skyAnime(vec3 d) {
           float h = d.y;
           // a painted sky: the gradient steps through soft-edged bands instead of blending smoothly
@@ -165,6 +169,7 @@ export class Sky {
           vec3 b = m > 0.001 ? skyOf(uUniB, d, uSkyB) : vec3(0.0);
           vec3 col = mix(a, b, m);
           if (uUniOn > 0.5) col += (mix(uSkyA[1], uSkyB[1], 0.5) + 0.3) * exp(-abs(sdf) * 0.12) * 0.8;
+          if (uNight > 0.001) col = nightSky(col, d);
           gl_FragColor = vec4(col, 1.0);
         }`,
     });

@@ -92,6 +92,8 @@ and what Evolve carries. `Game.loadSector` loads a sector the way `loadLevel` lo
 
 The Fade's speed comes from `EndlessRun.fadeStep`: a steady pace, plus surges (`calm`, `warn`, `lunge`, `hunt`) at marks drawn from the sector's seed, and a short hold at laser gates (`GATE_HOLD`). `FadeView` writes the front into `worldUniforms.uFade`, which the world material uses to drain colour, open cracks and cut away what lies behind it. A run has a kind: `run` (random seed), `daily` (seed from the UTC day) or `race` (the seed of the best recorded run). Recordings are one part per sector, joined with `packRun`, and are only raced while `ROUTE_GEN` (`src/endless/sector.ts`) matches: raise it when a seed stops giving the same route. `src/core/danger.ts` holds the one danger colour.
 
+A sector depends only on (seed, number, door taken): `buildSector(seed, n, risk)`. `doors.ts` lays the two doors and says which was taken, `DoorsView.ts` draws them; `twists.ts` picks a sector's twist, and a section opts out of one with `not` in `SECTIONS`. Rails, pads and bars are laid by `levels/rides.ts` and act through entities, which signal `grind`, `swingOff` and `jumppad`. `StyleScore` watches a run and never changes it; a new move pays through `score.award(kind, label, base)`. `RunStory` records what the end screen shows, and `causes.ts` puts death reasons into words. `audio/chase.ts` decides which music layers play; `AudioEngine.setChase` applies them.
+
 ## Saving
 
 `save/SaveSystem.ts`: one versioned JSON document in localStorage (settings, bindings, records,

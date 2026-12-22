@@ -134,9 +134,24 @@ describe('the endless record', () => {
     const save = defaultSave();
     const run = (distance: number, day: number, seed: number) =>
       recordEndless(save, { distance, sector: 1, day, seed });
-    expect(run(500, 20261222, 7)).toEqual({ record: true, dayRecord: true, keepBest: true });
-    expect(run(400, 20261222, 7)).toEqual({ record: false, dayRecord: false, keepBest: false });
-    expect(run(300, 20261223, 8)).toEqual({ record: false, dayRecord: true, keepBest: false });
+    expect(run(500, 20261222, 7)).toEqual({
+      record: true,
+      dayRecord: true,
+      keepBest: true,
+      styleRecord: false,
+    });
+    expect(run(400, 20261222, 7)).toEqual({
+      record: false,
+      dayRecord: false,
+      keepBest: false,
+      styleRecord: false,
+    });
+    expect(run(300, 20261223, 8)).toEqual({
+      record: false,
+      dayRecord: true,
+      keepBest: false,
+      styleRecord: false,
+    });
     expect(save.endless).toMatchObject({
       day: 20261223,
       dayBest: 300,
@@ -144,7 +159,7 @@ describe('the endless record', () => {
       ghostSeed: 7,
       ghostBest: 500,
     });
-    expect(run(900, 0, 9)).toEqual({ record: true, dayRecord: false, keepBest: true });
+    expect(run(900, 0, 9)).toEqual({ record: true, dayRecord: false, keepBest: true, styleRecord: false });
     expect(save.endless).toMatchObject({ dayBest: 300, ghostSeed: 9, ghostBest: 900 });
     // routes laid differently since: the stored ghost no longer counts, whatever its distance
     save.endless.ghostGen = 0;
@@ -179,10 +194,26 @@ describe('a run recording', () => {
       new Float32Array(0),
       new Float32Array([5, 6, 7, 8, 9, 10, 11, 12]),
     ];
-    expect(unpackRun(packRun(parts)).map((p) => [...p])).toEqual(parts.map((p) => [...p]));
-    expect(unpackRun(null)).toEqual([]);
-    expect(unpackRun(packRun(parts).subarray(0, 9))).toEqual([]);
-    expect(unpackRun(new Float32Array([0.5, 2, 3]))).toEqual([]);
+    const doors = ['safe', 'risky', 'safe'] as const;
+    const packed = packRun(parts, doors);
+    const back = unpackRun(packed)!;
+    expect(back.parts.map((p) => [...p])).toEqual(parts.map((p) => [...p]));
+    expect(back.doors).toEqual(doors);
+    expect(unpackRun(null)).toBeNull();
+    // cut short, too long, a door that is neither, a broken length, a position that is no number
+    expect(unpackRun(packed.subarray(0, 9))).toBeNull();
+    expect(unpackRun(new Float32Array([...packed, 0]))).toBeNull();
+    for (const [i, v] of [
+      [3, 2],
+      [2, 3],
+      [1, 0],
+      [1, NaN],
+      [packed.length - 1, NaN],
+    ])
+      expect(unpackRun(packed.map((x, k) => (k === i ? v : x)))).toBeNull();
+    // a recording from before the doors: its number of parts first, then their lengths
+    expect(unpackRun(new Float32Array([1, 4, 1, 2, 3, 4]))).toBeNull();
+    expect(unpackRun(new Float32Array([0.5, 2, 3]))).toBeNull();
     expect(recordingSeconds(new Float32Array(30 * 4))).toBeCloseTo(1);
   });
 });

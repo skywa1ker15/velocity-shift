@@ -18,6 +18,7 @@
  */
 import { arc, faceAt, floorAt, type Lane } from './profile';
 import type { LevelBuilder } from './LevelBuilder';
+import { layBounce, layRails, laySwings, type Lay } from './rides';
 import { tube } from './tubes';
 import type { Vec3Tuple } from '../core/math';
 import { applyBends, mark, type Bend, type Marks } from './bend';
@@ -260,7 +261,9 @@ export class Course {
     b.plat(this.x, y, this.z + 7, 10, 14, { mat: this.base });
     this.cp(this.z + 4);
     let z = this.z + 14;
-    this.pt(0, 0, z - 1.4, 'j', 0.6);
+    // (over wide gaps the take-offs are held to the line: a sideways step carries far in a long jump)
+    const j = gap > 5 ? 'j+line' : 'j';
+    this.pt(0, 0, z - 1.4, j, 0.6);
     for (let i = 0; i < n; i++) {
       const zs = z + gap,
         zc = zs + len / 2;
@@ -293,7 +296,7 @@ export class Course {
           mat: this.alt,
         });
       b.breakable('lantern', this.x + 1.3, y + 2.6, zs - gap / 2, { enc, tiers: [1, 2] });
-      this.pt(0, 0, zs + len - 1.4, 'j', 0.6);
+      this.pt(0, 0, zs + len - 1.4, j, 0.6);
       z = zs + len;
     }
     this.pt(0, 0, z - 2);
@@ -326,17 +329,20 @@ export class Course {
     this.z = end + 14;
   }
 
-  /** Three walls in a row, left / right / left, kicking from one to the next. */
-  wallChain() {
+  /**
+   * Three walls in a row, left / right / left, kicking from one to the next. `H`: their height, `land`:
+   * the width of the floor after them (in low gravity every kick gains height and carries wide).
+   */
+  wallChain(H = 9, land = 10) {
     const b = this.b,
       y = this.y,
       E = this.z + 12;
     b.plat(this.x, y, this.z + 6, 10, 12, { mat: this.base });
     this.cp(this.z + 3);
-    b.wall(this.x + 3, y - 2, E + 4, 0.8, 9, 16);
-    b.wall(this.x - 3, y - 2, E + 18, 0.8, 9, 16);
-    b.wall(this.x + 3, y - 2, E + 32, 0.8, 9, 16);
-    b.plat(this.x, y, E + 52, 10, 24, { mat: this.base });
+    b.wall(this.x + 3, y - 2, E + 4, 0.8, H, 16);
+    b.wall(this.x - 3, y - 2, E + 18, 0.8, H, 16);
+    b.wall(this.x + 3, y - 2, E + 32, 0.8, H, 16);
+    b.plat(this.x, y, E + 52, land, 24, { mat: this.base });
     this.pt(1.7, 0, E - 4);
     this.pt(1.7, 0, E - 1.1, 'j', 0.8);
     this.pt(2.2, 1, E + 3);
@@ -362,18 +368,18 @@ export class Course {
     this.z = z0 + 40;
   }
 
-  /** Terraces up (or down) in steps of 0.6 m. */
-  stairs(steps = 4, dy = 0.6) {
+  /** Terraces up (or down) in steps of 0.6 m, each `len` long. */
+  stairs(steps = 4, dy = 0.6, len = 10) {
     const b = this.b,
       z0 = this.z;
     b.plat(this.x, this.y, z0 + 5, 10, 10, { mat: this.base });
     this.cp(z0 + 3);
     let z = z0 + 10;
     for (let i = 0; i < steps; i++) {
-      if (dy > 0) this.pt(0, 0, z - 0.6, 'j', 0.8);
+      if (dy > 0) this.pt(0, 0, z - 0.6, len > 10 ? 'j+line' : 'j', 0.8);
       this.y += dy;
-      b.plat(this.x, this.y, z + 5, 10, 10, { mat: i % 2 ? this.alt : this.base });
-      z += 10;
+      b.plat(this.x, this.y, z + len / 2, 10, len, { mat: i % 2 ? this.alt : this.base });
+      z += len;
     }
     b.plat(this.x, this.y, z + 5, 10, 10, { mat: this.base });
     this.pt(0, 0, z + 8);
@@ -815,6 +821,25 @@ export class Course {
     this.pt(-3.4, 0, z + 42, undefined, 1.5);
     this.pt(0, 0, z + 46 + 12);
     this.z = z + 46 + 16;
+  }
+
+  // ===== rides (levels/rides.ts) ============================================================
+
+  private get lay(): Lay {
+    const { b, x, y, z, base, alt } = this;
+    return { b, x, y, z, base, alt, pt: this.pt.bind(this), cp: (at) => this.cp(at) };
+  }
+  /** Grind rails over a drop: `n` of them, hopping from each to the next (see layRails). */
+  grindRails(n = 1, span = 40, wave = 0.8, side: 1 | -1 = 1, auto = true) {
+    this.z = layRails(this.lay, n, span, wave, side, auto);
+  }
+  /** A chain of bounce pads over a drop, up to a landing `rise` metres higher (see layBounce). */
+  bouncePads(n = 2, rise = 0, size = 5, weave = 0) {
+    [this.z, this.y] = layBounce(this.lay, n, rise, size, weave);
+  }
+  /** Bars to catch and swing from, over a drop (see laySwings). */
+  swingBars(n = 2, step = 12, weave = 0) {
+    this.z = laySwings(this.lay, n, step, weave);
   }
 
   /**

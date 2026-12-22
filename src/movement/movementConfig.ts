@@ -50,6 +50,7 @@ export const movementConfig = {
   // Slide
   slideMinEnterSpeed: 4.5,
   slideExitSpeed: 3,
+  slidePushOff: 6, // m/s: a slide from a standstill, only under something low right in front
   slideBoost: 2.5,
   slideBoostCooldown: 0.8,
   slideFriction: 8.6,

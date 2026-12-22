@@ -3,6 +3,8 @@
  *
  *  - Distance is the score: metres made good along the route (never metres run in circles).
  *  - A fall costs a life. Finishing a sector without one gives a life back, up to three.
+ *  - A sector ends in two doors, safe and risky (doors.ts). The one the runner goes through decides
+ *    how hard the next sector is. Finishing a risky sector gives a life back even after a fall.
  *  - The Fade follows along the route behind the runner, faster every sector. Being caught is a
  *    fall. It never drops far behind, so stopping always matters, and after a fall it starts again
  *    from a fair distance.
@@ -18,7 +20,11 @@ import type { Simulation } from '../gameplay/Simulation';
 import { SIM_DT } from '../core/loop';
 import { makeRng } from '../core/math';
 import { WrongWay } from './WrongWay';
+import { StyleScore } from './StyleScore';
 import { buildSector, type Sector } from './sector';
+import { doorAt, doorsAhead, type DoorsAhead } from './doors';
+import type { Risk, StyleMoment, TwistId } from './kinds';
+import { RunStory } from './RunStory';
 
 export const MAX_LIVES = 3;
 /** The Fade's distance behind the runner: at the start, after a fall, and at most. */
@@ -73,15 +79,40 @@ export interface EndlessSnapshot {
   falls: number;
   kind: RunKind;
   surge: SurgePhase;
+  risk: Risk;
+  twist: TwistId | null;
+  /** Style score, its multiplier now, and the moment that paid best. */
+  style: number;
+  mult: number;
+  bestMoment: StyleMoment | null;
+  /** The move that paid last (a new object each time). */
+  lastMoment: StyleMoment | null;
+  /** What cost each life, in order (death reasons). */
+  causes: string[];
+  /** The two doors, once they are near enough to choose between (null before that). */
+  doors?: DoorsAhead | null;
 }
 
 export class EndlessRun {
   sector: Sector;
   lives = MAX_LIVES;
   falls = 0;
+  causes: string[] = [];
+  /** The door this sector was left by, fixed as the runner crosses the finish. */
+  door: Risk = 'safe';
+  /** The door taken into each sector so far (the first counts as safe). */
+  doors: Risk[] = ['safe'];
+  /** What happened where, for the end screen. */
+  readonly story = new RunStory();
   /** Out of lives. */
   over = false;
   route: WrongWay;
+  /** The style score: `score.award(kind, label, base)` pays for a move. */
+  readonly score = new StyleScore(() => ({
+    sector: this.sector.n,
+    distance: this.banked + this.far,
+    risk: this.sector.risk,
+  }));
   private banked = 0;
   /** The furthest along this sector's route (a fall never takes it back). */
   private far = 0;
@@ -128,6 +159,7 @@ export class EndlessRun {
     this.mark = 0;
     this.phase = 'calm';
     this.phaseT = 0;
+    this.story.enter(this.sector, this.route.alongOf(this.sector.data.finish.p));
   }
 
   /** Metres the Fade moves this tick, given how far behind it is. */
@@ -140,7 +172,11 @@ export class EndlessRun {
     } else if (this.phase === 'warn' && this.phaseT >= SURGE.warn) this.enterPhase('lunge');
     else if (this.phase === 'lunge' && (gap <= surgeClose(n) || this.phaseT >= SURGE.lungeMax))
       this.enterPhase('hunt');
-    else if (this.phase === 'hunt' && this.phaseT >= SURGE.hunt) this.enterPhase('calm');
+    else if (this.phase === 'hunt' && this.phaseT >= SURGE.hunt) {
+      this.enterPhase('calm');
+      this.score.outran();
+      this.story.outran(along);
+    }
     if (gap < GATE_HOLD.gap) {
       const g = this.gates.find((x) => x.hold > 0 && along >= x.at && along < x.at + GATE_HOLD.reach);
       if (g) {
@@ -165,6 +201,7 @@ export class EndlessRun {
   enter(sim: Simulation) {
     this.leave();
     this.sim = sim;
+    this.door = 'safe';
     if (this.evo) sim.evo?.restore(this.evo);
     if (this.sector.n > 1) {
       // straight on through the gate, at the pace the runner came in with
@@ -172,18 +209,25 @@ export class EndlessRun {
       sim.player.vel.z = this.speed;
     }
     this.off.push(
-      sim.events.on('death', () => {
+      sim.events.on('death', (e) => {
         this.falls++;
+        this.causes.push(e.reason);
+        this.story.fall(this.route.progress.along, e.reason);
         this.fell = true;
         this.lives--;
         if (this.lives <= 0) this.over = true;
       }),
+      sim.events.on('finish', () => {
+        this.door = doorAt(sim.data.doors, sim.player.pos);
+      }),
     );
+    this.score.enter(sim);
   }
 
   leave() {
     for (const f of this.off) f();
     this.off.length = 0;
+    this.score.leave();
     this.sim = null;
   }
 
@@ -206,6 +250,7 @@ export class EndlessRun {
     });
     const along = this.route.progress.along;
     if (along > this.far) this.far = along;
+    this.story.reach(along);
     if (this.wasDead) {
       // back on their feet: the route needs a sample to find them before the Fade counts again
       this.wasDead = false;
@@ -213,6 +258,7 @@ export class EndlessRun {
       return;
     }
     if (!sim.stats.started) return;
+    this.score.tick();
     this.fade = Math.max(this.fade + this.fadeStep(along - this.fade, along), along - FADE.max);
     if (this.fade >= along) {
       sim.kill('fade');
@@ -228,19 +274,21 @@ export class EndlessRun {
     this.enterPhase('calm'); // a surge ends with the fall it caused
   }
 
-  /** The gate is reached: bank the sector and build the next. */
-  next() {
+  /** The gate is reached: bank the sector and build the next, behind the door taken. */
+  next(risk: Risk = this.door) {
     const sim = this.sim;
     if (!sim) return;
+    if (this.phase === 'hunt') this.score.outran(); // through the gate with the Fade still hunting
     this.banked += this.far;
     this.seconds += sim.runTime;
     this.speed = Math.min(16, Math.hypot(sim.player.vel.x, sim.player.vel.z));
     if (sim.evo) this.evo = temperCarry(sim.evo.carry());
-    if (!this.fell) this.lives = Math.min(MAX_LIVES, this.lives + 1);
+    if (!this.fell || this.sector.risk === 'risky') this.lives = Math.min(MAX_LIVES, this.lives + 1);
     this.fell = false;
     const gap = Math.max(FADE.retry, this.far - this.fade);
     this.leave();
-    this.sector = buildSector(this.seed, this.sector.n + 1);
+    this.doors.push(risk);
+    this.sector = buildSector(this.seed, this.sector.n + 1, risk);
     this.route = this.newRoute();
     this.setMarks();
     this.far = 0;
@@ -263,6 +311,15 @@ export class EndlessRun {
       falls: this.falls,
       kind: this.kind,
       surge: this.phase,
+      risk: this.sector.risk,
+      twist: this.sector.twist,
+      style: this.score.points,
+      mult: this.score.mult,
+      bestMoment: this.score.best,
+      lastMoment: this.score.last,
+      causes: this.causes,
+      doors:
+        this.sim && !this.sim.stats.finished ? doorsAhead(this.sim.data.doors, this.sim.player.pos) : null,
     };
   }
 }

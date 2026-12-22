@@ -22,6 +22,7 @@ import {
 } from '../core/math';
 import type { MovementController } from '../movement/MovementController';
 import { movementConfig as cfg } from '../movement/movementConfig';
+import { MoveState, type Carrier } from '../movement/types';
 import type { PhysicsWorld } from '../physics/PhysicsWorld';
 import type {
   BlinkDef,
@@ -34,8 +35,10 @@ import type {
   ImpulseDef,
   JumpPadDef,
   MoverDef,
+  RailDef,
   RotatorDef,
   StructureDef,
+  SwingDef,
 } from '../levels/types';
 
 export const TELEGRAPH_TIME = 0.75;
@@ -48,7 +51,22 @@ export interface EntityCtx {
   dt: number;
   kill(reason: string): void;
   signal(
-    kind: 'boost' | 'jumppad' | 'collapse' | 'telegraph' | 'hazardWarn' | 'impulse' | 'structure' | 'fall',
+    kind:
+      | 'boost'
+      | 'jumppad'
+      | 'collapse'
+      | 'telegraph'
+      | 'hazardWarn'
+      | 'impulse'
+      | 'structure'
+      | 'fall'
+      // rails and bars: caught, and let go of (jumped off, thrown, or carried off the end)
+      | 'grind'
+      | 'grindOff'
+      | 'swing'
+      | 'swingOff'
+      | 'crack'
+      | 'crumble',
     e: Entity,
   ): void;
   /** Ask for gravity along (dx,dy,dz) at `scale` this tick (Phase G gravity fields). */
@@ -327,17 +345,61 @@ export class Collapse extends Entity {
     this.p.x = def.p[0];
     this.p.y = def.p[1];
     this.p.z = def.p[2];
+    if (def.r) this.q = quatFromEuler(def.r[0], def.r[1], def.r[2]);
+    if (def.trail) this.reach = (Math.abs(def.trail[0]) > 0.99 && !def.r ? this.h.x : this.h.z) + 1;
     this.savePrev();
     this.active = true;
   }
   init(phys: PhysicsWorld) {
-    this.handle = phys.addBox(this.p, this.h, undefined, false, this.index);
+    this.handle = phys.addBox(this.p, this.h, this.q, false, this.index);
   }
   private begin(ctx: EntityCtx) {
     if (this.phase !== 0) return;
     this.phase = 1;
     this.timer = Math.max(TELEGRAPH_TIME, this.def.delay ?? 0.9);
-    ctx.signal('telegraph', this);
+    ctx.signal(this.def.trail ? 'crack' : 'telegraph', this);
+  }
+  /** Crumbling floor: metres past the middle of the piece at which the runner is clear of it. */
+  private reach = 0;
+  /** Crumbling floor: metres the runner is past the middle of the piece (NaN: not near it at all). */
+  private past(ctx: EntityCtx): number {
+    const t = this.def.trail!,
+      pl = ctx.player.pos;
+    const x = pl.x - this.p.x,
+      z = pl.z - this.p.z;
+    const along = x * t[0] + z * t[2],
+      side = Math.abs(x * t[2] - z * t[0]);
+    return side < 14 && Math.abs(along) < 24 && Math.abs(pl.y - this.p.y) < 9 ? along : NaN;
+  }
+  /**
+   * Crumbling floor. Touching a piece only cracks it: it holds for the whole fuse, long enough for the
+   * slowest walk across. Once the runner is clear of its far end it is given TELEGRAPH_TIME, so what
+   * falls is always behind them.
+   */
+  private crumble(ctx: EntityCtx, phys: PhysicsWorld) {
+    const past = this.past(ctx);
+    if (this.phase === 2) {
+      this.timer -= ctx.dt;
+      this.drop = Math.min(3, this.drop + ctx.dt);
+      // back for a runner who is in front of it again (a side room, a shove back): never a dead end
+      if (this.timer <= 0 && past < this.reach && !playerTouchesBox(ctx.player, this.p, this.h, this.q, 1.2))
+        this.restore(phys);
+      return;
+    }
+    if (past > this.reach) {
+      this.begin(ctx);
+      this.timer = Math.min(this.timer, TELEGRAPH_TIME);
+    }
+    if (this.phase === 0) return;
+    this.timer -= ctx.dt;
+    this.warn = Math.max(this.warn, Math.min(1, 1 - this.timer / TELEGRAPH_TIME));
+    if (this.timer <= 0) {
+      this.phase = 2;
+      this.timer = 3;
+      this.drop = 0;
+      phys.setEnabled(this.handle, false);
+      ctx.signal('crumble', this);
+    }
   }
   override onStand(ctx: EntityCtx) {
     this.begin(ctx);
@@ -351,6 +413,7 @@ export class Collapse extends Entity {
       this.pending = false;
       this.begin(ctx);
     }
+    if (this.def.trail) return this.crumble(ctx, phys);
     if (this.phase === 1) {
       this.timer -= ctx.dt;
       this.warn = Math.min(1, this.warn + ctx.dt * 6);
@@ -448,6 +511,7 @@ abstract class Volume<D extends BoostDef | JumpPadDef | GravityDef | ImpulseDef>
     this.p.x = def.p[0];
     this.p.y = def.p[1];
     this.p.z = def.p[2];
+    this.savePrev();
     this.active = true;
   }
   init() {}
@@ -471,7 +535,14 @@ export class Boost extends Volume<BoostDef> {
 export class JumpPad extends Volume<JumpPadDef> {
   /** Falling speed just before touching (spring floors). */
   private lastFall = 0;
+  /** Bounce pads (`to`): how far the plate is still pushed down, 0..1 (drawn only). */
+  private press = 0;
   update(ctx: EntityCtx) {
+    if (this.def.to) {
+      this.savePrev();
+      this.press = Math.max(0, this.press - ctx.dt * 3);
+      this.p.y = this.def.p[1] - 0.3 * this.press * this.press;
+    }
     const vy = ctx.player.upSpeed;
     if (!playerInVolume(ctx.player, this.def.p, this.def.s)) this.lastFall = Math.min(0, vy);
     else if (vy < this.lastFall) this.lastFall = vy;
@@ -479,10 +550,17 @@ export class JumpPad extends Volume<JumpPadDef> {
     this.warn = Math.max(0, this.warn - ctx.dt * 2);
     if (this.cooldown <= 0 && playerInVolume(ctx.player, this.def.p, this.def.s)) {
       const v = this.def.v;
+      this.cooldown = 0.4;
+      if (this.def.to) {
+        const [x, y, z] = this.def.to;
+        ctx.player.fling({ x, y, z }, v[1], v[1], 0);
+        this.press = 1;
+        ctx.signal('jumppad', this);
+        return;
+      }
       // a spring floor answers how hard you came down on it
       const up = this.def.spring ? Math.max(v[1], -this.lastFall * this.def.spring) : v[1];
       ctx.player.launch(v[0], up, v[2], true);
-      this.cooldown = 0.4;
       this.warn = 1;
       ctx.signal('jumppad', this);
     }
@@ -759,6 +837,306 @@ export class Impulse extends Volume<ImpulseDef> {
   }
 }
 
+// ----- rides: things that carry the runner --------------------------------------------------
+
+/** Rail tuning (metres, seconds). */
+export const RAIL = {
+  /** How near the runner's feet must come: sideways (from the air, from the ground), above, below. */
+  reach: 1.25,
+  reachGround: 1.6,
+  above: 0.6,
+  below: 0.7,
+  /** The slowest it carries, how fast it gains, and the pace it gains up to. */
+  min: 12,
+  gain: 3,
+  top: 17,
+  /** A much faster runner is eased down to this, so there is time to see the next rail coming. */
+  most: 24,
+  ease: 14,
+};
+
+/** The line of a rail, measured along its length. `point` leaves its answer in `p` and `dir`. */
+class RailLine {
+  readonly p = v3();
+  readonly dir = v3();
+  /** Distance along the rail at each point. */
+  private at: number[] = [0];
+  constructor(private pts: Vec3Tuple[]) {
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1],
+        b = pts[i];
+      this.at.push(this.at[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
+    }
+  }
+  get length() {
+    return this.at[this.at.length - 1];
+  }
+  /** The point `d` along it, and the way it runs there. */
+  point(d: number) {
+    const q = this.pts;
+    let i = 1;
+    while (i < q.length - 1 && this.at[i] < d) i++;
+    const a = q[i - 1],
+      b = q[i];
+    const l = this.at[i] - this.at[i - 1];
+    const k = Math.min(1, Math.max(0, (d - this.at[i - 1]) / l));
+    this.p.x = a[0] + (b[0] - a[0]) * k;
+    this.p.y = a[1] + (b[1] - a[1]) * k;
+    this.p.z = a[2] + (b[2] - a[2]) * k;
+    this.dir.x = (b[0] - a[0]) / l;
+    this.dir.y = (b[1] - a[1]) / l;
+    this.dir.z = (b[2] - a[2]) / l;
+    return this.p;
+  }
+  /** Distance along it of the point nearest to (x, z), seen from above. */
+  nearest(x: number, z: number) {
+    const q = this.pts;
+    let best = Infinity,
+      d = 0;
+    for (let i = 1; i < q.length; i++) {
+      const ex = q[i][0] - q[i - 1][0],
+        ez = q[i][2] - q[i - 1][2];
+      const k = Math.min(
+        1,
+        Math.max(0, ((x - q[i - 1][0]) * ex + (z - q[i - 1][2]) * ez) / (ex * ex + ez * ez || 1)),
+      );
+      const gx = q[i - 1][0] + ex * k - x,
+        gz = q[i - 1][2] + ez * k - z;
+      const g = gx * gx + gz * gz;
+      if (g < best) {
+        best = g;
+        d = this.at[i - 1] + (this.at[i] - this.at[i - 1]) * k;
+      }
+    }
+    return d;
+  }
+}
+
+/** A grind rail (see RailDef): the runner slides along its line, keeping or gaining pace. */
+export class Rail extends Entity implements Carrier {
+  declare readonly def: RailDef;
+  readonly hold = MoveState.Rail;
+  private line: RailLine;
+  /** The rail beside this one, to hop to. */
+  private next: RailLine | null;
+  private ctx!: EntityCtx;
+  private along = 0;
+  private pace = 0;
+  private cooldown = 0;
+  /** From the rail to the runner when it was caught: eased away over the first moments. */
+  private off = v3();
+
+  constructor(def: RailDef) {
+    super(def);
+    this.p.x = def.p[0];
+    this.p.y = def.p[1];
+    this.p.z = def.p[2];
+    this.savePrev();
+    this.active = true;
+    this.line = new RailLine(def.pts);
+    this.next = def.across ? new RailLine(def.across.pts) : null;
+  }
+  init() {}
+  update(ctx: EntityCtx) {
+    this.ctx = ctx;
+    this.cooldown -= ctx.dt;
+    const pl = ctx.player;
+    if (this.cooldown > 0 || pl.carrier || !playerInVolume(pl, this.def.p, this.def.s)) return;
+    // (not on the way up: a jump off it, or over it, is a jump)
+    if (!pl.grounded && pl.vel.y > 2) return;
+    const d = this.line.nearest(pl.pos.x, pl.pos.z);
+    if (d > this.line.length - 1.5) return;
+    const a = this.line.point(d),
+      way = this.line.dir;
+    const dy = pl.pos.y - a.y;
+    if (dy > RAIL.above || dy < -RAIL.below) return;
+    if (Math.hypot(pl.pos.x - a.x, pl.pos.z - a.z) > (pl.grounded ? RAIL.reachGround : RAIL.reach)) return;
+    const pace = pl.vel.x * way.x + pl.vel.z * way.z;
+    if (pace < 2 || !pl.hold(this)) return;
+    this.along = d;
+    this.pace = Math.max(pace, RAIL.min);
+    this.off.x = pl.pos.x - a.x;
+    this.off.y = dy;
+    this.off.z = pl.pos.z - a.z;
+    ctx.signal('grind', this);
+  }
+  carry(jump: boolean, wx: number, wz: number, dt: number) {
+    const pl = this.ctx.player;
+    if (this.pace < RAIL.top) this.pace = Math.min(RAIL.top, this.pace + RAIL.gain * dt);
+    else if (this.pace > RAIL.most) this.pace = Math.max(RAIL.most, this.pace - RAIL.ease * dt);
+    this.along += this.pace * dt;
+    const end = this.along >= this.line.length;
+    const at = this.line.point(this.along);
+    const keep = 1 - 11 * dt;
+    this.off.x *= keep;
+    this.off.y *= keep;
+    this.off.z *= keep;
+    const d = this.line.dir;
+    pl.pos.x = at.x + this.off.x;
+    pl.pos.y = at.y + this.off.y;
+    pl.pos.z = at.z + this.off.z;
+    pl.vel.x = d.x * this.pace;
+    pl.vel.y = d.y * this.pace;
+    pl.vel.z = d.z * this.pace;
+    if (!jump && !end) return;
+    // off it: across to the rail beside this one when steering that way, else straight on along it
+    const ac = this.def.across;
+    const beside = !!ac && this.along >= ac.from;
+    const lean = ac ? (wx * ac.step[0] + wz * ac.step[2]) / Math.hypot(ac.step[0], ac.step[2]) : 0;
+    if (beside && (lean > 0.25 || (end && this.def.auto))) this.hop();
+    else {
+      const k = this.pace / (Math.hypot(d.x, d.z) || 1);
+      pl.launch(d.x * k, end && !ac ? 4 : pl.cfg.jumpVelocity, d.z * k, false);
+    }
+    this.cooldown = 0.3;
+    if (jump) pl.events.emit('jump', { fromSlide: false });
+    this.ctx.signal('grindOff', this);
+  }
+  /** A plain jump aimed at where the other rail will be when it comes down (both of them swerve). */
+  private hop() {
+    const pl = this.ctx.player,
+      next = this.next!;
+    const up = cfg.jumpVelocity;
+    const from = next.nearest(pl.pos.x, pl.pos.z);
+    let drop = 0;
+    for (let i = 0; i < 3; i++)
+      drop = pl.pos.y - next.point(Math.min(next.length - 3, from + this.pace * pl.airFor(up, drop))).y;
+    pl.fling({ ...next.p }, up, up, this.pace);
+  }
+  override reset() {
+    this.cooldown = 0;
+  }
+}
+
+/** Swinging-bar tuning (metres, seconds, radians from hanging straight down). */
+export const SWING = {
+  /** From the bar down to the runner's feet, and how far they hang behind it. */
+  hang: 1.95,
+  back: 0.5,
+  /** Caught from this far short of the bar to this far past it, this far aside, below and above. */
+  short: 1.9,
+  past: 1.4,
+  aside: 0.9,
+  below: 1.4,
+  above: 2.4,
+  /** Where the swing ends and the throw comes by itself. */
+  top: 0.87,
+  /** Pace gained by the throw: left to itself, and with a jump. */
+  gain: 1.5,
+  jumpGain: 3,
+  fastest: 18,
+};
+
+/** A swinging bar (see SwingDef). The arc is a fixed motion, so a swing always ends the same way. */
+export class Swing extends Entity implements Carrier {
+  declare readonly def: SwingDef;
+  readonly hold = MoveState.Swing;
+  /** The bar's angle: 0 hangs down, positive is forward. */
+  angle = 0;
+  private ctx!: EntityCtx;
+  private cooldown = 0;
+  private from = 0;
+  private t = 0;
+  private time = 1;
+  private pace = 0;
+  private off = v3();
+  /** Swinging back to rest after a throw: seconds since, and the angle it was let go at. */
+  private free = 99;
+  private letGo = 0;
+
+  constructor(def: SwingDef) {
+    super(def);
+    this.p.x = def.p[0];
+    this.p.y = def.p[1];
+    this.p.z = def.p[2];
+    this.active = true;
+    this.turn(0);
+    this.savePrev();
+  }
+  init() {}
+  private turn(a: number) {
+    this.angle = a;
+    const d = this.def.dir;
+    quatFromAxisAngle(d[2], 0, -d[0], -a, this.q);
+  }
+  private get arm() {
+    return this.def.rope + SWING.hang;
+  }
+  update(ctx: EntityCtx) {
+    this.ctx = ctx;
+    this.savePrev();
+    this.cooldown -= ctx.dt;
+    const pl = ctx.player;
+    if (pl.carrier === this) return;
+    // hanging free: it swings back and settles
+    if (this.free < 6) {
+      this.free += ctx.dt;
+      this.turn(this.letGo * Math.cos(this.free * 2.4) * Math.exp(-this.free * 0.9));
+    } else if (this.angle) this.turn(0);
+    if (this.cooldown > 0 || pl.carrier || pl.grounded) return;
+    const d = this.def.dir;
+    const rx = pl.pos.x - this.def.p[0],
+      rz = pl.pos.z - this.def.p[2];
+    const a = rx * d[0] + rz * d[2];
+    if (a < -SWING.short || a > SWING.past) return;
+    if (Math.abs(rx * d[2] - rz * d[0]) > this.def.width / 2 + SWING.aside) return;
+    const pace = pl.vel.x * d[0] + pl.vel.z * d[2];
+    if (pace < 1) return;
+    const from = Math.asin((a + SWING.back) / this.arm);
+    const y = this.def.p[1] - this.arm * Math.cos(from);
+    const dy = pl.pos.y - y;
+    if (dy < -SWING.below || dy > SWING.above || !pl.hold(this)) return;
+    this.from = from;
+    this.t = 0;
+    this.pace = pace;
+    this.time = ((SWING.top - from) * this.arm * 1.2) / Math.min(16, Math.max(10, pace));
+    // (the runner is drawn in to the middle of the bar)
+    this.off.x = rx - a * d[0];
+    this.off.y = dy;
+    this.off.z = rz - a * d[2];
+    ctx.signal('swing', this);
+  }
+  carry(jump: boolean, _wx: number, _wz: number, dt: number) {
+    const pl = this.ctx.player;
+    this.t = Math.min(1, this.t + dt / this.time);
+    // quick through the bottom, slowing toward the top
+    const k = this.t * (1.35 - 0.35 * this.t);
+    const a = this.from + (SWING.top - this.from) * k;
+    // the bar comes to meet the hands over the first moments
+    const meet = Math.min(1, (this.t * this.time) / 0.12);
+    this.turn(this.angle + (a - this.angle) * meet);
+    const d = this.def.dir;
+    const keep = 1 - 11 * dt;
+    this.off.x *= keep;
+    this.off.y *= keep;
+    this.off.z *= keep;
+    const f = this.arm * Math.sin(a) - SWING.back;
+    const x = this.def.p[0] + d[0] * f + this.off.x,
+      y = this.def.p[1] - this.arm * Math.cos(a) + this.off.y,
+      z = this.def.p[2] + d[2] * f + this.off.z;
+    pl.vel.x = (x - pl.pos.x) / dt;
+    pl.vel.y = (y - pl.pos.y) / dt;
+    pl.vel.z = (z - pl.pos.z) / dt;
+    pl.pos.x = x;
+    pl.pos.y = y;
+    pl.pos.z = z;
+    if (!jump && this.t < 1) return;
+    const [tx, ty, tz] = this.def.to;
+    const speed = Math.max(this.pace, RAIL.min) + (jump ? SWING.jumpGain : SWING.gain);
+    pl.fling({ x: tx, y: ty, z: tz }, 4, 10, Math.min(SWING.fastest, speed));
+    this.letGo = this.angle;
+    this.free = 0;
+    this.cooldown = 1;
+    this.ctx.signal('swingOff', this);
+  }
+  override reset() {
+    this.cooldown = 0;
+    this.free = 99;
+    this.turn(0);
+    this.savePrev();
+  }
+}
+
 export function createEntity(def: EntityDef): Entity {
   switch (def.type) {
     case 'mover':
@@ -783,5 +1161,9 @@ export function createEntity(def: EntityDef): Entity {
       return new Structure(def);
     case 'impulse':
       return new Impulse(def);
+    case 'rail':
+      return new Rail(def);
+    case 'swing':
+      return new Swing(def);
   }
 }

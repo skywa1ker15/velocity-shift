@@ -15,8 +15,10 @@ import {
   Impulse,
   JumpPad,
   Mover,
+  Rail,
   Rotator,
   Structure,
+  Swing,
   type Entity,
 } from '../entities/Entities';
 import type { Simulation } from '../gameplay/Simulation';
@@ -28,6 +30,7 @@ import { Kit, type Paint } from '../geometry/kit';
 import { createWorldMaterial } from './WorldMaterial';
 import {
   blinkFrame,
+  bouncePad,
   collapseDetail,
   crusher,
   laserBeam,
@@ -35,7 +38,9 @@ import {
   lethalShape,
   longAxis,
   platformUnder,
+  railArt,
   rotorHub,
+  swingArt,
   type EntityPaints,
 } from './entityArt';
 import { ROLE, RoleColor } from '../multiverse/uniforms';
@@ -462,6 +467,12 @@ export class LevelView {
       } else if (e instanceof Hazard) {
         if (e.def.visible === false) continue;
         this.lethalBox(b, e.def.s, longAxis(e.def.s));
+      } else if (e instanceof Rail) {
+        railArt(new Kit(b, b), e.def, this.entityPaints('alt'));
+      } else if (e instanceof Swing) {
+        swingArt(new Kit(b, b), e.def, this.entityPaints('alt'));
+      } else if (e instanceof JumpPad && e.def.to) {
+        bouncePad(new Kit(b, b), e.def, this.entityPaints('alt'));
       } else if (e instanceof Boost || e instanceof JumpPad) {
         const d = e.def;
         const c = e instanceof Boost ? this.palette.accent : this.palette.glass;
@@ -557,6 +568,8 @@ export class LevelView {
       obj.quaternion.set(e.q.x, e.q.y, e.q.z, e.q.w);
       this.group.add(obj);
       const v: EntityVisual = { e, obj, warn };
+      // (a crumbling floor is dozens of pieces with nothing under them to throw a shadow on)
+      if (e instanceof Collapse && e.def.trail) mesh.castShadow = false;
       if (e instanceof Collapse) v.cracks = this.crackLines(e.def.s, obj);
       this.visuals.push(v);
     }
@@ -822,9 +835,10 @@ export class LevelView {
       }
       if (e instanceof Collapse) {
         if (e.phase === 1) {
-          // telegraph shake
-          o.position.x += Math.sin(time * 61) * 0.035;
-          o.position.z += Math.cos(time * 53) * 0.035;
+          // telegraph shake (a crumbling floor lies still while the runner is on it)
+          const k = e.def.trail ? 0.035 * e.warn : 0.035;
+          o.position.x += Math.sin(time * 61) * k;
+          o.position.z += Math.cos(time * 53) * k;
         }
         if (e.phase === 2) {
           o.rotation.x += 0.4 * e.drop;

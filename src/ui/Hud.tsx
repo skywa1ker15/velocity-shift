@@ -10,8 +10,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useUi, type Flash } from '../app/store';
 import { formatTime } from '../core/math';
 import { FADE, MAX_LIVES } from '../endless/EndlessRun';
+import { TWISTS } from '../endless/twists';
 import { keyLabel, type Action } from '../input/bindings';
 import { levelById } from '../levels/registry';
+import { HeldLine } from './heldLine';
 import { useGame } from './App';
 // --- icons (inline, currentColor) -------------------------------------------------------
 const IconJump = () => (
@@ -490,6 +492,11 @@ function EndlessWhere() {
       <div className="lvl">
         <span>
           {e.kind === 'daily' ? 'Daily · ' : e.kind === 'race' ? 'Ghost race · ' : ''}Sector {e.sector}
+          {e.twist && (
+            <em className="twist" data-twist={e.twist}>
+              {TWISTS[e.twist].label}
+            </em>
+          )}
         </span>
         <b className="mono-num" data-endless="distance">
           {e.distance.toLocaleString('en-GB')} m
@@ -525,6 +532,75 @@ function FadeMeter() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Coming up to a sector's two doors: which is which, and the one the runner is heading for. */
+function DoorsLine() {
+  const now = useUi((s) => s.endless?.doors ?? null);
+  const lives = useUi((s) => s.endless?.lives ?? 0);
+  // (what it said stays while it fades)
+  const last = useRef(now);
+  if (now) last.current = now;
+  const d = now ?? last.current;
+  if (!d) return null;
+  const sides = d.left === 'risky' ? (['risky', 'safe'] as const) : (['safe', 'risky'] as const);
+  return (
+    <div className={'doors-line' + (now ? '' : ' off')} role="status" aria-hidden={!now}>
+      {sides.map((r) => (
+        <div key={r} className={r + (d.aim === r ? ' aim' : '')} data-door={r}>
+          <b>
+            <i aria-hidden />
+            {r === 'safe' ? 'Safe' : 'Risky'}
+          </b>
+          <small>
+            {d.names[r]}
+            {r === 'risky' && lives < MAX_LIVES ? ' · +1 life' : ''}
+          </small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Style: the total and its multiplier, and under them the move that just paid. */
+function StyleMeter({ still }: { still: boolean }) {
+  const e = useUi((s) => s.endless);
+  const moment = e?.lastMoment ?? null;
+  const [line] = useState(() => new HeldLine<NonNullable<typeof moment>>(moment));
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const step = () => {
+      const wait = line.step(performance.now());
+      redraw((n) => n + 1);
+      if (wait !== null) t = setTimeout(step, wait);
+    };
+    line.offer(moment);
+    step();
+    return () => clearTimeout(t);
+  }, [moment, line]);
+  if (!e) return null;
+  const { shown, on } = line;
+  return (
+    <Quiet value={e.style} on={e.mult > 1 || still} name="style">
+      <div className="style-meter" aria-label={`Style ${e.style}, multiplier ${e.mult}`}>
+        <span className="total">
+          Style <b className="mono-num">{e.style.toLocaleString('en-GB')}</b>
+          <em className={'mono-num' + (e.mult > 1 ? ' up' : '')}>×{e.mult.toFixed(1)}</em>
+        </span>
+        {/* (its line is always there, so nothing under it moves) */}
+        <span className={'move' + (on && !still ? ' on' : '')}>
+          {shown ? (
+            <>
+              {shown.label} <b className="mono-num">+{shown.points.toLocaleString('en-GB')}</b>
+            </>
+          ) : (
+            '\u00a0'
+          )}
+        </span>
+      </div>
+    </Quiet>
   );
 }
 
@@ -583,6 +659,7 @@ export function Hud({ frozen }: { frozen?: boolean }) {
         )}
         <EndlessWhere />
         <FadeMeter />
+        <StyleMeter still={still} />
         {hud.checkpoints > 0 && (
           <Quiet value={cpNow} on={still || !endless}>
             <div className="cp" aria-label={`Checkpoint ${cpNow} of ${hud.checkpoints}`}>
@@ -666,6 +743,7 @@ export function Hud({ frozen }: { frozen?: boolean }) {
       {s.crosshair !== 'off' && <div className={'crosshair ' + s.crosshair} aria-hidden />}
       {!frozen && <HitMarker />}
       {!frozen && <CalloutLine />}
+      {!frozen && <DoorsLine />}
       {!frozen && <RestartRing />}
 
       {s.showFps && <div className="fps mono-num">{hud.fps} FPS</div>}

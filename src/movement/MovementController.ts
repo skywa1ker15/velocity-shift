@@ -14,6 +14,7 @@ import { clamp, hlen, quatRotate, quatRotateInv, v3, type Quat, type V3 } from '
 import { movementConfig, type MovementConfig } from './movementConfig';
 import {
   MoveState,
+  type Carrier,
   type CollisionWorld,
   type InputFrame,
   type MoveEvents,
@@ -89,6 +90,12 @@ export class MovementController {
    */
   readonly trueDown = v3(0, -1, 0);
   useTrueDown = false;
+
+  /** What is carrying the runner (a rail, a bar), if anything. */
+  carrier: Carrier | null = null;
+  /** In the air on an aimed throw (see `fling`): until landing, catching hold or another move. */
+  flung = false;
+  private aim: { to: V3; min: number; max: number; speed: number } | null = null;
 
   readonly events = new Emitter<MoveEvents>();
 
@@ -193,9 +200,12 @@ export class MovementController {
     this.frame.x = this.frame.y = this.frame.z = 0;
     this.frame.w = 1;
     this.useTrueDown = false;
+    this.carrier = this.aim = null;
+    this.flung = false;
   }
 
   kill() {
+    this.carrier = this.aim = null;
     this.state = MoveState.Dead;
     this.vel.x = this.vel.y = this.vel.z = 0;
   }
@@ -216,6 +226,7 @@ export class MovementController {
 
   private launchLocal(vx: number, vy: number, vz: number, additive: boolean) {
     if (this.state === MoveState.Slide) this.exitSlide();
+    this.carrier = this.aim = null;
     if (additive) {
       this.vel.x += vx;
       this.vel.z += vz;
@@ -231,6 +242,71 @@ export class MovementController {
     this.jumpCut = false;
     this.coyote = 0;
     this.airTime = 0;
+  }
+
+  /**
+   * Take hold of a carrier: from now on it moves the runner, until it launches or flings them.
+   * Returns false when that is not possible (dead, held already, half way over a ledge).
+   */
+  hold(c: Carrier): boolean {
+    if (this.state === MoveState.Dead || this.state === MoveState.Vault || this.carrier || this.framed)
+      return false;
+    if (this.state === MoveState.Slide) this.exitSlide();
+    if (this.state === MoveState.WallRun) this.endWallRun(false);
+    if (this.state === MoveState.Dash) this.endDash();
+    this.carrier = c;
+    this.aim = null;
+    this.state = c.hold;
+    this.grounded = false;
+    this.groundId = -1;
+    this.crouched = false;
+    this.height = this.cfg.standHeight;
+    this.lastWallId = -1;
+    // (a press just before the catch asked for something else: it must not let go at once)
+    this.coyote = this.wallCoyote = this.jumpBuffer = 0;
+    this.canDoubleJump = true;
+    this.airJumpsLeft = this.extraAirJumps;
+    this.dashEnergy = Math.max(this.dashEnergy, 1);
+    return true;
+  }
+
+  /** Seconds in the air for a jump that leaves at `up` m/s and comes down `drop` m lower. */
+  airFor(up: number, drop = 0) {
+    const g = this.cfg.gravity * this.gravityScale;
+    const fall = Math.max(0, (up * up) / (2 * g) + drop);
+    return up / g + Math.sqrt((2 * fall) / (g * this.cfg.fallMultiplier));
+  }
+
+  /**
+   * An aimed throw: the arc comes down with the feet at `to`, at about `speed` over the ground, and
+   * rises between `min` and `max` m/s. Worked out at the start of the next tick, under whatever
+   * gravity holds then, so it lands in the same place with any upgrade or in any gravity.
+   */
+  fling(to: V3, min: number, max: number, speed: number) {
+    if (this.state === MoveState.Dead) return;
+    // (world space only: with gravity turned, it is an ordinary launch)
+    if (this.framed) this.launch(0, max, 0);
+    else this.aim = { to, min, max, speed };
+  }
+
+  private throwNow() {
+    const { to, min, max, speed } = this.aim!;
+    const p = this.pos;
+    const dx = to.x - p.x,
+      dz = to.z - p.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    const drop = p.y - to.y;
+    // the rise that keeps the asked-for pace over the ground (air time grows with it)
+    let lo = min,
+      hi = max;
+    for (let i = 0; i < 18 && hi > lo; i++) {
+      const mid = (lo + hi) / 2;
+      if (this.airFor(mid, drop) * speed < dist) lo = mid;
+      else hi = mid;
+    }
+    const v = dist / this.airFor(hi, drop);
+    this.launchLocal((dx / dist) * v, hi, (dz / dist) * v, false);
+    this.flung = true;
   }
 
   /** Boost pads: raise horizontal speed along a direction to at least `minSpeed`, adding `add`. */
@@ -250,6 +326,10 @@ export class MovementController {
    */
   impulse(dx: number, dy: number, dz: number, add: number, min: number) {
     if (this.state === MoveState.Dead) return;
+    if (this.carrier) {
+      this.carrier = null;
+      this.state = MoveState.Air;
+    }
     const l = Math.hypot(dx, dy, dz) || 1;
     dx /= l;
     dy /= l;
@@ -403,6 +483,18 @@ export class MovementController {
       return;
     }
 
+    if (this.aim) this.throwNow();
+    if (this.carrier) {
+      // held: the carrier moves the runner; all they decide is when to let go
+      this.airTime = 0;
+      const jump = this.jumpBuffer > 0;
+      this.carrier.carry(jump, this.wx, this.wz, dt);
+      if (this.aim) this.throwNow();
+      if (jump) this.jumpBuffer = 0;
+      return;
+    }
+    if (this.flung && this.state !== MoveState.Air) this.flung = false;
+
     if (this.dashBuffer > 0 && this.dashEnergy >= 1 && this.dashCooldown <= 0) this.startDash(inp);
 
     switch (this.state) {
@@ -451,6 +543,11 @@ export class MovementController {
     let speed = hlen(v);
     if (this.state !== MoveState.Slide && inp.slidePressed && speed >= this.cfg.slideMinEnterSpeed)
       this.enterSlide();
+    else if (inp.slideHeld && speed < this.cfg.slideMinEnterSpeed && this.lowOpening()) {
+      v.x = this.wx * this.cfg.slidePushOff;
+      v.z = this.wz * this.cfg.slidePushOff;
+      this.enterSlide();
+    }
 
     if (this.state === MoveState.Slide) {
       // slopes feed the slide: gravity projected onto the ground plane
@@ -573,6 +670,17 @@ export class MovementController {
       v.x += (dx / d) * maxDelta;
       v.z += (dz / d) * maxDelta;
     }
+  }
+
+  /** Up against something there is only room to slide under, and pushing toward it. */
+  private lowOpening(): boolean {
+    if (!this.hasWish || this.state === MoveState.Slide || this.crouched) return false;
+    const x = this.pos.x + this.wx * 0.5,
+      z = this.pos.z + this.wz * 0.5;
+    return (
+      !this.world.canFit(x, this.pos.y, z, this.cfg.standHeight) &&
+      this.world.canFit(x, this.pos.y, z, this.cfg.slideHeight)
+    );
   }
 
   private enterSlide() {
@@ -730,6 +838,7 @@ export class MovementController {
       }
     }
     v.y = this.cfg.doubleJumpVelocity;
+    this.flung = false;
     if (this.airJumpsLeft > 0) this.airJumpsLeft--;
     else this.canDoubleJump = false;
     this.jumpBuffer = 0;

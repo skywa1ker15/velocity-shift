@@ -49,6 +49,9 @@ export const enum MoveState {
   WallRun,
   Vault,
   Dead,
+  /** Carried along a grind rail / by a swinging bar (see `Carrier`). */
+  Rail,
+  Swing,
 }
 
 export const moveStateNames = [
@@ -61,7 +64,21 @@ export const moveStateNames = [
   'WallRun',
   'Vault',
   'Dead',
+  'Rail',
+  'Swing',
 ] as const;
+
+/**
+ * Something that carries the runner for a while (a grind rail, a swinging bar). While it holds them
+ * it alone moves them: it writes the player's position and velocity each tick, and gives them back
+ * by launching or flinging them.
+ */
+export interface Carrier {
+  /** The movement state shown while it holds the runner. */
+  readonly hold: MoveState.Rail | MoveState.Swing;
+  /** One tick. `jump`: a jump was asked for; (wx, wz): the way the runner is steering (world). */
+  carry(jump: boolean, wx: number, wz: number, dt: number): void;
+}
 
 export interface MoveResult {
   x: number;

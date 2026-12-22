@@ -156,13 +156,33 @@ function bendEntity(e: EntityDef, map: BendMap) {
       else e.s = swap(e.s, f);
       break;
     }
+    case 'collapse': {
+      const f = map.frame(e.p[2]);
+      e.p = f.pt(e.p);
+      if (e.trail) e.trail = f.vec(e.trail);
+      if (e.r || quarter(f.a) < 0) e.r = euler(e.r, f);
+      else e.s = swap(e.s, f);
+      break;
+    }
     default: {
       const f = map.frame(e.p[2]);
       aligned(f, e.type);
       e.p = f.pt(e.p);
       e.s = swap(e.s, f);
       if (e.type === 'boost' || e.type === 'impulse') e.dir = f.vec(e.dir);
-      if (e.type === 'jumppad') e.v = f.vec(e.v);
+      if (e.type === 'jumppad') {
+        e.v = f.vec(e.v);
+        if (e.to) e.to = f.pt(e.to);
+      }
+      if (e.type === 'rail') {
+        e.pts = e.pts.map((p) => f.pt(p));
+        if (e.across)
+          e.across = { ...e.across, step: f.vec(e.across.step), pts: e.across.pts.map((p) => f.pt(p)) };
+      }
+      if (e.type === 'swing') {
+        e.dir = f.vec(e.dir);
+        e.to = f.pt(e.to);
+      }
     }
   }
 }

@@ -29,6 +29,12 @@ export interface PlatOpts {
   glow?: number;
 }
 
+/**
+ * Crumbling floor: about how long a piece is (m), and how long it holds a runner: the time the slowest
+ * walk (crouched, 3.5 m/s) needs from end to end, and `spare` seconds more.
+ */
+export const CRUMBLE = { piece: 9, slowest: 3.5, spare: 0.8 } as const;
+
 export class LevelBuilder {
   readonly data: LevelData = {
     solids: [],
@@ -43,6 +49,9 @@ export class LevelBuilder {
     bot: [],
     breakables: [],
   };
+
+  /** Lay walkable slabs as loose pieces that fall away once crossed (endless twist). */
+  crumble = false;
 
   // ----- primitives ---------------------------------------------------------------------
   solid(def: SolidDef) {
@@ -62,6 +71,20 @@ export class LevelBuilder {
   /** Walkable slab whose top surface is at height `y`, centred on (x, z). */
   plat(x: number, y: number, z: number, w: number, d: number, o: PlatOpts = {}) {
     const h = o.h ?? 1;
+    // (blocks, narrow ledges and side rooms stay whole)
+    if (this.crumble && h <= 2 && d >= 3 && o.dress !== false) {
+      const n = Math.max(1, Math.round(d / CRUMBLE.piece));
+      for (let i = 0; i < n; i++)
+        this.entity({
+          type: 'collapse',
+          p: [x, y - h / 2, z - d / 2 + ((i + 0.5) * d) / n],
+          s: [w, h, d / n],
+          delay: d / n / CRUMBLE.slowest + CRUMBLE.spare,
+          trail: [0, 0, 1],
+          mat: o.mat ?? 'base',
+        });
+      return;
+    }
     this.solid({
       p: [x, y - h / 2, z],
       s: [w, h, d],

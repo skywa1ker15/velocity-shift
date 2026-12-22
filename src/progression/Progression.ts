@@ -574,19 +574,24 @@ export interface EndlessOutcome {
   dayRecord: boolean;
   /** Its recording should replace the stored best / daily ghost. */
   keepBest: boolean;
+  /** The best style score so far. */
+  styleRecord: boolean;
 }
 /** Keep an endless run's distance: the overall record, the day's, and which run is raced. */
 export function recordEndless(
   save: SaveData,
-  run: { distance: number; sector: number; seed?: number; day?: number },
+  run: { distance: number; sector: number; seed?: number; day?: number; style?: number },
 ): EndlessOutcome {
-  const out: EndlessOutcome = { record: false, dayRecord: false, keepBest: false };
+  const out: EndlessOutcome = { record: false, dayRecord: false, keepBest: false, styleRecord: false };
   if (run.distance <= 0) return out;
   const e = save.endless;
   out.record = run.distance > e.best;
   e.runs++;
   e.best = Math.max(e.best, run.distance);
   e.bestSector = Math.max(e.bestSector, run.sector);
+  const style = run.style ?? 0;
+  out.styleRecord = style > e.bestStyle;
+  e.bestStyle = Math.max(e.bestStyle, style);
   if (run.day) {
     if (e.day !== run.day) Object.assign(e, { day: run.day, dayBest: 0, dayRuns: 0 });
     e.dayRuns++;

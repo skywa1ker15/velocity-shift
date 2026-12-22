@@ -7,8 +7,10 @@
  */
 import { angleDelta } from '../core/math';
 import { emptyInput, MoveState, type InputFrame, type RayHit } from '../movement/types';
-import { Mover } from '../entities/Entities';
+import { Mover, Rail } from '../entities/Entities';
 import type { Simulation } from './Simulation';
+import type { BotPoint } from '../levels/types';
+import type { Risk } from '../endless/kinds';
 import { breakableCentre } from './breakables';
 import { movementConfig } from '../movement/movementConfig';
 
@@ -32,18 +34,36 @@ export class Bot {
   /** Spring trimming (see step): where the runner left the ground, and whether this jump is done. */
   private takeoffY = 0;
   private trimmed = true;
+  /** Carried by a rail, or in the air since. */
+  private railed = false;
   private hit = {} as RayHit;
   stuckTicks = 0;
   /** Swing at breakables within reach ahead (demo / visual tests; never changes the route). */
   autoSlash = false;
 
+  /** The line it follows: the course's own, or its variant through the risky door. */
+  private pts: readonly BotPoint[];
+  private toDoor: Risk = 'safe';
+
   constructor(private sim: Simulation) {
     this.inp.yaw = sim.meta.spawn.yaw;
+    this.pts = sim.data.bot;
+  }
+
+  /** The door to leave an endless sector by (the safe one unless asked). */
+  get door(): Risk {
+    return this.toDoor;
+  }
+  set door(d: Risk) {
+    if (d === this.toDoor) return;
+    this.toDoor = d;
+    const all = this.sim.data.bot;
+    this.pts = d === 'risky' ? all.map((q) => (q.risky ? { ...q, p: q.risky } : q)) : all;
   }
 
   /** Pick the waypoint to resume from after a respawn. */
   private resync() {
-    const pts = this.sim.data.bot;
+    const pts = this.pts;
     const p = this.sim.player.pos;
     let best = 0,
       bd = Infinity;
@@ -60,6 +80,7 @@ export class Bot {
     this.wait = 0;
     this.waitingForGround = false;
     this.deferred = '';
+    this.railed = false;
     this.gating = false;
   }
 
@@ -106,7 +127,7 @@ export class Bot {
     const sim = this.sim,
       pl = sim.player,
       inp = this.inp,
-      pts = sim.data.bot;
+      pts = this.pts;
     inp.jumpPressed = inp.dashPressed = inp.slidePressed = false;
     if (sim.stats.deaths !== this.deaths && !sim.dead) {
       this.deaths = sim.stats.deaths;
@@ -234,6 +255,15 @@ export class Bot {
           // landed before the double jump was needed
           this.queue.shift();
         }
+      } else if (a === 'HOP') {
+        // across to the rail beside this one (still in the air from the last hop: once it is caught)
+        const rail = pl.carrier instanceof Rail ? pl.carrier.def : null;
+        if (rail?.across) {
+          const [sx, , sz] = rail.across.step;
+          inp.jumpPressed = true;
+          inp.moveX = Math.sign(sx * Math.cos(inp.yaw) - sz * Math.sin(inp.yaw));
+          this.queue.shift();
+        } else if (pl.grounded) this.queue.shift();
       } else if (a === 'D') {
         inp.dashPressed = true;
         this.queue.shift();
@@ -254,7 +284,11 @@ export class Bot {
     }
 
     const reach = pt.r ?? 1.1;
-    if (dist < reach || this.passed(this.index)) {
+    // on a rail, and in the air off one, a point left behind is done with (a fast hop flies past it)
+    if (pl.state === MoveState.Rail) this.railed = true;
+    else if (pl.grounded) this.railed = false;
+    const behind = this.railed && wfx * pl.vel.x + wfz * pl.vel.z < 0;
+    if (dist < reach || behind || this.passed(this.index)) {
       const act = pt.act ?? '';
       const toks = act.split('+');
       if (toks.includes('w') || toks.includes('w2')) {
@@ -269,7 +303,8 @@ export class Bot {
     } else {
       this.stuckTicks++;
     }
-    inp.slideHeld = this.sliding;
+    // (stopped dead against something: a player would try to slide under it)
+    inp.slideHeld = this.sliding || (this.stuckTicks > 40 && pl.grounded && pl.speed < 0.5);
     if (this.sliding && pl.grounded && pl.state !== MoveState.Slide && pl.speed > 5) inp.slidePressed = true;
     return inp;
   }
@@ -281,6 +316,9 @@ export class Bot {
       switch (tok) {
         case 'j':
           inp.jumpPressed = true;
+          break;
+        case 'hop':
+          this.queue.push('HOP');
           break;
         case 'jj':
           inp.jumpPressed = true;
@@ -316,8 +354,8 @@ export class Bot {
   private passed(i: number): boolean {
     if (i === 0) return false;
     const pl = this.sim.player;
-    const A = this.sim.data.bot[i - 1].p,
-      B = this.sim.data.bot[i].p;
+    const A = this.pts[i - 1].p,
+      B = this.pts[i].p;
     // compare in the player's gravity frame (the identity when gravity points down)
     const a = pl.toLocal({ x: A[0], y: A[1], z: A[2] }, _a),
       b = pl.toLocal({ x: B[0], y: B[1], z: B[2] }, _b),

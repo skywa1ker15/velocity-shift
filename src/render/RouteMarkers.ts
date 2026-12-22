@@ -11,6 +11,7 @@
  */
 import * as THREE from 'three';
 import type { EnvPreset } from '../environment/presets';
+import { DoorsView } from '../endless/DoorsView';
 import type { LevelData } from '../levels/types';
 import { ROLE, RoleColor } from '../multiverse/uniforms';
 import { GeoBuilder, type Fx } from './geometry';
@@ -73,6 +74,8 @@ export class RouteMarkers {
   /** The checkpoint the sheet stands at (0: none left). */
   private at = -1;
   private passT = -1;
+  /** An endless sector ends in two doors instead of the one gate. */
+  private doors: DoorsView | null = null;
 
   constructor(
     private data: LevelData,
@@ -86,7 +89,12 @@ export class RouteMarkers {
     const b = new GeoBuilder();
     const f = data.finish;
     const fin = this.finishYaw();
-    if (f.p[1] > -9999) this.gate(b, paint, f.p, fin);
+    if (data.doors) {
+      this.doors = new DoorsView(data.doors);
+      this.doors.frames(this.placer(b, this.doors.base), paint);
+      this.group.add(this.doors.group);
+      this.disposables.push(this.doors);
+    } else if (f.p[1] > -9999) this.gate(b, paint, f.p, fin);
     data.checkpoints.forEach((c, i) => i > 0 && this.arch(b, paint, c));
     const mat = createWorldMaterial();
     this.disposables.push(mat);
@@ -121,7 +129,7 @@ export class RouteMarkers {
     this.lens = light(new THREE.CircleGeometry(LENS_R, 48), lensFrag, { uNear: this.near });
     this.lens.position.set(f.p[0], f.p[1] + 0.2, f.p[2]);
     this.lens.rotation.y = fin;
-    this.lens.visible = f.p[1] > -9999;
+    this.lens.visible = !data.doors && f.p[1] > -9999;
     this.sheet = light(new THREE.PlaneGeometry(1, 1), sheetFrag, { uPass: this.pass });
     this.sheet.visible = false;
   }

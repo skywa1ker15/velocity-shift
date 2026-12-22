@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand';
 import type { EndlessSnapshot } from '../endless/EndlessRun';
+import type { RunStory } from '../endless/RunStory';
 import type { ResultsData } from '../progression/Progression';
 
 export type Screen =
@@ -138,6 +139,12 @@ export interface EndlessResult extends EndlessSnapshot {
   /** Daily run: the day's best now, and whether this run set it. */
   dayBest: number;
   dayRecord: boolean;
+  /** The best style score now, and whether this run set it. */
+  bestStyle: number;
+  styleRecord: boolean;
+  /** How far the run that was raced went: the ghost's in a race, the day's best so far in a daily run (0: none). */
+  rival: number;
+  story: Pick<RunStory, 'sectors' | 'falls' | 'outrun'>;
 }
 
 export interface UiState {

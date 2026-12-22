@@ -15,6 +15,7 @@ import { POWERS, POWER_KINDS } from '../evolution/powerups';
 import { SLASHES, SwordPhase } from '../gameplay/Sword';
 import * as THREE from 'three';
 import type { Entity } from '../entities/Entities';
+import { RideFx } from '../endless/RideFx';
 import { AudioEngine } from '../audio/AudioEngine';
 import { CameraRig } from '../camera/CameraRig';
 import { Body } from '../character/Body';
@@ -84,8 +85,12 @@ import {
   type SurgePhase,
 } from '../endless/EndlessRun';
 import { ROUTE_GEN } from '../endless/sector';
+import { doorCentre } from '../endless/doors';
+import type { Risk } from '../endless/kinds';
 import { FadeView } from '../endless/FadeView';
 import { ShiftVeil } from '../endless/ShiftVeil';
+import { TwistView } from '../endless/TwistView';
+import { TWISTS } from '../endless/twists';
 
 const SLOT_FILES = import.meta.glob('../evolution/slots/*.json', { import: 'default' }) as Record<
   string,
@@ -210,6 +215,7 @@ export class Game {
   private restartHold = -1;
   private finishDelay = -1;
   private accent = new THREE.Color();
+  private rides: RideFx;
   private streak = new THREE.Color();
   private trailStyle = 0;
   private loadToken = 0;
@@ -252,6 +258,7 @@ export class Game {
       dust: this.dust,
       carry: this.carry,
     });
+    this.rides = new RideFx(this.audio, this.rig, this.fx, this.accent);
     this.pctx = {
       bus: this.bus,
       scene: this.renderer.scene,
@@ -882,7 +889,8 @@ export class Game {
       } else if (mark !== undefined && gap > 1.7) {
         this.nearMarks.delete(i);
         if (this.time - mark < 2.5) {
-          ui.getState().call('close', 'Close call');
+          // (in an endless run the style readout names it, with what it paid)
+          if (!this.endless) ui.getState().call('close', 'Close call');
           // (which side it went by on, from the runner's own right)
           const side = (e.p.x - px) * Math.cos(this.input.yaw) - (e.p.z - pz) * Math.sin(this.input.yaw);
           this.audio.nearMiss(clamp(side / 2, -0.8, 0.8));
@@ -922,7 +930,9 @@ export class Game {
     this.motes?.dispose();
     const m = env.motes;
     const count = Math.round(m.count * this.renderer.tier.particles * Math.max(0.2, this.settings.particles));
-    this.motes = new Motes(count, m.color, m.size, m.rise);
+    // (in low gravity the dust drifts up)
+    const rise = this.endless?.sector.twist === 'lowGravity' ? 1.3 + Math.abs(m.rise) * 0.4 : m.rise;
+    this.motes = new Motes(count, m.color, m.size, rise);
     this.motes.setViewportHeight(window.innerHeight);
     this.motes.points.visible = this.settings.particles > 0.05;
     this.renderer.scene.add(this.motes.points);
@@ -1598,10 +1608,16 @@ export class Game {
     sim.events.on('signal', ({ kind, entity }) => {
       const d = Math.hypot(entity.p.x - pl.pos.x, entity.p.y - pl.pos.y, entity.p.z - pl.pos.z);
       if (kind === 'boost') audio.boost();
+      else if (this.rides.signal(kind, entity, pl)) this.flowMove();
       else if (kind === 'jumppad') audio.jumpPad();
       else if (kind === 'telegraph' && d < 40) audio.warn();
       else if (kind === 'hazardWarn' && d < 24) audio.hazardWarn(1 - d / 24);
-      else if (kind === 'collapse' && d < 40) {
+      // a crumbling floor (endless twist): each piece cracks as it is touched and goes behind the runner
+      else if (kind === 'crack') audio.crack();
+      else if (kind === 'crumble' && d < 60) {
+        audio.crumble(1 - d / 60);
+        this.rig.shake(Math.max(0, 0.12 - d * 0.004) * this.motion.shake);
+      } else if (kind === 'collapse' && d < 40) {
         audio.collapse();
         this.rig.shake(Math.max(0, 0.5 - d * 0.02));
         // a structure coming down ahead is lettered where it falls (rate-limited like every word)
@@ -1616,7 +1632,7 @@ export class Game {
       if (kind === 'collapse' || kind === 'fall' || kind === 'structure')
         this.bus.emit('collapse', { kind, at: _fq.set(entity.p.x, entity.p.y, entity.p.z), dist: d });
       // Phase G
-      if (kind === 'collapse' || kind === 'fall') this.breakApart(entity, d);
+      if (kind === 'collapse' || kind === 'fall' || kind === 'crumble') this.breakApart(entity, d);
       else if (kind === 'impulse') {
         audio.impulse();
         this.rig.onDash();
@@ -1907,6 +1923,7 @@ export class Game {
       if (!this.dbgBot || (this.dbgBot as unknown as { sim: Simulation }).sim !== sim)
         this.dbgBot = new Bot(sim);
       this.dbgBot.autoSlash = this.debugSlash;
+      this.dbgBot.door = this.debugDoor;
       inp = this.dbgBot.step();
       this.input.setLook(inp.yaw, inp.pitch);
     }
@@ -2249,6 +2266,7 @@ export class Game {
         });
       }
       const moving = this.mode === 'playing';
+      this.rides.update(pl, moving, dt);
       this.audio.update(
         moving ? speed : 0,
         st === MoveState.Slide,
@@ -2542,9 +2560,13 @@ export class Game {
    */
   private sectorShift: { phase: 'load' | 'in'; t: number } | null = null;
   private endlessHudT = 0;
+  /** Seconds until the sector's twist is called out (0: nothing to call). */
+  private twistCallAt = 0;
   /** The run's result and totals are in the save already. */
   private endlessBanked = false;
   private fadeView = new FadeView();
+  /** The sector's twist, seen (night's light, the glowing strips). */
+  private twistView = new TwistView();
   private readonly fadeAt = { x: 0, y: 0, z: 0, yaw: 0 };
   /** The Fade is close (the warning sounds once each time it comes near). */
   private fadeNear = false;
@@ -2554,6 +2576,8 @@ export class Game {
   /** This run's finished sectors, recorded, and the run being raced (null: none). */
   private runParts: Float32Array[] = [];
   private rival: Float32Array[] | null = null;
+  /** The door the raced run took into each of its sectors. */
+  private rivalDoors: Risk[] = [];
   /** Run recordings stored this session: a restart need not wait for the database. */
   private runGhosts = new Map<string, Float32Array>();
   private lastSurge: SurgePhase = 'calm';
@@ -2579,7 +2603,7 @@ export class Game {
 
   private readonly bestGhost = `endless-best@${ROUTE_GEN}`;
   private readonly dailyGhost = `endless-daily@${ROUTE_GEN}`;
-  private async loadRival(run: EndlessRun): Promise<Float32Array[] | null> {
+  private async loadRival(run: EndlessRun) {
     const e = this.save.data.endless;
     const key =
       run.kind === 'race'
@@ -2588,8 +2612,11 @@ export class Game {
           ? this.dailyGhost
           : null;
     if (!key) return null;
-    const parts = unpackRun(this.runGhosts.get(key) ?? (await loadGhost(key)));
-    return parts.length ? parts : null;
+    return unpackRun(this.runGhosts.get(key) ?? (await loadGhost(key)));
+  }
+  /** Did the raced run take the same door into the current sector? (Its sector is another one if not.) */
+  private rivalHere(run: EndlessRun): boolean {
+    return this.rivalDoors[run.sector.n - 1] === run.sector.risk;
   }
   /** Run time at which the raced run entered sector `n`. */
   private rivalStart(n: number): number {
@@ -2610,7 +2637,7 @@ export class Game {
     const snap = run.snapshot();
     const out = recordEndless(this.save.data, { ...snap, seed: run.seed, day: run.day });
     if (out.keepBest || out.dayRecord) {
-      const data = packRun([...this.runParts, this.recorder.toArray()]);
+      const data = packRun([...this.runParts, this.recorder.toArray()], run.doors);
       for (const key of [out.keepBest && this.bestGhost, out.dayRecord && this.dailyGhost])
         if (key) {
           this.runGhosts.set(key, data);
@@ -2651,8 +2678,10 @@ export class Game {
     run.leave();
     this.endless = null;
     this.fadeView.clear();
+    this.twistView.clear();
     this.renderer.universeFx.fade = 0;
     this.audio.fadeNear(0);
+    this.audio.setChase(null);
     this.sectorShift = null;
     this.finishDelay = -1;
     this.veil.clear();
@@ -2691,7 +2720,8 @@ export class Game {
       if (first) {
         const rival = await this.loadRival(run);
         if (stale()) return false;
-        this.rival = rival;
+        this.rival = rival?.parts ?? null;
+        this.rivalDoors = rival?.doors ?? [];
         set({ loadProgress: 0.4, loadLabel: 'Building geometry' });
         await nextFrame();
       }
@@ -2699,7 +2729,7 @@ export class Game {
       const slots = routeSlots(run.sector.data);
       const data = withSlashables(run.sector.data, slots, meta.seed, look);
       this.clearLevel();
-      this.ghost.load(this.rival?.[n - 1] ?? null);
+      this.ghost.load(this.rivalHere(run) ? (this.rival?.[n - 1] ?? null) : null);
       this.meta = meta;
       this.data = data;
       this.setEnv(meta.env);
@@ -2708,6 +2738,8 @@ export class Game {
       run.enter(sim);
       this.fadeView.jump();
       this.renderer.scene.add(this.fadeView.group);
+      this.twistView.enter(run.sector.twist, sim, this.env);
+      this.renderer.scene.add(this.twistView.group);
       if (sim.evo) {
         this.evoView = new EvoView(sim.evo);
         this.renderer.scene.add(this.evoView.group);
@@ -2756,17 +2788,20 @@ export class Game {
     this.finishDelay = 0.42;
     this.audio.gate(this.endless!.sector.n);
     this.gateBurst();
-    this.veil.cover(this.renderer.canvas, this.env.fog.color, this.env.sky.horizon, 0.4);
+    // the veil closes in the colours of the world seen through the door
+    const next = getEnv(this.data!.doors!.to[this.endless!.door].env);
+    this.veil.cover(this.renderer.canvas, next.fog.color, next.sky.horizon, 0.4);
   }
 
   /** Through the gate: rings open off its lens and light streams on ahead of the runner. */
   private gateBurst() {
-    const f = this.data!.finish.p,
-      pl = this.sim!.player;
+    const pl = this.sim!.player;
+    // (from the middle of the door taken)
+    const f = doorCentre(this.data!.doors!, this.endless!.door);
     const sp = Math.max(1, pl.speed);
     _n.set(pl.vel.x / sp, 0, pl.vel.z / sp);
     for (let i = 0; i < 3; i++) {
-      _v.set(f[0], f[1] + 0.2, f[2]).addScaledVector(_n, 3 + i * 4);
+      _v.set(f[0], f[1] + 2.6, f[2]).addScaledVector(_n, 3 + i * 4);
       this.stickers.spawn(_v, i === 1 ? WHITE : this.accent, {
         sprite: Sprite.ring,
         frames: 2,
@@ -2793,8 +2828,10 @@ export class Game {
     if (!run || !sim || this.sectorShift) return;
     addTotals(this.save.data, sim.stats, !run.over);
     if (run.over) {
-      const was = this.save.data.endless.best;
-      const { snap, record, dayRecord } = this.bankEndless(run);
+      const e = this.save.data.endless,
+        was = e.best;
+      const rival = run.kind === 'race' ? e.ghostBest : run.day && e.day === run.day ? e.dayBest : 0;
+      const { snap, record, dayRecord, styleRecord } = this.bankEndless(run);
       this.mode = 'results';
       this.input.enabled = false;
       this.input.exitLock();
@@ -2808,6 +2845,10 @@ export class Game {
           record,
           dayBest: run.day ? this.save.data.endless.dayBest : 0,
           dayRecord,
+          bestStyle: this.save.data.endless.bestStyle,
+          styleRecord,
+          rival,
+          story: run.story,
         },
         prompt: null,
         wrongWay: null,
@@ -2827,10 +2868,13 @@ export class Game {
       if (!ok || this.endless !== run) return;
       this.sectorShift = { phase: 'in', t: 0 };
       this.veil.lift(0.55);
-      const sub = [run.lives > lives ? 'Life regained' : null, split].filter(Boolean).join(' · ');
-      ui.getState().call('shift', `SECTOR ${run.sector.n}`, sub || undefined);
+      const door = run.sector.risk === 'risky' ? 'Risky door' : 'Safe door';
+      const away = split && !this.rivalHere(run) ? `${split} (other door)` : split;
+      const sub = [door, run.lives > lives ? 'Life regained' : null, away].filter(Boolean).join(' · ');
+      ui.getState().call('shift', `SECTOR ${run.sector.n}`, sub);
       this.audio.shift(4);
       if (run.lives > lives) this.audio.lifeBack();
+      this.twistCallAt = run.sector.twist ? 1.9 : 0;
     });
   }
 
@@ -2846,13 +2890,23 @@ export class Game {
         this.loop.resetClock();
       }
     }
+    // the twist is announced once the sector's own title has had its moment
+    if (this.twistCallAt > 0 && this.mode === 'playing' && (this.twistCallAt -= dt) <= 0) {
+      const t = run.sector.twist;
+      if (t) {
+        ui.getState().call('shift', TWISTS[t].label, TWISTS[t].sub);
+        this.audio.twist(t);
+      }
+    }
     this.endlessHudT += dt;
     if (this.endlessHudT >= 0.1) this.pushEndless(false);
     const on =
       run.route.active && this.mode === 'playing' && !sh && !run.over && !!this.sim && !this.sim.dead;
     const { gap, surge } = run.snapshot();
     const chased = this.mode === 'playing' && !sh && !run.over && !!this.sim && !this.sim.dead;
-    this.audio.fadeNear(chased ? clamp(1 - (gap - 4) / 40, 0, 1) : 0);
+    const close = chased ? clamp(1 - (gap - 4) / 40, 0, 1) : 0;
+    this.audio.fadeNear(close);
+    this.audio.setChase(chased ? { speed: this.sim!.player.speed, near: close, surge } : 'rest');
     this.fadeView.update(
       this.mode === 'paused' ? 0 : dt,
       this.time,
@@ -2896,6 +2950,9 @@ export class Game {
     this.endlessHudT = 0;
     const prev = ui.getState().endless;
     const snap = run.snapshot();
+    // at most one tick per push, however many moves paid since the last
+    if (!force && prev && snap.lastMoment && snap.lastMoment !== prev.lastMoment)
+      this.audio.styleTick(snap.mult);
     if (
       !force &&
       prev &&
@@ -2903,6 +2960,9 @@ export class Game {
       prev.lives === snap.lives &&
       prev.sector === snap.sector &&
       prev.surge === snap.surge &&
+      prev.doors?.aim === snap.doors?.aim &&
+      prev.style === snap.style &&
+      prev.mult === snap.mult &&
       Math.round(prev.gap) === Math.round(snap.gap)
     )
       return;
@@ -3060,6 +3120,8 @@ export class Game {
   debugFrozen = false;
   /** Visual tests: hand the controls to the autopilot. */
   debugAuto = false;
+  /** The door that autopilot leaves an endless sector by. */
+  debugDoor: Risk = 'safe';
   /** Visual tests: the autopilot swings at breakables. */
   debugSlash = false;
   /** Visual tests: the render loop pauses; debugStep() advances the game frame by frame. */
@@ -3143,6 +3205,7 @@ export class Game {
       this.dbgBot = new Bot(sim);
     const bot = this.dbgBot;
     bot.autoSlash = this.debugSlash;
+    bot.door = this.debugDoor;
     let held = 0;
     for (let i = 0; i < Math.round(maxSeconds / SIM_DT) && !sim.stats.finished; i++) {
       const inp = bot.step();

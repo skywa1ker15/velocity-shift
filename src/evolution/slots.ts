@@ -70,6 +70,7 @@ export function exclusionZones(entities: readonly EntityDef[]): Box[] {
         break;
       case 'collapse':
       case 'blink':
+        if (e.trail) continue; // (a crumbling floor only falls behind the runner)
         grow(b, p![0], p![1], p![2], Math.max(e.s[0], e.s[1], e.s[2]) / 2 + 2);
         break;
       case 'hazard':
@@ -82,6 +83,18 @@ export function exclusionZones(entities: readonly EntityDef[]): Box[] {
           b.min = [e.p[0] - s[0] / 2, e.p[1] - s[1] / 2, e.p[2] - s[2] / 2];
           b.max = [e.p[0] + s[0] / 2, e.p[1] + s[1] / 2, e.p[2] + s[2] / 2];
         } else continue;
+        break;
+      case 'rail':
+      case 'swing':
+        // (the box the runner is carried through)
+        for (const k of [-1, 1])
+          grow(b, p![0] + (k * e.s[0]) / 2, p![1] + (k * e.s[1]) / 2, p![2] + (k * e.s[2]) / 2, 1.5);
+        break;
+      case 'jumppad':
+        if (!e.to) continue;
+        // (the arc of the throw: up about 4 m between the pad and where it lands)
+        grow(b, p![0], p![1], p![2], 2);
+        grow(b, e.to[0], e.to[1] + 4, e.to[2], 2);
         break;
       default:
         continue;
@@ -205,8 +218,10 @@ export function routeSlots(d: {
   const zones = exclusionZones(d.entities);
   const out: Slot[] = [];
   const BODY = 0.9;
+  const loose = d.entities.filter((e) => e.type === 'collapse' && !!e.trail) as EntityLike['solids'];
+  const floors = loose.length ? [...d.solids, ...loose] : d.solids;
   const ground = (x: number, y: number, z: number) => {
-    for (const s of d.solids) {
+    for (const s of floors) {
       if (s.collide === false || s.q || s.r) continue;
       const top = s.p[1] + s.s[1] / 2;
       if (Math.abs(top - y) > 0.3) continue;

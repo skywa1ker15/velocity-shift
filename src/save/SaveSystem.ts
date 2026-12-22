@@ -77,6 +77,8 @@ export interface EndlessRecord {
   ghostSeed: number;
   ghostBest: number;
   ghostGen: number;
+  /** The best style score of any run (0 in saves from before there was one). */
+  bestStyle: number;
 }
 
 export interface SaveData {
@@ -158,6 +160,7 @@ export const defaultSave = (): SaveData => ({
     ghostSeed: 0,
     ghostBest: 0,
     ghostGen: 0,
+    bestStyle: 0,
   },
 });
 

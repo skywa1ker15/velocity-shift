@@ -4,6 +4,7 @@
  * no engine code changes. See docs/LEVEL_AUTHORING.md.
  */
 import type { Vec3Tuple } from '../core/math';
+import type { Risk } from '../endless/kinds';
 
 export type MatId =
   | 'base' // main walkable architecture
@@ -118,6 +119,14 @@ export interface CollapseDef extends EntityBase {
   p: Vec3Tuple;
   s: Vec3Tuple;
   delay?: number; // telegraph time before it drops (>= 0.75 s)
+  /**
+   * Crumbling floor (endless twist): the way the course runs over it (unit, x and z level). It falls
+   * once the runner has crossed it, or after `delay` with them still on it, and stays gone unless they
+   * are back in front of it.
+   */
+  trail?: Vec3Tuple;
+  /** Rotation (XYZ Euler, radians): pieces inside a turn. */
+  r?: Vec3Tuple;
 }
 
 /** Blinks in and out on the level clock, with a telegraph before vanishing. */
@@ -157,6 +166,11 @@ export interface JumpPadDef extends EntityBase {
    * `v[1]` and at least `spring` × the falling speed you arrived with.
    */
   spring?: number;
+  /**
+   * Bounce pads: throw the runner in an arc that comes down at `to` (feet), however fast they arrive.
+   * The arc rises at `v[1]`; the rest of `v` is not used.
+   */
+  to?: Vec3Tuple;
 }
 
 export interface GravityDef extends EntityBase {
@@ -243,6 +257,41 @@ export interface ImpulseDef extends EntityBase {
   min: number;
 }
 
+/**
+ * A grind rail: landing on it (or running onto its near end) carries the runner along `pts` to the
+ * far end. Jumping lets go at any time.
+ */
+export interface RailDef extends EntityBase {
+  type: 'rail';
+  /** Centre and full size of the box round the whole rail (`pts` are in world space). */
+  p: Vec3Tuple;
+  s: Vec3Tuple;
+  /** The line the runner's feet follow. */
+  pts: Vec3Tuple[];
+  /** The rail beside this one: the step across, its line, and how far along this one it is in reach. */
+  across?: { step: Vec3Tuple; pts: Vec3Tuple[]; from: number };
+  /** At the far end, hop over to the rail beside it without being asked. */
+  auto?: boolean;
+}
+
+/**
+ * A swinging bar on two ropes: caught by reaching it in the air, it swings the runner forward and
+ * throws them to `to`, on a jump or by itself at the top of the swing.
+ */
+export interface SwingDef extends EntityBase {
+  type: 'swing';
+  /** The beam the ropes hang from, and the box the whole swing sweeps (centred on it). */
+  p: Vec3Tuple;
+  s: Vec3Tuple;
+  rope: number;
+  /** Length of the bar. */
+  width: number;
+  /** Horizontal direction of travel. */
+  dir: Vec3Tuple;
+  /** Where the throw comes down (feet): in reach of the next bar, or on the landing. */
+  to: Vec3Tuple;
+}
+
 export type EntityDef =
   | MoverDef
   | RotatorDef
@@ -254,7 +303,9 @@ export type EntityDef =
   | GravityDef
   | FieldDef
   | StructureDef
-  | ImpulseDef;
+  | ImpulseDef
+  | RailDef
+  | SwingDef;
 
 export interface CheckpointDef {
   p: Vec3Tuple; // respawn feet position
@@ -358,11 +409,25 @@ export interface BotPoint {
   /**
    * Action performed on reaching the point:
    *  j = jump, jj = jump + double jump at apex, d = dash, s = slide (until next 'u'), u = stop sliding,
-   *  wj = wall jump, w = wait until there is ground under the next point (w2: the point after that).
+   *  wj = wall jump, hop = jump across to the rail beside this one, w = wait until there is ground under the next point (w2: the point after that).
    *  Combine with '+', e.g. 'jj+d'.
    */
   act?: string;
   r?: number; // arrival radius
+  /** Where this point is instead when the bot takes the risky door (endless run). */
+  risky?: Vec3Tuple;
+}
+
+/** Two doors side by side at a sector's end (endless run, see endless/doors.ts). */
+export interface DoorsDef {
+  /** The middle of the way through, at floor height. */
+  p: Vec3Tuple;
+  /** The way the runner comes through (unit x, z). */
+  f: [number, number];
+  /** The side the risky door is on, as the runner sees it: 1 right, -1 left. */
+  risky: 1 | -1;
+  /** The world behind each door: the course that lends its look, its environment and its name. */
+  to: Record<Risk, { look: string; env: string; name: string }>;
 }
 
 export type ObjectiveKind =
@@ -391,6 +456,8 @@ export interface LevelData {
   collectibles: CollectibleDef[];
   shortcuts: ShortcutDef[];
   finish: { p: Vec3Tuple; s: Vec3Tuple };
+  /** Endless run only: the finish is two doors, and the side the runner crosses it on counts. */
+  doors?: DoorsDef;
   bot: BotPoint[];
   breakables: BreakableDef[];
   /**
@@ -434,6 +501,8 @@ export interface LevelMeta {
   music: string;
   spawn: { p: Vec3Tuple; yaw: number };
   killY: number;
+  /** Gravity as a share of the usual (default 1). Fields and power-ups multiply it. */
+  gravity?: number;
   /** Optional world box [min, max]: leaving it is a fall (gravity can point anywhere). */
   bounds?: [Vec3Tuple, Vec3Tuple];
   /**

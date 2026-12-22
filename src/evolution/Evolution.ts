@@ -1313,7 +1313,14 @@ export class Evolution {
       this.use('air');
     }
     // Hover (Spring 4): hold jump while falling
-    if (L.spring >= 4 && pl.state === MoveState.Air && inp.jumpHeld && pl.upSpeed < 0 && this.hoverLeft > 0) {
+    if (
+      L.spring >= 4 &&
+      pl.state === MoveState.Air &&
+      inp.jumpHeld &&
+      pl.upSpeed < 0 &&
+      this.hoverLeft > 0 &&
+      !pl.flung
+    ) {
       pl.gravityScale *= T.hoverScale;
       this.hoverLeft -= dt;
     }

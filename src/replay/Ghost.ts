@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { Runner } from '../character/Runner';
+import type { Risk } from '../endless/kinds';
 import type { MovementController } from '../movement/MovementController';
 
 const STRIDE = 4;
@@ -31,35 +32,46 @@ export class GhostRecorder {
   }
 }
 
+/** Marks a packed run and its format. (Before doors, a run began with its number of parts instead.) */
+const RUN_MARK = -2;
+
 /**
- * An endless run's recording: one part per sector (each sector has its own space), packed into one
- * array as [number of parts, each part's length, the parts].
+ * An endless run's recording: one part per sector (each sector has its own space) and the door taken
+ * into it, packed into one array as [mark, number of parts, each part's length and door (0 safe,
+ * 1 risky), the parts].
  */
-export function packRun(parts: Float32Array[]): Float32Array {
-  const out = new Float32Array(1 + parts.length + parts.reduce((n, p) => n + p.length, 0));
-  out[0] = parts.length;
-  let at = 1 + parts.length;
+export function packRun(parts: Float32Array[], doors: readonly Risk[]): Float32Array {
+  const head = 2 + parts.length * 2;
+  const out = new Float32Array(head + parts.reduce((n, p) => n + p.length, 0));
+  out[0] = RUN_MARK;
+  out[1] = parts.length;
+  let at = head;
   parts.forEach((p, i) => {
-    out[1 + i] = p.length;
+    out[2 + i * 2] = p.length;
+    out[3 + i * 2] = doors[i] === 'risky' ? 1 : 0;
     out.set(p, at);
     at += p.length;
   });
   return out;
 }
-/** The parts again; none when the array is not a whole packed run. */
-export function unpackRun(data: Float32Array | null): Float32Array[] {
-  if (!data || data.length < 2) return [];
-  const n = data[0];
-  if (!Number.isInteger(n) || n < 1 || n > data.length - 1) return [];
-  const out: Float32Array[] = [];
-  let at = 1 + n;
+/** The parts and doors again; null when the array is not one whole packed run of this format. */
+export function unpackRun(data: Float32Array | null): { parts: Float32Array[]; doors: Risk[] } | null {
+  if (!data || data.length < 4 || data[0] !== RUN_MARK) return null;
+  const n = data[1];
+  if (!Number.isInteger(n) || n < 1 || 2 + n * 2 > data.length) return null;
+  const parts: Float32Array[] = [],
+    doors: Risk[] = [];
+  let at = 2 + n * 2;
   for (let i = 0; i < n; i++) {
-    const len = data[1 + i];
-    if (!Number.isInteger(len) || len < 0 || at + len > data.length) return [];
-    out.push(data.subarray(at, at + len));
+    const len = data[2 + i * 2],
+      door = data[3 + i * 2];
+    if (!Number.isInteger(len) || len < 0 || len % STRIDE || at + len > data.length) return null;
+    if (door !== 0 && door !== 1) return null;
+    parts.push(data.subarray(at, at + len));
+    doors.push(door ? 'risky' : 'safe');
     at += len;
   }
-  return out;
+  return at === data.length && data.every(Number.isFinite) ? { parts, doors } : null;
 }
 /** Seconds a recording covers. */
 export const recordingSeconds = (d: Float32Array) => ((d.length / STRIDE) * SAMPLE_TICKS) / 120;

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { charDecl } from '../multiverse/character';
 import { mv, mvGLSL } from '../multiverse/uniforms';
+import { nightPropGLSL } from './night';
 import { toonRamp, worldUniforms } from './WorldMaterial';
 
 const _v = new THREE.Vector3();
@@ -265,6 +266,7 @@ export function createCharacterMaterial(
     shader.uniforms.uInk = worldUniforms.uInk;
     shader.uniforms.uSunPower = worldUniforms.uSunPower;
     shader.uniforms.uTime = worldUniforms.uTime;
+    shader.uniforms.uNight = worldUniforms.uNight;
     shader.uniforms.uViewModel = { value: opts.view ? 1 : 0 };
     Object.assign(shader.uniforms, mv);
     shader.vertexShader = shader.vertexShader
@@ -297,7 +299,7 @@ uniform vec3 uInk;
 uniform float uFade;
 uniform float uGlowK;
 uniform float uSunPower;
-${ghost ? '' : mvGLSL + charDecl}`,
+${ghost ? '' : mvGLSL + charDecl + nightPropGLSL}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -344,6 +346,11 @@ totalEmissiveRadiance += uAccent * max(vInfo.y, 0.0) * 1.6 * uGlowK;`,
     if (uUniA > 0.5 && mvm < 0.999) ca = mvChar(uUniA, diffuseColor.rgb, litC, rimK, vInfo.x, glowC, normal, uPalA, uSunA, uAmbA);
     if (uUniB > 0.5 && mvm > 0.001) cb = mvChar(uUniB, diffuseColor.rgb, litC, rimK, vInfo.x, glowC, normal, uPalB, uSunB, uAmbB);
     outgoingLight = mix(ca, cb, mvm);
+  }
+  // night: lit by the runner's own light, so the hands and anything close by stay clear
+  if (uNight > 0.001) {
+    float nl = 1.0 - smoothstep(1.0, 30.0, length(vViewPosition));
+    outgoingLight = nightProp(outgoingLight, vInfo.y * uGlowK, 0.1 + 0.5 * nl * nl);
   }`
   }
 }
