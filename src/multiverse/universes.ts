@@ -1,3 +1,4 @@
+import { DANGER } from '../core/danger';
 import type { TrailLook } from '../fx/SlashFx';
 /**
  * The universe library. Each universe is a complete visual identity: how surfaces are rendered
@@ -111,8 +112,8 @@ export const FX: Record<UniverseId, FxLook> = {
   psyche: {
     sprites: 1,
     dust: 0xfff23d,
-    slide: { colors: [0xff3d6e, 0xffd23d, 0x3dff9e, 0x3d9eff, 0xc13dff], size: 1.3, rate: 1.4, life: 0.4 },
-    trail: { tint: 0xff3d6e, ink: 0x3d9eff, streak: 0.6, hot: 1.3, style: 6 },
+    slide: { colors: [0xff3dc8, 0xffd23d, 0x3dff9e, 0x3d9eff, 0xc13dff], size: 1.3, rate: 1.4, life: 0.4 },
+    trail: { tint: 0xff3dc8, ink: 0x3d9eff, streak: 0.6, hot: 1.3, style: 6 },
     debris: { shape: 'shard', amount: 1.2, push: 4.5 },
   },
   voxel: {
@@ -146,8 +147,8 @@ export const FX: Record<UniverseId, FxLook> = {
   corrupt: {
     sprites: 4,
     dust: 0x16ff73,
-    slide: { colors: [0x16ff73, 0xff1a3c, 0x1a5cff], size: 1.3, rate: 1.2, life: 0.22 },
-    trail: { tint: 0x16ff73, ink: 0xff1a3c, streak: 0.8, hot: 1.2, style: 5 },
+    slide: { colors: [0x16ff73, 0xff1ae0, 0x1a5cff], size: 1.3, rate: 1.2, life: 0.22 },
+    trail: { tint: 0x16ff73, ink: 0xff1ae0, streak: 0.8, hot: 1.2, style: 5 },
     debris: { shape: 'cube', amount: 1.2, push: 6 },
   },
 };
@@ -208,7 +209,7 @@ const defs: UniverseDef[] = [
         dark: 0x0b0d18,
         accent: 0xffb000,
         glass: 0x7ff0ff,
-        hazard: 0xff2030,
+        hazard: DANGER,
       },
       post: {
         exposure: 1.05,
@@ -230,7 +231,7 @@ const defs: UniverseDef[] = [
     name: 'Issue #1',
     tagline: 'Four-colour action',
     env: own('comic', {
-      structure: 0xff8f73,
+      structure: 0xffa65c,
       sky: {
         top: 0x2aa7ee,
         horizon: 0xbfeaff,
@@ -258,11 +259,11 @@ const defs: UniverseDef[] = [
         dark: 0x4b3f8f,
         accent: 0xff7a00,
         glass: 0xfff7d0,
-        hazard: 0xe4002b,
+        hazard: DANGER,
       },
       post: { exposure: 1, bloom: 0.2, bloomThreshold: 0.9, vignette: 0.3, saturation: 0.3, contrast: 0.15 },
       motes: { color: 0xffffff, count: 120, rise: 0.2, size: 0.06 },
-      hands: { sleeve: 0xe4002b, glove: 0xffe14a, trim: 0x1d1d2b },
+      hands: { sleeve: 0x6a2bd9, glove: 0xffe14a, trim: 0x1d1d2b },
       streak: 0x111122,
     }),
     screen: { ...NO_SCREEN, paper: 0.35, grain: 0.12 },
@@ -301,7 +302,7 @@ const defs: UniverseDef[] = [
         dark: 0x4a5a7a,
         accent: 0xff8a3c,
         glass: 0xbff3ff,
-        hazard: 0xff3b5c,
+        hazard: DANGER,
       },
       post: {
         exposure: 1,
@@ -351,7 +352,7 @@ const defs: UniverseDef[] = [
         dark: 0x3a1a6a,
         accent: 0xffffff,
         glass: 0xfff23d,
-        hazard: 0xff1a1a,
+        hazard: DANGER,
       },
       post: { exposure: 1, bloom: 0.7, bloomThreshold: 0.75, vignette: 0.4, saturation: 0.3, contrast: 0.08 },
       motes: { color: 0xfff23d, count: 260, rise: 0.5, size: 0.07 },
@@ -394,7 +395,7 @@ const defs: UniverseDef[] = [
         dark: 0x4e5560,
         accent: 0xff9a2e,
         glass: 0x7fe8ff,
-        hazard: 0xff3030,
+        hazard: DANGER,
       },
       post: {
         exposure: 1,
@@ -444,7 +445,7 @@ const defs: UniverseDef[] = [
         dark: 0x2a2a2c,
         accent: 0x15151a,
         glass: 0xffffff,
-        hazard: 0xd8261c,
+        hazard: DANGER,
       },
       post: { exposure: 1, bloom: 0.12, bloomThreshold: 0.95, vignette: 0.42, saturation: 0, contrast: 0.12 },
       motes: { color: 0x222222, count: 160, rise: -0.5, size: 0.06 },
@@ -487,7 +488,7 @@ const defs: UniverseDef[] = [
         dark: 0x7a6a86,
         accent: 0xffa62e,
         glass: 0xa8e8ff,
-        hazard: 0xe0243a,
+        hazard: DANGER,
       },
       post: {
         exposure: 1.04,
@@ -498,7 +499,7 @@ const defs: UniverseDef[] = [
         contrast: 0.08,
       },
       motes: { color: 0xffe9a0, count: 240, rise: 0.25, size: 0.06 },
-      hands: { sleeve: 0x7a2e3a, glove: 0xa8784a, trim: 0xe0b84a },
+      hands: { sleeve: 0x5a3566, glove: 0xa8784a, trim: 0xe0b84a },
       streak: 0xfff0c0,
     }),
     screen: { ...NO_SCREEN, paper: 0.55, grain: 0.2 },
@@ -537,7 +538,7 @@ const defs: UniverseDef[] = [
         dark: 0x12082a,
         accent: 0xfff06a,
         glass: 0x7ff6ff,
-        hazard: 0xff2030,
+        hazard: DANGER,
       },
       post: {
         exposure: 1.05,
@@ -587,7 +588,7 @@ const defs: UniverseDef[] = [
         dark: 0x2a2e36,
         accent: 0xffc400,
         glass: 0x16ff73,
-        hazard: 0xff1e3c,
+        hazard: DANGER,
       },
       post: {
         exposure: 1,

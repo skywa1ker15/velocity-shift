@@ -56,6 +56,9 @@ export const SECTIONS: readonly SectionKind[] = [
   { id: 'climbOver', from: 4, weight: 1.5, lay: (c) => c.climbOver() },
 ];
 
+/** Raise when a seed no longer gives the route it used to: stored ghosts then no longer apply. */
+export const ROUTE_GEN = 1;
+
 const POWERS: readonly PowerKind[] = ['haste', 'sky', 'blade', 'wave', 'burst'];
 
 /** The looks a run passes through: each authored course lends its place, light and music. */

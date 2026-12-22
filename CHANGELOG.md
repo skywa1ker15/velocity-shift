@@ -1,5 +1,14 @@
 # Changelog
 
+## The chase: surges, a daily run and a ghost to beat
+
+- **The Fade surges.** At set places along every sector (one at first, three from sector 6) it gives a warning, lunges most of the way to you, then hunts at nearly running pace for seven seconds. A lunge never catches a moving runner by itself, and the Fade holds back for up to five seconds at a laser gate. Its steady pace also keeps rising after sector 10.
+- **The world reacts.** Close to the Fade, colour drains out, cracks open in the ground with light in them, and what it has passed comes apart. The edges of the view lose their colour as it closes in.
+- **Daily Run.** One route a day (UTC), the same for everyone. Your best try of the day runs beside you as a ghost.
+- **Race Your Ghost.** The route of your best recorded run, against its ghost. Each gate says how far ahead or behind you are.
+- **One danger colour.** Everything that kills is the same red in every place and universe, and nothing harmless is painted near it. Breakpoint's accent is now orange and Ink Falls' is ochre.
+- **Clean HUD.** Gauges appear when they change and then fade. In an endless run the clock waits for the pause and the result. Settings, Gameplay, Clean HUD turns this off.
+
 ## Wider islands, a Fade you can see, and two new moves
 
 - **Gap islands in the endless run are longer and wider**, and stretch further as the run gets faster: up to 12 m long and 9 m wide, from 7 m and 7 m. Each has a lit take-off line and a rock keel. The nine courses are unchanged.

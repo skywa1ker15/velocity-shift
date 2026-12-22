@@ -6,12 +6,17 @@
  *  - The Fade follows along the route behind the runner, faster every sector. Being caught is a
  *    fall. It never drops far behind, so stopping always matters, and after a fall it starts again
  *    from a fair distance.
+ *  - The Fade surges at marks along each sector (more of them later): a warning, a lunge that closes
+ *    most of the gap but never catches a moving runner by itself, then a hunt at nearly running
+ *    pace. A laser gate can make anyone wait, so there it holds off, but not for long.
+ *    The marks come from the seed, so a route always surges in the same places.
  *
  * Headless and deterministic: the game drives one in the browser, the tests drive one directly.
  */
 import type { EvoCarry } from '../evolution/Evolution';
 import type { Simulation } from '../gameplay/Simulation';
 import { SIM_DT } from '../core/loop';
+import { makeRng } from '../core/math';
 import { WrongWay } from './WrongWay';
 import { buildSector, type Sector } from './sector';
 
@@ -19,7 +24,30 @@ export const MAX_LIVES = 3;
 /** The Fade's distance behind the runner: at the start, after a fall, and at most. */
 export const FADE = { start: 70, retry: 45, max: 90 } as const;
 /** The Fade's pace in sector `n` (m/s along the route). The runner sprints at about 11. */
-export const fadePace = (n: number) => Math.min(8.5, 4.5 + (n - 1) * 0.45);
+export const fadePace = (n: number) =>
+  Math.min(10, 4.5 + Math.min(9, n - 1) * 0.45 + Math.max(0, n - 10) * 0.12);
+
+/** A surge: seconds of warning, the lunge's pace (m/s) and its longest, and seconds of hunting. */
+export const SURGE = { warn: 1.6, lunge: 34, lungeMax: 5, hunt: 7 } as const;
+/** How near the lunge brings the Fade in sector `n` (m), and its pace while it hunts (m/s). */
+export const surgeClose = (n: number) => Math.max(15, 27 - (n - 1) * 1.2);
+export const huntPace = (n: number) => Math.min(9.6, 7 + (n - 1) * 0.28);
+export const surgeCount = (n: number) => (n < 3 ? 1 : n < 6 ? 2 : 3);
+/** At a laser gate (`reach` m from its start) the Fade stops `gap` m short for up to `seconds`. */
+export const GATE_HOLD = { reach: 48, gap: 14, seconds: 5 } as const;
+export type SurgePhase = 'calm' | 'warn' | 'lunge' | 'hunt';
+
+/**
+ * 'run': a new route each time. 'daily': the day's route, the same for everyone. 'race': the route of
+ * the best recorded run, against its ghost.
+ */
+export type RunKind = 'run' | 'daily' | 'race';
+
+/** The day (UTC) as a number, yyyymmdd. */
+export const dayKey = (d = new Date()) =>
+  d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+/** The day's route. Spread out, so neighbouring days share nothing. */
+export const dailySeed = (day: number) => (Math.imul(day ^ 0x5bd1e995, 2654435761) >>> 0) % 0x7fffffff;
 
 /** How many ability levels Evolve carries into the next sector (trimmed from the highest). */
 export const EVO_CARRY_CAP = 10;
@@ -43,6 +71,8 @@ export interface EndlessSnapshot {
   /** Metres between the runner and the Fade. */
   gap: number;
   falls: number;
+  kind: RunKind;
+  surge: SurgePhase;
 }
 
 export class EndlessRun {
@@ -64,10 +94,66 @@ export class EndlessRun {
   /** Where the Fade is, in metres along this sector's route. */
   private fade = -FADE.start;
   private wasDead = false;
+  private phase: SurgePhase = 'calm';
+  private phaseT = 0;
+  /** Where along the sector the Fade surges (m), in order, and the next of them. */
+  marks: number[] = [];
+  private mark = 0;
+  /** The sector's laser gates: where each starts (m along) and the seconds of hold it has left. */
+  private gates: { at: number; hold: number }[] = [];
 
-  constructor(readonly seed: number) {
+  constructor(
+    readonly seed: number,
+    readonly kind: RunKind = 'run',
+    /** A daily run's day (dayKey). */
+    readonly day = 0,
+  ) {
     this.sector = buildSector(seed, 1);
     this.route = this.newRoute();
+    this.setMarks();
+  }
+
+  private setMarks() {
+    const n = this.sector.n,
+      count = surgeCount(n);
+    const r = makeRng((this.seed ^ Math.imul(n, 0x9e3779b1)) >>> 0);
+    // one in each equal stretch of the sector's middle: never at its start or on its gate
+    this.marks = Array.from(
+      { length: count },
+      (_, i) => this.route.length * (0.25 + (0.6 * (i + 0.15 + 0.6 * r())) / count),
+    );
+    this.gates = (this.sector.data.encounters ?? [])
+      .filter((e) => e.id.includes('lasergate'))
+      .map((e) => ({ at: this.route.alongOf(e.p), hold: GATE_HOLD.seconds }));
+    this.mark = 0;
+    this.phase = 'calm';
+    this.phaseT = 0;
+  }
+
+  /** Metres the Fade moves this tick, given how far behind it is. */
+  private fadeStep(gap: number, along: number): number {
+    const n = this.sector.n;
+    this.phaseT += SIM_DT;
+    if (this.phase === 'calm' && this.mark < this.marks.length && this.far >= this.marks[this.mark]) {
+      this.mark++;
+      this.enterPhase('warn');
+    } else if (this.phase === 'warn' && this.phaseT >= SURGE.warn) this.enterPhase('lunge');
+    else if (this.phase === 'lunge' && (gap <= surgeClose(n) || this.phaseT >= SURGE.lungeMax))
+      this.enterPhase('hunt');
+    else if (this.phase === 'hunt' && this.phaseT >= SURGE.hunt) this.enterPhase('calm');
+    if (gap < GATE_HOLD.gap) {
+      const g = this.gates.find((x) => x.hold > 0 && along >= x.at && along < x.at + GATE_HOLD.reach);
+      if (g) {
+        g.hold -= SIM_DT;
+        return 0;
+      }
+    }
+    if (this.phase === 'lunge') return Math.min(SURGE.lunge * SIM_DT, Math.max(0, gap - surgeClose(n)));
+    return (this.phase === 'hunt' ? Math.max(huntPace(n), fadePace(n)) : fadePace(n)) * SIM_DT;
+  }
+  private enterPhase(p: SurgePhase) {
+    this.phase = p;
+    this.phaseT = 0;
   }
 
   private newRoute() {
@@ -127,7 +213,7 @@ export class EndlessRun {
       return;
     }
     if (!sim.stats.started) return;
-    this.fade = Math.max(this.fade + fadePace(this.sector.n) * SIM_DT, along - FADE.max);
+    this.fade = Math.max(this.fade + this.fadeStep(along - this.fade, along), along - FADE.max);
     if (this.fade >= along) {
       sim.kill('fade');
       this.regroup();
@@ -139,6 +225,7 @@ export class EndlessRun {
     const sim = this.sim!;
     const cp = sim.data.checkpoints[sim.checkpoint];
     this.fade = Math.min(this.fade, this.route.place(cp.p) - FADE.retry);
+    this.enterPhase('calm'); // a surge ends with the fall it caused
   }
 
   /** The gate is reached: bank the sector and build the next. */
@@ -155,6 +242,7 @@ export class EndlessRun {
     this.leave();
     this.sector = buildSector(this.seed, this.sector.n + 1);
     this.route = this.newRoute();
+    this.setMarks();
     this.far = 0;
     this.fade = -Math.min(FADE.max, gap);
   }
@@ -173,6 +261,8 @@ export class EndlessRun {
       lives: Math.max(0, this.lives),
       gap: Math.max(0, along - this.fade),
       falls: this.falls,
+      kind: this.kind,
+      surge: this.phase,
     };
   }
 }

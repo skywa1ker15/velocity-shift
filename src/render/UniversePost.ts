@@ -5,7 +5,8 @@
  * director just blends the numbers as the camera crosses the front.
  */
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing';
-import { Uniform, Vector2, Vector3 } from 'three';
+import { Color, Uniform, Vector2, Vector3 } from 'three';
+import { DANGER } from '../core/danger';
 import { NO_SCREEN, type ScreenLook } from '../multiverse/universes';
 
 const frag = /* glsl */ `
@@ -14,6 +15,8 @@ uniform float uSpeed;
 uniform float uFlash;
 uniform float uSlow;
 uniform float uImpact;
+uniform float uFadeK;
+uniform vec3 uDanger;
 uniform vec3 uInk;
 uniform vec3 uPaperC;
 uniform float uHalftone, uScan, uPixel, uFringe, uGrain, uPosterize, uPaper, uHueDrift, uT, uBurst, uKick;
@@ -112,6 +115,15 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
     float v = length((uv - 0.5) * vec2(1.25, 1.0));
     col *= 1.0 - uSpeed * 0.3 * smoothstep(0.38, 0.85, v);
   }
+  // the Fade closing in: colour drains from the edges of the view inward, and the rim takes the
+  // danger colour. It follows the distance alone, so it only ever swells and eases.
+  if (uFadeK > 0.001) {
+    float v = length((uv - 0.5) * vec2(1.2, 1.0));
+    float edge = smoothstep(0.62 - 0.5 * uFadeK, 0.9 - 0.3 * uFadeK, v) * uFadeK;
+    float l4 = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(col, vec3(l4), edge * 0.9);
+    col = mix(col, uDanger * (0.25 + l4), smoothstep(0.5, 0.8, v) * uFadeK * uFadeK * 0.5);
+  }
   // impact frame (a heavy breach, a power-up): for a few frames the picture turns into a two-tone
   // print — ink shadows, paper lights — crossed by focus lines that converge on the centre. The
   // pattern is fixed (no time, no noise), so it can only ever fade in and out, never shimmer.
@@ -145,6 +157,8 @@ export class UniverseEffect extends Effect {
   intensity = 1;
   /** Evolve: 0..1, how strongly the slowed-world grade shows (eased by the game). */
   slow = 0;
+  /** 0..1: how near the Fade is (endless runs; eased by the game). */
+  fade = 0;
   /** Impact frame: strength 0..1 and how long it holds at full before fading (seconds). */
   impact = 0;
   impactHold = 0;
@@ -169,6 +183,8 @@ export class UniverseEffect extends Effect {
         ['uRain', new Uniform(0)],
         ['uFlash', new Uniform(0)],
         ['uSlow', new Uniform(0)],
+        ['uFadeK', new Uniform(0)],
+        ['uDanger', new Uniform(new Color(DANGER))],
         ['uImpact', new Uniform(0)],
         ['uInk', new Uniform(new Vector3(0.03, 0.03, 0.06))],
         ['uPaperC', new Uniform(new Vector3(1.0, 0.95, 0.84))],
@@ -224,6 +240,7 @@ export class UniverseEffect extends Effect {
     this.flash = Math.max(0, this.flash - dt * 3.2);
     this.uniforms.get('uFlash')!.value = this.flash * this.flash * 0.5 * this.intensity;
     this.uniforms.get('uSlow')!.value = this.slow;
+    this.uniforms.get('uFadeK')!.value = this.fade;
     if (this.impactHold > 0) this.impactHold -= dt;
     else this.impact = Math.max(0, this.impact - dt * 7);
     // eased so it settles out of the print look instead of dropping in one frame

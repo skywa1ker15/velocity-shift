@@ -14,6 +14,7 @@
  *   far megastructures, sinks into the atmosphere.
  */
 import * as THREE from 'three';
+import { DANGER } from '../core/danger';
 import { surfaceDecl } from '../multiverse/surface';
 import { mv, mvGLSL } from '../multiverse/uniforms';
 
@@ -43,12 +44,15 @@ export interface WorldUniforms {
   uMotifAmt: { value: number };
   uLip: { value: number };
   uGlow: { value: number };
+  /** The Fade's front: x, z of its middle, the way it heads (x, z packed in uFadeDir), strength. */
+  uFade: { value: THREE.Vector3 };
+  uFadeDir: { value: THREE.Vector2 };
 }
 
 export const worldUniforms: WorldUniforms = {
   uTime: { value: 0 },
   uAccent: { value: new THREE.Color(0xff9a3c) },
-  uHazard: { value: new THREE.Color(0xff2d55) },
+  uHazard: { value: new THREE.Color(DANGER) },
   uFogColor: { value: new THREE.Color(0x88aacc) },
   uFogSun: { value: new THREE.Color(0xffeedd) },
   uFogDensity: { value: 0.004 },
@@ -69,6 +73,8 @@ export const worldUniforms: WorldUniforms = {
   uMotifAmt: { value: 0 },
   uLip: { value: 0 },
   uGlow: { value: 1 },
+  uFade: { value: new THREE.Vector3(0, 0, 0) },
+  uFadeDir: { value: new THREE.Vector2(0, -1) },
 };
 
 /** Light bands for cel shading (shared by the world and the character). */
@@ -168,6 +174,8 @@ uniform float uMotif;
 uniform float uMotifAmt;
 uniform float uLip;
 uniform float uGlow;
+uniform vec3 uFade;
+uniform vec2 uFadeDir;
 ${fogGLSL}
 ${mvGLSL}
 ${surfaceDecl}
@@ -375,8 +383,30 @@ vec3 vsMotif(vec2 p, float px) {
 }
 #include <opaque_fragment>`,
       )
-      .replace('#include <fog_fragment>', `gl_FragColor.rgb = mvCompose(cameraPosition);`);
+      .replace(
+        '#include <fog_fragment>',
+        `gl_FragColor.rgb = mvCompose(cameraPosition);
+// the Fade takes the world: ahead of it colour drains and cracks open, behind it nothing is left
+if (uFade.z > 0.001) {
+  vec2 rel = vWPos.xz - uFade.xy;
+  float ahead = dot(rel, uFadeDir);
+  float side = length(rel - uFadeDir * ahead);
+  float here = (1.0 - smoothstep(34.0, 58.0, side)) * uFade.z * smoothstep(-90.0, -60.0, ahead);
+  float drain = (1.0 - smoothstep(3.0, 36.0, ahead)) * here;
+  if (drain > 0.001) {
+    float grain = vsNoise(vWPos * 0.55 + 3.0) * 0.7 + vsNoise(vWPos * 1.9) * 0.3;
+    if (grain < smoothstep(0.0, 16.0, -ahead) * here * 1.1) discard;
+    float grey = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(grey) * mix(1.0, 0.45, drain), drain * 0.92);
+    float open = 0.075 * smoothstep(0.35, 1.0, drain);
+    float gapD = abs(grain - 0.5);
+    float cracks = (1.0 - smoothstep(open, open + fwidth(grain) + 0.004, gapD)) * step(0.0005, open);
+    float lit = 1.0 - smoothstep(open * 0.25, open * 0.6 + 0.001, gapD);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uInk * 0.5, uHazard * 1.3, lit), cracks);
+  }
+}`,
+      );
   };
-  mat.customProgramCacheKey = () => 'vs-world-mv1';
+  mat.customProgramCacheKey = () => 'vs-world-mv2';
   return mat;
 }

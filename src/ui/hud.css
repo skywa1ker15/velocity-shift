@@ -828,6 +828,26 @@
 .callout.close b {
   color: #ffe9a0;
 }
+.callout.fade {
+  animation-duration: 2.2s;
+}
+.callout.fade b {
+  font-size: clamp(17px, 2.2vw, 30px);
+  color: #fff;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(190, 10, 24, 0.92) 14%,
+    rgba(190, 10, 24, 0.92) 86%,
+    transparent
+  );
+  padding: 2px 34px;
+}
+.callout.fade span {
+  padding: 3px 12px;
+  background: rgba(8, 10, 18, 0.78);
+  color: #fff;
+}
 .callout.shift {
   animation-duration: 2.4s;
 }
@@ -1625,11 +1645,17 @@ html[data-universe='ink'] .callout.synergy b {
   transform-origin: left;
   transition: transform 0.12s linear;
 }
-.fade-meter.near b {
-  color: #ff8a6a;
+.fade-meter b {
+  font-size: 1.2em;
+  letter-spacing: 0.04em;
+}
+.fade-meter.near span {
+  justify-self: start;
+  padding: 0.16em 0.6em;
+  background: rgba(176, 8, 22, 0.94);
 }
 .fade-meter.near .bar i {
-  background: #ff5d3a;
+  background: #ff1f2e;
 }
 .fade-edge {
   position: fixed;
@@ -1651,7 +1677,7 @@ html[data-universe='ink'] .callout.synergy b {
   padding: 8px 18px 8px 10px;
   background: rgba(10, 12, 22, 0.9);
   border: 3px solid #06070c;
-  border-left: 6px solid #ff5d3a;
+  border-left: 6px solid #ffb020;
   box-shadow: 5px 5px 0 rgba(6, 7, 12, 0.55);
   transform: translateX(-50%) skewX(-8deg);
   animation: wwIn 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
@@ -1666,13 +1692,13 @@ html[data-universe='ink'] .callout.synergy b {
   font-size: 20px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #ffd2c2;
+  color: #ffe6b0;
 }
 .wrongway small {
   font-size: 11px;
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: #ff8a6a;
+  color: #ffc861;
   font-weight: 700;
 }
 .ww-arrow {
@@ -1685,7 +1711,7 @@ html[data-universe='ink'] .callout.synergy b {
 .ww-arrow svg {
   width: 30px;
   height: 30px;
-  fill: #ff5d3a;
+  fill: #ffb020;
   stroke: #06070c;
   stroke-width: 1.5;
 }
@@ -1699,4 +1725,26 @@ html[data-universe='ink'] .callout.synergy b {
   .wrongway {
     animation: none;
   }
+}
+
+/* ---------- the clean HUD: gauges come up when they matter, then fade in place ---------- */
+.quiet {
+  opacity: 1;
+  transition: opacity 0.16s ease-out;
+}
+.quiet.off {
+  opacity: 0;
+  transition: opacity 0.7s ease-in;
+}
+/* a dark plate behind each small gauge, so it reads over any sky */
+.quiet > .flux,
+.quiet > .flow,
+.quiet > .streak,
+.quiet > .stamina,
+.quiet > .dash {
+  padding: 0.22em 0.55em;
+  background: rgba(7, 9, 15, 0.6);
+}
+.quiet > .streak {
+  opacity: 1;
 }

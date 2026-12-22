@@ -412,6 +412,20 @@ export class AudioEngine {
     this.tone('sfx', 'sawtooth', 300, 40, 0.35, 0.22);
     this.burst('sfx', 'lowpass', 3000, 100, 0.35, 0.4);
   }
+  /** The Fade is about to surge: the ground hums up under a rising wind. As long as the warning. */
+  fadeSurge() {
+    this.tone('sfx', 'sawtooth', 48, 128, 1.6, 0.3);
+    this.tone('sfx', 'sawtooth', 48.9, 131, 1.6, 0.24);
+    this.burst('sfx', 'bandpass', 220, 1500, 1.6, 0.42, 1.4);
+    [0, 0.45, 0.85, 1.2].forEach((t) => this.tone('sfx', 'triangle', 233, 220, 0.22, 0.2, t));
+  }
+  /** It lunges: a heavy drop and the tear of everything it takes. */
+  fadeLunge() {
+    this.tone('sfx', 'sine', 120, 26, 0.8, 0.6);
+    this.burst('sfx', 'lowpass', 3000, 140, 0.9, 0.6, 0.7);
+    this.burst('sfx', 'bandpass', 2600, 420, 0.5, 0.3, 1.2, 0.08, -0.6);
+    this.burst('sfx', 'bandpass', 2200, 380, 0.6, 0.3, 1.2, 0.16, 0.6);
+  }
   /** Taken by the Fade: everything is pulled down and out. */
   caught() {
     this.tone('sfx', 'sawtooth', 160, 28, 0.9, 0.26);

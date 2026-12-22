@@ -90,6 +90,8 @@ section library as the courses. `FadeView` draws the Fade where the run says it 
 and what Evolve carries. `Game.loadSector` loads a sector the way `loadLevel` loads a course, behind
 `ShiftVeil`; the simulation does not tick until the veil lifts. One sector is loaded at a time.
 
+The Fade's speed comes from `EndlessRun.fadeStep`: a steady pace, plus surges (`calm`, `warn`, `lunge`, `hunt`) at marks drawn from the sector's seed, and a short hold at laser gates (`GATE_HOLD`). `FadeView` writes the front into `worldUniforms.uFade`, which the world material uses to drain colour, open cracks and cut away what lies behind it. A run has a kind: `run` (random seed), `daily` (seed from the UTC day) or `race` (the seed of the best recorded run). Recordings are one part per sector, joined with `packRun`, and are only raced while `ROUTE_GEN` (`src/endless/sector.ts`) matches: raise it when a seed stops giving the same route. `src/core/danger.ts` holds the one danger colour.
+
 ## Saving
 
 `save/SaveSystem.ts`: one versioned JSON document in localStorage (settings, bindings, records,

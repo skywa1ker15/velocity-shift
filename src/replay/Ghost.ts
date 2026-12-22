@@ -31,6 +31,39 @@ export class GhostRecorder {
   }
 }
 
+/**
+ * An endless run's recording: one part per sector (each sector has its own space), packed into one
+ * array as [number of parts, each part's length, the parts].
+ */
+export function packRun(parts: Float32Array[]): Float32Array {
+  const out = new Float32Array(1 + parts.length + parts.reduce((n, p) => n + p.length, 0));
+  out[0] = parts.length;
+  let at = 1 + parts.length;
+  parts.forEach((p, i) => {
+    out[1 + i] = p.length;
+    out.set(p, at);
+    at += p.length;
+  });
+  return out;
+}
+/** The parts again; none when the array is not a whole packed run. */
+export function unpackRun(data: Float32Array | null): Float32Array[] {
+  if (!data || data.length < 2) return [];
+  const n = data[0];
+  if (!Number.isInteger(n) || n < 1 || n > data.length - 1) return [];
+  const out: Float32Array[] = [];
+  let at = 1 + n;
+  for (let i = 0; i < n; i++) {
+    const len = data[1 + i];
+    if (!Number.isInteger(len) || len < 0 || at + len > data.length) return [];
+    out.push(data.subarray(at, at + len));
+    at += len;
+  }
+  return out;
+}
+/** Seconds a recording covers. */
+export const recordingSeconds = (d: Float32Array) => ((d.length / STRIDE) * SAMPLE_TICKS) / 120;
+
 export class GhostPlayer {
   readonly group: THREE.Group;
   private data: Float32Array | null = null;

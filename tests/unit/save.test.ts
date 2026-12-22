@@ -252,7 +252,7 @@ describe('version 6: the campaign goes, everything else stays', () => {
     expect(s.levels.awakening).toMatchObject({ best: 40, medal: 3, completions: 2 });
     expect(s.settings.fov).toBe(104);
     expect(s.achievements.awakened).toBe(5);
-    expect(s.endless).toEqual({ best: 0, bestSector: 0, runs: 0 });
+    expect(s.endless).toEqual(defaultSave().endless);
     for (const k of ['campaign', 'wallet', 'owned', 'loadout']) expect(k in s).toBe(false);
   });
 
@@ -281,12 +281,12 @@ describe('version 6: the campaign goes, everything else stays', () => {
 
   test('the endless record is repaired field by field', () => {
     const s = sanitizeSave({ version: 6, levels: {}, endless: { best: -4, bestSector: 'x', runs: 3.7 } });
-    expect(s.endless).toEqual({ best: 0, bestSector: 0, runs: 3 });
+    expect(s.endless).toEqual({ ...defaultSave().endless, runs: 3 });
   });
 
   test('a progress code round-trips; one from version 5 still imports; damage and newer ones are refused', () => {
     const save = defaultSave();
-    save.endless = { best: 2345, bestSector: 3, runs: 4 };
+    save.endless = { ...save.endless, best: 2345, bestSector: 3, runs: 4, day: 20261222, dayBest: 900 };
     const code = encodeSaveCode(save);
     const back = decodeSaveCode(code);
     expect(back.ok && back.data).toEqual(save);

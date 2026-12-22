@@ -1,6 +1,6 @@
 /** Endless run: every generated sector can be finished, the run's rules hold, and a seed is a run. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EndlessRun, FADE, fadePace, MAX_LIVES } from '../../src/endless/EndlessRun';
+import { EndlessRun, FADE, fadePace, MAX_LIVES, SURGE, surgeClose } from '../../src/endless/EndlessRun';
 import { buildSector, SECTIONS } from '../../src/endless/sector';
 import { routeSlots } from '../../src/evolution/slots';
 import { Bot } from '../../src/gameplay/Bot';
@@ -123,6 +123,7 @@ describe('the run', () => {
     expect(reasons).toEqual(['fade', 'fade', 'fade']);
     expect(run.lives).toBe(0);
     // first the head start, then a full retry distance each time
+    // (standing at the start, no surge mark is ever reached)
     const least = (FADE.start + 2 * FADE.retry) / fadePace(1);
     expect(t / 120).toBeGreaterThan(least - 4);
     sim.dispose();
@@ -152,4 +153,79 @@ describe('the run', () => {
     run.lives = MAX_LIVES;
     sim.dispose();
   });
+
+  it(
+    'the Fade surges at its marks: a warning, a lunge that stops short, a hunt, then calm',
+    { timeout: 120_000 },
+    () => {
+      const run = new EndlessRun(1);
+      const sim = new Simulation(run.sector.meta, run.sector.data, {});
+      run.enter(sim);
+      const bot = new Bot(sim);
+      const seen: string[] = [];
+      let warned = 0,
+        closest = Infinity;
+      while (!sim.stats.finished) {
+        sim.tick(bot.step());
+        run.tick();
+        const { surge, gap } = run.snapshot();
+        if (surge !== seen[seen.length - 1]) seen.push(surge);
+        if (surge === 'warn') warned++;
+        if (surge === 'lunge') closest = Math.min(closest, gap);
+      }
+      expect(seen).toEqual(['calm', 'warn', 'lunge', 'hunt', 'calm']);
+      expect(warned / 120).toBeCloseTo(SURGE.warn, 1);
+      expect(closest).toBeGreaterThanOrEqual(surgeClose(1) - 1);
+      expect(closest).toBeLessThan(FADE.max / 2);
+      expect(sim.stats.deaths).toBe(0);
+      sim.dispose();
+    },
+  );
+
+  it('surge marks come from the seed, stay clear of the start and the gate, and grow in number', () => {
+    const marks = (seed: number, n: number) => {
+      const run = new EndlessRun(seed);
+      run.sector = buildSector(seed, n);
+      (run as any).route = (run as any).newRoute();
+      (run as any).setMarks();
+      return { marks: run.marks, length: run.route.length };
+    };
+    for (const n of [1, 3, 8]) {
+      const a = marks(4, n);
+      expect(a).toEqual(marks(4, n));
+      expect(a.marks.length).toBe(n < 3 ? 1 : n < 6 ? 2 : 3);
+      expect(a.marks[0]).toBeGreaterThan(a.length * 0.2);
+      expect(a.marks[a.marks.length - 1]).toBeLessThan(a.length * 0.9);
+      expect([...a.marks].sort((x, y) => x - y)).toEqual(a.marks);
+    }
+  });
+
+  it('the Fade never stops getting faster, yet stays under a sprint', () => {
+    for (let n = 1; n < 40; n++) expect(fadePace(n + 1)).toBeGreaterThanOrEqual(fadePace(n));
+    expect(fadePace(14)).toBeGreaterThan(fadePace(10));
+    expect(fadePace(99)).toBeLessThan(11);
+  });
+
+  // seeds and sectors whose laser gates used to hand a waiting runner to a surge
+  for (const [seed, n] of [
+    [1, 8],
+    [5, 6],
+    [6, 9],
+    [7, 6],
+    [7, 10],
+  ])
+    it(
+      `seed ${seed} sector ${n}: a clean line is never caught, laser gates included`,
+      { timeout: 120_000 },
+      () => {
+        const run = new EndlessRun(seed);
+        run.sector = buildSector(seed, n);
+        (run as any).route = (run as any).newRoute();
+        (run as any).setMarks();
+        const { sim, done } = play(run, false);
+        expect(done).toBe(true);
+        expect(sim.stats.deaths).toBe(0);
+        sim.dispose();
+      },
+    );
 });

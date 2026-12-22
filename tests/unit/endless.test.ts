@@ -3,6 +3,8 @@
  * wrong-way detector, and the record kept in the save.
  */
 import { describe, expect, test } from 'vitest';
+import { dailySeed, dayKey } from '../../src/endless/EndlessRun';
+import { packRun, recordingSeconds, unpackRun } from '../../src/replay/Ghost';
 import { EVO_CARRY_CAP, temperCarry } from '../../src/endless/EndlessRun';
 import { WARN_AFTER, WrongWay } from '../../src/endless/WrongWay';
 import { achievements, checkAchievements, recordEndless } from '../../src/progression/Progression';
@@ -119,12 +121,45 @@ describe('wrong-way detection', () => {
 describe('the endless record', () => {
   test('keeps the furthest distance and sector, counts runs, and says when a run is the best', () => {
     const save = defaultSave();
-    expect(recordEndless(save, { distance: 0, sector: 1 })).toBe(false);
-    expect(save.endless).toEqual({ best: 0, bestSector: 0, runs: 0 });
-    expect(recordEndless(save, { distance: 1200, sector: 2 })).toBe(true);
-    expect(recordEndless(save, { distance: 900, sector: 1 })).toBe(false);
-    expect(recordEndless(save, { distance: 1200, sector: 2 })).toBe(false);
-    expect(save.endless).toEqual({ best: 1200, bestSector: 2, runs: 3 });
+    const rec = (distance: number, sector: number) => recordEndless(save, { distance, sector }).record;
+    expect(rec(0, 1)).toBe(false);
+    expect(save.endless).toEqual(defaultSave().endless);
+    expect(rec(1200, 2)).toBe(true);
+    expect(rec(900, 1)).toBe(false);
+    expect(rec(1200, 2)).toBe(false);
+    expect(save.endless).toMatchObject({ best: 1200, bestSector: 2, runs: 3 });
+  });
+
+  test('the daily record starts again each day; the ghost kept is the best run with a route', () => {
+    const save = defaultSave();
+    const run = (distance: number, day: number, seed: number) =>
+      recordEndless(save, { distance, sector: 1, day, seed });
+    expect(run(500, 20261222, 7)).toEqual({ record: true, dayRecord: true, keepBest: true });
+    expect(run(400, 20261222, 7)).toEqual({ record: false, dayRecord: false, keepBest: false });
+    expect(run(300, 20261223, 8)).toEqual({ record: false, dayRecord: true, keepBest: false });
+    expect(save.endless).toMatchObject({
+      day: 20261223,
+      dayBest: 300,
+      dayRuns: 1,
+      ghostSeed: 7,
+      ghostBest: 500,
+    });
+    expect(run(900, 0, 9)).toEqual({ record: true, dayRecord: false, keepBest: true });
+    expect(save.endless).toMatchObject({ dayBest: 300, ghostSeed: 9, ghostBest: 900 });
+    // routes laid differently since: the stored ghost no longer counts, whatever its distance
+    save.endless.ghostGen = 0;
+    expect(run(100, 0, 3).keepBest).toBe(true);
+    expect(save.endless).toMatchObject({ ghostSeed: 3, ghostBest: 100, best: 900 });
+  });
+
+  test('the day is the UTC one, and each day has its own route', () => {
+    expect(dayKey(new Date('2026-12-31T23:59:59Z'))).toBe(20261231);
+    expect(dayKey(new Date('2027-01-01T00:00:00Z'))).toBe(20270101);
+    const seeds = Array.from({ length: 365 }, (_, i) =>
+      dailySeed(dayKey(new Date(Date.UTC(2027, 0, 1 + i)))),
+    );
+    expect(new Set(seeds).size).toBe(365);
+    expect(dailySeed(20261222)).toBe(dailySeed(20261222));
   });
 
   test('its achievements come from the record, each once', () => {
@@ -134,5 +169,20 @@ describe('the endless record', () => {
     expect(got.filter((id) => id.startsWith('endless-'))).toEqual(['endless-1k', 'endless-5k']);
     expect(checkAchievements(save, null, null, null)).toEqual([]);
     expect(new Set(achievements.map((a) => a.id)).size).toBe(achievements.length);
+  });
+});
+
+describe('a run recording', () => {
+  test('packs its sectors into one array and back; anything else gives nothing', () => {
+    const parts = [
+      new Float32Array([1, 2, 3, 4]),
+      new Float32Array(0),
+      new Float32Array([5, 6, 7, 8, 9, 10, 11, 12]),
+    ];
+    expect(unpackRun(packRun(parts)).map((p) => [...p])).toEqual(parts.map((p) => [...p]));
+    expect(unpackRun(null)).toEqual([]);
+    expect(unpackRun(packRun(parts).subarray(0, 9))).toEqual([]);
+    expect(unpackRun(new Float32Array([0.5, 2, 3]))).toEqual([]);
+    expect(recordingSeconds(new Float32Array(30 * 4))).toBeCloseTo(1);
   });
 });

@@ -6,7 +6,7 @@
  *   centre      crosshair, hit marker, restart-hold ring
  *   upper-mid   control prompts / hints (below the timer, above the hands)
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useUi, type Flash } from '../app/store';
 import { formatTime } from '../core/math';
 import { FADE, MAX_LIVES } from '../endless/EndlessRun';
@@ -39,6 +39,33 @@ const IconBlade = ({ drawn }: { drawn: boolean }) => (
     <path d="M4.9 16.6l2.5 2.5-2.9 2.9-1.9-.6-.6-1.9z" fill="currentColor" opacity=".6" />
   </svg>
 );
+
+// --- the clean HUD ----------------------------------------------------------------------
+/**
+ * A gauge that shows only while it matters: while `on`, and for a few seconds after `value` changes.
+ * It keeps its place when hidden, so nothing else moves. Always shown when the setting is off.
+ */
+function Quiet({
+  value,
+  on = false,
+  name,
+  children,
+}: {
+  value: unknown;
+  on?: boolean;
+  name?: string;
+  children: ReactNode;
+}) {
+  const game = useGame();
+  const [recent, setRecent] = useState(true);
+  useEffect(() => {
+    setRecent(true);
+    const t = setTimeout(() => setRecent(false), 2600);
+    return () => clearTimeout(t);
+  }, [value]);
+  const show = on || recent || !game.settings.hudAuto;
+  return <div className={'quiet' + (show ? '' : ' off') + (name ? ' q-' + name : '')}>{children}</div>;
+}
 
 // --- screen flashes (checkpoint banner, death wipe + caption) ---------------------------
 function FlashLayer() {
@@ -211,7 +238,9 @@ function CalloutLine() {
   useEffect(() => {
     if (!c) return;
     setShown(c.id);
-    const ms = { shift: 2400, synergy: 2400, evolve: 1700, rare: 1500, flow: 1100, close: 1100 }[c.tone];
+    const ms = { shift: 2400, synergy: 2400, evolve: 1700, rare: 1500, flow: 1100, close: 1100, fade: 2200 }[
+      c.tone
+    ];
     const t = setTimeout(() => setShown(null), ms);
     return () => clearTimeout(t);
   }, [c]);
@@ -362,43 +391,49 @@ function EffectsPanel() {
 }
 
 /** Flux meter (with the Surge cost marked), Flow gauge and any running timers. */
-function EvoMeters() {
+function EvoMeters({ still }: { still: boolean }) {
   const evo = useUi((s) => s.hud.evo);
   const game = useGame();
   if (!evo) return null;
   const cost = 30;
   return (
     <div className="evo-meters">
-      <div className={'flux' + (evo.canSurge ? ' ready' : '')} aria-label={`Flux ${evo.flux} of 100`}>
-        <span>FLUX</span>
-        <div className="bar">
-          <i style={{ transform: `scaleX(${evo.flux / 100})` }} />
-          <u style={{ left: `${cost}%` }} />
+      <Quiet value={evo.flux} on={evo.canSurge || still}>
+        <div className={'flux' + (evo.canSurge ? ' ready' : '')} aria-label={`Flux ${evo.flux} of 100`}>
+          <span>FLUX</span>
+          <div className="bar">
+            <i style={{ transform: `scaleX(${evo.flux / 100})` }} />
+            <u style={{ left: `${cost}%` }} />
+          </div>
+          {evo.canSurge && (
+            <kbd className="surge-key" title="Surge">
+              {keyFor(game, 'surge')}
+            </kbd>
+          )}
         </div>
-        {evo.canSurge && (
-          <kbd className="surge-key" title="Surge">
-            {keyFor(game, 'surge')}
-          </kbd>
-        )}
-      </div>
-      <div className={'flow t' + evo.tier} aria-label={`Flow tier ${evo.tier}`}>
-        <span>FLOW</span>
-        <div className="segs">
-          {[1, 2, 3, 4].map((t) => (
-            <i key={t} className={t <= evo.tier ? 'on' : t === evo.tier + 1 ? 'next' : ''}>
-              {t === evo.tier + 1 && <em style={{ transform: `scaleX(${evo.flowFrac})` }} />}
-            </i>
-          ))}
+      </Quiet>
+      <Quiet value={evo.tier} on={evo.tier > 0 || still}>
+        <div className={'flow t' + evo.tier} aria-label={`Flow tier ${evo.tier}`}>
+          <span>FLOW</span>
+          <div className="segs">
+            {[1, 2, 3, 4].map((t) => (
+              <i key={t} className={t <= evo.tier ? 'on' : t === evo.tier + 1 ? 'next' : ''}>
+                {t === evo.tier + 1 && <em style={{ transform: `scaleX(${evo.flowFrac})` }} />}
+              </i>
+            ))}
+          </div>
         </div>
-      </div>
-      <div className={'streak' + (evo.streak > 0 ? ' on' : '')} aria-label={`Kinetic chain ${evo.streak}`}>
-        <span>CHAIN</span>
-        <b className="mono-num">{evo.streak}</b>
-        <em className="mono-num">×{evo.mult.toFixed(1)}</em>
-        <div className="bar">
-          <i style={{ transform: `scaleX(${evo.streakFrac})` }} />
+      </Quiet>
+      <Quiet value={evo.streak > 0} on={evo.streak > 0 || still}>
+        <div className={'streak' + (evo.streak > 0 ? ' on' : '')} aria-label={`Kinetic chain ${evo.streak}`}>
+          <span>CHAIN</span>
+          <b className="mono-num">{evo.streak}</b>
+          <em className="mono-num">×{evo.mult.toFixed(1)}</em>
+          <div className="bar">
+            <i style={{ transform: `scaleX(${evo.streakFrac})` }} />
+          </div>
         </div>
-      </div>
+      </Quiet>
       <div className="timers">
         {evo.aegis >= 0 && (
           <span className={'tm aegis' + (evo.aegis >= 1 ? ' ready' : '')} title="Aegis">
@@ -453,7 +488,9 @@ function EndlessWhere() {
   return (
     <div className="endless-where">
       <div className="lvl">
-        <span>Sector {e.sector}</span>
+        <span>
+          {e.kind === 'daily' ? 'Daily · ' : e.kind === 'race' ? 'Ghost race · ' : ''}Sector {e.sector}
+        </span>
         <b className="mono-num" data-endless="distance">
           {e.distance.toLocaleString('en-GB')} m
         </b>
@@ -477,11 +514,11 @@ function FadeMeter() {
     <>
       <i className="fade-edge" style={{ opacity: near }} aria-hidden />
       <div
-        className={'fade-meter' + (e.gap < 26 ? ' near' : '')}
+        className={'fade-meter' + (e.gap < 26 || e.surge !== 'calm' ? ' near' : '')}
         aria-label={`The Fade is ${Math.round(e.gap)} metres behind`}
       >
         <span>
-          The Fade <b className="mono-num">{Math.round(e.gap)} m</b>
+          {e.surge === 'calm' ? 'The Fade' : 'Fade surge'} <b className="mono-num">{Math.round(e.gap)} m</b>
         </span>
         <div className="bar">
           <i style={{ transform: `scaleX(${Math.min(1, e.gap / FADE.max)})` }} />
@@ -527,6 +564,8 @@ export function Hud({ frozen }: { frozen?: boolean }) {
   const meta = levelId ? levelById(levelId)?.meta : null;
   const rec = levelId ? game.save.data.levels[levelId] : undefined;
   const speed = hud.speed;
+  const endless = useUi((st) => !!st.endless);
+  const still = !!frozen;
   const charges = Array.from({ length: hud.dashMax }, (_, i) => Math.min(1, Math.max(0, hud.dash - i)));
   const fast = speed > 18;
   const cpNow = Math.min(hud.checkpoint, hud.checkpoints);
@@ -545,22 +584,27 @@ export function Hud({ frozen }: { frozen?: boolean }) {
         <EndlessWhere />
         <FadeMeter />
         {hud.checkpoints > 0 && (
-          <div className="cp" aria-label={`Checkpoint ${cpNow} of ${hud.checkpoints}`}>
-            <span className="cp-label">
-              CHECKPOINT <b>{cpNow}</b>/{hud.checkpoints}
-            </span>
-            <span className="cp-dots" aria-hidden>
-              {Array.from({ length: hud.checkpoints }, (_, i) => (
-                <i key={i} className={i < hud.checkpoint ? 'on' : ''} />
-              ))}
-            </span>
-          </div>
+          <Quiet value={cpNow} on={still || !endless}>
+            <div className="cp" aria-label={`Checkpoint ${cpNow} of ${hud.checkpoints}`}>
+              <span className="cp-label">
+                CHECKPOINT <b>{cpNow}</b>/{hud.checkpoints}
+              </span>
+              <span className="cp-dots" aria-hidden>
+                {Array.from({ length: hud.checkpoints }, (_, i) => (
+                  <i key={i} className={i < hud.checkpoint ? 'on' : ''} />
+                ))}
+              </span>
+            </div>
+          </Quiet>
         )}
         {!frozen && <WrongWayBanner />}
       </div>
 
       <div className="hud-tc">
-        <div className={'timer mono-num' + (hud.started ? '' : ' idle')}>{formatTime(hud.time)}</div>
+        {/* distance is an endless run's score: its clock waits for the pause and the result */}
+        <Quiet value={endless} on={still || !endless}>
+          <div className={'timer mono-num' + (hud.started ? '' : ' idle')}>{formatTime(hud.time)}</div>
+        </Quiet>
         {rec?.best ? <div className="pb mono-num">PB {formatTime(rec.best)}</div> : null}
       </div>
 
@@ -579,33 +623,41 @@ export function Hud({ frozen }: { frozen?: boolean }) {
             </div>
           </div>
         )}
-        <div className="dash" aria-label="Dash charges">
-          {charges.map((c, i) => (
-            <div key={i} className={'pip' + (c >= 1 ? ' full' : '')}>
-              <i style={{ transform: `scaleX(${c})` }} />
-            </div>
-          ))}
-          <span>DASH</span>
-        </div>
-        <StaminaBar hud={hud} />
+        <Quiet value={Math.floor(hud.dash)} on={still || hud.dash < hud.dashMax}>
+          <div className="dash" aria-label="Dash charges">
+            {charges.map((c, i) => (
+              <div key={i} className={'pip' + (c >= 1 ? ' full' : '')}>
+                <i style={{ transform: `scaleX(${c})` }} />
+              </div>
+            ))}
+            <span>DASH</span>
+          </div>
+        </Quiet>
+        <Quiet value={hud.exhausted} on={still || hud.stamina < 0.995}>
+          <StaminaBar hud={hud} />
+        </Quiet>
         {s.showIndicators && (
           <>
-            <div className="indicators">
-              <span className={'ind' + (hud.doubleJump ? ' on' : '')} title="Double jump">
-                <IconJump />
-              </span>
-              <span className={'ind wall' + (hud.wall > 0 ? ' on' : '')} title="Wall-run">
-                <i style={{ transform: `scaleX(${hud.wall})` }} />
-                <IconWall />
-              </span>
-              <span className={'ind' + (hud.sliding ? ' on' : '')} title="Slide">
-                <IconSlide />
-              </span>
-            </div>
-            <SwordChip />
+            <Quiet value={`${hud.doubleJump}${hud.sliding}${hud.wall > 0}`} on={still}>
+              <div className="indicators">
+                <span className={'ind' + (hud.doubleJump ? ' on' : '')} title="Double jump">
+                  <IconJump />
+                </span>
+                <span className={'ind wall' + (hud.wall > 0 ? ' on' : '')} title="Wall-run">
+                  <i style={{ transform: `scaleX(${hud.wall})` }} />
+                  <IconWall />
+                </span>
+                <span className={'ind' + (hud.sliding ? ' on' : '')} title="Slide">
+                  <IconSlide />
+                </span>
+              </div>
+            </Quiet>
+            <Quiet value={hud.sword.cuts} on={still || hud.sword.phase !== 0}>
+              <SwordChip />
+            </Quiet>
           </>
         )}
-        <EvoMeters />
+        <EvoMeters still={!!frozen} />
         <EffectsPanel />
       </div>
       <EvoRail />

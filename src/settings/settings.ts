@@ -45,6 +45,8 @@ export interface Settings {
   ghost: boolean;
   showSpeed: boolean;
   showIndicators: boolean;
+  /** Gauges show only while they matter; off: everything, always. */
+  hudAuto: boolean;
   crosshair: 'dot' | 'ring' | 'off';
   hudScale: number;
   hudOpacity: number;
@@ -92,6 +94,7 @@ export const defaultSettings: Settings = {
   ghost: true,
   showSpeed: true,
   showIndicators: true,
+  hudAuto: true,
   crosshair: 'dot',
   hudScale: 1,
   hudOpacity: 1,

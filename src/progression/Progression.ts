@@ -2,6 +2,7 @@
  * Progression: medals, optional objectives, achievements and cosmetic unlocks.
  * Everything is earned by playing — there is no currency and no monetisation.
  */
+import { ROUTE_GEN } from '../endless/sector';
 import type { SwordForm } from '../core/presentation';
 import type { RunStats } from '../gameplay/Simulation';
 import { rate, GRADE_AT, type Rating } from './Rating';
@@ -566,15 +567,37 @@ export function checkAchievements(
   return out;
 }
 
-/** Keep an endless run's distance. True when it is the best so far. */
-export function recordEndless(save: SaveData, run: { distance: number; sector: number }): boolean {
-  if (run.distance <= 0) return false;
+export interface EndlessOutcome {
+  /** The best run so far. */
+  record: boolean;
+  /** The best of the day's daily run (including its first). */
+  dayRecord: boolean;
+  /** Its recording should replace the stored best / daily ghost. */
+  keepBest: boolean;
+}
+/** Keep an endless run's distance: the overall record, the day's, and which run is raced. */
+export function recordEndless(
+  save: SaveData,
+  run: { distance: number; sector: number; seed?: number; day?: number },
+): EndlessOutcome {
+  const out: EndlessOutcome = { record: false, dayRecord: false, keepBest: false };
+  if (run.distance <= 0) return out;
   const e = save.endless;
-  const record = run.distance > e.best;
+  out.record = run.distance > e.best;
   e.runs++;
   e.best = Math.max(e.best, run.distance);
   e.bestSector = Math.max(e.bestSector, run.sector);
-  return record;
+  if (run.day) {
+    if (e.day !== run.day) Object.assign(e, { day: run.day, dayBest: 0, dayRuns: 0 });
+    e.dayRuns++;
+    out.dayRecord = run.distance > e.dayBest;
+    e.dayBest = Math.max(e.dayBest, run.distance);
+  }
+  if (run.seed && (run.distance > e.ghostBest || e.ghostGen !== ROUTE_GEN)) {
+    out.keepBest = true;
+    Object.assign(e, { ghostSeed: run.seed, ghostBest: run.distance, ghostGen: ROUTE_GEN });
+  }
+  return out;
 }
 
 /**

@@ -69,6 +69,14 @@ export interface EndlessRecord {
   best: number;
   bestSector: number;
   runs: number;
+  /** The last day a daily run was made (yyyymmdd, UTC), its furthest distance and its tries. */
+  day: number;
+  dayBest: number;
+  dayRuns: number;
+  /** The run kept as a ghost to race: its route's seed, its distance and its route generation. */
+  ghostSeed: number;
+  ghostBest: number;
+  ghostGen: number;
 }
 
 export interface SaveData {
@@ -140,7 +148,17 @@ export const defaultSave = (): SaveData => ({
     longestWallChain: 0,
   },
   seenPrompts: [],
-  endless: { best: 0, bestSector: 0, runs: 0 },
+  endless: {
+    best: 0,
+    bestSector: 0,
+    runs: 0,
+    day: 0,
+    dayBest: 0,
+    dayRuns: 0,
+    ghostSeed: 0,
+    ghostBest: 0,
+    ghostGen: 0,
+  },
 });
 
 /**

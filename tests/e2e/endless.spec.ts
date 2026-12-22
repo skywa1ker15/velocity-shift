@@ -146,3 +146,74 @@ test('turning back warns; three falls end the run; the result is kept and a new 
   await page.waitForSelector('.hud');
   await expect(page.locator('.endless-where')).toHaveCount(0);
 });
+
+test('the daily run: one route a day, the best try races as a ghost, and the HUD keeps to what matters', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const g = <T>(f: () => T) => page.evaluate(f);
+  await expect(page.locator('[data-menu=daily]')).toContainText('New route');
+  await expect(page.locator('[data-menu=race]')).toHaveCount(0);
+  await page.click('[data-menu=daily]');
+  await page.waitForSelector('.ready-card', { timeout: 90_000 });
+  await expect(page.locator('.ready-card h2')).toHaveText('Daily Run');
+  const first = await g(() => ({
+    seed: (window as any).__vs.endless.seed,
+    day: (window as any).__vs.endless.day,
+  }));
+  await page.click('.ready-card .primary');
+  await page.waitForSelector('.endless-where');
+
+  // real frames: the run records itself
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(() => (window as any).__vs.debugEndless().distance > 25, null, {
+    timeout: 60_000,
+  });
+  // the score, the lives, the speed and the Fade stay up; the clock and full gauges step aside
+  const seen = (sel: string) =>
+    page.evaluate((s) => {
+      let k = 1;
+      for (let e = document.querySelector(s); e; e = e.parentElement) k *= +getComputedStyle(e).opacity;
+      return k;
+    }, sel);
+  await expect.poll(() => seen('.timer'), { timeout: 20_000 }).toBeLessThan(0.05);
+  for (const s of ['.speed', '.lives', '.fade-meter', '[data-endless=distance]'])
+    expect(await seen(s), s).toBeGreaterThan(0.9);
+
+  // a surge is announced
+  await g(() => (window as any).__vs.endless.enterPhase('warn'));
+  await expect(page.locator('.callout.fade')).toContainText('The Fade surges', { ignoreCase: true });
+  await page.keyboard.up('KeyW');
+  await g(() => {
+    const v = (window as any).__vs;
+    v.endless.lives = 1;
+    if (!v.sim.dead) v.sim.kill('fade');
+  });
+  await page.waitForSelector('.endless-results', { timeout: 60_000 });
+  await expect(page.locator('[data-endless=day]')).toContainText('Your best today');
+
+  // the next try: the same route, with the first one running it
+  await page.click('text=Run Again');
+  await page.waitForSelector('.ready-card', { timeout: 90_000 });
+  expect(
+    await g(() => ({ seed: (window as any).__vs.endless.seed, day: (window as any).__vs.endless.day })),
+  ).toEqual(first);
+  await page.click('.ready-card .primary');
+  await page.waitForSelector('.endless-where');
+  await g(() => (window as any).__vs.input.setLook((window as any).__vs.input.yaw, 0));
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(() => (window as any).__vs.sim.stats.started, null, { timeout: 30_000 });
+  await page.keyboard.up('KeyW');
+  await page.waitForFunction(() => (window as any).__vs.ghost.group.visible, null, { timeout: 30_000 });
+  await shot(page, 'ghost');
+
+  // leaving keeps the better run, and it can be raced from the menu
+  await g(() => (window as any).__vs.quitToMenu());
+  await page.waitForSelector('.menu');
+  await expect(page.locator('[data-menu=daily]')).toContainText('Today');
+  await page.click('[data-menu=race]');
+  await page.waitForSelector('.ready-card', { timeout: 90_000 });
+  await expect(page.locator('.ready-card h2')).toHaveText('Ghost Race');
+  expect(await g(() => (window as any).__vs.endless.seed)).toBe(first.seed);
+  expect(await g(() => (window as any).__vs.rival[0].length)).toBeGreaterThan(100);
+});

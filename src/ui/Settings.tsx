@@ -254,6 +254,9 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
             </Row>
             <Row label="Show personal-best ghost">{toggle('ghost')}</Row>
             <Row label="Speedometer">{toggle('showSpeed')}</Row>
+            <Row label="Clean HUD" hint="Gauges appear when they change, then fade away">
+              {toggle('hudAuto')}
+            </Row>
             <Row label="Movement indicators" hint="Double jump, wall-run timer, slide">
               {toggle('showIndicators')}
             </Row>

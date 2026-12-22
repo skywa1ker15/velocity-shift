@@ -77,9 +77,18 @@ export class WrongWay {
   get usable() {
     return this.n >= 2 && this.s[this.n - 1] > 20;
   }
+  get length() {
+    return this.s[this.n - 1];
+  }
   /** How far along the route the runner is, and the furthest reached (tests). */
   get progress() {
     return { along: this.along, best: this.best };
+  }
+
+  /** How far along the whole route its point nearest to `p` is (changes nothing). */
+  alongOf(p: Vec3Tuple): number {
+    const { seg, k } = this.nearest(p[0], p[1], p[2], -Infinity, Infinity);
+    return this.at(seg, k);
   }
 
   /** Put the runner at the point of the whole route nearest to `p` (a respawn). Returns how far along that is. */

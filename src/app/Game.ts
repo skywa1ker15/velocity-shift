@@ -59,7 +59,7 @@ import {
 import { LevelView } from '../render/LevelView';
 import { AutoQuality, guessTier, tiers, type TierName } from '../render/quality';
 import { Renderer } from '../render/Renderer';
-import { GhostPlayer, GhostRecorder } from '../replay/Ghost';
+import { GhostPlayer, GhostRecorder, packRun, recordingSeconds, unpackRun } from '../replay/Ghost';
 import { breakableCentre } from '../gameplay/breakables';
 import { Bot } from '../gameplay/Bot';
 import { Runner } from '../character/Runner';
@@ -75,7 +75,15 @@ import { routeSlots, type Slot } from '../evolution/slots';
 import { WorldRuntime } from '../levels/world/WorldRuntime';
 import { BREAK_PROFILES } from '../levels/world/cascade';
 import type { ComicCategory, Tier } from '../comic/ComicDirector';
-import { EndlessRun, type EndlessSnapshot } from '../endless/EndlessRun';
+import {
+  dailySeed,
+  dayKey,
+  EndlessRun,
+  type EndlessSnapshot,
+  type RunKind,
+  type SurgePhase,
+} from '../endless/EndlessRun';
+import { ROUTE_GEN } from '../endless/sector';
 import { FadeView } from '../endless/FadeView';
 import { ShiftVeil } from '../endless/ShiftVeil';
 
@@ -1158,7 +1166,7 @@ export class Game {
   restartLevel() {
     if (!this.sim) return;
     if (this.endless) {
-      void this.startEndless();
+      this.runAgain(this.endless.kind);
       return;
     }
     this.abandonRun();
@@ -2148,7 +2156,7 @@ export class Game {
     this.multiverse.update(dt, this.rig.eye, _n.set(fwdX, 0, fwdZ));
     this.scenery?.update();
     this.ghost.update(
-      sim.runTime,
+      this.endless ? this.endless.snapshot().seconds - this.rivalStart(this.endless.sector.n) : sim.runTime,
       this.settings.ghost && sim.stats.started && !sim.stats.finished,
       this.rig.eye,
       dt,
@@ -2503,6 +2511,8 @@ export class Game {
   private maybeSwordHint(sim: Simulation) {
     if (this.swordHintShown || !this.settings.tutorials) return;
     if (sim.sword.drawn || sim.stats.slashes > 0 || !sim.stats.started) return;
+    // (the opening straight of an endless run is for running)
+    if (this.endless && this.endless.snapshot().distance < 120) return;
     const pl = sim.player;
     const bs = sim.data.breakables;
     for (let i = 0; i < bs.length; i++) {
@@ -2541,12 +2551,90 @@ export class Game {
   /** Captures only: look at a point from an orbit (world point, yaw round it, pitch, distance). */
   debugOrbit: { x: number; y: number; z: number; yaw: number; pitch: number; dist: number } | null = null;
 
+  /** This run's finished sectors, recorded, and the run being raced (null: none). */
+  private runParts: Float32Array[] = [];
+  private rival: Float32Array[] | null = null;
+  /** Run recordings stored this session: a restart need not wait for the database. */
+  private runGhosts = new Map<string, Float32Array>();
+  private lastSurge: SurgePhase = 'calm';
+
+  /** Today's daily run: the same route for everyone, a new one each day (UTC). */
+  startDaily(): Promise<boolean> {
+    const day = dayKey();
+    return this.startEndless(dailySeed(day), 'daily', day);
+  }
+  /** Is there a recorded run to race? (Not once the generator lays routes differently.) */
+  get canRace() {
+    const e = this.save.data.endless;
+    return e.ghostBest > 0 && e.ghostGen === ROUTE_GEN;
+  }
+  /** The best recorded run's route again, against its ghost. */
+  startRace(): Promise<boolean> {
+    return this.canRace ? this.startEndless(this.save.data.endless.ghostSeed, 'race') : this.startEndless();
+  }
+  /** Another run of the same kind. */
+  runAgain(kind: RunKind) {
+    void (kind === 'daily' ? this.startDaily() : kind === 'race' ? this.startRace() : this.startEndless());
+  }
+
+  private readonly bestGhost = `endless-best@${ROUTE_GEN}`;
+  private readonly dailyGhost = `endless-daily@${ROUTE_GEN}`;
+  private async loadRival(run: EndlessRun): Promise<Float32Array[] | null> {
+    const e = this.save.data.endless;
+    const key =
+      run.kind === 'race'
+        ? this.bestGhost
+        : run.kind === 'daily' && e.day === run.day && e.dayBest > 0
+          ? this.dailyGhost
+          : null;
+    if (!key) return null;
+    const parts = unpackRun(this.runGhosts.get(key) ?? (await loadGhost(key)));
+    return parts.length ? parts : null;
+  }
+  /** Run time at which the raced run entered sector `n`. */
+  private rivalStart(n: number): number {
+    let t = 0;
+    for (let i = 0; i < n - 1 && this.rival && i < this.rival.length; i++)
+      t += recordingSeconds(this.rival[i]);
+    return t;
+  }
+  /** At a gate into sector `n`: how the run stands against the ghost's, or undefined. */
+  private rivalSplit(n: number, seconds: number): string | undefined {
+    if (!this.rival || this.rival.length < n) return undefined;
+    const d = seconds - this.rivalStart(n);
+    return `${Math.abs(d).toFixed(1)} s ${d <= 0 ? 'ahead of' : 'behind'} your ghost`;
+  }
+
+  /** Keep a run's distance, and its recording when it is the one to race from now on. */
+  private bankEndless(run: EndlessRun) {
+    const snap = run.snapshot();
+    const out = recordEndless(this.save.data, { ...snap, seed: run.seed, day: run.day });
+    if (out.keepBest || out.dayRecord) {
+      const data = packRun([...this.runParts, this.recorder.toArray()]);
+      for (const key of [out.keepBest && this.bestGhost, out.dayRecord && this.dailyGhost])
+        if (key) {
+          this.runGhosts.set(key, data);
+          void saveGhost(key, data);
+        }
+    }
+    this.endlessBanked = true;
+    return { snap, ...out };
+  }
+
   /** Start an endless run. `seed`: replay a given run (tests); a new one each time otherwise. */
-  async startEndless(seed = (Math.random() * 0x7fffffff) >>> 0): Promise<boolean> {
+  async startEndless(
+    seed = (Math.random() * 0x7fffffff) >>> 0,
+    kind: RunKind = 'run',
+    day = 0,
+  ): Promise<boolean> {
     this.debugFrozen = false;
     this.abandonRun();
     this.endEndless();
-    this.endless = new EndlessRun(seed);
+    this.endless = new EndlessRun(seed, kind, day);
+    this.runParts = [];
+    this.rival = null;
+    this.recorder.reset();
+    this.lastSurge = 'calm';
     this.endlessBanked = false;
     this.fadeNear = false;
     return this.loadSector(true);
@@ -2557,12 +2645,13 @@ export class Game {
     const run = this.endless;
     if (!run) return;
     if (!this.endlessBanked) {
-      recordEndless(this.save.data, run.snapshot());
+      this.bankEndless(run);
       this.save.save();
     }
     run.leave();
     this.endless = null;
-    this.fadeView.group.removeFromParent();
+    this.fadeView.clear();
+    this.renderer.universeFx.fade = 0;
     this.audio.fadeNear(0);
     this.sectorShift = null;
     this.finishDelay = -1;
@@ -2600,6 +2689,9 @@ export class Game {
     try {
       await initPhysics();
       if (first) {
+        const rival = await this.loadRival(run);
+        if (stale()) return false;
+        this.rival = rival;
         set({ loadProgress: 0.4, loadLabel: 'Building geometry' });
         await nextFrame();
       }
@@ -2607,6 +2699,7 @@ export class Game {
       const slots = routeSlots(run.sector.data);
       const data = withSlashables(run.sector.data, slots, meta.seed, look);
       this.clearLevel();
+      this.ghost.load(this.rival?.[n - 1] ?? null);
       this.meta = meta;
       this.data = data;
       this.setEnv(meta.env);
@@ -2700,17 +2793,22 @@ export class Game {
     if (!run || !sim || this.sectorShift) return;
     addTotals(this.save.data, sim.stats, !run.over);
     if (run.over) {
-      this.endlessBanked = true;
-      const snap = run.snapshot();
       const was = this.save.data.endless.best;
-      const record = recordEndless(this.save.data, snap);
+      const { snap, record, dayRecord } = this.bankEndless(run);
       this.mode = 'results';
       this.input.enabled = false;
       this.input.exitLock();
       this.audio.silenceLoops();
       ui.getState().set({
         screen: 'endlessResults',
-        endlessResult: { ...snap, best: this.save.data.endless.best, was, record },
+        endlessResult: {
+          ...snap,
+          best: this.save.data.endless.best,
+          was,
+          record,
+          dayBest: run.day ? this.save.data.endless.dayBest : 0,
+          dayRecord,
+        },
         prompt: null,
         wrongWay: null,
         saveRev: ui.getState().saveRev + 1,
@@ -2721,12 +2819,16 @@ export class Game {
     }
     const lives = run.lives;
     run.next();
+    this.runParts.push(this.recorder.toArray());
+    this.recorder.reset();
+    const split = this.rivalSplit(run.sector.n, run.snapshot().seconds);
     this.sectorShift = { phase: 'load', t: 0 };
     void this.loadSector(false).then((ok) => {
       if (!ok || this.endless !== run) return;
       this.sectorShift = { phase: 'in', t: 0 };
       this.veil.lift(0.55);
-      ui.getState().call('shift', `SECTOR ${run.sector.n}`, run.lives > lives ? 'Life regained' : undefined);
+      const sub = [run.lives > lives ? 'Life regained' : null, split].filter(Boolean).join(' · ');
+      ui.getState().call('shift', `SECTOR ${run.sector.n}`, sub || undefined);
       this.audio.shift(4);
       if (run.lives > lives) this.audio.lifeBack();
     });
@@ -2748,7 +2850,7 @@ export class Game {
     if (this.endlessHudT >= 0.1) this.pushEndless(false);
     const on =
       run.route.active && this.mode === 'playing' && !sh && !run.over && !!this.sim && !this.sim.dead;
-    const gap = run.snapshot().gap;
+    const { gap, surge } = run.snapshot();
     const chased = this.mode === 'playing' && !sh && !run.over && !!this.sim && !this.sim.dead;
     this.audio.fadeNear(chased ? clamp(1 - (gap - 4) / 40, 0, 1) : 0);
     this.fadeView.update(
@@ -2756,7 +2858,21 @@ export class Game {
       this.time,
       run.fadePose(this.fadeAt),
       !sh && !!this.sim?.stats.started,
+      surge === 'warn' || surge === 'lunge',
     );
+    // colour drains from the view as it closes in, and a little as soon as a surge is announced
+    const near = chased ? Math.max(clamp(1 - (gap - 3) / 32, 0, 1), surge === 'calm' ? 0 : 0.3) : 0;
+    const fx = this.renderer.universeFx;
+    fx.fade = damp(fx.fade, near * (this.motion.screenFx ? 1 : 0.5), 3.5, dt);
+    if (surge !== this.lastSurge) {
+      if (chased && surge === 'warn') {
+        this.audio.fadeSurge();
+        ui.getState().call('fade', 'THE FADE SURGES', 'Keep moving');
+      } else if (chased && surge === 'lunge') this.audio.fadeLunge();
+      else if (chased && surge === 'calm' && this.lastSurge === 'hunt')
+        ui.getState().call('flow', 'OUTRAN IT', `${Math.round(gap)} m clear`);
+      this.lastSurge = surge;
+    }
     if (!run.over && this.fadeNear !== gap < (this.fadeNear ? 26 : 18)) {
       this.fadeNear = !this.fadeNear;
       if (this.fadeNear && this.mode === 'playing') this.audio.warn();
@@ -2786,6 +2902,7 @@ export class Game {
       prev.distance === snap.distance &&
       prev.lives === snap.lives &&
       prev.sector === snap.sector &&
+      prev.surge === snap.surge &&
       Math.round(prev.gap) === Math.round(snap.gap)
     )
       return;

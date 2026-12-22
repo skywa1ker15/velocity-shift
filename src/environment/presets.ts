@@ -2,6 +2,7 @@
  * Environment presets: sky, fog, lighting, material palette and post-processing per level.
  * This is the "Dreamlike Brutalism" art direction expressed as data (docs/ART_DIRECTION.md).
  */
+import { DANGER } from '../core/danger';
 
 export interface EnvPreset {
   id: string;
@@ -95,7 +96,7 @@ export const envPresets: Record<string, EnvPreset> = {
       dark: 0x2c4556,
       accent: 0xff9a3c,
       glass: 0xa8f0ff,
-      hazard: 0xff2d55,
+      hazard: DANGER,
     },
     surface: { roughness: 0.82, metalness: 0.05, seam: 0.1, rim: 0.2 },
     post: {
@@ -145,7 +146,7 @@ export const envPresets: Record<string, EnvPreset> = {
       dark: 0x6d5a78,
       accent: 0xff8a3d,
       glass: 0xc8ecff,
-      hazard: 0xe8204f,
+      hazard: DANGER,
     },
     surface: { roughness: 0.78, metalness: 0.0, seam: 0.09, rim: 0.22 },
     post: {
@@ -195,7 +196,7 @@ export const envPresets: Record<string, EnvPreset> = {
       dark: 0x1a1534,
       accent: 0xff4fb0,
       glass: 0x4fe6d8,
-      hazard: 0xff6a1a,
+      hazard: DANGER,
     },
     surface: { roughness: 0.7, metalness: 0.12, seam: 0.14, rim: 0.32 },
     post: {
@@ -245,7 +246,7 @@ export const envPresets: Record<string, EnvPreset> = {
       dark: 0x16233a,
       accent: 0x3fdcf5,
       glass: 0xdff8ff,
-      hazard: 0xff7a14,
+      hazard: DANGER,
     },
     surface: { roughness: 0.42, metalness: 0.55, seam: 0.16, rim: 0.4 },
     post: {
@@ -284,9 +285,9 @@ envPresets.breakpoint = derive(E.awakening, 'breakpoint', {
     base: 0xf3e4b0,
     alt: 0x3fb7c9,
     dark: 0x1f2a44,
-    accent: 0xff4f2e,
+    accent: 0xff8a1f,
     glass: 0xffffff,
-    hazard: 0xff2e2e,
+    hazard: DANGER,
   },
 });
 envPresets.inkfalls = derive(E.verticality, 'inkfalls', {
@@ -309,9 +310,9 @@ envPresets.inkfalls = derive(E.verticality, 'inkfalls', {
     base: 0xe8e4d8,
     alt: 0xb9b4a6,
     dark: 0x1c1c22,
-    accent: 0xc8322a,
+    accent: 0xc98a12,
     glass: 0xffffff,
-    hazard: 0xc8322a,
+    hazard: DANGER,
   },
 });
 envPresets.faceted = derive(E.awakening, 'faceted', {
@@ -336,7 +337,7 @@ envPresets.faceted = derive(E.awakening, 'faceted', {
     dark: 0x3a3048,
     accent: 0xff8a3c,
     glass: 0xfff4e0,
-    hazard: 0xff5a2e,
+    hazard: DANGER,
   },
 });
 envPresets.blockfall = derive(E.training, 'blockfall', {
@@ -361,7 +362,7 @@ envPresets.blockfall = derive(E.training, 'blockfall', {
     dark: 0x3a2a1e,
     accent: 0xffc83c,
     glass: 0xe0f4ff,
-    hazard: 0xff4a2e,
+    hazard: DANGER,
   },
 });
 envPresets.core = derive(E.momentum, 'core', {
@@ -387,7 +388,7 @@ envPresets.core = derive(E.momentum, 'core', {
     dark: 0x0e0c12,
     accent: 0x16ff73,
     glass: 0xe0ffe8,
-    hazard: 0xff1a3c,
+    hazard: DANGER,
   },
 });
 
@@ -414,7 +415,7 @@ envPresets.shiftpoint = derive(E.momentum, 'shiftpoint', {
     dark: 0x1c0e30,
     accent: 0x3dffd2,
     glass: 0xfff0ff,
-    hazard: 0xff3d6e,
+    hazard: DANGER,
   },
 });
 export const getEnv = (id: string): EnvPreset => envPresets[id] ?? envPresets.training;

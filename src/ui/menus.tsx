@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useUi } from '../app/store';
 import { formatTime } from '../core/math';
-import { MAX_LIVES } from '../endless/EndlessRun';
+import { dayKey, MAX_LIVES } from '../endless/EndlessRun';
 import { getEnv } from '../environment/presets';
 import { keyLabel } from '../input/bindings';
 import { levelById, levels } from '../levels/registry';
@@ -57,6 +57,8 @@ export function Title() {
   );
 }
 
+export const RUN_NAMES = { run: 'Endless Run', daily: 'Daily Run', race: 'Ghost Race' } as const;
+
 export function MainMenu() {
   const game = useGame();
   const set = useUi((s) => s.set);
@@ -83,6 +85,19 @@ export function MainMenu() {
             <Arrow />
           </Btn>
           <div className="menu-list">
+            <Btn onClick={() => void game.startDaily()} data-menu="daily">
+              Daily Run{' '}
+              <em>
+                {game.save.data.endless.day === dayKey()
+                  ? `Today ${game.save.data.endless.dayBest.toLocaleString('en-GB')} m`
+                  : 'New route'}
+              </em>
+            </Btn>
+            {game.canRace && (
+              <Btn onClick={() => void game.startRace()} data-menu="race">
+                Race Your Ghost <em>{game.save.data.endless.ghostBest.toLocaleString('en-GB')} m</em>
+              </Btn>
+            )}
             <Btn onClick={() => set({ screen: 'levels' })} data-menu="courses">
               Courses{' '}
               <em>
@@ -362,7 +377,7 @@ export function Loading() {
     >
       <div className="loading-card">
         {meta && <span className="kicker">{meta.subtitle}</span>}
-        <h2>{endless ? 'Endless Run' : (meta?.name ?? 'Loading')}</h2>
+        <h2>{endless ? RUN_NAMES[game.endless?.kind ?? 'run'] : (meta?.name ?? 'Loading')}</h2>
         <div
           className="progress"
           role="progressbar"
@@ -422,16 +437,39 @@ function EndlessReady() {
   const begin = useCallback(() => void game.begin(), [game]);
   const back = useCallback(() => game.quitToMenu(), [game]);
   const ref = useMenuNav(back);
-  const best = game.save.data.endless.best;
+  const rec = game.save.data.endless;
+  const kind = game.endless?.kind ?? 'run';
+  const best =
+    kind === 'daily'
+      ? rec.day === game.endless?.day
+        ? rec.dayBest
+        : 0
+      : kind === 'race'
+        ? rec.ghostBest
+        : rec.best;
   const env = game.endless ? getEnv(game.endless.sector.meta.env) : null;
   return (
     <div className="screen ready" style={env ? { ['--lv' as any]: hex(env.palette.accent) } : undefined}>
       <div className="ready-card" ref={ref}>
-        <span className="kicker">A new route every run</span>
-        <h2>Endless Run</h2>
-        <p className="desc">Go as far as you can. Every sector is harder than the last.</p>
+        <span className="kicker">
+          {kind === 'daily'
+            ? 'Today’s route · the same for everyone'
+            : kind === 'race'
+              ? 'The route of your best recorded run'
+              : 'A new route every run'}
+        </span>
+        <h2>{RUN_NAMES[kind]}</h2>
+        <p className="desc">
+          {kind === 'daily'
+            ? best > 0
+              ? 'Your best run of the day races beside you as a ghost.'
+              : 'A new route comes each day. Your first run today becomes the ghost to beat.'
+            : kind === 'race'
+              ? 'Your ghost runs beside you. Go further than it did.'
+              : 'Go as far as you can. Every sector is harder than the last.'}
+        </p>
         <ul className="objectives">
-          <li>The Fade follows you. If it catches you, you lose a life.</li>
+          <li>The Fade follows you and surges when you least want it. If it catches you, you lose a life.</li>
           <li>You have {MAX_LIVES} lives. A fall costs one.</li>
           <li>Finish a sector without a fall to win a life back.</li>
           <li>Press slide just before a hard landing to roll out of it faster.</li>

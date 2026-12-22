@@ -1,4 +1,5 @@
 /** Pause menu and the end-of-run results screen. */
+import { RUN_NAMES } from './menus';
 import { useCallback, useEffect, useState } from 'react';
 import { useUi } from '../app/store';
 import { formatTime } from '../core/math';
@@ -97,7 +98,9 @@ export function EndlessResults() {
     <div className="screen dim endless-results">
       <div className="panel narrow" ref={ref}>
         <header>
-          <span className="kicker">Endless Run · sector {r.sector}</span>
+          <span className="kicker">
+            {RUN_NAMES[r.kind]} · sector {r.sector}
+          </span>
           <h2 className="mono-num" data-endless="result">
             {r.distance.toLocaleString('en-GB')} m
           </h2>
@@ -109,6 +112,13 @@ export function EndlessResults() {
               {r.best.toLocaleString('en-GB')} m)
             </p>
           )}
+          {r.kind === 'daily' && (
+            <p className="vs" data-endless="day">
+              {r.dayRecord
+                ? 'Your best today. It is the ghost to beat next time.'
+                : `Today’s best: ${r.dayBest.toLocaleString('en-GB')} m`}
+            </p>
+          )}
         </header>
         <div className="stats-grid">
           <Stat label="Time" value={formatTime(r.seconds)} />
@@ -116,9 +126,12 @@ export function EndlessResults() {
           <Stat label="Falls" value={String(r.falls)} />
         </div>
         <nav>
-          <Btn className="primary" data-autofocus onClick={() => void game.startEndless()}>
+          <Btn className="primary" data-autofocus onClick={() => game.runAgain(r.kind)}>
             Run Again
           </Btn>
+          {r.kind === 'run' && game.canRace && (
+            <Btn onClick={() => void game.startRace()}>Race Your Ghost</Btn>
+          )}
           <Btn onClick={menu}>Main Menu</Btn>
         </nav>
       </div>

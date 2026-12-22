@@ -111,7 +111,7 @@ export interface Callout {
   id: number;
   text: string;
   sub?: string;
-  tone: 'flow' | 'close' | 'shift' | 'evolve' | 'synergy' | 'rare';
+  tone: 'flow' | 'close' | 'shift' | 'evolve' | 'synergy' | 'rare' | 'fade';
 }
 
 /** Confirmation near the crosshair: a clean cut, a body smash or a training bullseye. */
@@ -135,6 +135,9 @@ export interface EndlessResult extends EndlessSnapshot {
   best: number;
   was: number;
   record: boolean;
+  /** Daily run: the day's best now, and whether this run set it. */
+  dayBest: number;
+  dayRecord: boolean;
 }
 
 export interface UiState {
