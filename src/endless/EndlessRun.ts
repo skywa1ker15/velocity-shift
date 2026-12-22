@@ -159,6 +159,11 @@ export class EndlessRun {
     this.fade = -Math.min(FADE.max, gap);
   }
 
+  /** Where the Fade stands on the route, and the way it is heading. */
+  fadePose(out: { x: number; y: number; z: number; yaw: number }) {
+    return this.route.pose(this.fade, out);
+  }
+
   snapshot(): EndlessSnapshot {
     const { along } = this.route.progress;
     return {

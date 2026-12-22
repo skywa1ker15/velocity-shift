@@ -95,6 +95,21 @@ export class WrongWay {
     return this.s[seg] + (this.s[seg + 1] - this.s[seg]) * k;
   }
 
+  /** The route's point `s` metres along (before its start: straight back from it), and its heading. */
+  pose(s: number, out: { x: number; y: number; z: number; yaw: number }) {
+    let i = 0;
+    while (i < this.n - 2 && this.s[i + 1] < s) i++;
+    const len = this.s[i + 1] - this.s[i] || 1e-6;
+    const k = Math.min(1, (s - this.s[i]) / len);
+    const dx = this.px[i + 1] - this.px[i],
+      dz = this.pz[i + 1] - this.pz[i];
+    out.x = this.px[i] + dx * k;
+    out.y = this.py[i] + (this.py[i + 1] - this.py[i]) * Math.max(0, k);
+    out.z = this.pz[i] + dz * k;
+    out.yaw = Math.atan2(-dx, -dz);
+    return out;
+  }
+
   private readonly near = { d: Infinity, seg: 0, k: 0 };
   /** The nearest point of the route between `from` and `to` metres along it. */
   private nearest(x: number, y: number, z: number, from: number, to: number) {

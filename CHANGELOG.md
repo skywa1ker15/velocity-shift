@@ -1,5 +1,14 @@
 # Changelog
 
+## Wider islands, a Fade you can see, and two new moves
+
+- **Gap islands in the endless run are longer and wider**, and stretch further as the run gets faster: up to 12 m long and 9 m wide, from 7 m and 7 m. Each has a lit take-off line and a rock keel. The nine courses are unchanged.
+- **Air brake**: pull back in the air to shed extra speed and land short.
+- **Landing roll**: press slide just before a hard landing to turn part of the fall into speed. Both have their own arm and camera animation, effects and sound.
+- **The Fade is visible**: a tall dark front with a lit, torn edge stands across the route behind you, drawing pieces of it in. A low growl opens up as it gets close.
+- **New models**: a shift gate at the end of every course and sector, with a slow lens of light; checkpoint arches, with a sheet of light across the next one that opens as you pass; and dash cells on the back of each glove that empty and refill with your dash charges.
+- **Sound**: moves now echo slightly in the space around you. Footsteps alternate left and right and change with the universe (metal, board, turf, glass). Wall-runs and close calls come from the side they happen on. Hard landings, dashes, slides and jumps have more layers, and there are new sounds for gates, a life won back and being caught.
+
 ## Pure parkour: the endless run
 
 - **Endless Run** is the main Play button. Each run is generated from the movement sections the courses use (wall-runs, gaps, chutes, rolls, bends, collapsing floors, lasers and more). It goes sector by sector: each is longer and harder than the last and set in the look of a different course. Your speed and part of your upgrades carry through each gate.

@@ -246,8 +246,13 @@ export class Course {
   /**
    * Islands over a drop. Tier 0: 7 m wide; tier 1: 4 m wide; tier 2: the middle islands crumble
    * (0.9 s after you land, crossed at full pace in about 0.6 s).
+   *
+   * `wide` (0..1, endless runs) stretches every island for a runner arriving faster than a sprint:
+   * up to 5 m longer and 2 m wider, with a lit line across the edge to jump from.
    */
-  gaps(n = 4, gap = 3.5) {
+  gaps(n = 4, gap = 3.5, wide = 0) {
+    const len = 7 + 5 * wide,
+      core = 4 + 2 * wide;
     const b = this.b,
       y = this.y;
     const enc = this.encounter('gaps', ['traversal', 'precision'], 2);
@@ -258,7 +263,7 @@ export class Course {
     this.pt(0, 0, z - 1.4, 'j', 0.6);
     for (let i = 0; i < n; i++) {
       const zs = z + gap,
-        zc = zs + 3.5;
+        zc = zs + len / 2;
       const last = i === n - 1;
       if (last) {
         b.plat(this.x, y, zs + 7, 10, 14, { mat: this.base });
@@ -267,22 +272,29 @@ export class Course {
       }
       // the 4 m core is always there; tier 0 widens it, tier 2 swaps the middle ones for crumbling tiles
       const crumbles = i > 0;
-      this.variantBox(enc, crumbles ? [0, 1] : [0, 2], [this.x, y - 0.5, zc], [4, 1, 7], this.base);
-      this.variantBox(enc, [0, 0], [this.x - 2.75, y - 0.5, zc], [1.5, 1, 7], this.base);
-      this.variantBox(enc, [0, 0], [this.x + 2.75, y - 0.5, zc], [1.5, 1, 7], this.base);
+      const wing = core / 2 + 0.75;
+      this.variantBox(enc, crumbles ? [0, 1] : [0, 2], [this.x, y - 0.5, zc], [core, 1, len], this.base);
+      this.variantBox(enc, [0, 0], [this.x - wing, y - 0.5, zc], [1.5, 1, len], this.base);
+      this.variantBox(enc, [0, 0], [this.x + wing, y - 0.5, zc], [1.5, 1, len], this.base);
+      if (wide > 0) {
+        // the take-off line, and a keel of rock under the island so it reads as an island at range
+        b.strip([this.x, y + 0.03, zs + len - 0.5], [core - 0.8, 0.05, 0.16], 1);
+        b.decor('shard', [this.x, y - 3.2, zc], [core * 0.42, 2.6, len * 0.34], 'dark');
+        b.decor('shard', [this.x + core * 0.24, y - 2.3, zc + len * 0.2], [0.8, 1.7, 1], 'dark');
+      }
       if (crumbles)
         b.entity({
           type: 'collapse',
           enc,
           tiers: [2, 2],
           p: [this.x, y - 0.5, zc],
-          s: [4, 1, 7],
-          delay: 0.9,
+          s: [core, 1, len],
+          delay: (0.9 * len) / 7,
           mat: this.alt,
         });
       b.breakable('lantern', this.x + 1.3, y + 2.6, zs - gap / 2, { enc, tiers: [1, 2] });
-      this.pt(0, 0, zs + 7 - 1.4, 'j', 0.6);
-      z = zs + 7;
+      this.pt(0, 0, zs + len - 1.4, 'j', 0.6);
+      z = zs + len;
     }
     this.pt(0, 0, z - 2);
     this.z = z;

@@ -43,6 +43,7 @@ export const movementConfig = {
   jumpBuffer: 0.12,
   airAccel: 14,
   airWishSpeed: 7,
+  airBrake: 30, // m/s² shed by pulling back against the motion in the air, down to run speed only
   doubleJumpVelocity: 8.5,
   doubleJumpRedirect: 0.6,
 
@@ -54,6 +55,13 @@ export const movementConfig = {
   slideFriction: 8.6,
   slideSlopeGain: 1.4,
   slideSteer: 1.4, // rad/s
+
+  // Roll: slide pressed just before a hard landing turns the fall into pace
+  rollWindow: 0.22, // s before touchdown
+  rollMinImpact: 14, // m/s of fall (a double jump or a drop; a plain hop lands at about 11)
+  rollGain: 0.14, // m/s of pace per m/s of fall
+  rollMaxGain: 3,
+  rollSpeedCap: 17, // it never lifts the runner past this
 
   // Dash
   dashSpeed: 26,

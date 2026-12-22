@@ -434,6 +434,8 @@ function EndlessReady() {
           <li>The Fade follows you. If it catches you, you lose a life.</li>
           <li>You have {MAX_LIVES} lives. A fall costs one.</li>
           <li>Finish a sector without a fall to win a life back.</li>
+          <li>Press slide just before a hard landing to roll out of it faster.</li>
+          <li>Pull back in the air to slow down and land short.</li>
         </ul>
         <Keys />
         <div className="row">

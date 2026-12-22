@@ -67,6 +67,8 @@ pinned for 0.25 s is a crush (death).
 | Air | Dash | dash pressed with a charge (follows the look pitch, ±25°) |
 | Air | WallRun | next to a lit wall, moving along it at ≥ 5.5 m/s, holding forward |
 | Air | Vault | hit a ledge whose lip is 0.4–1.3 m above the feet |
+| Air | Run / Slide (landing roll) | slide pressed within 0.22 s before landing from a fall of ≥ 14 m/s: adds 14 % of the fall as pace (at most +3 m/s, never past 17) |
+| Air | Air (brake) | pulling back against the motion: sheds 30 m/s², down to run speed only |
 | Air | Air (wall jump) | jump within 0.14 s of leaving a wall-run (wall coyote) |
 | Dash | Run / Air | 0.15 s elapsed (exit speed = max(speed before, 13 m/s)) · hit a wall |
 | Dash | Slide | slide pressed during a ground dash (**carries dash momentum**) |
@@ -101,7 +103,7 @@ charge. A wall-jump refreshes the double jump.
 | Body | radius 0.35 · stand 1.8 · slide 0.9 · step-up 0.35 |
 | Ground | run 7 · sprint 11 · run accel 60 · sprint ramp 7 · steer 70 · stop 48 · overspeed decay 4 |
 | Sprint & stamina (Phase 3) | 11 m/s is the full running pace; Shift adds +3 m/s · stamina 100, drains 20/s while sprinting, refills 18/s after 0.7 s · empty locks the sprint until 30 · low warning under 25 · refilled on respawn · no gap needs it |
-| Air | gravity 28 (×1.6 falling) · jump 9 (apex ≈ 1.45 m, 0.58 s airtime, 6.3 m at sprint) · jump cut ×0.5 · coyote 0.1 · buffer 0.12 · air accel 14 toward a 7 m/s wish speed · double jump 8.5 with 60 % redirect |
+| Air | gravity 28 (×1.6 falling) · jump 9 (apex ≈ 1.45 m, 0.58 s airtime, 6.3 m at sprint) · jump cut ×0.5 · coyote 0.1 · buffer 0.12 · air accel 14 toward a 7 m/s wish speed · air brake 30 (down to run speed) · double jump 8.5 with 60 % redirect |
 | Slide | +2.5 m/s entry boost (0.8 s cooldown, only below ~14 m/s) · friction 8.6 (≈ 1.2 s / 10 m on flat) · slope gain 1.4 · steer 1.4 rad/s · exits at 3 m/s |
 | Dash | 26 m/s for 0.15 s (≈ 4 m) · exit 13 m/s · 2 charges · 1.2 s recharge each · 0.3 s minimum interval |
 | Wall-run | min speed 5.5 · speed floor 9 · duration clamp(0.8 + 0.06·speed, 0.8, 2.0) · start lift 2.6 · reach 0.6 m · wall jump 7 out / 8.5 up |
@@ -110,8 +112,8 @@ charge. A wall-jump refreshes the double jump.
 
 Why these: heavy gravity with a faster fall gives snappy, readable arcs. A double jump that *sets*
 vertical speed (rather than adding) behaves the same wherever it is used. Air control never
-subtracts momentum (Quake-style), so steering in the air costs nothing but cannot brake a dash for
-free either. The slide's friction was tuned to the brief's "about 1.2 s and 10 m from a sprint".
+subtracts momentum (Quake-style), so steering in the air costs nothing. The one exception is on
+purpose: pulling straight back brakes, so a jump that is too fast can be set down on a short island. The slide's friction was tuned to the brief's "about 1.2 s and 10 m from a sprint".
 
 ## Useful numbers for level design
 

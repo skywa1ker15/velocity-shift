@@ -46,6 +46,19 @@ describe('sectors', () => {
       for (const s of buildSector(seed, 1).plan) expect(early.has(s)).toBe(false);
   });
 
+  it('gap islands stretch as the run goes on, so a faster runner still has room to land', () => {
+    /** The widest island core among twelve runs' sector n (read from the keel under each). */
+    const widest = (n: number) => {
+      let m = 0;
+      for (let seed = 1; seed <= 12; seed++)
+        for (const d of buildSector(seed, n).data.decor)
+          if (d.shape === 'shard' && d.mat === 'dark' && d.s[1] === 2.6) m = Math.max(m, d.s[0] / 0.42);
+      return m;
+    };
+    expect(widest(1)).toBeGreaterThan(4.7); // (an authored island is 4 m wide)
+    expect(widest(10)).toBeGreaterThan(widest(1) + 0.8);
+  });
+
   it('neighbouring sectors are never set in the same place', () => {
     for (let seed = 1; seed <= 10; seed++)
       for (let n = 1; n < 24; n++) expect(buildSector(seed, n).look).not.toBe(buildSector(seed, n + 1).look);

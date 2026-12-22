@@ -30,7 +30,8 @@ const scaled = (r: Rng, h: number, a: number, b: number) =>
 
 export const SECTIONS: readonly SectionKind[] = [
   { id: 'hurdles', from: 1, weight: 3, lay: (c, r, h) => c.hurdles(scaled(r, h, 2, 5)) },
-  { id: 'gaps', from: 1, weight: 3, lay: (c, r, h) => c.gaps(scaled(r, h, 3, 6)) },
+  // (the islands stretch as the run goes on: upgrades and a sprint make the runner faster too)
+  { id: 'gaps', from: 1, weight: 3, lay: (c, r, h) => c.gaps(scaled(r, h, 3, 6), 3.5, 0.4 + 0.6 * h) },
   { id: 'wallChain', from: 1, weight: 3, lay: (c) => c.wallChain() },
   // (never steeper than 6 m in 26: past that the beams leave too little room to slide under)
   {

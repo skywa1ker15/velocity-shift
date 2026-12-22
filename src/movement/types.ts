@@ -128,6 +128,8 @@ export interface MoveEvents {
   dash: { air: boolean };
   dashEnd: Record<string, never>;
   land: { speed: number; slide: boolean };
+  /** A timed landing roll (follows `land`); `speed` is the fall it absorbed. */
+  roll: { speed: number };
   slideStart: { boosted: boolean };
   slideEnd: Record<string, never>;
   wallRunStart: { side: 1 | -1 };

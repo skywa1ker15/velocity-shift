@@ -126,6 +126,14 @@ export class CameraRig {
     this.nod.kick(-0.07 * this.fxK);
     this.fovPunch.kick(25 * this.fxK);
   }
+  /** A landing roll: a deep dip with a lean of the shoulder, then the lens opens on the way out. */
+  onRoll() {
+    this.dip.kick(-1.9 * this.landK);
+    this.nod.kick(-0.24 * this.landK);
+    this.kickDutch(1.1);
+    this.fovPunch.kick(60 * this.fxK);
+    this.lurch.kick(1.1 * this.fxK);
+  }
   /** Coming out of a slide: the view rises past the standing height and settles. */
   onSlideEnd() {
     this.dip.kick(0.8 * this.fxK);

@@ -25,7 +25,7 @@ CI (`.github/workflows/ci.yml`) runs all five on every push.
 | End-to-end | `tests/e2e/game.spec.ts` | in a real browser, failing on **any console error**: boot → title → every menu; load → move with real key events → pause (simulation frozen) → resume → restart → finish → results → retry → main menu; settings and records persist across a reload; all three courses load, render and tick; leaving a level releases GPU resources; key rebinding with conflict handling |
 | End-to-end | `tests/e2e/endless.spec.ts` | Play → ready → run → the next sector → out of lives → result → new run, then an ordinary course |
 
-Current totals (22 December 2026): **677 unit and simulation tests, 46 end-to-end tests, all passing.**
+Current totals (22 December 2026): **681 unit and simulation tests, 46 end-to-end tests, all passing.**
 
 ## What automation cannot cover — manual checklist
 

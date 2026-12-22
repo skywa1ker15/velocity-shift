@@ -105,6 +105,8 @@ const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _q3 = new THREE.Quaternion();
 const _e = new THREE.Euler();
+/** Behind the dash cells on the gloves. */
+const CELL_BACK = new THREE.Color(0x0b0d14);
 const _v4 = new THREE.Vector3();
 const _tw0 = new THREE.Vector3();
 const _ps0 = new THREE.Vector3();
@@ -228,6 +230,14 @@ export class Body {
   private landT = 9;
   private landAmt = 0;
   private wjT = 9;
+  private rollT = 9;
+  /** 0..1: pulling back in the air, eased. */
+  private brakeS = 0;
+  /** The dash cells: two bars on the back of each hand, one hand per charge. */
+  private cells: { mesh: THREE.InstancedMesh; k: number; hand: number }[] = [];
+  private cellGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  private cellMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  private cellLit = new THREE.Color();
   private jumpT = 9;
   private slideT = 9;
   private landDur = 0.34;
@@ -366,6 +376,8 @@ export class Body {
   setAccent(hex: number) {
     this.mat.userData.accent.value.set(hex);
     this.edge.setAccent(hex);
+    this.cellLit.set(hex).multiplyScalar(2.2);
+    for (const c of this.cells) this.paintCells(c.mesh);
   }
   /** Per-level sleeve / glove / trim colours so the hands contrast with the surfaces around them. */
   setPalette(h: { sleeve: number; glove: number; trim: number }) {
@@ -427,6 +439,45 @@ export class Body {
       };
       arm.spring.p.set(side * 0.2, -0.27, -0.42);
       this.arms.push(arm);
+      // dash cells: seated either side of the lit diamond on the wrist plate
+      const mesh = new THREE.InstancedMesh(this.cellGeo, this.cellMat, 4); // two backs, two bars
+      mesh.frustumCulled = false;
+      this.cells.push({ mesh, k: 1, hand: side > 0 ? 0 : 1 });
+      this.paintCells(mesh);
+      this.poseCells(mesh, 1, 1);
+      rig.hand.add(mesh);
+    }
+    this.geos.push(this.cellGeo);
+  }
+
+  private paintCells(mesh: THREE.InstancedMesh) {
+    for (let i = 0; i < 4; i++) mesh.setColorAt(i, i < 2 ? CELL_BACK : this.cellLit);
+    mesh.instanceColor!.needsUpdate = true;
+  }
+
+  /** `w`, `h`: how wide and how full the bars are, 0..1. */
+  private poseCells(mesh: THREE.InstancedMesh, w: number, h: number) {
+    for (let i = 0; i < 4; i++) {
+      const x = i % 2 ? 1 : -1;
+      _q.setFromEuler(_e.set(0.06, x * 0.42, 0));
+      _a.set(x * 0.0168, 0.0165, 0.0196);
+      if (i < 2) {
+        _a.y -= 0.0018;
+        _a.addScaledVector(_c.set(0, 0, 1).applyQuaternion(_q), -0.0016);
+        _b.set(0.0088, 0.0236, 0.0026);
+      } else _b.set(0.0052 * w, 0.02 * Math.max(0.001, h), 0.003);
+      mesh.setMatrixAt(i, _m.compose(_a, _q, _b));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Each hand's cells show one dash charge: full and lit when it is ready, refilling as it recharges. */
+  private updateCells(energy: number, dt: number) {
+    for (const c of this.cells) {
+      const want = clamp(energy - c.hand, 0, 1);
+      // spent at once, refilled smoothly, with a small swell as it comes ready
+      c.k = want < c.k ? damp(c.k, want, 30, dt) : damp(c.k, want, 12, dt);
+      this.poseCells(c.mesh, want >= 1 ? 1 : 0.62, c.k);
     }
   }
 
@@ -774,6 +825,15 @@ export class Body {
       a.spring.v.y -= 0.5 * k;
     }
   }
+  /** A landing roll: both arms fold in and go under with the shoulder, then throw out of it. */
+  onRoll() {
+    this.rollT = 0;
+    const k = this.motion.intensity;
+    for (const a of this.arms) {
+      a.spring.v.y -= 2.2 * k;
+      a.spring.v.x -= a.side * 1.6 * k;
+    }
+  }
   onBump() {
     for (const a of this.arms) a.spring.v.z += 1.5;
   }
@@ -793,6 +853,9 @@ export class Body {
     this.djT += dt;
     this.landT += dt;
     this.wjT += dt;
+    this.rollT += dt;
+    this.brakeS = damp(this.brakeS, pl.airBraking ? 1 : 0, pl.airBraking ? 16 : 7, dt);
+    this.updateCells(pl.dashEnergy, dt);
     this.jumpT += dt;
     this.slideT += dt;
     this.exitT += dt;
@@ -955,6 +1018,18 @@ export class Body {
           a.tCurl = 0.05;
           a.tBend = -0.7;
         }
+        // pulling back: both palms come up and out against the wind, fingers spread
+        if (this.brakeS > 0.01) {
+          const k = this.brakeS;
+          t.x = lerp(t.x, s * 0.31, k);
+          t.y = lerp(t.y, -0.1, k) + Math.sin(this.t * 19 + s) * 0.005 * k * sway;
+          t.z = lerp(t.z, -0.47, k);
+          a.tBend = lerp(a.tBend, -0.95, k);
+          a.tCurl = lerp(a.tCurl, 0.06, k);
+          a.tSplay = Math.max(a.tSplay, k);
+          a.tRoll = lerp(a.tRoll, s * 0.15, k);
+          stiff = Math.max(stiff, 260 * k);
+        }
         // steering in the air: both arms swing against the sideways motion
         t.x -= this.lateral * 0.045 * sway;
         a.tRoll += this.lateral * 0.35 * sway;
@@ -967,6 +1042,17 @@ export class Body {
         const ek = 1 - this.exitT / 0.3;
         t.y += 0.05 * ek * sway;
         t.z -= 0.05 * ek * sway;
+      }
+      // a landing roll: the arms tuck across the chest and under, then open again
+      if (this.rollT < 0.42) {
+        const r = this.rollT / 0.42;
+        const k = Math.sin(Math.min(1, r * 1.25) * Math.PI) * m.intensity;
+        t.x = lerp(t.x, s * 0.07, k);
+        t.y -= 0.1 * k * (s > 0 ? 1.15 : 0.8);
+        t.z += 0.1 * k;
+        a.tCurl = lerp(a.tCurl, 1, k);
+        a.tRoll += s * 0.8 * k;
+        stiff = 320;
       }
       // landing: hands brace down and forward, fingers spread; heavy landings bring them together
       if (landK > 0 && grounded) {
@@ -1492,6 +1578,8 @@ export class Body {
     for (const sk of this.skeletons) sk.dispose();
     this.mat.dispose();
     this.shadowMat.dispose();
+    this.cellMat.dispose();
+    for (const c of this.cells) c.mesh.dispose();
     this.edge.dispose();
     this.armRoot.removeFromParent();
     this.bodyRoot.removeFromParent();

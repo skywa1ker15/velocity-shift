@@ -66,6 +66,15 @@ describe('wrong-way detection', () => {
     expect(run(ww, -20, -24, 8, 0.7)).toBe(false);
   });
 
+  test('pose: any distance along the route is a point on it, and before the start is straight back', () => {
+    const ww = new WrongWay(route);
+    const at = { x: 0, y: 0, z: 0, yaw: 0 };
+    expect(ww.pose(70, at)).toMatchObject({ x: 0, y: 0, z: -70 });
+    expect(Math.abs(at.yaw)).toBeCloseTo(0);
+    expect(ww.pose(-30, at).z).toBeCloseTo(30);
+    expect(ww.pose(500, at).z).toBeCloseTo(-100);
+  });
+
   test('a scripted moment suppresses it; so does wandering off the route', () => {
     const ww = new WrongWay(route);
     run(ww, 0, -60, 9, 6.6);

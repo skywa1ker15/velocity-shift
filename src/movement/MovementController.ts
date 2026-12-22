@@ -96,6 +96,9 @@ export class MovementController {
   private wallCoyote = 0;
   private jumpBuffer = 0;
   private dashBuffer = 0;
+  private rollBuffer = 0;
+  /** Pulling back against the motion in the air this tick (animation). */
+  airBraking = false;
   private dashCooldown = 0;
   private slideBoostCd = 0;
   private jumpCut = false;
@@ -335,6 +338,8 @@ export class MovementController {
     this.wallCoyote -= dt;
     this.jumpBuffer = inp.jumpPressed ? this.cfg.jumpBuffer : this.jumpBuffer - dt;
     this.dashBuffer = inp.dashPressed ? 0.1 : this.dashBuffer - dt;
+    this.rollBuffer = inp.slidePressed && !this.grounded ? this.cfg.rollWindow : this.rollBuffer - dt;
+    this.airBraking = false;
 
     // input basis (yaw 0 looks down -Z)
     const sy = Math.sin(inp.yaw),
@@ -692,6 +697,14 @@ export class MovementController {
         const a = Math.min(this.cfg.airAccel * dt, add);
         v.x += this.wx * a;
         v.z += this.wz * a;
+      }
+      // pulling back against the motion spills extra pace, so a fast jump can be set down short
+      const sp = hlen(v);
+      if (sp > this.cfg.runSpeed && cur < -0.6 * sp) {
+        const k = Math.max(this.cfg.runSpeed, sp - this.cfg.airBrake * dt) / sp;
+        v.x *= k;
+        v.z *= k;
+        this.airBraking = true;
       }
     }
   }
@@ -1087,6 +1100,20 @@ export class MovementController {
     void dt;
   }
 
+  /** A timed landing: part of the fall becomes pace along the way the runner is going. */
+  private roll(impact: number) {
+    const v = this.vel,
+      c = this.cfg;
+    const speed = hlen(v);
+    if (speed > 1) {
+      const gain = Math.min(c.rollMaxGain, impact * c.rollGain);
+      const k = Math.max(speed, Math.min(c.rollSpeedCap, speed + gain)) / speed;
+      v.x *= k;
+      v.z *= k;
+    }
+    this.events.emit('roll', { speed: impact });
+  }
+
   private land(inp: InputFrame, impact: number) {
     const v = this.vel,
       r = this.res;
@@ -1109,6 +1136,8 @@ export class MovementController {
     this.dashEnergy = Math.max(this.dashEnergy, 1);
     const slide = inp.slideHeld && hlen(v) >= this.cfg.slideMinEnterSpeed;
     this.events.emit('land', { speed: impact, slide });
+    if (this.rollBuffer > 0 && impact >= this.cfg.rollMinImpact) this.roll(impact);
+    this.rollBuffer = 0;
     if (slide) this.enterSlide();
     this.airTime = 0;
   }

@@ -10,6 +10,7 @@ import { BreakableView } from '../render/BreakableView';
 import { SlashFx } from '../fx/SlashFx';
 import { FxKit } from '../fx/FxKit';
 import { PowerView } from '../render/PowerView';
+import { RouteMarkers } from '../render/RouteMarkers';
 import { POWERS, POWER_KINDS } from '../evolution/powerups';
 import { SLASHES, SwordPhase } from '../gameplay/Sword';
 import * as THREE from 'three';
@@ -75,6 +76,7 @@ import { WorldRuntime } from '../levels/world/WorldRuntime';
 import { BREAK_PROFILES } from '../levels/world/cascade';
 import type { ComicCategory, Tier } from '../comic/ComicDirector';
 import { EndlessRun, type EndlessSnapshot } from '../endless/EndlessRun';
+import { FadeView } from '../endless/FadeView';
 import { ShiftVeil } from '../endless/ShiftVeil';
 
 const SLOT_FILES = import.meta.glob('../evolution/slots/*.json', { import: 'default' }) as Record<
@@ -113,6 +115,7 @@ const MOVE_KINDS: (keyof MoveEvents)[] = [
   'vault',
   'bump',
   'sprintStart',
+  'roll',
 ];
 const UP = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
@@ -435,6 +438,8 @@ export class Game {
     this.view = null;
     this.evoView?.dispose();
     this.evoView = null;
+    this.markers?.dispose();
+    this.markers = null;
     if (this.powerView) this.renderer.scene.remove(this.powerView.group);
     this.powerView?.dispose();
     this.powerView = null;
@@ -541,6 +546,7 @@ export class Game {
   // =====================================================================================
   private evoView: EvoView | null = null;
   private powerView: PowerView | null = null;
+  private markers: RouteMarkers | null = null;
   private evoHudPrev: EvoHud | null = null;
   private evoHudT = 0;
   private wispT = 0;
@@ -869,6 +875,9 @@ export class Game {
         this.nearMarks.delete(i);
         if (this.time - mark < 2.5) {
           ui.getState().call('close', 'Close call');
+          // (which side it went by on, from the runner's own right)
+          const side = (e.p.x - px) * Math.cos(this.input.yaw) - (e.p.z - pz) * Math.sin(this.input.yaw);
+          this.audio.nearMiss(clamp(side / 2, -0.8, 0.8));
           this.flowKick = Math.max(this.flowKick, 0.7);
           this.renderer.universeFx.flash = Math.max(this.renderer.universeFx.flash, 0.3);
         }
@@ -1068,6 +1077,8 @@ export class Game {
 
   /** World-variety: cascades, comic events and barrel rolls for the level just built. */
   private attachWorld(sim: Simulation, data: LevelData, seed: number) {
+    this.markers = new RouteMarkers(data, this.env);
+    this.renderer.scene.add(this.markers.group);
     this.world.attach(sim, data, seed, this.renderer.canvas);
     this.world.onFlip = (dir) => this.rig.flip(dir);
     // the comic director's biggest moments land with a held beat; a page-stopper gets a print frame
@@ -1398,6 +1409,34 @@ export class Game {
         }
       }
     });
+    ev.on('roll', ({ speed }) => {
+      this.flowMove();
+      audio.roll();
+      this.rig.onRoll();
+      this.body.onRoll();
+      // the ground is brushed aside both ways, and the pace comes back out ahead
+      const sp = Math.max(1, pl.speed);
+      _n.set(pl.vel.x / sp, 0, pl.vel.z / sp);
+      this.fx.puffs(feet(), 7, 4.5, 0.45, _n);
+      this.stickers.spawn(ahead(0.2), this.accent, {
+        sprite: Sprite.ring,
+        frames: 2,
+        size: 1,
+        grow: 3,
+        life: 0.36,
+        normal: UP,
+      });
+      for (const side of [-1, 1]) {
+        _w.set(_n.x + _n.z * side * 0.9, 0.25, _n.z - _n.x * side * 0.9);
+        this.sparks.emit(ahead(0.12), _w, this.fx.count(7), this.accent, {
+          speed: 4 + speed * 0.15,
+          spread: 0.6,
+          life: 0.4,
+          size: 0.045,
+          gravity: 9,
+        });
+      }
+    });
     ev.on('slideEnd', () => {
       this.input.clearSlideLatch();
       this.rig.onSlideEnd();
@@ -1407,7 +1446,7 @@ export class Game {
     ev.on('dashEnd', () => this.body.onDashEnd());
     ev.on('wallRunStart', () => {
       this.flowMove();
-      audio.wallStart();
+      audio.wallStart(pl.wallSide);
       this.body.onWallStart(pl.wallSide);
       this.wallPoint(1.3, 0.3);
       _n.set(pl.wallNormal.x, 0, pl.wallNormal.z);
@@ -1422,7 +1461,7 @@ export class Game {
     });
     ev.on('wallJump', () => {
       this.flowMove();
-      audio.wallJump();
+      audio.wallJump(pl.wallSide);
       this.body.onWallJump();
       this.rig.onWallJump(pl.wallSide);
       // kick off: an impact star stamped on the wall and dust thrown along it
@@ -1460,7 +1499,7 @@ export class Game {
       this.body.onBump();
     });
     ev.on('footstep', ({ wall, speed }) => {
-      audio.footstep(speed, wall);
+      audio.footstep(speed, wall, wall ? pl.wallSide : 0);
       if (wall) {
         this.wallPoint(0.15);
         _n.set(pl.wallNormal.x, 0.4, pl.wallNormal.z);
@@ -1502,7 +1541,8 @@ export class Game {
       this.fx.glints(_v, 6, 3, 0.3, this.accent, 1);
     });
     sim.events.on('death', ({ reason }) => {
-      audio.death();
+      if (reason === 'fade') audio.caught();
+      else audio.death();
       ui.getState().fire(
         'death',
         sim.checkpoint > 0 ? `Checkpoint ${sim.checkpoint}` : 'Start',
@@ -1958,6 +1998,8 @@ export class Game {
     if (this.endless) this.frameEndless(dt);
   }
 
+  private wasBraking = false;
+  private brakeAt = -9;
   private groundRay = { dist: 0, nx: 0, ny: 0, nz: 0, id: 0, wallrun: false };
   /**
    * Landing anticipation (presentation only): how soon the ground arrives for a falling player,
@@ -2067,6 +2109,19 @@ export class Game {
     this.breaks?.cull(this.rig.eye);
     this.evoView?.update(this.time);
     this.powerView?.update(this.time);
+    this.markers?.update(dt, sim.checkpoint, this.rig.eye);
+    if (pl.airBraking !== this.wasBraking) {
+      this.wasBraking = pl.airBraking;
+      if (pl.airBraking && this.time - this.brakeAt > 0.5) {
+        this.brakeAt = this.time;
+        this.audio.airBrake();
+        // the air piles up in front of the hands
+        const sp = Math.max(1, pl.speed);
+        _n.set(pl.vel.x / sp, 0.1, pl.vel.z / sp);
+        _v.copy(this.rig.eye).addScaledVector(_n, 2.2);
+        this.fx.puffs(_v, 4, 2.2, 0.3, _n);
+      }
+    }
     this.evoVisuals(dt);
     const sw = sim.sword;
     this.slash.update(dt, sw.serial, sw.phase === SwordPhase.Attack ? sw.t + alpha * SIM_DT : -1);
@@ -2479,6 +2534,8 @@ export class Game {
   private endlessHudT = 0;
   /** The run's result and totals are in the save already. */
   private endlessBanked = false;
+  private fadeView = new FadeView();
+  private readonly fadeAt = { x: 0, y: 0, z: 0, yaw: 0 };
   /** The Fade is close (the warning sounds once each time it comes near). */
   private fadeNear = false;
   /** Captures only: look at a point from an orbit (world point, yaw round it, pitch, distance). */
@@ -2505,6 +2562,8 @@ export class Game {
     }
     run.leave();
     this.endless = null;
+    this.fadeView.group.removeFromParent();
+    this.audio.fadeNear(0);
     this.sectorShift = null;
     this.finishDelay = -1;
     this.veil.clear();
@@ -2554,6 +2613,8 @@ export class Game {
       const sim = new Simulation(meta, data, { evolve: { seed: this.evoSeed ?? meta.seed, slots } });
       this.sim = sim;
       run.enter(sim);
+      this.fadeView.jump();
+      this.renderer.scene.add(this.fadeView.group);
       if (sim.evo) {
         this.evoView = new EvoView(sim.evo);
         this.renderer.scene.add(this.evoView.group);
@@ -2600,8 +2661,36 @@ export class Game {
   /** The runner is through a sector's gate: the veil closes while they coast. */
   private leaveSector() {
     this.finishDelay = 0.42;
-    this.audio.checkpoint();
+    this.audio.gate(this.endless!.sector.n);
+    this.gateBurst();
     this.veil.cover(this.renderer.canvas, this.env.fog.color, this.env.sky.horizon, 0.4);
+  }
+
+  /** Through the gate: rings open off its lens and light streams on ahead of the runner. */
+  private gateBurst() {
+    const f = this.data!.finish.p,
+      pl = this.sim!.player;
+    const sp = Math.max(1, pl.speed);
+    _n.set(pl.vel.x / sp, 0, pl.vel.z / sp);
+    for (let i = 0; i < 3; i++) {
+      _v.set(f[0], f[1] + 0.2, f[2]).addScaledVector(_n, 3 + i * 4);
+      this.stickers.spawn(_v, i === 1 ? WHITE : this.accent, {
+        sprite: Sprite.ring,
+        frames: 2,
+        size: 3.2 - i * 0.5,
+        grow: 2.2,
+        life: 0.5,
+        normal: _n,
+        alpha: 0.8,
+      });
+    }
+    _w.copy(_n).setY(0.15);
+    this.sparks.emit(_v, _w, this.fx.count(26), this.accent, {
+      speed: 14,
+      spread: 3.5,
+      life: 0.6,
+      size: 0.06,
+    });
   }
 
   /** The veil is closed: on to the next sector. Or the last life is gone: the result. */
@@ -2639,6 +2728,7 @@ export class Game {
       this.veil.lift(0.55);
       ui.getState().call('shift', `SECTOR ${run.sector.n}`, run.lives > lives ? 'Life regained' : undefined);
       this.audio.shift(4);
+      if (run.lives > lives) this.audio.lifeBack();
     });
   }
 
@@ -2659,6 +2749,14 @@ export class Game {
     const on =
       run.route.active && this.mode === 'playing' && !sh && !run.over && !!this.sim && !this.sim.dead;
     const gap = run.snapshot().gap;
+    const chased = this.mode === 'playing' && !sh && !run.over && !!this.sim && !this.sim.dead;
+    this.audio.fadeNear(chased ? clamp(1 - (gap - 4) / 40, 0, 1) : 0);
+    this.fadeView.update(
+      this.mode === 'paused' ? 0 : dt,
+      this.time,
+      run.fadePose(this.fadeAt),
+      !sh && !!this.sim?.stats.started,
+    );
     if (!run.over && this.fadeNear !== gap < (this.fadeNear ? 26 : 18)) {
       this.fadeNear = !this.fadeNear;
       if (this.fadeNear && this.mode === 'playing') this.audio.warn();

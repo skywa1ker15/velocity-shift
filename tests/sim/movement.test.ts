@@ -177,6 +177,52 @@ describe('jumping', () => {
     expect(d.pl.speed).toBeGreaterThanOrEqual(s0 - 0.01);
   });
 
+  test('pulling back in the air sheds extra pace, down to run speed, much faster than letting go', async () => {
+    const jumpFast = async (keys: { moveZ: number }) => {
+      const d = await makeSim(floor);
+      d.settle().run(1.2, RUN);
+      d.pl.vel.z = Math.sign(d.pl.vel.z) * 18;
+      d.tick({ jump: true });
+      d.run(0.3, keys);
+      expect(d.pl.grounded).toBe(false);
+      return d.pl;
+    };
+    const free = await jumpFast({ moveZ: 0 });
+    expect(free.speed).toBeCloseTo(18, 0);
+    expect(free.airBraking).toBe(false);
+    const braked = await jumpFast({ moveZ: -1 });
+    expect(braked.speed).toBeLessThan(10);
+    expect(braked.airBraking || braked.speed <= cfg.runSpeed).toBe(true);
+  });
+
+  test('a landing roll: slide pressed just before a hard landing turns the fall into pace', async () => {
+    const drop = async (pressAt: number | null, from: number) => {
+      const d = await makeSim(floor);
+      d.settle().run(1.2, RUN);
+      d.pl.pos.y += from;
+      d.pl.grounded = false;
+      let rolls = 0,
+        landed = 0;
+      d.pl.events.on('roll', () => rolls++);
+      d.pl.events.on('land', () => landed++);
+      const before = d.pl.speed;
+      for (let i = 0; i < 240 && !landed; i++) {
+        const press = pressAt !== null && d.pl.pos.y < pressAt && d.pl.pos.y >= pressAt + d.pl.vel.y / 120;
+        d.tick({ ...RUN, slide: press, slideHeld: false });
+      }
+      expect(landed).toBe(1);
+      return { rolls, gain: d.pl.speed - before };
+    };
+    const timed = await drop(1, 5);
+    expect(timed.rolls).toBe(1);
+    expect(timed.gain).toBeGreaterThan(1.5);
+    expect(timed.gain).toBeLessThanOrEqual(cfg.rollMaxGain + 0.1);
+    // too early, not at all, or off a height that needs no roll: an ordinary landing
+    expect((await drop(4.7, 5)).rolls).toBe(0);
+    expect((await drop(null, 5)).rolls).toBe(0);
+    expect((await drop(0.6, 1.2)).rolls).toBe(0);
+  });
+
   test('ceilings stop upward motion', async () => {
     const d = await makeSim((b) => {
       floor(b);

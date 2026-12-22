@@ -2,6 +2,7 @@
  * Audio: everything is synthesised with the Web Audio API — no sample files, no licences.
  *
  * Bus layout:  voices → [sfx | ambience | music | ui] gains → master → compressor → output
+ * The sfx bus also feeds a small synthesised room (a convolver), so moves sit in the place.
  * Continuous layers (wind, slide scrape, wall-run scrape) are driven every frame from the
  * player's speed and state; one-shots are short synthesised voices with pitch variation.
  */
@@ -17,6 +18,12 @@ export class AudioEngine {
   private wind?: { gain: GainNode; filter: BiquadFilterNode };
   private slide?: { gain: GainNode; filter: BiquadFilterNode };
   private wall?: { gain: GainNode; filter: BiquadFilterNode };
+  /** The thin whistle over the wind at speed, wandering from ear to ear. */
+  private whistle?: { gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode };
+  /** The Fade behind the runner: a low growl that opens up as it closes in. */
+  private fade?: { gain: GainNode; filter: BiquadFilterNode };
+  private step: StepVoice = STEPS.anime;
+  private stepSide = 1;
   private pad?: { gain: GainNode; oscs: OscillatorNode[]; filter: BiquadFilterNode };
   private music?: Music;
   private settings: Settings | null = null;
@@ -61,8 +68,68 @@ export class AudioEngine {
     this.wind = this.loop('ambience', 'bandpass', 400, 0.6);
     this.slide = this.loop('sfx', 'bandpass', 1400, 1.2);
     this.wall = this.loop('sfx', 'highpass', 2200, 0.7);
+    this.whistle = this.buildWhistle();
+    this.fade = this.buildFade();
+    this.buildRoom();
     this.music = new Music(ctx, this.buses.music);
     if (this.settings) this.applySettings(this.settings);
+  }
+
+  /** A short, soft stereo tail on the sfx bus: noise dying away, darker the longer it lasts. */
+  private buildRoom() {
+    const ctx = this.ctx!;
+    const n = Math.floor(ctx.sampleRate * 1.3);
+    const ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      let low = 0;
+      for (let i = 0; i < n; i++) {
+        const k = i / n;
+        low += (this.rnd() * 2 - 1 - low) * (0.55 - 0.45 * k);
+        d[i] = low * Math.pow(1 - k, 3.2);
+      }
+    }
+    const room = ctx.createConvolver();
+    room.buffer = ir;
+    const send = ctx.createGain();
+    send.gain.value = 0.2;
+    this.buses.sfx.connect(send).connect(room).connect(this.master);
+  }
+
+  private buildWhistle() {
+    const w = this.loop('ambience', 'bandpass', 2600, 7);
+    const pan = this.ctx!.createStereoPanner();
+    w.gain.disconnect();
+    w.gain.connect(pan).connect(this.buses.ambience);
+    return { ...w, pan };
+  }
+
+  private buildFade() {
+    const ctx = this.ctx!;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 90;
+    filter.Q.value = 2;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    filter.connect(gain).connect(this.buses.sfx);
+    // two saws a hair apart (they beat slowly) over a bed of rumble
+    for (const f of [41.2, 41.9, 61.7]) {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      const g = ctx.createGain();
+      g.gain.value = 0.3;
+      o.connect(g).connect(filter);
+      o.start();
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    src.playbackRate.value = 0.35;
+    src.connect(filter);
+    src.start();
+    return { gain, filter };
   }
 
   private rnd() {
@@ -119,21 +186,55 @@ export class AudioEngine {
       this.slide.filter.frequency.setTargetAtTime(700 + k * 2600, t, 0.05);
     }
     if (this.wall) this.wall.gain.gain.setTargetAtTime(wallRunning ? 0.1 + k * 0.12 : 0, t, 0.04);
+    if (this.whistle) {
+      const h = Math.min(1, Math.max(0, (speed - 12) / 16)) * (airborne ? 1 : 0.6);
+      this.whistle.gain.gain.setTargetAtTime(h * h * 0.3, t, 0.12);
+      this.whistle.filter.frequency.setTargetAtTime(1900 + h * 1500 + Math.sin(t * 1.3) * 260, t, 0.15);
+      this.whistle.pan.pan.setTargetAtTime(Math.sin(t * 0.8) * 0.6, t, 0.2);
+    }
     this.music?.setIntensity(intensity);
+  }
+
+  /** How close the Fade is: 0 (far, or none) .. 1 (at the runner's back). Every frame of a run. */
+  fadeNear(k: number) {
+    if (!this.ctx || !this.fade) return;
+    const t = this.ctx.currentTime;
+    this.fade.gain.gain.setTargetAtTime(k * k * 0.4, t, 0.25);
+    this.fade.filter.frequency.setTargetAtTime(80 + k * k * 420, t, 0.25);
   }
 
   silenceLoops() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    this.whistle?.gain.gain.setTargetAtTime(0, t, 0.1);
+    this.fade?.gain.gain.setTargetAtTime(0, t, 0.15);
     this.wind?.gain.gain.setTargetAtTime(0.02, t, 0.1);
     this.slide?.gain.gain.setTargetAtTime(0, t, 0.05);
     this.wall?.gain.gain.setTargetAtTime(0, t, 0.05);
   }
 
   // ----- voice helpers --------------------------------------------------------------------
-  private tone(bus: Bus, type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
+  /** Where a voice goes: straight to its bus, or through a pan (-1 left .. 1 right). */
+  private out(bus: Bus, pan: number): AudioNode {
+    if (!pan) return this.buses[bus];
+    const p = this.ctx!.createStereoPanner();
+    p.pan.value = pan;
+    p.connect(this.buses[bus]);
+    return p;
+  }
+
+  private tone(
+    bus: Bus,
+    type: OscillatorType,
+    f0: number,
+    f1: number,
+    dur: number,
+    vol: number,
+    delay = 0,
+    pan = 0,
+  ) {
     const ctx = this.ctx;
-    if (!ctx) return;
+    if (!ctx || vol <= 0.001) return; // (too quiet to hear, and a ramp cannot start from 0)
     const t = ctx.currentTime + delay;
     const o = ctx.createOscillator();
     o.type = type;
@@ -143,7 +244,7 @@ export class AudioEngine {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.buses[bus]);
+    o.connect(g).connect(this.out(bus, pan));
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -157,9 +258,10 @@ export class AudioEngine {
     vol: number,
     q = 1,
     delay = 0,
+    pan = 0,
   ) {
     const ctx = this.ctx;
-    if (!ctx) return;
+    if (!ctx || vol <= 0.001) return; // (too quiet to hear, and a ramp cannot start from 0)
     const t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
@@ -173,7 +275,7 @@ export class AudioEngine {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f).connect(g).connect(this.buses[bus]);
+    src.connect(f).connect(g).connect(this.out(bus, pan));
     src.start(t, this.rnd() * 1.5);
     src.stop(t + dur + 0.02);
   }
@@ -183,19 +285,32 @@ export class AudioEngine {
   }
 
   // ----- one-shots ------------------------------------------------------------------------
-  footstep(speed: number, wall: boolean) {
-    const v = 0.1 + Math.min(1, speed / 14) * 0.16;
+  /**
+   * A footfall, left and right in turn: the weight, the scuff of the sole and, a moment later, the
+   * push off the toes. What the ground is made of follows the universe (see STEPS).
+   * `side`: the wall being run on (all the steps come from there), 0 on the ground.
+   */
+  footstep(speed: number, wall: boolean, side = 0) {
+    const k = Math.min(1, speed / 14);
+    const v = 0.1 + k * 0.16;
+    const s = this.step;
+    this.stepSide = -this.stepSide;
+    const pan = wall ? side * 0.45 : this.stepSide * 0.16;
     if (wall) {
-      this.burst('sfx', 'bandpass', 1900 * this.vary(0.15), 900, 0.07, v * 1.1, 2.2);
-      this.tone('sfx', 'triangle', 240 * this.vary(), 150, 0.06, v * 0.5);
+      this.burst('sfx', 'bandpass', 1900 * this.vary(0.15), 900, 0.07, v * 1.1, 2.2, 0, pan);
+      this.tone('sfx', 'triangle', 240 * this.vary(), 150, 0.06, v * 0.5, 0, pan);
     } else {
-      this.burst('sfx', 'lowpass', 900 * this.vary(0.2), 200, 0.08, v * 1.4, 0.8);
-      this.tone('sfx', 'sine', 110 * this.vary(), 60, 0.07, v * 0.8);
+      this.burst('sfx', 'lowpass', s.scuff * this.vary(0.2), 200, 0.08, v * 1.4, 0.8, 0, pan);
+      this.tone('sfx', 'sine', 110 * this.vary(), 55, 0.08, v * 0.9, 0, pan);
+      this.burst('sfx', 'highpass', 3200, 5200, 0.03, v * 0.22 * k, 0.7, 0.05, pan);
     }
+    if (s.ring)
+      this.tone('sfx', s.wave, s.ring * this.vary(0.05), s.ring * 0.97, s.tail, v * s.level, 0, pan);
   }
   jump() {
     this.tone('sfx', 'sine', 190 * this.vary(), 330, 0.13, 0.22);
     this.burst('sfx', 'bandpass', 700, 1700, 0.12, 0.16, 0.9);
+    this.burst('sfx', 'highpass', 1800, 3600, 0.05, 0.08); // the sole leaving the ground
   }
   doubleJump() {
     this.tone('sfx', 'triangle', 440 * this.vary(0.04), 880, 0.16, 0.24);
@@ -206,6 +321,27 @@ export class AudioEngine {
     this.burst('sfx', 'bandpass', 500, 4200, 0.28, 0.55, 0.7);
     this.tone('sfx', 'sine', 95, 38, 0.3, 0.6);
     this.tone('sfx', 'sawtooth', 220 * this.vary(0.03), 660, 0.14, 0.08);
+    // the air closing behind it, one ear then the other
+    this.burst('sfx', 'bandpass', 3600, 700, 0.3, 0.16, 1.2, 0.1, -0.5);
+    this.burst('sfx', 'bandpass', 3000, 600, 0.34, 0.14, 1.2, 0.15, 0.5);
+  }
+  /** A timed landing roll: cloth and shoulder over the ground, then the push out of it. */
+  roll() {
+    this.burst('sfx', 'lowpass', 1500, 240, 0.24, 0.42, 0.8);
+    this.tone('sfx', 'sine', 130, 58, 0.2, 0.3);
+    this.burst('sfx', 'bandpass', 700, 3200, 0.24, 0.26, 1, 0.13);
+    this.tone('sfx', 'triangle', 330, 660, 0.16, 0.12, 0.15);
+  }
+  /** Pulling back in the air: the wind catches the runner's coat. */
+  airBrake() {
+    this.burst('sfx', 'bandpass', 1500, 420, 0.28, 0.5, 0.8);
+    for (let i = 0; i < 3; i++)
+      this.burst('sfx', 'lowpass', 900 * this.vary(0.2), 300, 0.05, 0.12, 0.8, 0.03 + i * 0.055);
+  }
+  /** Something lethal went by close: a whip of air past one ear. */
+  nearMiss(pan: number) {
+    this.burst('sfx', 'bandpass', 900, 4200, 0.12, 0.6, 1.6, 0, pan);
+    this.burst('sfx', 'bandpass', 4200, 500, 0.26, 0.5, 1.4, 0.09, pan * 0.4);
   }
   /** Sprint kicking in: a short rising rush of air. */
   sprint() {
@@ -234,17 +370,27 @@ export class AudioEngine {
     const k = Math.min(1, impact / 26);
     this.tone('sfx', 'sine', 120 - k * 40, 38, 0.14 + k * 0.16, 0.25 + k * 0.5);
     this.burst('sfx', 'lowpass', 1200 + k * 900, 180, 0.12 + k * 0.1, 0.18 + k * 0.3, 0.7);
+    // from a height: a deeper thump, and grit settling to either side
+    if (k > 0.5) {
+      this.tone('sfx', 'sine', 62, 30, 0.34, k * 0.4, 0.02);
+      this.burst('sfx', 'highpass', 2600, 4200, 0.2, k * 0.1, 0.6, 0.08, -0.5);
+      this.burst('sfx', 'highpass', 2200, 3800, 0.24, k * 0.1, 0.6, 0.12, 0.5);
+    }
   }
   slideStart() {
     this.burst('sfx', 'bandpass', 2400, 900, 0.22, 0.3, 1.4);
+    this.tone('sfx', 'sine', 150, 62, 0.16, 0.24);
   }
-  wallStart() {
-    this.burst('sfx', 'bandpass', 1500, 2600, 0.12, 0.26, 2);
-    this.tone('sfx', 'triangle', 300, 380, 0.1, 0.12);
+  wallStart(side = 0) {
+    const pan = side * 0.45;
+    this.burst('sfx', 'bandpass', 1500, 2600, 0.12, 0.26, 2, 0, pan);
+    this.tone('sfx', 'triangle', 300, 380, 0.1, 0.12, 0, pan);
+    this.tone('sfx', 'sine', 170, 90, 0.09, 0.22, 0, pan); // the palm landing
   }
-  wallJump() {
-    this.tone('sfx', 'square', 210 * this.vary(), 420, 0.1, 0.1);
-    this.burst('sfx', 'bandpass', 900, 2600, 0.14, 0.3, 1.2);
+  wallJump(side = 0) {
+    this.tone('sfx', 'square', 210 * this.vary(), 420, 0.1, 0.1, 0, side * 0.4);
+    this.burst('sfx', 'bandpass', 900, 2600, 0.14, 0.3, 1.2, 0, side * 0.4);
+    this.burst('sfx', 'bandpass', 700, 2200, 0.2, 0.14, 1, 0.06, -side * 0.3);
   }
   vault() {
     this.burst('sfx', 'lowpass', 1400, 400, 0.1, 0.3);
@@ -265,6 +411,25 @@ export class AudioEngine {
   death() {
     this.tone('sfx', 'sawtooth', 300, 40, 0.35, 0.22);
     this.burst('sfx', 'lowpass', 3000, 100, 0.35, 0.4);
+  }
+  /** Taken by the Fade: everything is pulled down and out. */
+  caught() {
+    this.tone('sfx', 'sawtooth', 160, 28, 0.9, 0.26);
+    this.burst('sfx', 'lowpass', 2600, 60, 0.9, 0.5, 0.8);
+    this.burst('sfx', 'bandpass', 300, 1800, 0.4, 0.16, 2);
+  }
+  /** Through a gate: a rush that opens, and a chord that climbs with the sector number. */
+  gate(sector: number) {
+    this.burst('sfx', 'bandpass', 300, 4200, 0.6, 0.34, 1.1);
+    this.tone('sfx', 'sine', 80, 40, 0.5, 0.36);
+    const root = 392 * Math.pow(2, [0, 2, 4, 7, 9][(sector - 1) % 5] / 12);
+    [1, 1.25, 1.5, 2].forEach((k, i) =>
+      this.tone('ui', 'triangle', root * k, root * k, 0.55, 0.13, i * 0.07, (i - 1.5) * 0.3),
+    );
+  }
+  /** A clean sector gave a life back. */
+  lifeBack() {
+    [659, 988, 1319].forEach((f, i) => this.tone('ui', 'sine', f, f, 0.34, 0.15, 0.1 + i * 0.1));
   }
   respawn() {
     this.tone('sfx', 'sine', 300, 600, 0.12, 0.14);
@@ -484,6 +649,7 @@ export class AudioEngine {
   /** The music takes on the character of the universe the player is in (same tune, new instrument). */
   setUniverse(id: string) {
     this.music?.setTone(UNI_TONE[id] ?? UNI_TONE.anime);
+    this.step = STEPS[id] ?? STEPS.anime;
   }
 
   /** A transition front sweeping over the player: one short gesture per transition kind. */
@@ -519,6 +685,27 @@ export class AudioEngine {
     }
   }
 }
+
+/** What the ground sounds like: how bright the scuff is, and the note it rings with (0: none). */
+interface StepVoice {
+  scuff: number;
+  ring: number;
+  wave: OscillatorType;
+  tail: number;
+  level: number;
+}
+const STEPS: Record<string, StepVoice> = {
+  anime: { scuff: 900, ring: 0, wave: 'sine', tail: 0, level: 0 },
+  neon: { scuff: 1500, ring: 620, wave: 'triangle', tail: 0.12, level: 0.22 }, // metal deck
+  comic: { scuff: 1100, ring: 190, wave: 'triangle', tail: 0.05, level: 0.5 }, // board
+  lowpoly: { scuff: 700, ring: 0, wave: 'sine', tail: 0, level: 0 }, // turf
+  psyche: { scuff: 800, ring: 440, wave: 'sine', tail: 0.14, level: 0.3 }, // glassy
+  voxel: { scuff: 1000, ring: 150, wave: 'square', tail: 0.03, level: 0.3 }, // blocks
+  ink: { scuff: 600, ring: 0, wave: 'sine', tail: 0, level: 0 }, // paper
+  painted: { scuff: 750, ring: 0, wave: 'sine', tail: 0, level: 0 },
+  synth: { scuff: 1400, ring: 520, wave: 'triangle', tail: 0.1, level: 0.2 },
+  corrupt: { scuff: 1700, ring: 330, wave: 'sawtooth', tail: 0.04, level: 0.14 },
+};
 
 /** How each universe voices the music: pad wave, arpeggio wave, transposition, filter brightness. */
 interface MusicTone {

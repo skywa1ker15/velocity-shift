@@ -86,7 +86,7 @@ On respawn, triggered terrain is restored and triggers are re-armed so set-piece
 ## Endless run
 
 `endless/sector.ts` turns (run seed, sector number) into an ordinary `LevelData`, laid with the same
-section library as the courses. `EndlessRun` holds what outlives a sector: distance, lives, the Fade
+section library as the courses. `FadeView` draws the Fade where the run says it is. `EndlessRun` holds what outlives a sector: distance, lives, the Fade
 and what Evolve carries. `Game.loadSector` loads a sector the way `loadLevel` loads a course, behind
 `ShiftVeil`; the simulation does not tick until the veil lifts. One sector is loaded at a time.
 
