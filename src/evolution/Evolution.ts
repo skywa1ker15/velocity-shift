@@ -99,6 +99,8 @@ const _u = v3(),
   _c = v3();
 const UP = v3(0, 1, 0);
 const KILL_ABSORB = new Set(['hazard', 'lethal']);
+/** Falls out of the world, and off an endless run's train or tower: Aegis can pull the runner back. */
+const FALLS = new Set(['void', 'train', 'tower']);
 const breakAt = (d: { p: [number, number, number] }) => ({ x: d.p[0], y: d.p[1] + 1, z: d.p[2], r: 0.5 });
 type Family = 'ground' | 'air' | 'dash' | 'wall' | 'combat';
 
@@ -1237,7 +1239,7 @@ export class Evolution {
       }
       return false;
     }
-    if (reason === 'void' && this.voidReady && !pl.framed) {
+    if (FALLS.has(reason) && this.voidReady && !pl.framed) {
       // the newest safe footing at least 0.8 s old (so not the edge you just ran off)
       let back = this.safe[0];
       for (let i = this.safe.length - 1; i >= 0; i--)

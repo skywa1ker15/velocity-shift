@@ -242,6 +242,13 @@ export interface StructureDef extends EntityBase {
   warn?: number;
   loop?: boolean;
   fall?: number;
+  /**
+   * Keep ahead of the runner. `p` is a line across the course they are coming to and `f` the way they
+   * run (unit, x and z level). The program is always over by the time they are `to` m short of it,
+   * however fast they come (it is hurried from `from` m), and the drop at its end waits until they
+   * are `gone` m past it.
+   */
+  lead?: { p: Vec3Tuple; f: Vec3Tuple; from: number; to: number; gone: number };
 }
 
 /**
@@ -473,6 +480,8 @@ export interface LevelData {
   comics?: { p: Vec3Tuple; s: Vec3Tuple; word: string }[];
   /** Volumes that flip the world over (a full barrel roll of the view) as you pass. */
   flips?: { p: Vec3Tuple; s: Vec3Tuple; dir: 1 | -1 }[];
+  /** Volumes (middle, size) kept clear of scenery and dressing: something passes through them. */
+  space?: { p: Vec3Tuple; s: Vec3Tuple }[];
   /** Phase 5: timed power-up pickups (Evolve only; see evolution/powerups.ts). */
   powerups?: { kind: PowerKind; p: Vec3Tuple }[];
 }

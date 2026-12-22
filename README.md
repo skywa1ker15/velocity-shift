@@ -5,7 +5,7 @@ then chain it all together in an endless run that never repeats, or against the 
 
 **Play:** https://velocity-shift.vercel.app
 
-Desktop only (keyboard and mouse). Chrome, Edge or Firefox. No install, no account; progress is
+Desktop only (keyboard and mouse, or a gamepad). Chrome, Edge or Firefox. No install, no account; progress is
 saved in your browser.
 
 ## Controls (all rebindable)

@@ -829,6 +829,13 @@ export class Course {
     const { b, x, y, z, base, alt } = this;
     return { b, x, y, z, base, alt, pt: this.pt.bind(this), cp: (at) => this.cp(at) };
   }
+  /** Lay something of another module's at the cursor; it returns where the course goes on from. */
+  place(lay: (l: Lay) => { x: number; y: number; z: number }) {
+    const { x, y, z } = lay(this.lay);
+    this.x = x;
+    this.y = y;
+    this.z = z;
+  }
   /** Grind rails over a drop: `n` of them, hopping from each to the next (see layRails). */
   grindRails(n = 1, span = 40, wave = 0.8, side: 1 | -1 = 1, auto = true) {
     this.z = layRails(this.lay, n, span, wave, side, auto);

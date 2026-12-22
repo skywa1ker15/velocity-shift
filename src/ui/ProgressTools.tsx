@@ -74,7 +74,9 @@ function ProgressReset({ setNote }: { setNote: (n: Note) => void }) {
               >
                 Yes, delete everything
               </Btn>
-              <Btn onClick={() => setConfirm(false)}>Cancel</Btn>
+              <Btn data-cancel onClick={() => setConfirm(false)}>
+                Cancel
+              </Btn>
             </>
           )}
         </div>
@@ -176,7 +178,9 @@ function ProgressCode({ setNote }: { setNote: (n: Note) => void }) {
               <Btn className="danger" onClick={doImport} data-action="import-confirm">
                 Yes, replace
               </Btn>
-              <Btn onClick={() => setConfirm(false)}>Cancel</Btn>
+              <Btn data-cancel onClick={() => setConfirm(false)}>
+                Cancel
+              </Btn>
             </span>
           )}
         </div>

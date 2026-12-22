@@ -601,6 +601,8 @@ export class Structure extends Entity {
   progress = 0;
   /** 0..1 how far through the current program step (camera framing, audio). */
   moving = 0;
+  /** `lead`: when its drop began, on its own clock (-1: not yet). */
+  private dropAt = -1;
 
   constructor(def: StructureDef) {
     super(def);
@@ -612,6 +614,10 @@ export class Structure extends Entity {
     this.total = def.steps.reduce((a, st) => a + st.t, 0);
     this.active = !def.on;
     this.savePrev();
+  }
+  /** Its program is over: it stands (or lies) where it was going. */
+  get arrived() {
+    return this.stage >= 2 && this.progress >= this.total;
   }
   get warnTime() {
     return Math.max(this.def.fall !== undefined || this.def.warn ? TELEGRAPH_TIME : 0, this.def.warn ?? 0);
@@ -663,9 +669,23 @@ export class Structure extends Entity {
     this.p.z = pz;
     this.q = q;
   }
+  /** How far the runner has to go to the line it leads them to (m, negative past it). */
+  private leadToGo(ctx: EntityCtx) {
+    const l = this.def.lead!,
+      p = ctx.player.pos;
+    return (l.p[0] - p.x) * l.f[0] + (l.p[2] - p.z) * l.f[2];
+  }
   update(ctx: EntityCtx, phys: PhysicsWorld) {
     this.savePrev();
-    if (!this.active || this.stage === 4) return;
+    if (!this.active) return;
+    if (this.dropAt >= 0 && this.leadToGo(ctx) > -2) {
+      // (a runner put back before it, by Aegis, finds it lying whole again)
+      this.dropAt = -1;
+      this.stage = 2;
+      this.visible = true;
+      for (const h of this.handles) phys.setEnabled(h, true);
+    }
+    if (this.stage === 4) return;
     if (this.stage === 0) {
       this.stage = this.warnTime > 0 ? 1 : 2;
       this.t = 0;
@@ -682,12 +702,19 @@ export class Structure extends Entity {
       }
     }
     if (this.stage >= 2) {
+      const lead = this.def.lead;
+      if (lead) {
+        const togo = this.leadToGo(ctx);
+        const k = Math.min(1, Math.max(0, (lead.from - togo) / (lead.from - lead.to)));
+        this.t = Math.max(this.t, start + this.total * k);
+        if (this.dropAt < 0 && -togo > lead.gone && this.t - start >= this.total) this.dropAt = this.t;
+      }
       const tau = this.t - start;
       this.progress = tau;
       this.pose(Math.max(0, tau));
-      if (this.def.fall !== undefined && !this.def.loop && tau > this.total) {
+      if (this.def.fall !== undefined && !this.def.loop && (lead ? this.dropAt >= 0 : tau > this.total)) {
         // drop away under ordinary gravity, tumbling about the last turn's axis
-        const f = tau - this.total;
+        const f = lead ? this.t - this.dropAt : tau - this.total;
         if (this.stage === 2) {
           this.stage = 3;
           ctx.signal('fall', this);
@@ -720,6 +747,7 @@ export class Structure extends Entity {
     this.t = 0;
     this.warn = 0;
     this.progress = 0;
+    this.dropAt = -1;
     this.visible = true;
     for (const h of this.handles) phys.setEnabled(h, true);
     this.p.x = this.p0.x;

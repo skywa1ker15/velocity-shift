@@ -12,6 +12,7 @@ import {
 } from '../input/bindings';
 import { defaultSettings, type Settings } from '../settings/settings';
 import { Btn, Panel, useGame } from './App';
+import { PadControls } from './PadControls';
 import { ProgressTools } from './ProgressTools';
 
 type Tab = 'Graphics' | 'Display' | 'Controls' | 'Comfort' | 'Audio' | 'Gameplay' | 'Data';
@@ -191,6 +192,24 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
             <Row label="Key bindings">
               <Btn onClick={() => useUi.getState().set({ overlay: 'controls' })}>Rebind keys…</Btn>
             </Row>
+            <h3>Gamepad</h3>
+            <Row label="Stick look speed">{slider('padLook', 0.2, 3, 0.05)}</Row>
+            <Row
+              label="Stick dead zone"
+              hint="Raise it if the view or the runner drifts with the sticks at rest"
+            >
+              {slider('padDeadzone', 0.05, 0.4, 0.01, pct)}
+            </Row>
+            <Row label="Invert stick look">{toggle('padInvertY')}</Row>
+            <Row label="Vibration" hint="Where the browser and the gamepad support it">
+              {toggle('padRumble')}
+            </Row>
+            <Row label="Vibration strength" hint="Reduce motion and Motion intensity soften it too">
+              {slider('padRumbleAmount', 0, 1, 0.05, pct)}
+            </Row>
+            <Row label="Gamepad buttons">
+              <Btn onClick={() => useUi.getState().set({ overlay: 'padControls' })}>Change buttons…</Btn>
+            </Row>
           </>
         )}
         {tab === 'Comfort' && (
@@ -310,7 +329,31 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
   );
 }
 
-export function ControlsPanel({ onBack }: { onBack: () => void }) {
+/** Keyboard and mouse, or the gamepad (which it opens on while one is in use, or if asked to). */
+export function ControlsPanel({ onBack, pad }: { onBack: () => void; pad?: boolean }) {
+  const [tab, setTab] = useState<'keys' | 'pad'>(() => (pad || useUi.getState().pad.on ? 'pad' : 'keys'));
+  const [capturing, setCapturing] = useState(false);
+  return (
+    <Panel
+      title="Controls"
+      kicker={tab === 'keys' ? 'Click a key to rebind · Esc cancels' : 'Choose a button to change it'}
+      wide
+      onBack={capturing ? undefined : onBack}
+    >
+      <div className="tabs">
+        <Btn className={tab === 'keys' ? 'on' : ''} disabled={capturing} onClick={() => setTab('keys')}>
+          Keyboard and mouse
+        </Btn>
+        <Btn className={tab === 'pad' ? 'on' : ''} disabled={capturing} onClick={() => setTab('pad')}>
+          Gamepad
+        </Btn>
+      </div>
+      {tab === 'keys' ? <KeyControls onCapture={setCapturing} /> : <PadControls onCapture={setCapturing} />}
+    </Panel>
+  );
+}
+
+function KeyControls({ onCapture }: { onCapture: (on: boolean) => void }) {
   const game = useGame();
   useUi((s) => s.saveRev);
   const [capturing, setCapturing] = useState<{ action: Action; slot: number } | null>(null);
@@ -318,6 +361,7 @@ export function ControlsPanel({ onBack }: { onBack: () => void }) {
   const b = game.save.data.bindings;
 
   useEffect(() => () => game.input.cancelCapture(), [game]);
+  useEffect(() => onCapture(!!capturing), [capturing, onCapture]);
 
   const rebind = async (action: Action, slot: number) => {
     setCapturing({ action, slot });
@@ -343,12 +387,7 @@ export function ControlsPanel({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <Panel
-      title="Controls"
-      kicker="Click a key to rebind · Esc cancels"
-      wide
-      onBack={capturing ? undefined : onBack}
-    >
+    <>
       <div className="binds">
         {actionOrder.map((a) => (
           <div className="bind-row" key={a}>
@@ -393,6 +432,6 @@ export function ControlsPanel({ onBack }: { onBack: () => void }) {
         Wall-running and vaulting are automatic: jump alongside a lit wall while moving forward to run on it,
         and run straight at waist-high obstacles to vault them.
       </p>
-    </Panel>
+    </>
   );
 }

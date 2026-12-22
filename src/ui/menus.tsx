@@ -4,18 +4,13 @@ import { useUi } from '../app/store';
 import { formatTime } from '../core/math';
 import { dayKey, MAX_LIVES } from '../endless/EndlessRun';
 import { getEnv } from '../environment/presets';
-import { keyLabel } from '../input/bindings';
 import { levelById, levels } from '../levels/registry';
-import {
-  achievements,
-  cosmetics,
-  isUnlocked,
-  MEDAL_LABELS,
-  nextTarget,
-  type CosmeticCategory,
-} from '../progression/Progression';
+import { achievements, isUnlocked, MEDAL_LABELS, nextTarget, unseenCount } from '../progression/Progression';
 import { GRADES, gradeOf } from '../progression/Rating';
 import { Btn, Panel, useGame, useMenuNav } from './App';
+import { Key, usePad } from './keys';
+import { Wardrobe } from './Looks';
+import { OpenMissions } from './Missions';
 import { Arrow, LockIcon, MedalIcon } from './parts';
 import { previewFor } from './previews';
 
@@ -52,7 +47,7 @@ export function Title() {
       <Logo />
       <p className="tagline">A first-person movement game</p>
       <p className="pulse">CLICK TO START</p>
-      <p className="fine">Keyboard and mouse · headphones recommended</p>
+      <p className="fine">Keyboard and mouse, or press any button on a gamepad · headphones recommended</p>
     </div>
   );
 }
@@ -106,7 +101,7 @@ export function MainMenu() {
             </Btn>
             <Btn onClick={() => void game.loadLevel('training')}>Training</Btn>
             <Btn onClick={() => set({ screen: 'collection' })}>
-              Achievements{' '}
+              Achievements {unseenCount(game.save.data) > 0 && <em className="new-mark">New</em>}
               <em>
                 {got}/{total}
               </em>
@@ -212,14 +207,6 @@ export function LevelSelect() {
   );
 }
 
-const categoryNames: Record<CosmeticCategory, string> = {
-  suit: 'Suit accent',
-  trail: 'Burst style',
-  lines: 'Action lines',
-  hud: 'HUD theme',
-  blade: 'Sword form',
-};
-
 export function Collection() {
   const game = useGame();
   const set = useUi((s) => s.set);
@@ -241,7 +228,7 @@ export function Collection() {
           Achievements
         </Btn>
         <Btn className={tab === 'cos' ? 'on' : ''} onClick={() => setTab('cos')}>
-          Cosmetics
+          Cosmetics{tab !== 'cos' && unseenCount(save) > 0 && <em className="new-mark">New</em>}
         </Btn>
         <Btn className={tab === 'stats' ? 'on' : ''} onClick={() => setTab('stats')}>
           Career
@@ -260,37 +247,7 @@ export function Collection() {
           ))}
         </div>
       )}
-      {tab === 'cos' &&
-        (Object.keys(categoryNames) as CosmeticCategory[]).map((cat) => (
-          <section key={cat} className="cos-section">
-            <h3>{categoryNames[cat]}</h3>
-            <div className="cos-row">
-              {cosmetics
-                .filter((c) => c.category === cat)
-                .map((c) => {
-                  const open = c.unlocked(save);
-                  const on = save.equipped[cat] === c.id;
-                  return (
-                    <Btn
-                      key={c.id}
-                      className={'cos' + (on ? ' on' : '') + (open ? '' : ' locked')}
-                      disabled={!open}
-                      onClick={() => game.equip(cat, c.id)}
-                    >
-                      <i
-                        style={{
-                          background: c.color ? hex(c.color) : 'linear-gradient(135deg,#fff,#7fd8ff)',
-                        }}
-                        data-style={c.style ?? 0}
-                      />
-                      <strong>{c.name}</strong>
-                      <span>{open ? (on ? 'Equipped' : 'Equip') : c.how}</span>
-                    </Btn>
-                  );
-                })}
-            </div>
-          </section>
-        ))}
+      {tab === 'cos' && <Wardrobe />}
       {tab === 'stats' && (
         <div className="stats-grid career">
           <Stat label="Runs" value={String(t.runs)} />
@@ -401,32 +358,29 @@ export function Ready() {
 
 /** The controls, as they are bound now. */
 function Keys() {
-  const b = useGame().save.data.bindings;
-  const atk = (b.attack ?? []).find((c) => !c.startsWith('Mouse')) ?? b.attack?.[0];
+  const pad = usePad();
   return (
     <div className="keys" aria-label="Controls">
       <span>
-        <kbd>{keyLabel(b.jump[0])}</kbd> jump
+        <Key a="jump" both /> jump
       </span>
       <span>
-        <kbd>{keyLabel(b.slide[0])}</kbd> slide
+        <Key a="slide" both /> slide
       </span>
       <span>
-        <kbd>{keyLabel(b.dash[0])}</kbd> dash
+        <Key a="dash" both /> dash
       </span>
       <span className="sw">
-        <kbd>{keyLabel(atk)}</kbd>
-        <kbd>LMB</kbd> sword
+        <Key a="attack" both />
+        {!pad && <kbd>LMB</kbd>} sword
       </span>
       <span>
-        <kbd>{keyLabel(b.surge[0])}</kbd> surge
+        <Key a="surge" both /> surge
       </span>
       <span>
-        <kbd>{keyLabel(b.restart[0])}</kbd> restart
+        <Key a="restart" both /> restart
       </span>
-      <span>
-        <kbd>ESC</kbd> pause
-      </span>
+      <span>{pad ? <Key a="pause" /> : <kbd>ESC</kbd>} pause</span>
     </div>
   );
 }
@@ -468,6 +422,7 @@ function EndlessReady() {
               ? 'Your ghost runs beside you. Go further than it did.'
               : 'Go as far as you can. Every sector is harder than the last.'}
         </p>
+        <OpenMissions swap />
         <ul className="objectives">
           <li>The Fade follows you and surges when you least want it. If it catches you, you lose a life.</li>
           <li>You have {MAX_LIVES} lives. A fall costs one.</li>

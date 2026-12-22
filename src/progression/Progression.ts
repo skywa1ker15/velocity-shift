@@ -3,8 +3,10 @@
  * Everything is earned by playing — there is no currency and no monetisation.
  */
 import { ROUTE_GEN } from '../endless/sector';
+import type { OutfitId, SkinId } from '../character/looks';
 import type { SwordForm } from '../core/presentation';
 import type { RunStats } from '../gameplay/Simulation';
+import { bankMissions, rankOf, type MissionCtx, type MissionReport, type RunTally } from './missions';
 import { rate, GRADE_AT, type Rating } from './Rating';
 import { levels } from '../levels/registry';
 import type { LevelData, LevelMeta, MedalTimes, ObjectiveDef } from '../levels/types';
@@ -341,15 +343,27 @@ export interface CosmeticDef {
   category: CosmeticCategory;
   name: string;
   color: number;
-  /** Trail style index (0 ring, 1 double ring, 2 starburst). */
+  /** Burst style (fx/trails.ts). */
   style?: number;
   /** Sword form worn when no power-up is running (category 'blade'). */
   form?: SwordForm;
+  /** An outfit with colours and a pattern of its own (category 'suit'); without one, the place's colours. */
+  outfit?: OutfitId;
+  /** Another blade for the plain sword (category 'blade'). */
+  skin?: SkinId;
+  /** The runner rank that unlocks it (0 and up; the rest are earned on the courses). */
+  rank?: number;
   how: string;
   unlocked(s: SaveData): boolean;
 }
 
 const has = (s: SaveData, a: string) => !!s.achievements[a];
+/** Earned by missions in the endless run. */
+const ranked = (rank: number): Pick<CosmeticDef, 'rank' | 'how' | 'unlocked'> => ({
+  rank,
+  how: `Runner rank ${rank}`,
+  unlocked: (s) => rankOf(s.missions.finished) >= rank,
+});
 
 export const cosmetics: CosmeticDef[] = [
   // suit accent colour (gloves, forearm, shins)
@@ -394,6 +408,46 @@ export const cosmetics: CosmeticDef[] = [
     how: 'Beat a hidden Shift time',
     unlocked: (s) => has(s, 'shift'),
   },
+  {
+    id: 'checker',
+    category: 'suit',
+    name: 'Checker',
+    color: 0xffd23c,
+    outfit: 'checker',
+    ...ranked(1),
+  },
+  {
+    id: 'carbon',
+    category: 'suit',
+    name: 'Carbon',
+    color: 0x39d7ff,
+    outfit: 'carbon',
+    ...ranked(4),
+  },
+  {
+    id: 'relay',
+    category: 'suit',
+    name: 'Relay',
+    color: 0x5dffc8,
+    outfit: 'relay',
+    ...ranked(7),
+  },
+  {
+    id: 'kintsugi',
+    category: 'suit',
+    name: 'Kintsugi',
+    color: 0xe2b13c,
+    outfit: 'kintsugi',
+    ...ranked(10),
+  },
+  {
+    id: 'nebula',
+    category: 'suit',
+    name: 'Nebula',
+    color: 0xff8af0,
+    outfit: 'nebula',
+    ...ranked(12),
+  },
   // dash / jump burst style
   {
     id: 'pulse',
@@ -422,13 +476,37 @@ export const cosmetics: CosmeticDef[] = [
     how: 'Chain 4 wall-runs',
     unlocked: (s) => has(s, 'wall-crawler'),
   },
+  {
+    id: 'signal',
+    category: 'trail',
+    name: 'Signal',
+    color: 0xffffff,
+    style: 3,
+    ...ranked(2),
+  },
+  {
+    id: 'rime',
+    category: 'trail',
+    name: 'Rime',
+    color: 0xffffff,
+    style: 4,
+    ...ranked(6),
+  },
+  {
+    id: 'sunburst',
+    category: 'trail',
+    name: 'Sunburst',
+    color: 0xffffff,
+    style: 5,
+    ...ranked(9),
+  },
   // speed-line colour
   {
     id: 'classic',
     category: 'lines',
     name: 'Slipstream',
     color: 0,
-    how: 'Default (matches the level)',
+    how: 'Default',
     unlocked: () => true,
   },
   {
@@ -493,6 +571,42 @@ export const cosmetics: CosmeticDef[] = [
     how: 'Earn an S rank',
     unlocked: (s) => has(s, 'srank'),
   },
+  {
+    id: 'jade',
+    category: 'blade',
+    name: 'Jade Sabre',
+    color: 0x2f9b78,
+    form: 'base',
+    skin: 'jade',
+    ...ranked(3),
+  },
+  {
+    id: 'ivory',
+    category: 'blade',
+    name: 'Ivory Saw',
+    color: 0xf0e8d4,
+    form: 'base',
+    skin: 'ivory',
+    ...ranked(5),
+  },
+  {
+    id: 'onyx',
+    category: 'blade',
+    name: 'Onyx',
+    color: 0x3b4152,
+    form: 'base',
+    skin: 'onyx',
+    ...ranked(8),
+  },
+  {
+    id: 'foundry',
+    category: 'blade',
+    name: 'Foundry',
+    color: 0xc79a45,
+    form: 'base',
+    skin: 'foundry',
+    ...ranked(11),
+  },
 ];
 
 export function cosmeticFor(s: SaveData, category: CosmeticCategory): CosmeticDef {
@@ -500,6 +614,32 @@ export function cosmeticFor(s: SaveData, category: CosmeticCategory): CosmeticDe
   const c = cosmetics.find((x) => x.category === category && x.id === id);
   return c && c.unlocked(s) ? c : cosmetics.find((x) => x.category === category)!;
 }
+
+const keyOf = (c: CosmeticDef) => c.category + ':' + c.id;
+const unlockedKeys = (s: SaveData) => new Set(cosmetics.filter((c) => c.unlocked(s)).map(keyOf));
+/** What `s` can wear now and could not before: it is marked as new until the player has looked at it. */
+function noteNew(s: SaveData, before: Set<string>): CosmeticDef[] {
+  const fresh = cosmetics.filter((c) => c.unlocked(s) && !before.has(keyOf(c)));
+  for (const c of fresh) if (!s.missions.unseen.includes(keyOf(c))) s.missions.unseen.push(keyOf(c));
+  return fresh;
+}
+export const isUnseen = (s: SaveData, c: CosmeticDef) => s.missions.unseen.includes(keyOf(c));
+/** Unlocked things to wear the player has not looked at yet. */
+export const unseenCount = (s: SaveData) => cosmetics.filter((c) => isUnseen(s, c)).length;
+
+export interface RunRewards extends MissionReport {
+  unlocks: CosmeticDef[];
+  /** The next thing a rank will bring, or null when there is nothing left. */
+  next: CosmeticDef | null;
+}
+/** Keep what an endless run earned for its missions. Once a run, after `recordEndless`. */
+export function bankRun(save: SaveData, tally: RunTally, ctx: MissionCtx): RunRewards {
+  const before = unlockedKeys(save);
+  const report = bankMissions(save.missions, tally, ctx);
+  return { ...report, unlocks: noteNew(save, before), next: nextUnlock(report.rank) };
+}
+export const nextUnlock = (rank: number): CosmeticDef | null =>
+  cosmetics.filter((c) => (c.rank ?? 0) > rank).sort((a, b) => a.rank! - b.rank!)[0] ?? null;
 
 // ----- finishing a run ----------------------------------------------------------------------
 export interface ResultsData {
@@ -548,6 +688,7 @@ export function checkAchievements(
   rating: Rating | null = null,
 ): AchievementDef[] {
   const out: AchievementDef[] = [];
+  const before = unlockedKeys(save);
   // two passes: some achievements depend on others unlocked in the same sweep
   for (let pass = 0; pass < 2; pass++) {
     for (const a of achievements) {
@@ -564,6 +705,7 @@ export function checkAchievements(
       }
     }
   }
+  if (out.length) noteNew(save, before);
   return out;
 }
 

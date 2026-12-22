@@ -3,9 +3,11 @@
  * happen); React reads from it. React never runs inside the game loop.
  */
 import { create } from 'zustand';
+import type { PadUi } from '../input/PadInput';
 import type { EndlessSnapshot } from '../endless/EndlessRun';
 import type { RunStory } from '../endless/RunStory';
-import type { ResultsData } from '../progression/Progression';
+import type { MissionNews } from '../progression/missions';
+import type { ResultsData, RunRewards } from '../progression/Progression';
 
 export type Screen =
   | 'boot' // loading shell
@@ -23,7 +25,7 @@ export type Screen =
   | 'unsupported'
   | 'touch';
 
-export type Overlay = null | 'settings' | 'controls';
+export type Overlay = null | 'settings' | 'controls' | 'padControls';
 
 export interface HudState {
   time: number;
@@ -145,6 +147,8 @@ export interface EndlessResult extends EndlessSnapshot {
   /** How far the run that was raced went: the ghost's in a race, the day's best so far in a daily run (0: none). */
   rival: number;
   story: Pick<RunStory, 'sectors' | 'falls' | 'outrun'>;
+  /** What it did for the run missions, and what that unlocked. */
+  missions: RunRewards;
 }
 
 export interface UiState {
@@ -168,9 +172,15 @@ export interface UiState {
   storageOk: boolean;
   contextLost: boolean;
   lockHint: boolean;
+  /** The gamepad: whether it is the device in use, and how its buttons are named. */
+  pad: PadUi;
+  /** The browser is holding the sound back until a key or the mouse is used (started from a pad). */
+  soundHeld: boolean;
   /** The endless run under way (null on the courses and in the menus), and the last one's result. */
   endless: EndlessSnapshot | null;
   endlessResult: EndlessResult | null;
+  /** A run mission came a step nearer, or is done (a new object each time; null as a run starts). */
+  missionNews: MissionNews | null;
   set(p: Partial<UiState>): void;
   toast(kind: Toast['kind'], title: string, text: string): void;
   dismissToast(id: number): void;
@@ -218,8 +228,11 @@ export const useUi = create<UiState>((set) => ({
   storageOk: true,
   contextLost: false,
   lockHint: false,
+  pad: { on: false, style: 'xbox', odd: false, lost: false },
+  soundHeld: false,
   endless: null,
   endlessResult: null,
+  missionNews: null,
   set: (p) => set(p),
   toast: (kind, title, text) =>
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id: nextId++, kind, title, text }] })),

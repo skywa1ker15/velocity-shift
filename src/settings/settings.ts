@@ -22,6 +22,12 @@ export interface Settings {
   invertY: boolean;
   sprintMode: SprintMode;
   slideMode: SlideMode;
+  // gamepad
+  padLook: number; // look speed, 1 = default
+  padDeadzone: number; // 0.05 .. 0.4 of the stick's travel
+  padInvertY: boolean;
+  padRumble: boolean;
+  padRumbleAmount: number; // 0 .. 1
   // comfort
   reduceMotion: boolean;
   headBob: number;
@@ -76,6 +82,11 @@ export const defaultSettings: Settings = {
   invertY: false,
   sprintMode: 'hold',
   slideMode: 'hold',
+  padLook: 1,
+  padDeadzone: 0.15,
+  padInvertY: false,
+  padRumble: true,
+  padRumbleAmount: 0.7,
   reduceMotion: false,
   headBob: 1,
   cameraRoll: 1,
@@ -172,6 +183,9 @@ export function sanitizeSettings(raw: unknown): Settings {
   num('speedFov', 0, 1);
   num('brightness', 0.6, 1.4);
   num('sensitivity', 0.1, 5);
+  num('padLook', 0.2, 3);
+  num('padDeadzone', 0.05, 0.4);
+  num('padRumbleAmount', 0, 1);
   num('headBob', 0, 1);
   num('cameraRoll', 0, 1);
   num('cameraShake', 0, 1);

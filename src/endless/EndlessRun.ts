@@ -12,6 +12,8 @@
  *    most of the gap but never catches a moving runner by itself, then a hunt at nearly running
  *    pace. A laser gate can make anyone wait, so there it holds off, but not for long.
  *    The marks come from the seed, so a route always surges in the same places.
+ *  - A set piece has a surge of its own: the Fade closes in as it starts and hunts all the way
+ *    through it, close behind but always slower than a sprint.
  *
  * Headless and deterministic: the game drives one in the browser, the tests drive one directly.
  */
@@ -25,6 +27,7 @@ import { buildSector, type Sector } from './sector';
 import { doorAt, doorsAhead, type DoorsAhead } from './doors';
 import type { Risk, StyleMoment, TwistId } from './kinds';
 import { RunStory } from './RunStory';
+import { fromPiece, SET_PIECES, toPiece, type SetPiece } from './setpieces';
 
 export const MAX_LIVES = 3;
 /** The Fade's distance behind the runner: at the start, after a fall, and at most. */
@@ -41,6 +44,15 @@ export const huntPace = (n: number) => Math.min(9.6, 7 + (n - 1) * 0.28);
 export const surgeCount = (n: number) => (n < 3 ? 1 : n < 6 ? 2 : 3);
 /** At a laser gate (`reach` m from its start) the Fade stops `gap` m short for up to `seconds`. */
 export const GATE_HOLD = { reach: 48, gap: 14, seconds: 5 } as const;
+/**
+ * The surge of a set piece: it starts `lead` m before the runner leaves the ground, and the sector's
+ * other surges keep `before` and `after` m away from it.
+ */
+export const PIECE_SURGE = {
+  lead: { towerFall: 42, trainRoof: 26, longSlide: 24 },
+  before: 130,
+  after: 45,
+} as const;
 export type SurgePhase = 'calm' | 'warn' | 'lunge' | 'hunt';
 
 /**
@@ -89,6 +101,8 @@ export interface EndlessSnapshot {
   lastMoment: StyleMoment | null;
   /** What cost each life, in order (death reasons). */
   causes: string[];
+  /** Set pieces run through and left behind. */
+  setPieces: number;
   /** The two doors, once they are near enough to choose between (null before that). */
   doors?: DoorsAhead | null;
 }
@@ -132,6 +146,9 @@ export class EndlessRun {
   private mark = 0;
   /** The sector's laser gates: where each starts (m along) and the seconds of hold it has left. */
   private gates: { at: number; hold: number }[] = [];
+  /** The sector's set piece: which mark is its surge, and where that is over (m along). */
+  private piece: { is: SetPiece; mark: number; end: number; done: boolean } | null = null;
+  private pieces = 0;
 
   constructor(
     readonly seed: number,
@@ -153,6 +170,25 @@ export class EndlessRun {
       { length: count },
       (_, i) => this.route.length * (0.25 + (0.6 * (i + 0.15 + 0.6 * r())) / count),
     );
+    this.piece = null;
+    const is = this.sector.piece;
+    if (is) {
+      const from = this.route.alongOf(is.origin),
+        end = this.route.alongOf(fromPiece(is, [is.endX, is.endY, is.end])),
+        at = from - PIECE_SURGE.lead[is.id];
+      // the surge nearest to it becomes its own; the others make room
+      const near = this.marks.reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
+      this.marks = this.marks
+        .map((m) =>
+          m === near
+            ? at
+            : m < near
+              ? Math.min(m, at - PIECE_SURGE.before)
+              : Math.max(m, end + PIECE_SURGE.after),
+        )
+        .filter((m) => m === at || (m > this.route.length * 0.2 && m < this.route.length * 0.9));
+      this.piece = { is, mark: this.marks.indexOf(at), end, done: false };
+    }
     this.gates = (this.sector.data.encounters ?? [])
       .filter((e) => e.id.includes('lasergate'))
       .map((e) => ({ at: this.route.alongOf(e.p), hold: GATE_HOLD.seconds }));
@@ -166,13 +202,21 @@ export class EndlessRun {
   private fadeStep(gap: number, along: number): number {
     const n = this.sector.n;
     this.phaseT += SIM_DT;
-    if (this.phase === 'calm' && this.mark < this.marks.length && this.far >= this.marks[this.mark]) {
+    const p = this.piece;
+    const inPiece = !!p && !p.done && this.mark > p.mark;
+    if (p && this.mark === p.mark && along >= this.marks[p.mark]) {
+      // (whatever else it was doing)
+      this.mark++;
+      this.enterPhase('warn');
+    } else if (p && this.mark === p.mark && this.phase === 'calm') {
+      // waiting for the set piece
+    } else if (this.phase === 'calm' && this.mark < this.marks.length && this.far >= this.marks[this.mark]) {
       this.mark++;
       this.enterPhase('warn');
     } else if (this.phase === 'warn' && this.phaseT >= SURGE.warn) this.enterPhase('lunge');
     else if (this.phase === 'lunge' && (gap <= surgeClose(n) || this.phaseT >= SURGE.lungeMax))
       this.enterPhase('hunt');
-    else if (this.phase === 'hunt' && this.phaseT >= SURGE.hunt) {
+    else if (this.phase === 'hunt' && this.phaseT >= SURGE.hunt && !inPiece) {
       this.enterPhase('calm');
       this.score.outran();
       this.story.outran(along);
@@ -184,7 +228,9 @@ export class EndlessRun {
         return 0;
       }
     }
-    if (this.phase === 'lunge') return Math.min(SURGE.lunge * SIM_DT, Math.max(0, gap - surgeClose(n)));
+    // (a set piece is run at any speed: there it keeps up with the runner, no nearer than a lunge gets)
+    if (this.phase === 'lunge' || (inPiece && this.phase === 'hunt' && gap > surgeClose(n)))
+      return Math.min(SURGE.lunge * SIM_DT, Math.max(0, gap - surgeClose(n)));
     return (this.phase === 'hunt' ? Math.max(huntPace(n), fadePace(n)) : fadePace(n)) * SIM_DT;
   }
   private enterPhase(p: SurgePhase) {
@@ -221,6 +267,15 @@ export class EndlessRun {
         this.door = doorAt(sim.data.doors, sim.player.pos);
       }),
     );
+    // Aegis pulls a runner back from a fall, off a train or tower a long way: so must the Fade be
+    const evo = sim.evo;
+    if (evo)
+      this.off.push(
+        evo.events.on('aegis', (e) => {
+          const { x, y, z } = sim.player.pos;
+          if (e.kind === 'void' && this.piece && !this.piece.done) this.regroup([x, y, z]);
+        }),
+      );
     this.score.enter(sim);
   }
 
@@ -259,6 +314,9 @@ export class EndlessRun {
     }
     if (!sim.stats.started) return;
     this.score.tick();
+    // (from its surge on: before it, another stretch of the course may lie beside it)
+    if (this.piece && !this.piece.done && this.mark > this.piece.mark) this.watchPiece(sim, this.piece);
+    if (sim.dead) return; // (fell in it)
     this.fade = Math.max(this.fade + this.fadeStep(along - this.fade, along), along - FADE.max);
     if (this.fade >= along) {
       sim.kill('fade');
@@ -266,12 +324,26 @@ export class EndlessRun {
     }
   }
 
+  /** Through the sector's set piece, or off it? */
+  private watchPiece(sim: Simulation, p: NonNullable<EndlessRun['piece']>) {
+    const at = toPiece(p.is, sim.player.pos),
+      pit = p.is.pit;
+    if (at.z >= p.is.end && at.y > p.is.endY - 1 && Math.abs(at.x) < 15) {
+      p.done = true;
+      this.pieces++;
+      const { style, pays } = SET_PIECES[p.is.id];
+      this.score.award('setpiece', style, pays);
+    } else if (pit && at.z > 0 && at.z < p.is.end && at.y < pit.y) sim.kill(pit.cause);
+  }
+
   /** The Fade falls back to a fair distance behind where the runner will stand. */
-  private regroup() {
-    const sim = this.sim!;
-    const cp = sim.data.checkpoints[sim.checkpoint];
-    this.fade = Math.min(this.fade, this.route.place(cp.p) - FADE.retry);
+  private regroup(at = this.sim!.data.checkpoints[this.sim!.checkpoint].p) {
+    const from = this.route.place(at);
+    this.fade = Math.min(this.fade, from - FADE.retry);
     this.enterPhase('calm'); // a surge ends with the fall it caused
+    // sent back before a set piece: its surge comes again with it
+    const p = this.piece;
+    if (p && !p.done && from < this.marks[p.mark]) this.mark = Math.min(this.mark, p.mark);
   }
 
   /** The gate is reached: bank the sector and build the next, behind the door taken. */
@@ -318,6 +390,7 @@ export class EndlessRun {
       bestMoment: this.score.best,
       lastMoment: this.score.last,
       causes: this.causes,
+      setPieces: this.pieces,
       doors:
         this.sim && !this.sim.stats.finished ? doorsAhead(this.sim.data.doors, this.sim.player.pos) : null,
     };

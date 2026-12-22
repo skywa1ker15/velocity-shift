@@ -5,12 +5,13 @@ import { useUi } from '../app/store';
 import { formatTime } from '../core/math';
 import { causeText, causeTip, tallyFalls } from '../endless/causes';
 import { getEnv } from '../environment/presets';
-import { keyLabel } from '../input/bindings';
 import { levelById } from '../levels/registry';
 import { isUnlocked, MEDAL_LABELS, nextTarget } from '../progression/Progression';
 import { GRADES } from '../progression/Rating';
 import { Btn, useGame, useMenuNav } from './App';
+import { Key, usePad } from './keys';
 import { Stat } from './menus';
+import { OpenMissions, RunMissions } from './Missions';
 import { Arrow, MedalIcon } from './parts';
 import { lookName, RunStrip } from './RunStrip';
 
@@ -20,6 +21,7 @@ export function Pause() {
   const game = useGame();
   const set = useUi((s) => s.set);
   const lockHint = useUi((s) => s.lockHint);
+  const lost = useUi((s) => s.pad.lost);
   const [confirm, setConfirm] = useState(false);
   const resume = useCallback(() => void game.begin(), [game]);
   const ref = useMenuNav(resume);
@@ -31,11 +33,17 @@ export function Pause() {
         <header>
           <span className="kicker">{endless ? `Endless Run · sector ${endless.sector}` : meta?.name}</span>
           <h2>Paused</h2>
+          {lost && (
+            <p className="pad-lost" role="status">
+              The gamepad was unplugged. Plug it back in, or carry on with the keyboard and mouse.
+            </p>
+          )}
           <p className="uni-line">
             <b>{game.multiverse.here.name}</b>
             {game.multiverse.plan && !endless && <span> · run seed {game.multiverse.plan.seed}</span>}
           </p>
         </header>
+        {endless && <OpenMissions />}
         <nav>
           <Btn className="primary" data-autofocus onClick={resume}>
             Resume
@@ -61,7 +69,9 @@ export function Pause() {
               <Btn className="danger" onClick={() => game.quitToMenu()}>
                 Yes, leave
               </Btn>
-              <Btn onClick={() => setConfirm(false)}>Stay</Btn>
+              <Btn data-cancel onClick={() => setConfirm(false)}>
+                Stay
+              </Btn>
             </div>
           )}
         </nav>
@@ -208,6 +218,7 @@ export function EndlessResults() {
             <Stat label="Falls" value={String(r.falls)} />
           </div>
         </div>
+        <RunMissions r={r.missions} />
         <nav>
           <Btn className="primary" data-autofocus onClick={() => game.runAgain(r.kind)}>
             Run Again
@@ -237,6 +248,7 @@ export function Results() {
     if (nextId && canNext) void game.loadLevel(nextId);
   }, [game, nextId, canNext]);
   const ref = useMenuNav(menu, true, true);
+  const pad = usePad();
   const [stage, setStage] = useState(0);
 
   // staged reveal: time → medal → details. Any key skips straight to the end.
@@ -478,8 +490,13 @@ export function Results() {
         </div>
 
         <footer className="res-foot">
-          <Btn className="primary" data-autofocus={nextOpen ? undefined : true} onClick={retry}>
-            Retry <kbd>{keyLabel(game.save.data.bindings.restart[0])}</kbd>
+          <Btn
+            className="primary"
+            data-autofocus={nextOpen ? undefined : true}
+            data-pad="restart"
+            onClick={retry}
+          >
+            Retry <Key a="restart" />
           </Btn>
           {r.nextLevelId && (
             <Btn
@@ -490,14 +507,12 @@ export function Results() {
             >
               Next · {nextName}
               <Arrow />
-              {nextOpen && <kbd>N</kbd>}
+              {nextOpen && !pad && <kbd>N</kbd>}
             </Btn>
           )}
-          <Btn onClick={toLevels}>
-            Level Select <kbd>L</kbd>
-          </Btn>
+          <Btn onClick={toLevels}>Level Select {!pad && <kbd>L</kbd>}</Btn>
           <Btn className="ghost" onClick={menu}>
-            Main Menu <kbd>Esc</kbd>
+            Main Menu {!pad && <kbd>Esc</kbd>}
           </Btn>
         </footer>
       </div>

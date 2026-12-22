@@ -11,6 +11,8 @@ import '../ui/styles.css';
 import '../ui/hud.css';
 import '../ui/menu.css';
 import '../ui/results.css';
+import '../ui/pad.css';
+import '../ui/missions.css';
 import { createRoot } from 'react-dom/client';
 import { Renderer } from '../render/Renderer';
 import { App } from '../ui/App';

@@ -38,6 +38,8 @@ import { buildArm, type ArmRig, type FingerRig } from './ArmRig';
 import { characterHub } from './hub';
 import { SwordView, type BodyFrame } from './SwordView';
 import { outfit } from './outfit';
+import type { OutfitLook, SkinId } from './looks';
+import { dress } from '../render/outfit';
 import { box, taper } from './shapes';
 
 export { outfit };
@@ -314,6 +316,10 @@ export class Body {
   setSwordForm(form: SwordForm, animate = true) {
     this.swordRig.setForm(form, animate);
   }
+  /** The plain blade's look (null: the Shift Edge). */
+  setSwordSkin(skin: SkinId | null) {
+    this.swordRig.setSkin(skin);
+  }
   /** Build every sword form ahead of time (level load), so a transformation never hitches. */
   prewarm() {
     this.swordRig.prewarm();
@@ -389,9 +395,15 @@ export class Body {
   }
   /** Per-level sleeve / glove / trim colours so the hands contrast with the surfaces around them. */
   setPalette(h: { sleeve: number; glove: number; trim: number }) {
-    this.mat.userData.sleeve.value.set(h.sleeve);
-    this.mat.userData.glove.value.set(h.glove);
-    this.mat.userData.trim.value.set(h.trim);
+    this.place = h;
+    dress(this.mat.userData, this.worn, h);
+  }
+  private place = { sleeve: outfit.jacket, glove: outfit.glove, trim: outfit.strap };
+  private worn: OutfitLook | null = null;
+  /** An outfit with colours and a pattern of its own, or null: the place's colours. */
+  setOutfit(look: OutfitLook | null) {
+    this.worn = look;
+    dress(this.mat.userData, look, this.place);
   }
   setVisible(v: boolean) {
     this.armRoot.visible = v;

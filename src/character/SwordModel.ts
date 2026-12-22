@@ -26,12 +26,16 @@
  *              two floating wing blades, a star above the point and a winged guard
  * `SwordRig` animates the change from one to another.
  *
+ * SKINS. The base form can be worn as another blade (looks.ts): the same frame, bones and length, with
+ * its own outline, metals and fittings. A power-up still turns any of them into its form and back.
+ *
  * Built from code like the rest of the runner, inked and cel-shaded. Pure: no randomness.
  */
 import * as THREE from 'three';
 import type { SwordForm } from '../core/presentation';
 import { lathe, PartBuilder, xf, type PartOpts } from '../render/ink';
 import { box, column, crystal, loft, polys, ringLoop, slab, taper, type P3 } from './shapes';
+import { SKINS, type SkinId } from './looks';
 import { SWORD_FORM_LOOKS } from './SwordForms';
 
 export const SWORD = {
@@ -205,8 +209,22 @@ const midY = (st: Stn[]) => (st[0].y + st[st.length - 1].y) / 2;
 
 // ----- the hilt (the same in every form) ----------------------------------------------------
 
-function addHilt(k: Kit, core = true, lite = false) {
-  const o = SWORD;
+/** The metals and wraps of the hilt: the Shift Edge's, or a skin's. */
+type Fittings = Pick<typeof SWORD, 'guard' | 'dark' | 'lacquer' | 'edge' | 'bone' | 'brass'>;
+const fittings = (skin: SkinId | null): Fittings => {
+  if (!skin) return SWORD;
+  const s = SKINS[skin];
+  return {
+    guard: s.guard,
+    dark: s.wrap[0],
+    lacquer: s.wrap[1],
+    edge: SWORD.edge,
+    bone: s.grip,
+    brass: s.fitting,
+  };
+};
+
+function addHilt(k: Kit, core = true, lite = false, o: Fittings = SWORD) {
   const R = B.root;
   // blade collar (hidden in the scabbard's mouth when the sword is stowed)
   if (!lite)
@@ -355,8 +373,7 @@ function pivots(sections: Stn[][], x: [P3, P3, P3, P3], cx = 0.002): P3[] {
 // ----- base --------------------------------------------------------------------------------
 
 /** The base form's guard arms. */
-function addBaseGuard(k: Kit) {
-  const o = SWORD;
+function addBaseGuard(k: Kit, o: Fittings = SWORD) {
   // guard arm A: a swept blade-catcher rising toward the blade
   k.put(
     slab(
@@ -412,6 +429,149 @@ function addBaseGuard(k: Kit) {
     o.guard,
     B.guardB,
   ).put(new THREE.OctahedronGeometry(0.0075, 0), xf(-0.071, -0.055, 0), o.brass, B.guardB, { inkW: 0.7 });
+}
+
+/** A skin's outline: four sections from guard to point, and the blade's bend. */
+interface SkinShape {
+  sec: Stn[][];
+  curve?: (y: number) => number;
+  ridge?: number;
+}
+const FOOT = [S(0, -0.017, 0.019, 0.0105, 0), S(0.04, -0.017, 0.019, 0.0105, 0)];
+/** The bone saw's back: teeth raked toward the hilt, from `a` up to `b`. */
+const teeth = (a: number, b: number, n: number, xe: number, t: number): Stn[] => {
+  const d = (b - a) / n;
+  return Array.from({ length: n }, (_, i) => [
+    S(a + i * d, -0.015, xe, t),
+    S(a + (i + 0.82) * d, -0.031, xe, t),
+  ])
+    .flat()
+    .concat(S(b, -0.015, xe, t));
+};
+const SKIN_SHAPES: Record<SkinId, SkinShape> = {
+  // a sabre: a deeper bend, slim at the forte, full in the belly
+  jade: {
+    curve: (y) => -0.04 * (y / 0.82) * (y / 0.82),
+    sec: [
+      [
+        ...FOOT,
+        S(0.056, -0.02, 0.026, 0.0096, 0),
+        S(0.085, -0.02, 0.026, 0.0094),
+        S(0.21, -0.018, 0.026, 0.009),
+      ],
+      [S(0.21, -0.018, 0.026, 0.009), S(0.42, -0.016, 0.031, 0.0085)],
+      [S(0.42, -0.016, 0.031, 0.0085), S(0.62, -0.012, 0.042, 0.008)],
+      [S(0.62, -0.012, 0.042, 0.008), S(0.73, -0.004, 0.044, 0.007, 0.2), S(0.82, 0.026, 0.026, 0, 0)],
+    ],
+  },
+  // carved bone, its back cut into teeth
+  ivory: {
+    sec: [
+      [
+        ...FOOT,
+        S(0.056, -0.022, 0.03, 0.0104, 0),
+        S(0.085, -0.022, 0.03, 0.0102),
+        S(0.21, -0.015, 0.03, 0.01),
+      ],
+      teeth(0.21, 0.42, 4, 0.03, 0.0098),
+      teeth(0.42, 0.62, 4, 0.029, 0.0092),
+      [S(0.62, -0.015, 0.029, 0.009), S(0.72, -0.012, 0.026, 0.008, 0.2), S(0.82, 0.002, 0.002, 0, 0)],
+    ],
+  },
+  // volcanic glass: dead straight, a chisel point, a lit edge
+  onyx: {
+    ridge: 0.7,
+    sec: [
+      [
+        ...FOOT,
+        S(0.056, -0.021, 0.032, 0.01, 0),
+        S(0.085, -0.021, 0.032, 0.0098),
+        S(0.21, -0.021, 0.032, 0.0096),
+      ],
+      [S(0.21, -0.021, 0.032, 0.0096), S(0.42, -0.021, 0.032, 0.0092)],
+      [S(0.42, -0.021, 0.032, 0.0092), S(0.62, -0.021, 0.032, 0.0088)],
+      [S(0.62, -0.021, 0.032, 0.0088), S(0.735, -0.021, 0.032, 0.0082), S(0.82, -0.02, -0.018, 0.001, 0)],
+    ],
+  },
+  // cast brass: a broad blade with a square end and two slots cut in its back
+  foundry: {
+    sec: [
+      [
+        ...FOOT,
+        S(0.06, -0.027, 0.036, 0.0104, 0),
+        S(0.085, -0.027, 0.037, 0.0102),
+        S(0.21, -0.027, 0.041, 0.01),
+      ],
+      [
+        S(0.21, -0.027, 0.041, 0.01),
+        S(0.36, -0.027, 0.045, 0.0098),
+        S(0.362, -0.012, 0.045, 0.0098),
+        S(0.42, -0.012, 0.047, 0.0096),
+      ],
+      [
+        S(0.42, -0.012, 0.047, 0.0096),
+        S(0.422, -0.027, 0.047, 0.0096),
+        S(0.56, -0.027, 0.05, 0.0092),
+        S(0.562, -0.012, 0.05, 0.0092),
+        S(0.62, -0.012, 0.051, 0.009),
+      ],
+      [
+        S(0.62, -0.012, 0.051, 0.009),
+        S(0.622, -0.027, 0.051, 0.009),
+        S(0.78, -0.027, 0.053, 0.0084),
+        S(0.82, -0.02, 0.034, 0.003, 0),
+      ],
+    ],
+  },
+};
+
+function formSkin(k: Kit, skin: SkinId): SwordBuild {
+  const s = SKINS[skin],
+    shape = SKIN_SHAPES[skin],
+    o = fittings(skin);
+  const L: BladeLook = {
+    flat: s.flat,
+    bevel: s.bevel,
+    fuller: s.fuller,
+    spine: s.spine,
+    cap: SWORD.edge,
+    fullerGlow: s.fullerGlow,
+    bevelGlow: s.bevelGlow,
+    curve: shape.curve,
+    ridge: shape.ridge,
+  };
+  shape.sec.forEach((st, i) => addBlade(k, st, B.blade0 + i, L));
+  // the run's accent colour: three chevrons up the forte, on both faces
+  for (const z of [1, -1])
+    for (let i = 0; i < 3; i++) {
+      const y = 0.098 + i * 0.03;
+      k.put(
+        inlay(
+          [
+            [0.0002, y],
+            [0.0098, y + 0.012],
+            [0.0098, y + 0.022],
+            [0.0002, y + 0.01],
+          ],
+          z * 0.0056,
+        ),
+        null,
+        o.edge,
+        B.blade0,
+        { accent: true, noInk: true },
+      );
+    }
+  addBaseGuard(k, o);
+  return {
+    parts: k.b,
+    pivots: pivots(shape.sec, [
+      [0, 0.1, 0],
+      [0, 0.3, 0],
+      [0, 0.5, 0],
+      [0, 0.7, 0],
+    ]),
+    idle: [],
+  };
 }
 
 function formBase(k: Kit): SwordBuild {
@@ -1135,10 +1295,14 @@ const FORMS: Record<SwordForm, (k: Kit) => SwordBuild> = {
 
 /**
  * Build the sword in one form. `skinned` binds every part to its bone (for `SwordRig`); without
- * it the result is a plain rigid mesh in the settled shape.
+ * it the result is a plain rigid mesh in the settled shape. `skin`: how the base form is worn.
  */
-export function buildSwordForm(form: SwordForm, skinned = true): SwordBuild {
+export function buildSwordForm(form: SwordForm, skinned = true, skin: SkinId | null = null): SwordBuild {
   const k = new Kit(skinned, null, new PartBuilder());
+  if (form === 'base' && skin) {
+    addHilt(k, true, false, fittings(skin));
+    return formSkin(k, skin);
+  }
   addHilt(k);
   return FORMS[form](k);
 }

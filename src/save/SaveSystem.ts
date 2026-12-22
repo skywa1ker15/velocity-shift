@@ -12,6 +12,8 @@
  * them is kept once, untouched, under its own key (SAVE_KEYS.campaign).
  */
 import { defaultBindings, sanitizeBindings, type Bindings } from '../input/bindings';
+import { defaultPadBindings, sanitizePadBindings, type PadBindings } from '../input/pad';
+import { newMissions, repairMissions, type MissionSave } from '../progression/missions';
 import { defaultSettings, sanitizeSettings, type Settings } from '../settings/settings';
 
 export const SAVE_VERSION = 6;
@@ -85,12 +87,16 @@ export interface SaveData {
   version: number;
   settings: Settings;
   bindings: Bindings;
+  /** Gamepad buttons. */
+  padBindings: PadBindings;
   levels: Record<string, LevelRecord>;
   achievements: Record<string, number>; // id → unlock timestamp
   equipped: Equipped;
   totals: Totals;
   seenPrompts: string[];
   endless: EndlessRecord;
+  /** Run missions, the runner's rank and what has been unlocked but not looked at. */
+  missions: MissionSave;
 }
 
 export const emptyRecord = (layout = 1): LevelRecord => ({
@@ -135,6 +141,7 @@ export const defaultSave = (): SaveData => ({
   version: SAVE_VERSION,
   settings: { ...defaultSettings },
   bindings: structuredClone(defaultBindings),
+  padBindings: structuredClone(defaultPadBindings),
   levels: {},
   achievements: {},
   equipped: { suit: 'ion', trail: 'pulse', lines: 'classic', hud: 'ion', blade: 'steel' },
@@ -162,6 +169,7 @@ export const defaultSave = (): SaveData => ({
     ghostGen: 0,
     bestStyle: 0,
   },
+  missions: newMissions(),
 });
 
 /**
@@ -224,6 +232,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   const d = migrate(structuredClone(raw));
   base.settings = sanitizeSettings(d.settings);
   base.bindings = sanitizeBindings(d.bindings);
+  base.padBindings = sanitizePadBindings(d.padBindings);
   if (d.levels && typeof d.levels === 'object') {
     for (const id of Object.keys(d.levels)) {
       const r = d.levels[id] ?? {};
@@ -251,6 +260,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   base.seenPrompts = strArr(d.seenPrompts);
   for (const k of Object.keys(base.endless) as (keyof EndlessRecord)[])
     base.endless[k] = Math.max(0, Math.floor(numOr(d.endless?.[k], 0)));
+  base.missions = repairMissions(d.missions);
   return base;
 }
 
@@ -460,6 +470,7 @@ export function clearProgress(data: SaveData): SaveData {
   const out = defaultSave();
   out.settings = structuredClone(data.settings);
   out.bindings = structuredClone(data.bindings);
+  out.padBindings = structuredClone(data.padBindings);
   return out;
 }
 

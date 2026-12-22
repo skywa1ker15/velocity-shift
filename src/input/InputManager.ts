@@ -4,11 +4,14 @@
  * - Mouse look is applied the moment the event arrives (per rendered frame, never smoothed).
  * - Actions are sampled once per simulation tick; presses are latched so a tap that starts and
  *   ends between two ticks is never lost.
+ * - A gamepad's buttons come in as codes of their own ('Pad0' …) and its sticks add to the keys and
+ *   the mouse (PadInput.ts reads it), so everything can be used at once.
  * - Uses Pointer Lock with raw (unadjusted) mouse movement where the browser supports it.
  */
 import type { InputFrame } from '../movement/types';
 import type { Action, Bindings } from './bindings';
 import { usesCtrl } from './bindings';
+import { defaultPadBindings, type PadAction, type PadBindings } from './pad';
 import type { Settings } from '../settings/settings';
 
 const BASE_SENS = 0.0011; // radians per pixel at sensitivity 1 (≈ 18 cm per full turn at 800 DPI)
@@ -20,6 +23,9 @@ export class InputManager {
   /** Gameplay input is only read while enabled (not in menus / paused). */
   enabled = false;
   locked = false;
+  /** Play was started from a gamepad, so the pointer is free: a click takes it for the mouse. */
+  lockFree = false;
+  padBindings: PadBindings = defaultPadBindings;
   onLockChange: (locked: boolean) => void = () => {};
   onAction: (a: Action, down: boolean) => void = () => {};
 
@@ -34,6 +40,7 @@ export class InputManager {
   };
   private sprintLatch = false;
   private slideLatch = false;
+  private stick = { x: 0, z: 0 };
   private capture: ((code: string) => void) | null = null;
   private frame: InputFrame = {
     moveX: 0,
@@ -105,6 +112,7 @@ export class InputManager {
     const locked = document.pointerLockElement === this.el;
     if (locked !== this.locked) {
       this.locked = locked;
+      this.lockFree = false;
       if (!locked) this.releaseAll();
       this.onLockChange(locked);
     }
@@ -112,6 +120,11 @@ export class InputManager {
 
   // ----- events -------------------------------------------------------------------------
   private actionOf(code: string): Action | null {
+    if (code.startsWith('Pad')) {
+      const n = Number(code.slice(3));
+      for (const a in this.padBindings) if (this.padBindings[a as PadAction].includes(n)) return a as Action;
+      return null;
+    }
     const b = this.bindings;
     for (const a in b) if (b[a as Action].includes(code)) return a as Action;
     return null;
@@ -155,11 +168,14 @@ export class InputManager {
       if (this.enabled && this.actionOf(e.code)) e.preventDefault();
       return;
     }
+    // with the pointer free there is no lock for Esc to end, so it pauses here
+    if (e.code === 'Escape' && this.enabled && this.lockFree) this.onAction('pause', true);
     const used = this.press(e.code);
     if (this.enabled && (used || e.code === 'Tab' || e.code === 'Space')) e.preventDefault();
   };
   private onKeyUp = (e: KeyboardEvent) => this.release(e.code);
   private onMouseDown = (e: MouseEvent) => {
+    if (this.enabled && this.lockFree) void this.requestLock();
     // left click is reserved for UI while rebinding; in play it only counts once the pointer is locked
     if (this.capture ? e.button !== 0 : this.enabled && this.locked)
       this.press('Mouse' + ([0, 2, 1, 3, 4][e.button] ?? e.button));
@@ -169,14 +185,38 @@ export class InputManager {
   private onMouseMove = (e: MouseEvent) => {
     if (!this.locked || !this.enabled) return;
     const s = BASE_SENS * this.settings.sensitivity;
-    this.yaw -= e.movementX * s;
-    this.pitch -= e.movementY * s * (this.settings.invertY ? -1 : 1);
+    this.turn(-e.movementX * s, -e.movementY * s * (this.settings.invertY ? -1 : 1));
+  };
+
+  /** Turn the view by this many radians (mouse or stick). */
+  turn(yaw: number, pitch: number) {
+    this.yaw += yaw;
+    this.pitch += pitch;
     if (this.pitch > PITCH_LIMIT) this.pitch = PITCH_LIMIT;
     else if (this.pitch < -PITCH_LIMIT) this.pitch = -PITCH_LIMIT;
-  };
+  }
+
+  // ----- gamepad --------------------------------------------------------------------------
+  padDown(button: number) {
+    this.press('Pad' + button);
+  }
+  padUp(button: number) {
+    this.release('Pad' + button);
+  }
+  /** The move stick: right and forward, after its dead zone. */
+  padStick(x: number, z: number) {
+    this.stick.x = x;
+    this.stick.z = z;
+  }
+  /** Let go of everything held on the pad (it was unplugged, or another one took over). */
+  releasePad() {
+    for (const c of [...this.down]) if (c.startsWith('Pad')) this.release(c);
+    this.padStick(0, 0);
+  }
 
   private releaseAll = () => {
     this.down.clear();
+    this.padStick(0, 0);
     this.pressed.jump =
       this.pressed.dash =
       this.pressed.slide =
@@ -191,6 +231,8 @@ export class InputManager {
   private isDown(a: Action): boolean {
     const codes = this.bindings[a];
     for (let i = 0; i < codes.length; i++) if (this.down.has(codes[i])) return true;
+    const pad = this.padBindings[a as PadAction];
+    if (pad) for (let i = 0; i < pad.length; i++) if (this.down.has('Pad' + pad[i])) return true;
     return false;
   }
 
@@ -205,8 +247,8 @@ export class InputManager {
       f.pitch = this.pitch;
       return f;
     }
-    f.moveZ = (this.isDown('forward') ? 1 : 0) - (this.isDown('back') ? 1 : 0);
-    f.moveX = (this.isDown('right') ? 1 : 0) - (this.isDown('left') ? 1 : 0);
+    f.moveZ = clampUnit((this.isDown('forward') ? 1 : 0) - (this.isDown('back') ? 1 : 0) + this.stick.z);
+    f.moveX = clampUnit((this.isDown('right') ? 1 : 0) - (this.isDown('left') ? 1 : 0) + this.stick.x);
     f.yaw = this.yaw;
     f.pitch = this.pitch;
     f.jumpHeld = this.isDown('jump');
@@ -251,7 +293,16 @@ export class InputManager {
       this.capture = resolve;
     });
   }
-  cancelCapture() {
+  /** `tell`: whoever is waiting hears it as Esc (the pad backs out of choosing a key). */
+  cancelCapture(tell = false) {
+    const c = this.capture;
     this.capture = null;
+    if (tell) c?.('Escape');
+  }
+  /** Waiting for a key to bind. */
+  get capturing() {
+    return !!this.capture;
   }
 }
+
+const clampUnit = (v: number) => (v > 1 ? 1 : v < -1 ? -1 : v);

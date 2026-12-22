@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { charDecl } from '../multiverse/character';
 import { mv, mvGLSL } from '../multiverse/uniforms';
 import { nightPropGLSL } from './night';
+import { outfitGLSL, outfitUniforms, type OutfitUniforms } from './outfit';
 import { toonRamp, worldUniforms } from './WorldMaterial';
 
 const _v = new THREE.Vector3();
@@ -227,6 +228,8 @@ export interface CharacterMaterial extends THREE.MeshToonMaterial {
     trim: { value: THREE.Color };
     /** Scales accent glow (destructible pieces cool down after a cut). */
     glowK: { value: number };
+    /** The pattern worn on sleeves, gloves and trims (see outfit.ts). */
+    outfit: OutfitUniforms;
   };
 }
 
@@ -254,7 +257,8 @@ export function createCharacterMaterial(
   const sleeve = { value: new THREE.Color(0x2b3656) };
   const trim = { value: new THREE.Color(0x14171f) };
   const glowK = { value: 1 };
-  mat.userData = { accent, fade, glove, sleeve, trim, glowK };
+  const worn = outfitUniforms();
+  mat.userData = { accent, fade, glove, sleeve, trim, glowK, outfit: worn };
   const ghost = !!opts.ghost;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uAccent = accent;
@@ -263,6 +267,7 @@ export function createCharacterMaterial(
     shader.uniforms.uSleeve = sleeve;
     shader.uniforms.uTrim = trim;
     shader.uniforms.uGlowK = glowK;
+    Object.assign(shader.uniforms, worn);
     shader.uniforms.uInk = worldUniforms.uInk;
     shader.uniforms.uSunPower = worldUniforms.uSunPower;
     shader.uniforms.uTime = worldUniforms.uTime;
@@ -272,9 +277,9 @@ export function createCharacterMaterial(
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nattribute vec2 aInfo;\nvarying vec2 vInfo;\nvarying vec3 vMvW;`,
+        `#include <common>\nattribute vec2 aInfo;\nvarying vec2 vInfo;\nvarying vec3 vMvW;\nvarying vec3 vRest;`,
       )
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvInfo = aInfo;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvInfo = aInfo;\nvRest = position;`)
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -299,6 +304,7 @@ uniform vec3 uInk;
 uniform float uFade;
 uniform float uGlowK;
 uniform float uSunPower;
+${outfitGLSL}
 ${ghost ? '' : mvGLSL + charDecl + nightPropGLSL}`,
       )
       .replace(
@@ -309,13 +315,14 @@ if (vInfo.y < -0.5) {
   if (vInfo.y < -3.5) pc = uTrim;
   else if (vInfo.y < -2.5) pc = uSleeve;
   else if (vInfo.y < -1.5) pc = uGlove;
+  if (uPattern > 0.5 && vInfo.y < -1.5) pc = outfitPaint(pc, -vInfo.y);
   diffuseColor.rgb = pc;
 }`,
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-totalEmissiveRadiance += uAccent * max(vInfo.y, 0.0) * 1.6 * uGlowK;`,
+totalEmissiveRadiance += uAccent * max(vInfo.y, patLit) * 1.6 * uGlowK;`,
       )
       .replace(
         '#include <opaque_fragment>',
@@ -340,7 +347,7 @@ totalEmissiveRadiance += uAccent * max(vInfo.y, 0.0) * 1.6 * uGlowK;`,
   // ---- other universes re-render the same facts in their own style ----
   float mvm = uViewModel > 0.5 ? uInB : (uUniOn > 0.5 ? mvMask(mvSdf(vMvW)) : 0.0);
   if (uUniA > 0.5 || (uUniB > 0.5 && mvm > 0.001)) {
-    vec3 glowC = uAccent * max(vInfo.y, 0.0) * uGlowK;
+    vec3 glowC = uAccent * max(vInfo.y, patLit) * uGlowK;
     float litC = clamp(lit, 0.0, 1.0);
     vec3 ca = outgoingLight, cb = outgoingLight;
     if (uUniA > 0.5 && mvm < 0.999) ca = mvChar(uUniA, diffuseColor.rgb, litC, rimK, vInfo.x, glowC, normal, uPalA, uSunA, uAmbA);
@@ -350,7 +357,7 @@ totalEmissiveRadiance += uAccent * max(vInfo.y, 0.0) * 1.6 * uGlowK;`,
   // night: lit by the runner's own light, so the hands and anything close by stay clear
   if (uNight > 0.001) {
     float nl = 1.0 - smoothstep(1.0, 30.0, length(vViewPosition));
-    outgoingLight = nightProp(outgoingLight, vInfo.y * uGlowK, 0.1 + 0.5 * nl * nl);
+    outgoingLight = nightProp(outgoingLight, (patLit > 0.0 ? patLit : vInfo.y) * uGlowK, 0.1 + 0.5 * nl * nl);
   }`
   }
 }

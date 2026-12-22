@@ -1,0 +1,85 @@
+/* Gamepad: button names, the focus ring that says where the pad is, and the line that says what A and B do. */
+:root[data-device='pad'],
+:root[data-device='pad'] * {
+  cursor: none !important;
+}
+
+/* drawn inside the edge: most buttons are cut at the corners, which would cut an outer ring too */
+:root[data-device='pad'] #ui :focus {
+  outline: 3px solid #fff;
+  outline-offset: -4px;
+}
+:root[data-device='pad'] #ui input:focus,
+:root[data-device='pad'] #ui select:focus,
+:root[data-device='pad'] #ui .switch:focus {
+  outline-offset: 3px;
+}
+
+/* (these keep a dark plate of their own under the dark text a focused button has) */
+:root[data-device='pad'] .btn.ghost:focus,
+:root[data-device='pad'] .btn.next:focus,
+:root[data-device='pad'] .btn.cos.on:focus {
+  background: var(--accent);
+}
+:root[data-device='pad'] .btn.cos:focus span {
+  color: #14110c;
+}
+
+.padkey {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.3em;
+  min-height: 1.7em;
+  border-radius: 0.8em;
+  border-bottom-width: 1px;
+  line-height: 1;
+}
+.padkey svg {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+}
+
+/* the shoulders switch tabs, so their names stand at either end of any row of them */
+:root[data-device='pad'] .tabs::before,
+:root[data-device='pad'] .tabs::after {
+  content: 'LB';
+  align-self: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 0.8em;
+}
+:root[data-device='pad'] .tabs::after {
+  content: 'RB';
+}
+:root[data-device='pad'][data-pad='ps'] .tabs::before {
+  content: 'L1';
+}
+:root[data-device='pad'][data-pad='ps'] .tabs::after {
+  content: 'R1';
+}
+
+.pad-legend {
+  position: absolute;
+  right: 18px;
+  bottom: 36px;
+  display: flex;
+  gap: 16px;
+  padding: 7px 12px;
+  font-size: 13px;
+  background: rgba(8, 10, 18, 0.82);
+  pointer-events: none !important;
+}
+.pad-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pad-lost {
+  margin: 8px 0 0;
+  color: #ffd27a;
+}

@@ -11,6 +11,16 @@ import { ChaseMix, homeChord, leadLine, warnLine, type ChaseInput, type ChaseLay
 
 type Bus = 'sfx' | 'ambience' | 'music' | 'ui';
 
+export type SetPieceBeat =
+  | 'towerCrack'
+  | 'towerLand'
+  | 'towerBreak'
+  | 'trainHorn'
+  | 'trainClack'
+  | 'trainBrake'
+  | 'slideDrop'
+  | 'slideLaunch';
+
 export class AudioEngine {
   ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -23,6 +33,8 @@ export class AudioEngine {
   private grind?: { gain: GainNode; filter: BiquadFilterNode };
   /** The thin whistle over the wind at speed, wandering from ear to ear. */
   private whistle?: { gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode };
+  /** Under a set piece: a train's wheels, a long slide's roar. */
+  private rumble?: { gain: GainNode; filter: BiquadFilterNode };
   /** The Fade behind the runner: a low growl that opens up as it closes in. */
   private fade?: { gain: GainNode; filter: BiquadFilterNode };
   private step: StepVoice = STEPS.anime;
@@ -32,6 +44,15 @@ export class AudioEngine {
   private settings: Settings | null = null;
   private seed = 7;
   private muted = false;
+
+  /**
+   * Started from a gamepad: some browsers do not count its buttons as a user gesture and hold the sound
+   * until a key or the mouse is used. Single sounds are dropped meanwhile, not saved up to go off together.
+   */
+  get held() {
+    return this.fromPad && this.ctx?.state === 'suspended';
+  }
+  fromPad = false;
 
   /** Must be called from a user gesture (the "click to start" gate). */
   init() {
@@ -72,6 +93,7 @@ export class AudioEngine {
     this.slide = this.loop('sfx', 'bandpass', 1400, 1.2);
     this.wall = this.loop('sfx', 'highpass', 2200, 0.7);
     this.grind = this.loop('sfx', 'bandpass', 2600, 6);
+    this.rumble = this.loop('sfx', 'lowpass', 160, 1.2);
     this.whistle = this.buildWhistle();
     this.fade = this.buildFade();
     this.buildRoom();
@@ -209,6 +231,14 @@ export class AudioEngine {
       this.grind.filter.frequency.setTargetAtTime(1700 + k * 1500 + Math.sin(t * 5) * 140, t, 0.06);
   }
 
+  /** A set piece's roar underfoot, 0 (none) .. 1; `pitch` opens it up. Every frame of a run. */
+  setPieceRoar(k: number, pitch: number) {
+    if (!this.ctx || !this.rumble) return;
+    const t = this.ctx.currentTime;
+    this.rumble.gain.gain.setTargetAtTime(k * 0.85, t, 0.12);
+    this.rumble.filter.frequency.setTargetAtTime(90 + pitch * 420, t, 0.15);
+  }
+
   /** How close the Fade is: 0 (far, or none) .. 1 (at the runner's back). Every frame of a run. */
   fadeNear(k: number) {
     if (!this.ctx || !this.fade) return;
@@ -226,6 +256,7 @@ export class AudioEngine {
     this.slide?.gain.gain.setTargetAtTime(0, t, 0.05);
     this.grind?.gain.gain.setTargetAtTime(0, t, 0.05);
     this.wall?.gain.gain.setTargetAtTime(0, t, 0.05);
+    this.rumble?.gain.gain.setTargetAtTime(0, t, 0.1);
   }
 
   // ----- voice helpers --------------------------------------------------------------------
@@ -249,7 +280,7 @@ export class AudioEngine {
     pan = 0,
   ) {
     const ctx = this.ctx;
-    if (!ctx || vol <= 0.001) return; // (too quiet to hear, and a ramp cannot start from 0)
+    if (!ctx || vol <= 0.001 || this.held) return; // (too quiet to hear, and a ramp cannot start from 0)
     const t = ctx.currentTime + delay;
     const o = ctx.createOscillator();
     o.type = type;
@@ -276,7 +307,7 @@ export class AudioEngine {
     pan = 0,
   ) {
     const ctx = this.ctx;
-    if (!ctx || vol <= 0.001) return; // (too quiet to hear, and a ramp cannot start from 0)
+    if (!ctx || vol <= 0.001 || this.held) return; // (too quiet to hear, and a ramp cannot start from 0)
     const t = ctx.currentTime + delay;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
@@ -601,6 +632,64 @@ export class AudioEngine {
     } else {
       this.tone('sfx', 'sawtooth', 58, 40, 1.0, 0.16);
       this.burst('sfx', 'lowpass', 500, 90, 1.1, 0.35, 0.7);
+    }
+  }
+  /** An endless run's set pieces: each beat of each has one big sound. */
+  setPiece(beat: SetPieceBeat) {
+    const v = (n = 0.06) => this.vary(n);
+    switch (beat) {
+      case 'towerCrack': // stone giving way, then the whole of it leaning
+        for (let i = 0; i < 4; i++)
+          this.burst('sfx', 'bandpass', 1700 * v(0.4), 380, 0.12, 0.34 - i * 0.05, 1.6, i * 0.11);
+        this.tone('sfx', 'sawtooth', 62, 34, 2.6, 0.2, 0.15);
+        this.tone('sfx', 'triangle', 176, 58, 2.4, 0.12, 0.3);
+        this.burst('sfx', 'lowpass', 140, 900, 2.5, 0.34, 0.8, 0.2);
+        break;
+      case 'towerLand':
+        this.music?.duck(0.45, 0.9);
+        this.tone('sfx', 'sine', 92, 22, 1.5, 0.85);
+        this.tone('sfx', 'triangle', 48, 26, 1.1, 0.4, 0.03);
+        this.burst('sfx', 'lowpass', 2400, 70, 1.5, 0.75, 0.6);
+        for (let i = 0; i < 6; i++)
+          this.burst('sfx', 'bandpass', 1300 * v(0.6), 260, 0.1, 0.16, 1.8, 0.25 + i * 0.13);
+        break;
+      case 'towerBreak':
+        this.burst('sfx', 'lowpass', 900 * v(0.2), 80, 0.8, 0.42, 0.7);
+        this.tone('sfx', 'sine', 80 * v(0.1), 28, 0.7, 0.36);
+        break;
+      case 'trainHorn': // two chords, the second held
+        for (const [at, len] of [
+          [0, 0.32],
+          [0.42, 1.2],
+        ])
+          for (const f of [233, 277, 349, 415]) {
+            this.tone('sfx', 'sawtooth', f, f * 0.985, len, 0.075, at);
+            this.tone('sfx', 'square', f / 2, (f / 2) * 0.985, len, 0.04, at);
+          }
+        this.burst('sfx', 'lowpass', 90, 700, 1.7, 0.4, 0.8);
+        break;
+      case 'trainClack': // both axles over a joint
+        for (const at of [0, 0.075]) {
+          this.tone('sfx', 'sine', 118 * v(), 52, 0.07, 0.3, at);
+          this.burst('sfx', 'bandpass', 1500 * v(), 620, 0.04, 0.16, 2, at);
+        }
+        break;
+      case 'trainBrake':
+        this.tone('sfx', 'sawtooth', 2350, 1500, 1.7, 0.03);
+        this.tone('sfx', 'triangle', 1980, 1240, 1.8, 0.07, 0.05);
+        this.burst('sfx', 'bandpass', 3400, 900, 1.8, 0.2, 3);
+        break;
+      case 'slideDrop':
+        this.tone('sfx', 'sine', 260, 46, 1.3, 0.5);
+        this.tone('sfx', 'triangle', 390, 70, 1.2, 0.12, 0.04);
+        this.burst('sfx', 'bandpass', 2200, 300, 1.5, 0.45, 0.8);
+        break;
+      case 'slideLaunch':
+        this.music?.duck(0.6, 0.6);
+        this.tone('sfx', 'sine', 60, 240, 0.7, 0.5);
+        this.tone('sfx', 'sawtooth', 110, 660, 0.9, 0.09, 0.02);
+        this.burst('sfx', 'bandpass', 500, 3800, 1.2, 0.5, 0.8);
+        break;
     }
   }
   /** Phase G: gravity turning (0..1 = how far): a falling-then-rising sweep under a soft whoosh. */

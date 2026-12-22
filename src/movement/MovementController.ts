@@ -134,6 +134,10 @@ export class MovementController {
   private wx = 0;
   private wz = 0;
   private hasWish = false;
+  /** How far over the stick is, 0..1 (1 for keys). */
+  private tilt = 1;
+  /** A stick's direction is not exactly 1 long: without this the pace would stick just under a step. */
+  private slack = 0;
 
   constructor(private world: CollisionWorld) {}
 
@@ -436,6 +440,10 @@ export class MovementController {
     }
     this.wx = wx;
     this.wz = wz;
+    // a key is always all the way over; only an analogue stick asks for less, or for a hair under 1
+    const stick = !Number.isInteger(inp.moveX) || !Number.isInteger(inp.moveZ);
+    this.tilt = stick && this.hasWish && wl < 1 ? wl : 1;
+    this.slack = stick ? 1e-6 : 0;
 
     // ride moving surfaces
     const pv = this.platformVel;
@@ -586,20 +594,27 @@ export class MovementController {
       this.height = this.cfg.standHeight;
     }
     const fullPace = inp.sprint && inp.moveZ > 0;
-    const top = this.crouched
-      ? this.cfg.crouchSpeed
-      : fullPace
-        ? this.cfg.sprintSpeed + (this.sprinting ? this.cfg.sprintBoost : 0)
-        : this.cfg.runSpeed;
+    const tilt = this.tilt;
+    const top =
+      tilt *
+      (this.crouched
+        ? this.cfg.crouchSpeed
+        : fullPace
+          ? this.cfg.sprintSpeed + (this.sprinting ? this.cfg.sprintBoost : 0)
+          : this.cfg.runSpeed);
     if (this.hasWish) {
+      const ux = this.wx / tilt,
+        uz = this.wz / tilt;
       let ns: number;
-      if (speed > top) ns = Math.max(top, speed - this.cfg.overspeedDecay * dt);
-      else if (speed < Math.min(top, this.cfg.runSpeed))
+      // (easing the stick back slows the runner sooner than momentum alone would)
+      const decay = this.cfg.overspeedDecay + (1 - tilt) * this.cfg.groundDecel;
+      if (speed > top) ns = Math.max(top, speed - decay * dt);
+      else if (speed < Math.min(top, this.cfg.runSpeed) - this.slack)
         ns = Math.min(Math.min(top, this.cfg.runSpeed), speed + this.cfg.runAccel * dt);
       else ns = Math.min(top, speed + this.cfg.sprintAccel * dt);
       // carrying extra momentum only works when roughly following it
-      if (speed > 0.1 && (v.x * this.wx + v.z * this.wz) / speed < 0.5) ns = Math.min(ns, top);
-      this.steer(this.wx * ns, this.wz * ns, this.cfg.groundSteer * dt);
+      if (speed > 0.1 && (v.x * ux + v.z * uz) / speed < 0.5) ns = Math.min(ns, top);
+      this.steer(ux * ns, uz * ns, this.cfg.groundSteer * dt);
     } else {
       this.steer(0, 0, this.cfg.groundDecel * dt);
     }

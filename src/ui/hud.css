@@ -620,6 +620,10 @@
   border-left-color: #fff;
   background: rgba(8, 10, 18, 0.6);
 }
+/* (an announcement has this place while it is up) */
+.hud:has(.callout) .prompt.hint {
+  visibility: hidden;
+}
 
 /* ---------- 2D screen flashes ---------- */
 .flash {
@@ -1147,7 +1151,7 @@ html[data-universe='psyche'] .hud-tl {
   background: #ffd35c;
   box-shadow: 0 0 12px #ffd35c;
 }
-.evo-meters .surge-key {
+.evo-meters .surge-key kbd {
   font-size: 0.6em;
 }
 .evo-meters .segs {

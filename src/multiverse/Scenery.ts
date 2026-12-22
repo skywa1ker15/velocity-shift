@@ -474,6 +474,7 @@ function placements(
     }
   }
   for (const c of data.checkpoints as unknown as { p: number[] }[]) if (c.p) add(c.p, [6, 8, 6]);
+  for (const v of data.space ?? []) add(v.p, v.s);
   if (!boxes.length) return [];
   const rng = makeRng(seed);
   const out: { x: number; y: number; z: number; far: number }[] = [];

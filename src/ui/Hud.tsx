@@ -11,10 +11,12 @@ import { useUi, type Flash } from '../app/store';
 import { formatTime } from '../core/math';
 import { FADE, MAX_LIVES } from '../endless/EndlessRun';
 import { TWISTS } from '../endless/twists';
-import { keyLabel, type Action } from '../input/bindings';
+import type { Action } from '../input/bindings';
 import { levelById } from '../levels/registry';
 import { HeldLine } from './heldLine';
+import { MissionLine } from './Missions';
 import { useGame } from './App';
+import { Key, usePad } from './keys';
 // --- icons (inline, currentColor) -------------------------------------------------------
 const IconJump = () => (
   <svg viewBox="0 0 24 24" aria-hidden>
@@ -127,17 +129,10 @@ function FlashLayer() {
 }
 
 // --- prompts and hints ------------------------------------------------------------------
-function keyFor(game: ReturnType<typeof useGame>, action: string) {
-  const codes = game.save.data.bindings[action as Action] ?? [];
-  if (action === 'forward') return 'W A S D';
-  // prefer a keyboard key over a mouse button for the label when both are bound
-  const kb = codes.find((c) => !c.startsWith('Mouse')) ?? codes[0];
-  return keyLabel(kb);
-}
-
 function Prompt() {
   const prompt = useUi((s) => s.prompt);
   const hint = useUi((s) => s.hint);
+  const pad = usePad();
   const game = useGame();
   const [hintOn, setHintOn] = useState(false);
   useEffect(() => {
@@ -155,13 +150,20 @@ function Prompt() {
   const wrong = useUi((s) => s.wrongWay !== null);
   const p = prompt ?? (hintOn && hint ? hint : null);
   if (!p || wrong) return null;
-  const mouse = (game.save.data.bindings[p.action as Action] ?? []).includes('Mouse0');
+  const mouse = !pad && (game.save.data.bindings[p.action as Action] ?? []).includes('Mouse0');
+  // (the first lesson names the keyboard's and mouse's ways of moving and looking)
+  const text = pad
+    ? p.text
+        .replace('the movement keys', 'the left stick')
+        .replace('the mouse', 'the right stick')
+        .replace('the key', 'the button')
+    : p.text;
   return (
     <div className={'prompt' + (prompt ? '' : ' hint')} key={p.text} role="status">
-      <kbd>{keyFor(game, p.action)}</kbd>
+      <Key a={p.action} />
       {mouse && p.action === 'attack' && <span className="or">or</span>}
       {mouse && p.action === 'attack' && <kbd>LMB</kbd>}
-      <span>{p.text}</span>
+      <span>{text}</span>
     </div>
   );
 }
@@ -171,7 +173,7 @@ let drawsThisSession = 0;
 
 /** Stowed / drawn state, auto-sheathe ring, 3-step combo pips and the level's break tally. */
 function SwordChip() {
-  const game = useGame();
+  const pad = usePad();
   const sw = useUi((s) => s.hud.sword);
   const prev = useRef(sw.phase);
   if (prev.current === 0 && sw.phase !== 0) drawsThisSession++;
@@ -215,8 +217,8 @@ function SwordChip() {
         ) : (
           teach && (
             <span className="keys">
-              <kbd>{keyFor(game, 'attack')}</kbd>
-              <kbd>LMB</kbd>
+              <Key a="attack" />
+              {!pad && <kbd>LMB</kbd>}
             </span>
           )
         )}
@@ -395,7 +397,6 @@ function EffectsPanel() {
 /** Flux meter (with the Surge cost marked), Flow gauge and any running timers. */
 function EvoMeters({ still }: { still: boolean }) {
   const evo = useUi((s) => s.hud.evo);
-  const game = useGame();
   if (!evo) return null;
   const cost = 30;
   return (
@@ -408,9 +409,9 @@ function EvoMeters({ still }: { still: boolean }) {
             <u style={{ left: `${cost}%` }} />
           </div>
           {evo.canSurge && (
-            <kbd className="surge-key" title="Surge">
-              {keyFor(game, 'surge')}
-            </kbd>
+            <span className="surge-key" title="Surge">
+              <Key a="surge" />
+            </span>
           )}
         </div>
       </Quiet>
@@ -455,7 +456,6 @@ function EvoMeters({ still }: { still: boolean }) {
 function RestartRing() {
   const hold = useUi((s) => s.hud.restartHold);
   const endless = useUi((s) => !!s.endless);
-  const game = useGame();
   if (hold < 0.12) return null;
   const R = 15;
   const C = 2 * Math.PI * R;
@@ -474,7 +474,7 @@ function RestartRing() {
         />
       </svg>
       <span>
-        <kbd>{keyFor(game, 'restart')}</kbd> {endless ? 'new run' : 'restart level'}
+        <Key a="restart" /> {endless ? 'new run' : 'restart level'}
       </span>
     </div>
   );
@@ -674,6 +674,7 @@ export function Hud({ frozen }: { frozen?: boolean }) {
             </div>
           </Quiet>
         )}
+        {!frozen && endless && <MissionLine />}
         {!frozen && <WrongWayBanner />}
       </div>
 

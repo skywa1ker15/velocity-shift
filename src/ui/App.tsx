@@ -13,6 +13,8 @@ import {
 import type { Game } from '../app/Game';
 import { useUi, type Toast } from '../app/store';
 import { Hud } from './Hud';
+import { PadLegend } from './keys';
+import { keepFocus, pushMenu, topMenu, type MenuEntry } from './menuNav';
 import {
   Collection,
   Credits,
@@ -61,9 +63,20 @@ export function Btn({
 export function useMenuNav(onBack?: () => void, autoFocus = true, horizontal = false) {
   const ref = useRef<HTMLDivElement>(null);
   const focused = useRef(false);
+  const entry = useRef<MenuEntry | null>(null);
+  // on the stack of menus for as long as it is up; the one on top has the keys and the pad
+  useEffect(() => {
+    if (!ref.current) return;
+    const leave = pushMenu((entry.current = { el: ref.current }));
+    return () => {
+      leave();
+      if (useUi.getState().pad.on) keepFocus();
+    };
+  }, []);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    if (entry.current) entry.current.back = onBack;
     const items = () =>
       Array.from(el.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, [tabindex="0"]'));
     if (autoFocus && !focused.current) {
@@ -71,6 +84,7 @@ export function useMenuNav(onBack?: () => void, autoFocus = true, horizontal = f
       (el.querySelector<HTMLElement>('[data-autofocus]') ?? items()[0])?.focus({ preventScroll: true });
     }
     const onKey = (e: KeyboardEvent) => {
+      if (topMenu() !== entry.current) return; // (Settings is open over this menu)
       const tag = (document.activeElement?.tagName ?? '').toLowerCase();
       if (e.key === 'Escape' && onBack) {
         e.preventDefault();
@@ -225,6 +239,7 @@ export function App({ game }: { game: Game | null }) {
   const overlay = useUi((s) => s.overlay);
   const contextLost = useUi((s) => s.contextLost);
   const storageOk = useUi((s) => s.storageOk);
+  const soundHeld = useUi((s) => s.soundHeld);
   const set = useUi((s) => s.set);
   const closeOverlay = () => set({ overlay: null });
   let body: ReactNode;
@@ -282,9 +297,16 @@ export function App({ game }: { game: Game | null }) {
       {body}
       {overlay === 'settings' && <SettingsPanel onBack={closeOverlay} />}
       {overlay === 'controls' && <ControlsPanel onBack={closeOverlay} />}
+      {overlay === 'padControls' && <ControlsPanel pad onBack={closeOverlay} />}
+      <PadLegend />
       <Toasts />
       {contextLost && (
         <div className="banner">Graphics context lost — waiting for the browser to restore it…</div>
+      )}
+      {soundHeld && screen !== 'playing' && (
+        <div className="banner soft">
+          This browser keeps the sound off until you press a key or click once. A gamepad does not count.
+        </div>
       )}
       {!storageOk && screen === 'menu' && (
         <div className="banner soft">

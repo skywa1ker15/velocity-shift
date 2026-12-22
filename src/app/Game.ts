@@ -44,6 +44,9 @@ import { withSlashables } from '../gameplay/slashables';
 import { Simulation } from '../gameplay/Simulation';
 import type { Action, Bindings } from '../input/bindings';
 import { InputManager } from '../input/InputManager';
+import type { PadBindings } from '../input/pad';
+import { PadInput } from '../input/PadInput';
+import * as menuNav from '../ui/menuNav';
 import { levelById, levels } from '../levels/registry';
 import type { LevelData, LevelMeta } from '../levels/types';
 import { MoveState } from '../movement/types';
@@ -51,6 +54,7 @@ import { initPhysics } from '../physics/PhysicsWorld';
 import {
   addTotals,
   checkAchievements,
+  bankRun,
   cosmeticFor,
   finishRun,
   isUnlocked,
@@ -85,10 +89,22 @@ import {
   type SurgePhase,
 } from '../endless/EndlessRun';
 import { ROUTE_GEN } from '../endless/sector';
+import { OUTFITS } from '../character/looks';
+import { TrailFx } from '../fx/trails';
+import {
+  canSwap,
+  missionRows,
+  MissionWatch,
+  refill,
+  swap,
+  tallyRun,
+  type MissionRow,
+} from '../progression/missions';
 import { doorCentre } from '../endless/doors';
 import type { Risk } from '../endless/kinds';
 import { FadeView } from '../endless/FadeView';
 import { ShiftVeil } from '../endless/ShiftVeil';
+import { SetPieceView } from '../endless/SetPieceView';
 import { TwistView } from '../endless/TwistView';
 import { TWISTS } from '../endless/twists';
 
@@ -151,6 +167,7 @@ export class Game {
   readonly audio = new AudioEngine();
   readonly renderer: Renderer;
   readonly input: InputManager;
+  readonly pad: PadInput;
   mode: Mode = 'idle';
   sim: Simulation | null = null;
   meta: LevelMeta | null = null;
@@ -217,7 +234,8 @@ export class Game {
   private accent = new THREE.Color();
   private rides: RideFx;
   private streak = new THREE.Color();
-  private trailStyle = 0;
+  private linesTint: THREE.Color | null = null;
+  private trail!: TrailFx;
   private loadToken = 0;
   private slideSparkT = 0;
   private menuData: LevelData | null = null;
@@ -247,6 +265,7 @@ export class Game {
     this.body = new Body(this.renderer.viewScene, this.renderer.scene);
     this.body.setMotion(this.motion);
     this.stickers = new Stickers(420);
+    this.trail = new TrailFx(this.stickers);
     this.fx = new FxKit({
       stickers: this.stickers,
       sparks: this.sparks,
@@ -259,6 +278,19 @@ export class Game {
       carry: this.carry,
     });
     this.rides = new RideFx(this.audio, this.rig, this.fx, this.accent);
+    this.pieceView = new SetPieceView({
+      audio: this.audio,
+      rig: this.rig,
+      fx: this.fx,
+      accent: this.accent,
+      dust: this.dust,
+      motion: () => this.motion,
+      call: (label, sub) => ui.getState().call('shift', label, sub),
+      debris: (at, size, count) => {
+        const look = this.debrisLook;
+        this.view?.spawnDebris(at, size, Math.ceil(count * look.amount), look.shape, look.push);
+      },
+    });
     this.pctx = {
       bus: this.bus,
       scene: this.renderer.scene,
@@ -313,6 +345,7 @@ export class Game {
 
     this.input.onLockChange = (locked) => this.onLockChange(locked);
     this.input.onAction = (a, down) => this.onAction(a, down);
+    this.pad = this.attachPad();
     this.renderer.onContextLost = () => {
       ui.getState().set({ contextLost: true });
       if (this.mode === 'playing') this.pause();
@@ -339,6 +372,7 @@ export class Game {
     this.loop = new FixedLoop(
       () => this.tick(),
       (alpha, dt) => this.frame(alpha, dt),
+      (dt) => this.pad.poll(dt),
     );
     this.loop.start();
   }
@@ -362,6 +396,7 @@ export class Game {
     this.motion = motionProfile(s);
     this.body.setMotion(this.motion);
     this.input.settings = s;
+    this.input.padBindings = this.save.data.padBindings; // (an imported save brings its own)
     let tier: TierName;
     let scale = s.resolutionScale;
     if (s.preset === 'auto') {
@@ -393,6 +428,84 @@ export class Game {
     ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
   }
 
+  /** Gamepad buttons, changed or loaded. */
+  setPadBindings(b: PadBindings) {
+    this.save.data.padBindings = b;
+    this.input.padBindings = b;
+    this.save.save();
+    ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
+  }
+
+  /** The gamepad (input/PadInput.ts): what it drives outside play, and what shakes it. */
+  private attachPad(): PadInput {
+    const set = ui.getState().set;
+    const pad = new PadInput(this.input, {
+      screen: () => {
+        const s = ui.getState().screen;
+        if (this.mode === 'playing') return 'play';
+        return s === 'title'
+          ? 'title'
+          : s === 'loading' || s === 'boot' || s === 'unsupported'
+            ? 'busy'
+            : 'menu';
+      },
+      start: () => {
+        this.audio.fromPad = true;
+        this.startAudio();
+        set({ screen: 'menu' });
+        // (a browser that lets a pad start the sound takes a moment to do it)
+        setTimeout(() => this.watchSound(), 400);
+      },
+      pause: () => this.pause(),
+      go: () => void this.begin(),
+      move: menuNav.moveFocus,
+      select: () => {
+        if (this.audio.held) this.audio.init(); // (a browser may have come round to the pad by now)
+        menuNav.pressFocused();
+      },
+      back: menuNav.goBack,
+      tab: menuNav.switchTab,
+      scroll: menuNav.scrollMenu,
+      shortcut: menuNav.pressShortcut,
+      keepFocus: menuNav.keepFocus,
+      changed: (p) => {
+        const was = ui.getState().pad;
+        set({ pad: p });
+        const root = document.documentElement.dataset;
+        root.device = p.on ? 'pad' : 'keys';
+        root.pad = p.style;
+        if (p.on && p.odd && !(was.on && was.odd) && !this.oddToldOnce) {
+          this.oddToldOnce = true;
+          ui.getState().toast(
+            'info',
+            'Unusual gamepad',
+            'Its buttons may not match the names shown. You can change them in Controls.',
+          );
+        }
+      },
+    });
+    this.bus.on('move', ({ kind, impact }) => {
+      if (kind === 'dash') pad.buzz('dash', this.motion.intensity);
+      else if (kind === 'land' && impact > 5) pad.buzz('land', this.motion.intensity, 0.25 + impact / 24);
+    });
+    return pad;
+  }
+  private oddToldOnce = false;
+
+  /** Started from a pad, with the sound still held back: say so, and start it on a key or a click. */
+  private watchSound() {
+    if (!this.audio.held) return;
+    ui.getState().set({ soundHeld: true });
+    const go = () => this.audio.init();
+    const kinds = ['keydown', 'pointerdown'] as const;
+    for (const k of kinds) window.addEventListener(k, go);
+    this.audio.ctx!.onstatechange = () => {
+      if (this.audio.held) return;
+      for (const k of kinds) window.removeEventListener(k, go);
+      ui.getState().set({ soundHeld: false });
+    };
+  }
+
   equip(category: CosmeticCategory, id: string) {
     this.save.data.equipped[category] = id;
     this.applyCosmetics();
@@ -407,10 +520,17 @@ export class Game {
     this.slash.setAccent(this.accent);
     this.body.setAccent(suit.color);
     this.ghost.setColor(suit.color);
-    this.trailStyle = cosmeticFor(s, 'trail').style ?? 0;
-    this.equippedForm = cosmeticFor(s, 'blade').form ?? 'base';
+    const worn = suit.outfit ? OUTFITS[suit.outfit] : null,
+      blade = cosmeticFor(s, 'blade');
+    this.body.setOutfit(worn);
+    this.body.setSwordSkin(blade.skin ?? null);
+    this.menuRunner.setAccent(suit.color);
+    this.menuRunner.setLook(worn, blade.skin ?? null);
+    this.trail.style = cosmeticFor(s, 'trail').style ?? 0;
+    this.equippedForm = blade.form ?? 'base';
     const lines = cosmeticFor(s, 'lines');
     this.streak.set(lines.color || this.universeStreak || this.env.streak);
+    this.linesTint = lines.color ? this.streak : null;
     document.documentElement.dataset.hud = cosmeticFor(s, 'hud').id;
   }
 
@@ -501,7 +621,9 @@ export class Game {
     arrive: (def, env, announce) => {
       this.applyFxLook(def.id, env);
       this.audio.setUniverse(def.id);
-      if (announce && this.mode === 'playing') ui.getState().call('shift', def.name, def.tagline);
+      // (not over a set piece's own call)
+      if (announce && this.mode === 'playing' && !this.pieceView.near)
+        ui.getState().call('shift', def.name, def.tagline);
       document.documentElement.dataset.universe = def.id;
       this.body.setPalette(env.hands);
       this.menuRunner.setPalette(env.hands);
@@ -1119,6 +1241,13 @@ export class Game {
   async begin() {
     if (this.mode !== 'ready' && this.mode !== 'paused') return;
     ui.getState().set({ lockHint: false });
+    // a gamepad needs no pointer lock (and its buttons could not ask for one)
+    if (this.pad.inUse) {
+      this.input.lockFree = !this.input.locked;
+      this.enterPlay();
+      return;
+    }
+    this.input.lockFree = false;
     await this.input.requestLock();
     // browsers refuse a re-lock for a moment after Esc: stay put and ask for another click
     if (document.pointerLockElement !== this.renderer.canvas && !(window as any).__vsAllowUnlocked) {
@@ -1131,6 +1260,7 @@ export class Game {
   private enterPlay() {
     this.mode = 'playing';
     this.input.enabled = true;
+    this.pad.clearLost();
     this.audio.setMuted(false);
     this.loop.resetClock();
     ui.getState().set({ screen: 'playing', overlay: null, lockHint: false });
@@ -1141,6 +1271,7 @@ export class Game {
     this.mode = 'paused';
     this.input.enabled = false;
     this.input.exitLock();
+    this.pad.still();
     this.audio.silenceLoops();
     this.audio.setMuted(true);
     this.restartHold = -1;
@@ -1275,14 +1406,7 @@ export class Game {
       this.rig.onDoubleJump();
       this.body.onDoubleJump();
       // an "air step": a plate of light to push off, with glints thrown down
-      this.stickers.spawn(feet(), this.accent, {
-        sprite: this.trailStyle === 2 ? Sprite.star : Sprite.ring,
-        frames: this.trailStyle === 2 ? 4 : 2,
-        size: 0.8,
-        grow: 2.4,
-        life: 0.38,
-        normal: UP,
-      });
+      this.trail.mark('air', feet(), UP, this.accent, { size: 0.8, grow: 2.4, life: 0.38 });
       this.impactFx = Math.max(this.impactFx, 0.5);
       this.fx.glints(_v, 6, 3.5, 0.24, this.accent, -1);
       this.sparks.emit(_v, DOWN, this.fx.count(8), this.accent, {
@@ -1315,14 +1439,7 @@ export class Game {
       _n.set(fx, 0, fz);
       // punch a ring through the air ahead and leave one behind
       _v.set(pl.pos.x + fx * 6, pl.pos.y + 1.2, pl.pos.z + fz * 6);
-      this.stickers.spawn(_v, this.accent, {
-        sprite: this.trailStyle === 2 ? Sprite.star + 2 : Sprite.ring,
-        frames: 2,
-        size: 1.2,
-        grow: 2.6,
-        life: 0.32,
-        normal: _n,
-      });
+      this.trail.mark('dash', _v, _n, this.accent, { size: 1.2, grow: 2.6, life: 0.32 });
       _v.set(pl.pos.x + fx * 10, pl.pos.y + 1.2, pl.pos.z + fz * 10);
       this.stickers.spawn(_v, this.dust, {
         sprite: Sprite.ring + 1,
@@ -1485,14 +1602,7 @@ export class Game {
       // kick off: an impact star stamped on the wall and dust thrown along it
       _n.set(pl.wallNormal.x, 0, pl.wallNormal.z);
       this.wallPoint(1.1, 0.22);
-      this.stickers.spawn(_v, this.accent, {
-        sprite: this.trailStyle === 1 ? Sprite.ring : Sprite.star,
-        frames: this.trailStyle === 1 ? 2 : 4,
-        size: 1,
-        grow: 2,
-        life: 0.36,
-        normal: _n,
-      });
+      this.trail.mark('wall', _v, _n, this.accent, { size: 1, grow: 2, life: 0.36 });
       this.fx.puffs(_v, 3, 1.8, 0.32, _n);
     });
     ev.on('vault', () => {
@@ -1559,6 +1669,7 @@ export class Game {
       this.fx.glints(_v, 6, 3, 0.3, this.accent, 1);
     });
     sim.events.on('death', ({ reason }) => {
+      this.pad.buzz('caught', this.motion.intensity, reason === 'fade' ? 1 : 0.6);
       if (reason === 'fade') audio.caught();
       else audio.death();
       ui.getState().fire(
@@ -1607,6 +1718,7 @@ export class Game {
     });
     sim.events.on('signal', ({ kind, entity }) => {
       const d = Math.hypot(entity.p.x - pl.pos.x, entity.p.y - pl.pos.y, entity.p.z - pl.pos.z);
+      if (this.pieceView.signal(kind, entity)) return;
       if (kind === 'boost') audio.boost();
       else if (this.rides.signal(kind, entity, pl)) this.flowMove();
       else if (kind === 'jumppad') audio.jumpPad();
@@ -1855,7 +1967,7 @@ export class Game {
         .addScaledVector(_fr, Math.cos(a) * r * 1.3)
         .addScaledVector(_fu, Math.sin(a) * r * 0.8);
       _fn.copy(eye).sub(_fp).normalize();
-      this.stickers.spawn(_fp, s % 5 === 0 ? this.accent : WHITE, {
+      this.stickers.spawn(_fp, this.linesTint ?? (s % 5 === 0 ? this.accent : WHITE), {
         sprite: Sprite.streak,
         size: 0.34 + 0.2 * k,
         stretch: 8 + 6 * k,
@@ -1961,6 +2073,7 @@ export class Game {
     }
     const playing = this.mode === 'playing';
     if (this.mode !== 'paused') this.time += dt;
+    if (playing && this.sim?.player.state === MoveState.Rail) this.pad.buzz('grind', this.motion.intensity);
 
     if (this.auto && playing && this.auto.sample(dt)) this.applySettings();
 
@@ -2160,7 +2273,10 @@ export class Game {
     const lv = pl.toLocal(pl.vel, _lvel);
     const speed3 = Math.hypot(speed, lv.y);
     this.impactFx = Math.max(0, this.impactFx - dt * 4.5);
-    if (this.mode === 'playing') this.speedStreaks(pl, dt);
+    if (this.mode === 'playing') {
+      this.speedStreaks(pl, dt);
+      this.trail.update(pl, dt, this.accent, this.settings.particles);
+    }
     // speed reads through a steady edge vignette (the old flickering speed lines are gone)
     this.renderer.universeFx.speed =
       clamp((Math.max(speed, speed3 * 0.9) - 11.5) / 14, 0, 1) * this.motion.speedLines;
@@ -2567,6 +2683,8 @@ export class Game {
   private fadeView = new FadeView();
   /** The sector's twist, seen (night's light, the glowing strips). */
   private twistView = new TwistView();
+  /** The sector's set piece, seen, heard and felt. */
+  private pieceView: SetPieceView;
   private readonly fadeAt = { x: 0, y: 0, z: 0, yaw: 0 };
   /** The Fade is close (the warning sounds once each time it comes near). */
   private fadeNear = false;
@@ -2632,6 +2750,43 @@ export class Game {
     return `${Math.abs(d).toFixed(1)} s ${d <= 0 ? 'ahead of' : 'behind'} your ghost`;
   }
 
+  // ----- run missions (progression/missions.ts) -----
+  private missionWatch: MissionWatch | null = null;
+  private get missionCtx() {
+    return { bestSector: this.save.data.endless.bestSector, ghost: this.canRace };
+  }
+  /** The open missions, with what the run under way adds (the ready card and the pause screen). */
+  missionRows(): MissionRow[] {
+    return missionRows(
+      this.save.data.missions,
+      this.endless && !this.endlessBanked ? tallyRun(this.endless) : null,
+    );
+  }
+  /** One may be swapped a day, and only before a run has begun. */
+  get canSwapMission() {
+    return this.mode === 'ready' && canSwap(this.save.data.missions, dayKey());
+  }
+  swapMission(id: string) {
+    const run = this.endless;
+    if (!run || !this.canSwapMission || !swap(this.save.data.missions, id, dayKey(), this.missionCtx)) return;
+    this.missionWatch = new MissionWatch(this.save.data.missions, tallyRun(run));
+    this.save.save();
+    ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
+  }
+  /** The player has looked at what is new to wear. */
+  seenLooks() {
+    if (!this.save.data.missions.unseen.length) return;
+    this.save.data.missions.unseen = [];
+    this.save.save();
+    ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
+  }
+  private watchMissions(run: EndlessRun) {
+    const news = this.mode === 'playing' && !run.over ? this.missionWatch?.update(tallyRun(run)) : null;
+    if (!news) return;
+    ui.getState().set({ missionNews: news });
+    if (news.done) this.audio.achievement();
+  }
+
   /** Keep a run's distance, and its recording when it is the one to race from now on. */
   private bankEndless(run: EndlessRun) {
     const snap = run.snapshot();
@@ -2644,8 +2799,9 @@ export class Game {
           void saveGhost(key, data);
         }
     }
+    const missions = bankRun(this.save.data, tallyRun(run), this.missionCtx);
     this.endlessBanked = true;
-    return { snap, ...out };
+    return { snap, missions, ...out };
   }
 
   /** Start an endless run. `seed`: replay a given run (tests); a new one each time otherwise. */
@@ -2664,6 +2820,9 @@ export class Game {
     this.lastSurge = 'calm';
     this.endlessBanked = false;
     this.fadeNear = false;
+    refill(this.save.data.missions, this.missionCtx);
+    this.missionWatch = new MissionWatch(this.save.data.missions, tallyRun(this.endless));
+    ui.getState().set({ missionNews: null });
     return this.loadSector(true);
   }
 
@@ -2672,13 +2831,15 @@ export class Game {
     const run = this.endless;
     if (!run) return;
     if (!this.endlessBanked) {
-      this.bankEndless(run);
+      // (no end screen to show them on)
+      for (const c of this.bankEndless(run).missions.unlocks) ui.getState().toast('unlock', c.name, c.how);
       this.save.save();
     }
     run.leave();
     this.endless = null;
     this.fadeView.clear();
     this.twistView.clear();
+    this.pieceView.clear();
     this.renderer.universeFx.fade = 0;
     this.audio.fadeNear(0);
     this.audio.setChase(null);
@@ -2740,6 +2901,8 @@ export class Game {
       this.renderer.scene.add(this.fadeView.group);
       this.twistView.enter(run.sector.twist, sim, this.env);
       this.renderer.scene.add(this.twistView.group);
+      this.pieceView.enter(run.sector.piece, sim, this.env);
+      this.renderer.scene.add(this.pieceView.group);
       if (sim.evo) {
         this.evoView = new EvoView(sim.evo);
         this.renderer.scene.add(this.evoView.group);
@@ -2831,7 +2994,7 @@ export class Game {
       const e = this.save.data.endless,
         was = e.best;
       const rival = run.kind === 'race' ? e.ghostBest : run.day && e.day === run.day ? e.dayBest : 0;
-      const { snap, record, dayRecord, styleRecord } = this.bankEndless(run);
+      const { snap, record, dayRecord, styleRecord, missions } = this.bankEndless(run);
       this.mode = 'results';
       this.input.enabled = false;
       this.input.exitLock();
@@ -2849,6 +3012,7 @@ export class Game {
           styleRecord,
           rival,
           story: run.story,
+          missions,
         },
         prompt: null,
         wrongWay: null,
@@ -2907,6 +3071,7 @@ export class Game {
     const close = chased ? clamp(1 - (gap - 4) / 40, 0, 1) : 0;
     this.audio.fadeNear(close);
     this.audio.setChase(chased ? { speed: this.sim!.player.speed, near: close, surge } : 'rest');
+    if (this.sim) this.pieceView.frame(this.sim, chased, dt);
     this.fadeView.update(
       this.mode === 'paused' ? 0 : dt,
       this.time,
@@ -2921,9 +3086,13 @@ export class Game {
     if (surge !== this.lastSurge) {
       if (chased && surge === 'warn') {
         this.audio.fadeSurge();
-        ui.getState().call('fade', 'THE FADE SURGES', 'Keep moving');
-      } else if (chased && surge === 'lunge') this.audio.fadeLunge();
-      else if (chased && surge === 'calm' && this.lastSurge === 'hunt')
+        this.pad.buzz('surge', this.motion.intensity);
+        // (a set piece's surge comes with the set piece's own call)
+        if (!this.pieceView.near) ui.getState().call('fade', 'THE FADE SURGES', 'Keep moving');
+      } else if (chased && surge === 'lunge') {
+        this.audio.fadeLunge();
+        this.pad.buzz('lunge', this.motion.intensity);
+      } else if (chased && surge === 'calm' && this.lastSurge === 'hunt')
         ui.getState().call('flow', 'OUTRAN IT', `${Math.round(gap)} m clear`);
       this.lastSurge = surge;
     }
@@ -2950,6 +3119,7 @@ export class Game {
     this.endlessHudT = 0;
     const prev = ui.getState().endless;
     const snap = run.snapshot();
+    this.watchMissions(run);
     // at most one tick per push, however many moves paid since the last
     if (!force && prev && snap.lastMoment && snap.lastMoment !== prev.lastMoment)
       this.audio.styleTick(snap.mult);

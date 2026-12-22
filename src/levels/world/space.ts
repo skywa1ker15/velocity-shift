@@ -182,6 +182,11 @@ export function keepOutFor(data: LevelData, slots: readonly Slot[]): KeepOut {
       max: [z.max[0] + CLEAR.moving, z.max[1] + CLEAR.moving, z.max[2] + CLEAR.moving],
     });
   }
+  for (const v of data.space ?? [])
+    k.add({
+      min: [v.p[0] - v.s[0] / 2, v.p[1] - v.s[1] / 2, v.p[2] - v.s[2] / 2],
+      max: [v.p[0] + v.s[0] / 2, v.p[1] + v.s[1] / 2, v.p[2] + v.s[2] / 2],
+    });
   // the line itself, including the stretch between two recorded points
   const pts = slots.filter((s) => s.k !== 'cut');
   const addPt = (x: number, y: number, z: number) =>

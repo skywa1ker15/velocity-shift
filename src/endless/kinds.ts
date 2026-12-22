@@ -16,3 +16,6 @@ export interface StyleMoment {
   /** The run's distance when it happened (m). */
   distance: number;
 }
+
+/** One big moment built into a sector: a tower that comes down, a train roof, a long slide. */
+export type SetPieceId = 'towerFall' | 'trainRoof' | 'longSlide';

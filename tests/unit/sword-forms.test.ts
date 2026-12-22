@@ -1,6 +1,7 @@
 /** The redesigned sword: every form's geometry, the bones it hangs on, and the transformation. */
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { SKINS, type SkinId } from '../../src/character/looks';
 import { SWORD_FORMS, type SwordForm } from '../../src/core/presentation';
 import { triangles } from '../../src/character/shapes';
 import { SWORD_FORM_LOOKS, TRANSFORM_SECONDS, TRANSFORM_SWAP } from '../../src/character/SwordForms';
@@ -249,5 +250,40 @@ describe('sword transformation', () => {
     const bones = rig.mesh.skeleton.bones;
     for (let i = 0; i <= SWORD_BONE.blade3; i++) expect(bones[i].scale.x).toBeCloseTo(1, 5);
     rig.dispose();
+  });
+});
+
+describe('skins of the plain blade', () => {
+  const ids = Object.keys(SKINS) as SkinId[];
+  it('keep the frame, the length and the bones of the sword they stand in for', () => {
+    for (const id of ids) {
+      const b = bounds(buildSwordForm('base', false, id).parts.build(0));
+      expect(b.max.y, id).toBeGreaterThan(SWORD.bladeLength - 0.03);
+      expect(b.max.y, id).toBeLessThan(SWORD.bladeLength + 0.02);
+      expect(b.min.y, id).toBeGreaterThan(-0.27);
+      expect(b.max.x, id).toBeLessThan(0.12);
+      const s = buildSwordForm('base', true, id);
+      expect(s.pivots.length).toBe(SWORD_BONE_COUNT);
+      expect(triangles(s.parts.build(0.003)), id).toBeLessThan(6000);
+    }
+  });
+
+  it('swap on the rig and leave the power-up forms alone', () => {
+    const rig = new SwordRig({ ink: 0.003 });
+    let mesh!: THREE.SkinnedMesh;
+    rig.group.traverse((o) => {
+      if (!mesh && (o as THREE.SkinnedMesh).isSkinnedMesh) mesh = o as THREE.SkinnedMesh;
+    });
+    const plain = mesh.geometry;
+    rig.setSkin('jade');
+    const jade = mesh.geometry;
+    expect(jade).not.toBe(plain);
+    rig.setForm('frost', false);
+    const frost = mesh.geometry;
+    rig.setSkin('onyx');
+    expect(mesh.geometry).toBe(frost);
+    rig.setSkin(null);
+    rig.setForm('base', false);
+    expect(mesh.geometry).toBe(plain);
   });
 });

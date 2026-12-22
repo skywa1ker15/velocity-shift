@@ -24,8 +24,9 @@ CI (`.github/workflows/ci.yml`) runs all five on every push.
 | Simulation | `tests/sim/hazards.test.ts` | hazard fairness, measured with the real entity code: Momentum crusher hall pass rate ≥ 35% and safe window ≥ 0.35 s at sprint pace, ≥ 20% at 8 m/s, ≤ 80% at any pace (still a challenge); every telegraphing lethal mover warns ≥ 0.5 s before moving; the laser run is cleared at sprint with input ±0.15 s early/late |
 | End-to-end | `tests/e2e/game.spec.ts` | in a real browser, failing on **any console error**: boot → title → every menu; load → move with real key events → pause (simulation frozen) → resume → restart → finish → results → retry → main menu; settings and records persist across a reload; all three courses load, render and tick; leaving a level releases GPU resources; key rebinding with conflict handling |
 | End-to-end | `tests/e2e/endless.spec.ts` | Play → ready → run → the next sector → out of lives → result → new run, then an ordinary course |
+| End-to-end | `tests/e2e/gamepad.spec.ts` | the game on a gamepad alone, with `navigator.getGamepads` faked: title → menu → endless run, moves, jumps, looks, pauses, changes a setting, resumes, goes back |
 
-Current totals (22 December 2026): **771 unit and simulation tests, 47 end-to-end tests, all passing.**
+Current totals (22 December 2026): **827 unit and simulation tests, 50 end-to-end tests, all passing.**
 
 ## What automation cannot cover — manual checklist
 

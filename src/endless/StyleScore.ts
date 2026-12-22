@@ -83,6 +83,9 @@ export class StyleScore {
   best: StyleMoment | null = null;
   /** The move that paid last (a new object each time, so a reader can tell two apart). */
   last: StyleMoment | null = null;
+  /** How often each kind of move has been made, worn out or not, and the highest multiplier (missions). */
+  readonly counts: Record<string, number> = {};
+  topMult = 1;
   private heat = 0;
   /** Seconds since a move last paid. */
   private idle = 0;
@@ -116,6 +119,7 @@ export class StyleScore {
    * the player reads, `base` its worth fresh, at ×1, in a safe sector (30 small … 200 the best).
    */
   award(kind: string, label: string, base: number) {
+    this.counts[kind] = (this.counts[kind] ?? 0) + 1;
     const { sector, distance, risk } = this.place();
     const worn = this.stale.get(kind) ?? 0;
     const fresh = Math.pow(STYLE.stale, worn);
@@ -131,6 +135,7 @@ export class StyleScore {
       STYLE.maxMult - 1,
       this.heat + (again ? STYLE.riseAgain : STYLE.rise) * Math.min(1, fresh),
     );
+    this.topMult = Math.max(this.topMult, this.mult);
     this.idle = 0;
     this.recent.push(kind);
     if (this.recent.length > 2) this.recent.shift();

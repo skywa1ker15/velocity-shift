@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import type { SwordForm } from '../core/presentation';
 import { createCharacterMaterial, type CharacterMaterial } from '../render/ink';
+import type { SkinId } from './looks';
 import { SWORD_FORM_LOOKS, TRANSFORM_SECONDS, TRANSFORM_SWAP } from './SwordForms';
 import { buildSwordForm, SWORD, SWORD_BONE, SWORD_BONE_COUNT, type SwordIdle } from './SwordModel';
 import type { P3 } from './shapes';
@@ -123,7 +124,10 @@ export class SwordRig {
   private from: SwordForm = 'base';
   /** The form whose geometry is on the mesh right now. */
   private shown: SwordForm = 'base';
-  private built: Partial<Record<SwordForm, Built>> = {};
+  /** Built geometry by form; the plain blade has one for each skin worn. */
+  private built: Record<string, Built> = {};
+  private current!: Built;
+  private skin: SkinId | null = null;
   private bones: THREE.Bone[] = [];
   private skeleton: THREE.Skeleton;
   private pose = mkTransformPose();
@@ -155,13 +159,23 @@ export class SwordRig {
   }
 
   private build(form: SwordForm): Built {
-    let b = this.built[form];
+    const key = form === 'base' && this.skin ? `base:${this.skin}` : form;
+    let b = this.built[key];
     if (!b) {
-      const s = buildSwordForm(form, true);
+      const s = buildSwordForm(form, true, this.skin);
       b = { geo: s.parts.build(this.ink), pivots: s.pivots, idle: s.idle };
-      this.built[form] = b;
+      this.built[key] = b;
     }
     return b;
+  }
+
+  /** Another look for the plain blade (null: the Shift Edge). The other forms keep theirs. */
+  setSkin(skin: SkinId | null) {
+    if (skin === this.skin) return;
+    this.skin = skin;
+    if (this.shown !== 'base') return;
+    this.show('base');
+    this.applyBones();
   }
 
   /** Build every form now (call while a level loads) so no transformation ever has to. */
@@ -172,6 +186,7 @@ export class SwordRig {
   /** Put a form's geometry on the mesh and move the bones' rest points to that form's pivots. */
   private show(form: SwordForm) {
     const b = this.build(form);
+    this.current = b;
     this.shown = form;
     if (this.mesh.geometry !== b.geo) this.mesh.geometry = b.geo;
     for (let i = 0; i < SWORD_BONE_COUNT; i++) {
@@ -263,7 +278,7 @@ export class SwordRig {
 
   private applyBones() {
     const p = this.pose;
-    const b = this.built[this.shown]!;
+    const b = this.current;
     const piv = b.pivots;
     const bones = this.bones;
     for (let i = 0; i < SWORD_BONE_COUNT; i++) {

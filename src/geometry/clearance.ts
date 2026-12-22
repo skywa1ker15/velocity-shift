@@ -320,6 +320,7 @@ export function levelClearance(data: LevelData, skipDecor: Set<number> = new Set
     c.add(rotBound(v.p, v.s, null, 'volume'));
   c.add(rotBound(data.finish.p, data.finish.s, null, 'volume'));
   for (const k of data.collectibles) c.add(rotBound(k.p, [2, 2, 2], null, 'item'));
+  for (const v of data.space ?? []) c.add(rotBound(v.p, v.s, null, 'space'));
   // the racing line: a 3 m wide, 4.5 m tall tube around each autopilot point, and between points
   const bot = data.bot;
   for (let i = 0; i < bot.length; i++) {

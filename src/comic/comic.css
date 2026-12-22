@@ -981,3 +981,8 @@
 .cx-calm .sx-cleave .sx-inner::after {
   display: none;
 }
+
+/* a set piece, a new sector or a new universe is announced where the big words go: they wait */
+body:has(.callout.shift) .comic-layer .cx {
+  visibility: hidden;
+}

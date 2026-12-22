@@ -12,7 +12,8 @@ import { Course } from '../levels/sections';
 import { LevelBuilder } from '../levels/LevelBuilder';
 import type { LevelData, LevelMeta, PowerKind } from '../levels/types';
 import { layDoors } from './doors';
-import type { Risk, TwistId } from './kinds';
+import type { Risk, SetPieceId, TwistId } from './kinds';
+import { laySetPiece, placeSetPiece, setPieceOf, type SetPiece } from './setpieces';
 import { LOW_GRAVITY, twistOf } from './twists';
 
 type Rng = () => number;
@@ -122,10 +123,10 @@ export const SECTIONS: readonly SectionKind[] = [
 ];
 
 /** Raise when a seed no longer gives the route it used to: stored ghosts then no longer apply. */
-export const ROUTE_GEN = 2;
+export const ROUTE_GEN = 3;
 
 /** Sections that hand the runner on at speed: never straight into short islands. */
-const FAST = new Set(['chute', 'bouncePads', 'grindRails', 'swingBars']);
+const FAST = new Set(['chute', 'bouncePads', 'grindRails', 'swingBars', 'longSlide']);
 
 const POWERS: readonly PowerKind[] = ['haste', 'sky', 'blade', 'wave', 'burst'];
 
@@ -138,6 +139,9 @@ export interface Sector {
   /** The door that led here (sector 1 is always 'safe'). */
   risk: Risk;
   twist: TwistId | null;
+  setPiece: SetPieceId | null;
+  /** Where it is and how it is laid. */
+  piece: SetPiece | null;
   /** The course whose place this sector is set in. */
   look: string;
   meta: LevelMeta;
@@ -232,9 +236,28 @@ export function buildSector(seed: number, n: number, risk: Risk = 'safe'): Secto
 
   const count = 7 + Math.min(5, Math.floor((n - 1) / 2));
   const recent: string[] = [];
+  // its set piece takes the place of the two sections about two thirds of the way through
+  const setPiece = setPieceOf(seed, n);
+  const setAt = setPiece ? Math.round((count - 2) * 0.76) : -1;
+  let piece: SetPiece | null = null;
   c.runway(40);
   plan.push('runway');
   for (let i = 0; i < count; i++) {
+    if (setPiece && i === setAt) {
+      // (from a sequence of its own, like its choice; its floor stays whole in a crumbling sector)
+      const own = makeRng(mix(seed ^ 0x51ed27, n + (risky ? 7001 : 0)));
+      const e = Math.min(1, Math.max(0, (h - hardness(3)) / (1 - hardness(3))));
+      b.crumble = false;
+      c.place((l) => {
+        const laid = laySetPiece(l, setPiece, own, e, twist);
+        piece = laid.piece;
+        return laid.next;
+      });
+      b.crumble = loose;
+      plan.push(setPiece);
+      i++;
+      continue;
+    }
     // two turns never touch (each needs a straight before it, for its checkpoint), and a chute's
     // speed never runs straight into short islands: it would carry the runner past them
     const last = plan[plan.length - 1];
@@ -273,6 +296,7 @@ export function buildSector(seed: number, n: number, risk: Risk = 'safe'): Secto
   c.finish(c.z - 9, 15);
   b.data.decor.length = drawn;
   const data = b.data;
+  if (piece) placeSetPiece(piece, c.bends, data);
   data.bot = c.bot.map((p) => (Array.isArray(p) ? { p: [p[0], p[1], p[2]], act: p[3], r: p[4] } : p));
   const to = (door: Risk) => {
     const l = lookBehind(seed, n + 1, door);
@@ -288,6 +312,8 @@ export function buildSector(seed: number, n: number, risk: Risk = 'safe'): Secto
     n,
     risk,
     twist,
+    setPiece,
+    piece,
     look: look.id,
     plan,
     data,

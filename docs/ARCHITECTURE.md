@@ -94,6 +94,10 @@ The Fade's speed comes from `EndlessRun.fadeStep`: a steady pace, plus surges (`
 
 A sector depends only on (seed, number, door taken): `buildSector(seed, n, risk)`. `doors.ts` lays the two doors and says which was taken, `DoorsView.ts` draws them; `twists.ts` picks a sector's twist, and a section opts out of one with `not` in `SECTIONS`. Rails, pads and bars are laid by `levels/rides.ts` and act through entities, which signal `grind`, `swingOff` and `jumppad`. `StyleScore` watches a run and never changes it; a new move pays through `score.award(kind, label, base)`. `RunStory` records what the end screen shows, and `causes.ts` puts death reasons into words. `audio/chase.ts` decides which music layers play; `AudioEngine.setChase` applies them.
 
+`setpieces.ts` picks and lays the big moment of every third sector, and `SetPieceView.ts` draws and voices it. `progression/missions.ts` holds the missions and ranks: headless, fed by the run's snapshot, with the day passed in. `character/looks.ts` lists what ranks unlock, drawn by `render/outfit.ts`, `fx/trails.ts` and `SwordModel`.
+
+`input/pad.ts` holds the gamepad's rules (dead zone, curve, mapping, repeat) and `input/PadInput.ts` polls it once per rendered frame into `InputManager`. Show a key hint with `<Key a="jump" />` (`ui/keys.tsx`), which follows the device in use. Menu focus finds any focusable control, so a new screen needs no gamepad code.
+
 ## Saving
 
 `save/SaveSystem.ts`: one versioned JSON document in localStorage (settings, bindings, records,

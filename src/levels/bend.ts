@@ -135,6 +135,7 @@ function bendEntity(e: EntityDef, map: BendMap) {
         rot: st.rot ? ([...f.vec([st.rot[0], st.rot[1], st.rot[2]]), st.rot[3]] as typeof st.rot) : undefined,
         move: st.move ? f.vec(st.move) : undefined,
       }));
+      if (e.lead) e.lead = { ...e.lead, p: f.pt(e.lead.p), f: f.vec(e.lead.f) };
       break;
     }
     case 'field': {

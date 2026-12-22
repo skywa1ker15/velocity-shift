@@ -1,5 +1,13 @@
 # Changelog
 
+## Set pieces, missions and gamepads
+
+- **Set pieces.** Every third endless sector, from sector 3, has one big moment: a tower that falls across a chasm and is the only way over, a run along the roofs of a moving train, or a long winding slide thrown off its end. The Fade surges with each one, and clearing it pays style.
+- **Missions.** Three small goals are open at a time, with one swap a day. Finished ones raise your runner rank, and each of the 12 ranks unlocks something to wear: outfits, burst styles and blades. What you had already stays yours.
+- **Gamepad.** Play the whole game on a gamepad, menus included, with an analogue stick, vibration and buttons you can change. On-screen button names follow the device in use. Unplugging the gamepad mid-run pauses.
+- **Fixed:** the Ember and Spectral action lines now show, and the Echo burst no longer looks the same as Pulse Ring. The arrow keys no longer stick on the first tab of Settings when it is opened over the menu.
+- The routes have changed again, so older ghosts cannot be raced. Distance records stay.
+
 ## Every run different: doors, rides, twists and style
 
 - **Two doors.** Every sector ends in a safe door and a risky one. Run through one to choose; each shows the world behind it. A risky sector plays like four sectors later, pays half as much style again and always gives a life back. Ghosts remember their doors and appear only where you take the same one.

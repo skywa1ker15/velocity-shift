@@ -14,6 +14,8 @@ const CAUSES: Record<string, { text: string; tip?: string }> = {
     text: 'Hit a laser',
     tip: 'Take rails and arches at full pace: one leap or slide clears the laser behind them too.',
   },
+  train: { text: 'Fell off the train', tip: 'Jump close to the end of each car, and stay on its middle.' },
+  tower: { text: 'Fell off the tower', tip: 'It breaks where it landed: jump from the lit edge.' },
   crushed: { text: 'Crushed' },
 };
 

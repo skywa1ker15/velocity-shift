@@ -28,6 +28,8 @@ import { SLASHES } from '../gameplay/Sword';
 import { createCharacterMaterial, lathe, PartBuilder, xf, type CharacterMaterial } from '../render/ink';
 import { characterHub } from './hub';
 import { outfit as o } from './outfit';
+import type { OutfitLook, SkinId } from './looks';
+import { dress } from '../render/outfit';
 import { box, slab, taper } from './shapes';
 import { buildSheathed, SWORD } from './SwordModel';
 import { SwordRig } from './SwordRig';
@@ -709,9 +711,16 @@ export class Runner {
     this.heldRig?.setAccent(hex);
   }
   setPalette(h: { sleeve: number; glove: number; trim: number }) {
-    this.mat.userData.sleeve.value.set(h.sleeve);
-    this.mat.userData.glove.value.set(h.glove);
-    this.mat.userData.trim.value.set(h.trim);
+    this.place = h;
+    dress(this.mat.userData, this.worn, h);
+  }
+  private place = { sleeve: o.jacket, glove: o.glove, trim: o.strap };
+  private worn: OutfitLook | null = null;
+  /** The same outfit and plain blade as the first-person arms wear. */
+  setLook(look: OutfitLook | null, skin: SkinId | null) {
+    this.worn = look;
+    dress(this.mat.userData, look, this.place);
+    this.heldRig?.setSkin(skin);
   }
   /** The sword's form (the carried blade transforms like the first-person one). */
   setSwordForm(form: SwordForm, animate = true) {
