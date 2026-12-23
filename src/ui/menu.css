@@ -956,6 +956,13 @@
   right: 22px;
   top: 18px;
 }
+/* (on a low screen the name reaches the top corner: the button goes to the bottom one) */
+@media (max-height: 560px) {
+  .title-menu {
+    top: auto;
+    bottom: 18px;
+  }
+}
 .run-ask {
   cursor: pointer;
   background: rgba(6, 8, 14, 0.4);
