@@ -1,5 +1,5 @@
-/** Title gate, main menu, level select, collection, about (who made the game), loading and the level intro card. */
-import { useCallback, useEffect, useState } from 'react';
+/** Main menu, level select, collection, about (who made the game), loading and the level intro card. */
+import { useCallback, useState } from 'react';
 import { useUi } from '../app/store';
 import { formatTime } from '../core/math';
 import { dayKey } from '../endless/EndlessRun';
@@ -16,76 +16,9 @@ import { Arrow, LockIcon, MedalIcon } from './parts';
 import { previewFor } from './previews';
 import { RunAsk } from './RunHud';
 import { RouteReady } from './Share';
+import { Logo, TAGLINE } from './Title';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
-
-export function Logo({ small, stack }: { small?: boolean; stack?: boolean }) {
-  return (
-    <h1 className={'logo' + (small ? ' small' : '') + (stack ? ' stack' : '')} aria-label="Velocity: Shift">
-      <span className="logo-a">VELOCITY</span>
-      <span className="logo-sep" aria-hidden>
-        <i />
-        <i />
-        <i />
-      </span>
-      <span className="logo-b">SHIFT</span>
-    </h1>
-  );
-}
-
-/** What is special about it, in one line. */
-const TAGLINE = 'Run. The whole world changes art style around you.';
-
-/** Keys that belong to the browser or only hold others: they do not start anything. */
-const NOT_A_START = /^(Escape|Tab|F\d+|Shift|Control|Alt|AltGraph|Meta|CapsLock|ContextMenu|Dead)$/;
-
-/**
- * The first click, key or tap starts the sound, and it takes the mouse as well: a first visit goes
- * straight into a run, a returning player to the menu.
- */
-export function Title() {
-  const game = useGame();
-  const first = game.firstVisit;
-  const go = useCallback(() => game.openGame(), [game]);
-  const touch = useUi((s) => s.touch);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || NOT_A_START.test(e.key)) return;
-      // (its own button does what it says)
-      if (e.target instanceof HTMLButtonElement) return;
-      go();
-    };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [go]);
-  return (
-    <div
-      className="screen title"
-      onClick={go}
-      role="button"
-      tabIndex={0}
-      aria-label={first ? 'Click to play' : 'Click to start'}
-    >
-      <Logo />
-      <p className="tagline">{TAGLINE}</p>
-      <p className="pulse">{`${touch ? 'TAP' : 'CLICK'} TO ${first ? 'PLAY' : 'START'}`}</p>
-      <p className="fine">
-        {touch ? 'One thumb or two' : 'Or press any key or gamepad button'} · headphones recommended
-      </p>
-      {first && (
-        <Btn
-          className="ghost title-menu"
-          onClick={(e) => {
-            e.stopPropagation();
-            game.openGame(true);
-          }}
-        >
-          Menu
-        </Btn>
-      )}
-    </div>
-  );
-}
 
 export const RUN_NAMES = {
   run: 'Endless Run',
@@ -502,20 +435,6 @@ function CourseReady() {
           The timer starts when you first move. Sword is optional — cutting never changes your run.
         </p>
       </div>
-    </div>
-  );
-}
-
-export function Unsupported() {
-  return (
-    <div className="screen notice">
-      <Logo small />
-      <h2>This browser can’t run the game</h2>
-      <p>
-        VELOCITY: SHIFT needs WebGL 2, which is missing or switched off here. It runs in current versions of
-        Chrome, Edge and Firefox on a desktop or laptop. If you are already using one of those, check that
-        hardware acceleration is enabled in the browser settings.
-      </p>
     </div>
   );
 }

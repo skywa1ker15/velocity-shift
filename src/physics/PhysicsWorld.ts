@@ -6,18 +6,15 @@
  *   world with Rapier's kinematic character controller (shape-cast collide-and-slide).
  * - No three.js here, so the whole simulation can run headless in tests.
  */
-import RAPIER from '@dimforge/rapier3d-compat';
+import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Quat, V3 } from '../core/math';
 import { quatRotate, quatRotateInv, v3, vset } from '../core/math';
 import type { CollisionWorld, MoveResult, RayHit } from '../movement/types';
 import { movementConfig as cfg } from '../movement/movementConfig';
 import { SIM_DT } from '../core/loop';
+import { initPhysics, rapier } from './rapier';
 
-let rapierReady: Promise<void> | null = null;
-export function initPhysics(): Promise<void> {
-  if (!rapierReady) rapierReady = RAPIER.init();
-  return rapierReady;
-}
+export { initPhysics };
 
 /** Anything that moves and can carry the player exposes its transform for this and the previous tick. */
 export interface MotionSource {
@@ -47,10 +44,10 @@ export class PhysicsWorld implements CollisionWorld {
   private player: RAPIER.Collider;
   private playerHeight = cfg.standHeight;
   private meta = new Map<number, ColliderMeta>();
-  private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+  private ray = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   private tmp = { x: 0, y: 0, z: 0 };
   private fitShapes = new Map<number, RAPIER.Capsule>();
-  private probe = new RAPIER.Ball(PROBE_R);
+  private probe = new rapier.Ball(PROBE_R);
   private t1 = v3();
   private t2 = v3();
   private t3 = v3();
@@ -92,7 +89,7 @@ export class PhysicsWorld implements CollisionWorld {
   }
 
   constructor() {
-    this.world = new RAPIER.World({ x: 0, y: 0, z: 0 });
+    this.world = new rapier.World({ x: 0, y: 0, z: 0 });
     this.world.timestep = SIM_DT;
     this.kcc = this.world.createCharacterController(0.02);
     this.kcc.setUp({ x: 0, y: 1, z: 0 });
@@ -102,7 +99,7 @@ export class PhysicsWorld implements CollisionWorld {
     this.kcc.setMinSlopeSlideAngle((cfg.maxSlopeDeg * Math.PI) / 180);
     this.kcc.setApplyImpulsesToDynamicBodies(false);
     this.kcc.setSlideEnabled(true);
-    const desc = RAPIER.ColliderDesc.capsule((cfg.standHeight - cfg.stepHeight) / 2 - cfg.radius, cfg.radius)
+    const desc = rapier.ColliderDesc.capsule((cfg.standHeight - cfg.stepHeight) / 2 - cfg.radius, cfg.radius)
       .setCollisionGroups(PLAYER_GROUPS)
       .setTranslation(0, 1000, 0);
     this.player = this.world.createCollider(desc);
@@ -115,7 +112,7 @@ export class PhysicsWorld implements CollisionWorld {
   // ----- world construction -------------------------------------------------------------
 
   addBox(p: V3, half: V3, q: Quat = IDENTITY, wallrun = false, entity = -1): number {
-    const desc = RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
+    const desc = rapier.ColliderDesc.cuboid(half.x, half.y, half.z)
       .setTranslation(p.x, p.y, p.z)
       .setRotation(q)
       .setCollisionGroups(WORLD_GROUPS);
@@ -134,7 +131,7 @@ export class PhysicsWorld implements CollisionWorld {
 
   /** Creates a kinematic body; attach boxes to it with addBoxToBody. */
   addKinematicBody(p: V3, q: Quat = IDENTITY): RAPIER.RigidBody {
-    const desc = RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y, p.z).setRotation(q);
+    const desc = rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y, p.z).setRotation(q);
     return this.world.createRigidBody(desc);
   }
 
@@ -147,7 +144,7 @@ export class PhysicsWorld implements CollisionWorld {
     motion: MotionSource,
     entity: number,
   ): number {
-    const desc = RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
+    const desc = rapier.ColliderDesc.cuboid(half.x, half.y, half.z)
       .setTranslation(localP.x, localP.y, localP.z)
       .setRotation(localQ)
       .setCollisionGroups(WORLD_GROUPS);
@@ -495,7 +492,7 @@ export class PhysicsWorld implements CollisionWorld {
     const lift = Math.min(cfg.stepHeight, Math.max(0, height - 2 * cfg.radius));
     let shape = this.fitShapes.get(height);
     if (!shape) {
-      shape = new RAPIER.Capsule(Math.max(0.005, (height - lift) / 2 - cfg.radius), cfg.radius - 0.03);
+      shape = new rapier.Capsule(Math.max(0.005, (height - lift) / 2 - cfg.radius), cfg.radius - 0.03);
       this.fitShapes.set(height, shape);
     }
     const t = this.tmp;
@@ -522,7 +519,7 @@ export class PhysicsWorld implements CollisionWorld {
     const lift = Math.min(cfg.stepHeight, Math.max(0, height - 2 * cfg.radius));
     let shape = this.fitShapes.get(height);
     if (!shape) {
-      shape = new RAPIER.Capsule(Math.max(0.005, (height - lift) / 2 - cfg.radius), cfg.radius - 0.03);
+      shape = new rapier.Capsule(Math.max(0.005, (height - lift) / 2 - cfg.radius), cfg.radius - 0.03);
       this.fitShapes.set(height, shape);
     }
     const t = this.tmp;

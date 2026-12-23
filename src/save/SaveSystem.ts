@@ -16,10 +16,11 @@ import { defaultPadBindings, sanitizePadBindings, type PadBindings } from '../in
 import { newMissions, repairMissions, type MissionSave } from '../progression/missions';
 import { newStreak, repairStreak, type Streak } from '../online/streak';
 import { defaultSettings, sanitizeSettings, type Settings } from '../settings/settings';
+import { SAVE_KEY } from './firstVisit';
 
 export const SAVE_VERSION = 6;
 
-const KEY = 'velocity-shift.save';
+const KEY = SAVE_KEY;
 /** A main save that could not be read is moved here, untouched, for recovery by hand. */
 const CORRUPT_KEY = 'velocity-shift.save.corrupt';
 /** The rolling backup: the main save as it was at the last start-up that could read it. */

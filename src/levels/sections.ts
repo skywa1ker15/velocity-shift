@@ -151,20 +151,21 @@ export class Course {
 
   /**
    * Hurdles: arches to slide under and rails to jump, in rhythm. Tier 1 hangs a low laser inside
-   * every jump's arc; tier 2 adds a beam inside every slide.
+   * every jump's arc; tier 2 adds a beam inside every slide. `pitch`: metres from one arch to the next
+   * (in low gravity a jump needs more room to come down before it).
    */
-  hurdles(n = 3) {
+  hurdles(n = 3, pitch = 21) {
     const b = this.b,
       z0 = this.z,
       y = this.y;
     const enc = this.encounter('hurdles', ['obstacle', 'reaction'], 2);
-    const len = n * 21 + 14;
+    const len = n * pitch + 14;
     b.plat(this.x, y, z0 + len / 2, 9, len, { mat: this.base });
     this.cp(z0 + 4);
     // a long set gets a second checkpoint between two hurdles (after a rail, before the next arch)
-    if (n >= 4) this.cp(z0 + 6 + Math.floor(n / 2) * 21 - 3);
+    if (len > 90) this.cp(z0 + 6 + Math.floor(n / 2) * pitch - 3);
     for (let k = 0; k < n; k++) {
-      const s0 = z0 + 6 + k * 21;
+      const s0 = z0 + 6 + k * pitch;
       const arch = s0 + 4,
         rail = s0 + 15;
       b.solid({ p: [this.x, y + 1.05 + 0.7, arch], s: [9, 1.4, 1.6], mat: this.alt });
@@ -251,26 +252,29 @@ export class Course {
    *
    * `wide` (0..1, endless runs) stretches every island for a runner arriving faster than a sprint:
    * up to 5 m longer and 2 m wider, with a lit line across the edge to jump from. `safe` (the first
-   * sectors) slopes a floor up under every gap, so a missed jump costs time and not a fall.
+   * sectors) slopes a floor up under every gap, so a missed jump costs time and not a fall. `drop`:
+   * each island lies this much lower than the last (low gravity: a runner who steps off the edge at
+   * full pace floats down onto the next).
    */
-  gaps(n = 4, gap = 3.5, wide = 0, safe = false) {
+  gaps(n = 4, gap = 3.5, wide = 0, safe = false, drop = 0) {
     const len = 7 + 5 * wide,
       core = 4 + 2 * wide;
-    const b = this.b,
-      y = this.y;
+    const b = this.b;
+    let y = this.y;
     const enc = this.encounter('gaps', ['traversal', 'precision'], 2);
     // run-up
     b.plat(this.x, y, this.z + 7, 10, 14, { mat: this.base });
     this.cp(this.z + 4);
     let z = this.z + 14;
     // (over wide gaps the take-offs are held to the line: a sideways step carries far in a long jump)
-    const j = gap > 5 ? 'j+line' : 'j';
+    const j = gap > 5 || drop ? 'j+line' : 'j';
     this.pt(0, 0, z - 1.4, j, 0.6);
     for (let i = 0; i < n; i++) {
       const zs = z + gap,
         zc = zs + len / 2;
       const last = i === n - 1;
-      if (safe) net(this.lay, z, zs, 1.5, core + 2);
+      if (safe) net(this.lay, z, zs, 1.5 + drop, core + 2, -drop);
+      y = this.y -= drop;
       if (last) {
         b.plat(this.x, y, zs + 7, 10, 14, { mat: this.base });
         z = zs + 14;

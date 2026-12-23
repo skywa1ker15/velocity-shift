@@ -210,11 +210,11 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     max: 3,
     glyph: 'Ae',
     levels: [
-      'A shield that absorbs one lethal hit (recharges in 20 s)',
+      'A shield that takes a lethal hit or the Fade for you (recharges in 20 s), and once a run a fall',
       'Recharges in 14 s',
-      'Recharges in 11 s, and also catches one fall into the void',
+      'Recharges in 11 s (cap)',
     ],
-    evolutions: { 3: 'Void Catch' },
+    evolutions: {},
   }),
   reflex: A({
     id: 'reflex',
@@ -238,7 +238,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     max: 3,
     glyph: 'Sd',
     levels: [
-      'Landings give 1.5 m/s back',
+      'Catch edges when a leap falls just short; landings give 1.5 m/s back',
       'Shockwave Landing: big landings break everything nearby; 2 m/s back',
       'Landings give 2.5 m/s back (cap)',
     ],
@@ -376,6 +376,7 @@ export const T = {
   reflexScale: [1, 0.5, 0.42, 0.36],
   reflexTime: 0.7,
   steadyGive: [0, 1.5, 2.0, 2.5],
+  steadyLedge: [0, 0.5, 0.6, 0.65],
   shockLandSpeed: 13,
   shockLandRadius: 4,
   timeslipScale: [1, 0.5, 0.42, 0.36],

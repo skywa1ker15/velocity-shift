@@ -108,6 +108,15 @@ export class PadInput {
   get inUse() {
     return this.device.device === 'pad' && this.active >= 0;
   }
+  /** A press before the game had loaded started it: that pad is the device in use. */
+  stepIn() {
+    const list = read();
+    const pad = list.find((p) => p.buttons.some((b) => b.pressed)) ?? list[0];
+    if (!pad || this.inUse) return;
+    this.state(pad, false);
+    this.take(pad);
+    this.used(() => this.device.press('pad', now()));
+  }
   /** Something else is in use now (a finger on the screen). */
   standDown() {
     this.used(() => this.device.press('keys', now()));

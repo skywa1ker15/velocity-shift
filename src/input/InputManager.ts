@@ -12,6 +12,7 @@ import type { InputFrame } from '../movement/types';
 import type { Action, Bindings } from './bindings';
 import { usesCtrl } from './bindings';
 import { defaultPadBindings, type PadAction, type PadBindings } from './pad';
+import { lockPointer } from './lock';
 import type { Settings } from '../settings/settings';
 
 const BASE_SENS = 0.0011; // radians per pixel at sensitivity 1 (≈ 18 cm per full turn at 800 DPI)
@@ -66,6 +67,8 @@ export class InputManager {
     public bindings: Bindings,
     public settings: Settings,
   ) {
+    // (a press on the title may have taken the mouse before the game had loaded)
+    this.locked = document.pointerLockElement === el;
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('mousedown', this.onMouseDown);
@@ -90,17 +93,7 @@ export class InputManager {
 
   // ----- pointer lock -------------------------------------------------------------------
   async requestLock() {
-    if (document.pointerLockElement === this.el) return;
-    try {
-      // raw input: bypasses OS mouse acceleration
-      await (this.el.requestPointerLock as any)({ unadjustedMovement: true });
-    } catch {
-      try {
-        await this.el.requestPointerLock();
-      } catch {
-        /* user gesture missing or lock denied: stay unlocked, the game shows "click to resume" */
-      }
-    }
+    await lockPointer(this.el);
     // Ctrl+W would close the tab mid-slide: lock the keyboard when possible (Chromium, fullscreen)
     if (usesCtrl(this.bindings))
       (navigator as any).keyboard?.lock?.(['KeyW', 'KeyR', 'KeyT', 'KeyN']).catch(() => {});

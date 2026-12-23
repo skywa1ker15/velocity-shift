@@ -51,6 +51,11 @@ export class Director {
   readonly tiers = new Map<string, number>();
   /** Tests: every encounter at this tier (clamped to its max), ignoring the dimensions. */
   forced: number | null = null;
+  /**
+   * Do movement upgrades raise the tiers? Not in an endless run: it gets harder by itself, sector by
+   * sector, and there a pick-up that narrowed the next islands would be worth less than nothing.
+   */
+  answersUpgrades = true;
   private enc: EncounterDef[];
   private deathsIn = new Map<string, number>();
   private deathTimes: number[] = [];
@@ -101,9 +106,10 @@ export class Director {
       pl = sim.player,
       evo = sim.evo;
     const L = evo?.levels;
-    const move = L
-      ? (L.stride + L.glide + L.spring + L.phase + L.wallrunner + L.flywheel + (L.endurance ?? 0)) / 20
-      : 0;
+    const move =
+      L && this.answersUpgrades
+        ? (L.stride + L.glide + L.spring + L.phase + L.wallrunner + L.flywheel + (L.endurance ?? 0)) / 20
+        : 0;
     const sword = L ? (L.edge + L.reach + L.severance + L.siphon) / 10 : 0;
     const now = sim.time;
     const recent = this.deathTimes.filter((t) => now - t < 90).length;

@@ -1,5 +1,16 @@
 # Changelog
 
+## Faster to the title, gentler low gravity, upgrades that carry you
+
+- **The title comes at once.** The rest of the game loads behind it. Click early and your run starts by itself as soon as it can. If part of the download fails, it tries again, then says so.
+- **A smaller download**, by about 400 KB.
+- **Low gravity is gentle now.** Islands lie closer and step down, so a jump is a long float and a missed one usually still lands. Hurdles are back in these sectors, spaced for the longer jump.
+- **Aegis saves a run from its first level.** The shield also takes the Fade, and once a run it catches a fall and puts you back with room for a run-up. It is usually the first survival upgrade you find. A rescue costs no life, but the sector does not count as clean.
+- **Steady catches edges** when a leap falls just short.
+- **Upgrades no longer make an endless run harder**, and slowed time slows the Fade too.
+- **One message at a time** in the middle of the screen. Doors and danger come first, and pop-up words keep clear of the HUD.
+- The routes have changed again, so older ghosts and challenge links cannot be raced. Distance records stay.
+
 ## Quick to start, hard to put down, easy to pass on
 
 - **One click to play.** A first visit goes straight into a run. Each move is taught just before you need it, and a fall says what would have helped.

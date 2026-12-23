@@ -43,13 +43,15 @@ const scaled = (r: Rng, h: number, a: number, b: number) =>
   Math.round(a + (b - a) * Math.min(1, h * 0.7 + r() * 0.5));
 
 export const SECTIONS: readonly SectionKind[] = [
-  // (low gravity carries a hurdle jump into the next arch)
+  // (low gravity carries a hurdle jump much further: more room before the next arch)
   {
     id: 'hurdles',
     from: 1,
     weight: 3,
-    not: ['lowGravity'],
-    lay: (c, r, h, _t, safe) => c.hurdles(safe ? 2 : scaled(r, h, 2, 5)),
+    lay: (c, r, h, twist, safe) =>
+      twist === 'lowGravity'
+        ? c.hurdles(safe ? 2 : scaled(r, h, 2, 3), 32)
+        : c.hurdles(safe ? 2 : scaled(r, h, 2, 5)),
   },
   // (the islands stretch as the run goes on: upgrades and a sprint make the runner faster too)
   {
@@ -57,9 +59,10 @@ export const SECTIONS: readonly SectionKind[] = [
     from: 1,
     weight: 3,
     lay: (c, r, h, twist, safe) =>
-      // (in low gravity a jump goes half as far again: wider gaps between the longest islands)
+      // (in low gravity a jump goes half as far again: islands as long as a fast runner's jump, each lower
+      // than the last, so that a jump is a long float down and a missed one still lands on the next)
       twist === 'lowGravity'
-        ? c.gaps(safe ? 3 : scaled(r, h, 3, 6), safe ? 5.4 : 6, 1.6, safe)
+        ? c.gaps(safe ? 3 : scaled(r, h, 3, 6), 4.5, 2.2, safe, 2.2)
         : c.gaps(safe ? 3 : scaled(r, h, 3, 6), safe ? 3 : 3.5, 0.4 + 0.6 * h, safe),
   },
   {
@@ -136,7 +139,7 @@ export const SECTIONS: readonly SectionKind[] = [
 ];
 
 /** Raise when a seed no longer gives the route it used to: stored ghosts then no longer apply. */
-export const ROUTE_GEN = 4;
+export const ROUTE_GEN = 5;
 
 /** Sections that hand the runner on at speed: never straight into short islands. */
 const FAST = new Set(['chute', 'bouncePads', 'grindRails', 'swingBars', 'longSlide']);

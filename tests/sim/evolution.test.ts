@@ -491,7 +491,7 @@ describe('abilities: levels, caps, diminishing returns, evolutions', () => {
     expect(evo(s).flux).toBeGreaterThanOrEqual(T.siphonFlux[1]);
   });
 
-  test('Aegis absorbs a lethal hit, then recharges; level 3 also catches a fall', async () => {
+  test('Aegis absorbs a lethal hit, then recharges; once a run it also catches a fall', async () => {
     const beam = (b: LevelBuilder) => {
       floor(b);
       b.entity({ type: 'hazard', p: [0, 1, 12], s: [12, 3, 0.4] });
@@ -510,15 +510,20 @@ describe('abilities: levels, caps, diminishing returns, evolutions', () => {
     expect(evo(d).aegisReady).toBe(true);
     const v = await makeEvoSim((b) => b.plat(0, 0, 0, 8, 30, { dress: false }));
     v.settle();
-    give(v, 'aegis', 3);
+    give(v, 'aegis', 1);
     let caught = 0;
     evo(v).events.on('aegis', (a) => a.kind === 'void' && caught++);
     v.until(() => caught > 0 || v.sim.stats.deaths > 0, RUN, 8); // off the far edge into the void
     expect(caught).toBe(1);
     expect(v.sim.stats.deaths).toBe(0);
     expect(v.pl.pos.y).toBeGreaterThan(-1);
+    expect(v.pl.pos.z).toBeLessThan(15 - 6); // with a run-up to try again, not on the edge
+    // once a run: neither the next level nor a level lost at a gate and won again brings another
+    give(v, 'aegis', 1);
+    evo(v).restore({ ...evo(v).carry(), levels: {} });
+    give(v, 'aegis', 1);
     v.until(() => v.sim.stats.deaths > 0, RUN, 8);
-    expect(v.sim.stats.deaths).toBe(1); // only once
+    expect(v.sim.stats.deaths).toBe(1);
     expect(caught).toBe(1);
   });
 
@@ -550,6 +555,25 @@ describe('abilities: levels, caps, diminishing returns, evolutions', () => {
     d.until(() => d.pl.grounded, {}, 3);
     expect(land).toBe(1);
     expect(d.sim.broken[0]).toBe(true);
+  });
+
+  test('Steady: a leap that falls just short catches the edge; from the ground nothing changes', async () => {
+    const climb = async (lv: number, step: number, jump: boolean) => {
+      const d = await makeEvoSim((b) => {
+        b.plat(0, 0, 0, 12, 24, { dress: false });
+        b.solid({ p: [0, step / 2, 20], s: [12, step, 16], mat: 'base' });
+      });
+      d.settle();
+      give(d, 'steady', lv);
+      d.until(() => d.pl.pos.z > 9.5, RUN, 3);
+      d.tick({ ...RUN, jump });
+      d.run(1, RUN);
+      return d.pl.pos.y > step - 0.1;
+    };
+    // (a plain jump lifts the feet about 1.4 m, and a plain vault takes 1.3 m more)
+    expect(await climb(0, 3, true)).toBe(false);
+    expect(await climb(1, 3, true)).toBe(true);
+    expect(await climb(1, 1.8, false)).toBe(false);
   });
 
   test('Timeslip: Surge spends Flux and slows the world (not the runner)', async () => {

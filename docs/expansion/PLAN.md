@@ -73,7 +73,7 @@ Collectibles are placed by a seeded spawner along the course's main line, in con
   - **Severance:** a combo finisher. Level 3 adds a shockwave.
   - **Siphon:** Flux from cuts.
 - **Survival:**
-  - **Aegis:** absorbs a lethal hit, then recharges. Level 3 also catches one fall into the void.
+  - **Aegis:** absorbs a lethal hit (or the Fade), then recharges. Once a run it also catches one fall into the void.
   - **Reflex:** slow motion just before a hazard would hit.
   - **Steady:** landing recovery. Level 2 adds the Shockwave Landing.
 - **Special:**

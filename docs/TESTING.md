@@ -26,9 +26,10 @@ CI (`.github/workflows/ci.yml`) runs all five on every push.
 | End-to-end | `tests/e2e/endless.spec.ts` | Play → ready → run → the next sector → out of lives → result → new run, then an ordinary course |
 | End-to-end | `tests/e2e/gamepad.spec.ts` | the game on a gamepad alone, with `navigator.getGamepads` faked: title → menu → endless run, moves, jumps, looks, pauses, changes a setting, resumes, goes back |
 | Unit | `tests/unit/touch.test.ts`, `challenge.test.ts`, `online-*.test.ts` | thumbs, taps and swipes under jitter and cancels; links that were cut, forged or come from another version; what the online service accepts and refuses, and that the game copes when it is gone |
+| End-to-end | `tests/e2e/first-load.spec.ts` | the title before the game, an early press kept, a failed download retried and then reported |
 | End-to-end | `tests/e2e/touch.spec.ts`, `online.spec.ts` | a run on an emulated phone, sideways and upright; the board, the streak and the silent fallback |
 
-Current totals (23 December 2026): **966 unit and simulation tests, 55 end-to-end tests, all passing.**
+Current totals (23 December 2026): **987 unit and simulation tests, 61 end-to-end tests, all passing.**
 
 ## What automation cannot cover — manual checklist
 

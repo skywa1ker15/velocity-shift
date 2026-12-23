@@ -109,15 +109,6 @@ export class Renderer {
     this.buildComposer();
   }
 
-  static isSupported(): boolean {
-    try {
-      const c = document.createElement('canvas');
-      return !!c.getContext('webgl2');
-    } catch {
-      return false;
-    }
-  }
-
   private buildComposer() {
     this.composer?.dispose();
     const t = this.tier;

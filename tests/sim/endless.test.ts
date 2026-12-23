@@ -171,6 +171,97 @@ describe('the run', () => {
     sim.dispose();
   });
 
+  it('upgrades never make the course harder: the Director leaves them out of an endless run', () => {
+    const run = new EndlessRun(3);
+    const sim = new Simulation(run.sector.meta, run.sector.data, { evolve: evolve(run) });
+    const before = sim.director.targets(0.8).precision;
+    for (const id of ['stride', 'spring', 'phase'] as const) for (let i = 0; i < 3; i++) sim.evo!.grant(id);
+    expect(sim.director.targets(0.8).precision).toBeGreaterThan(before); // (a course of its own answers them)
+    run.enter(sim);
+    expect(sim.director.targets(0.8).precision).toBe(before);
+    run.leave();
+    sim.dispose();
+  });
+
+  it('a fall Aegis catches costs no life, and the Fade stands back as it does after one', () => {
+    const run = new EndlessRun(3);
+    const sim = new Simulation(run.sector.meta, run.sector.data, { evolve: evolve(run) });
+    run.enter(sim);
+    sim.evo!.grant('aegis');
+    const bot = new Bot(sim);
+    while (run.snapshot().distance < 90) {
+      sim.tick(bot.step());
+      run.tick();
+    }
+    sim.kill('void');
+    run.tick();
+    expect(sim.dead).toBe(false);
+    expect(run.lives).toBe(MAX_LIVES);
+    expect(run.snapshot().gap).toBeGreaterThanOrEqual(fadeRetry(1) - 2);
+    sim.kill('void');
+    expect(sim.dead).toBe(true);
+    expect(run.lives).toBe(MAX_LIVES - 1);
+    run.leave();
+    sim.dispose();
+  });
+
+  it('Aegis takes the Fade once, then not again until it has recharged', () => {
+    const run = new EndlessRun(11);
+    const sim = new Simulation(run.sector.meta, run.sector.data, { evolve: evolve(run) });
+    run.enter(sim);
+    sim.evo!.grant('aegis');
+    const inp = { ...emptyInput(), yaw: Math.PI, moveZ: 1 };
+    let shields = 0;
+    sim.evo!.events.on('aegis', (e) => {
+      if (e.kind === 'absorb') {
+        shields++;
+        expect(run.falls).toBe(0);
+      }
+    });
+    // (a few steps, then standing still past the first lessons, where the Fade does not wait)
+    const bot = new Bot(sim);
+    while (run.snapshot().distance < LEARN.until + 10) {
+      sim.tick(bot.step());
+      run.tick();
+    }
+    inp.moveZ = 0;
+    for (let i = 0; i < 120 * 60 && !run.falls; i++) {
+      const was = shields;
+      sim.tick(inp);
+      run.tick();
+      if (shields > was) expect(run.snapshot().gap).toBeGreaterThan(fadeRetry(1) - 3);
+    }
+    expect(shields).toBe(1);
+    expect(run.causes).toEqual(['fade']);
+    run.leave();
+    sim.dispose();
+  });
+
+  it('slowing the world slows the Fade with it', () => {
+    const closed = (scale: number) => {
+      const run = new EndlessRun(3);
+      const sim = new Simulation(run.sector.meta, run.sector.data, { evolve: evolve(run) });
+      run.enter(sim);
+      const inp = { ...emptyInput(), yaw: Math.PI, moveZ: 1 };
+      for (let i = 0; i < 12; i++) {
+        sim.tick(inp);
+        run.tick();
+      }
+      inp.moveZ = 0;
+      const from = run.snapshot().gap;
+      for (let i = 0; i < 120; i++) {
+        sim.tick(inp);
+        sim.evo!.worldScale = scale;
+        run.tick();
+      }
+      const by = from - run.snapshot().gap;
+      run.leave();
+      sim.dispose();
+      return by;
+    };
+    expect(closed(0.5)).toBeLessThan(closed(1) - 2);
+  });
+
   it('a clean sector gives a life back, never past the most', () => {
     const run = new EndlessRun(1);
     run.lives = 1;

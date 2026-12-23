@@ -16,7 +16,7 @@ import { Hud } from './Hud';
 import { PadLegend } from './keys';
 import { keepFocus, pushMenu, topMenu, type MenuEntry } from './menuNav';
 import { Leaderboard } from './Leaderboard';
-import { Collection, Credits, LevelSelect, Loading, MainMenu, Ready, Title, Unsupported } from './menus';
+import { Collection, Credits, LevelSelect, Loading, MainMenu, Ready } from './menus';
 import { EndlessResults, Pause, Results } from './overlays';
 import { MissionsMenu } from './RunHud';
 import { ControlsPanel, SettingsPanel } from './Settings';
@@ -228,7 +228,7 @@ function Toasts() {
   );
 }
 
-export function App({ game }: { game: Game | null }) {
+export function App({ game }: { game: Game }) {
   const screen = useUi((s) => s.screen);
   const overlay = useUi((s) => s.overlay);
   const contextLost = useUi((s) => s.contextLost);
@@ -241,9 +241,6 @@ export function App({ game }: { game: Game | null }) {
   const closeOverlay = () => set({ overlay: null });
   let body: ReactNode;
   switch (screen) {
-    case 'title':
-      body = <Title />;
-      break;
     case 'menu':
       body = <MainMenu />;
       break;
@@ -285,11 +282,8 @@ export function App({ game }: { game: Game | null }) {
     case 'badLink':
       body = <BadLink />;
       break;
-    case 'unsupported':
-      body = <Unsupported />;
-      break;
     default:
-      body = null;
+      body = null; // (the title is Title.tsx's: it is there before this is)
   }
 
   return (

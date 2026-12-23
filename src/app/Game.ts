@@ -74,7 +74,9 @@ import { Runner } from '../character/Runner';
 import { moveStateNames, type MoveEvents } from '../movement/types';
 import { applyLayouts, deleteGhost, ghostKey, loadGhost, saveGhost, SaveSystem } from '../save/SaveSystem';
 import { motionProfile, type MotionProfile, type Settings } from '../settings/settings';
-import { ui, type EvoHud } from './store';
+import { neverPlayed } from '../save/firstVisit';
+import { ask, takeSound, wantsRun, type Wish } from './first';
+import { captionTime, ui, type Callout, type EvoHud } from './store';
 import { EvoView } from '../render/EvoView';
 import { ABILITIES, FLOW_NAMES, FLOW_TIERS, T as EVO_T, SYNERGIES } from '../evolution/abilities';
 import { KINDS, type CollectibleKind, type Rarity } from '../evolution/collectibles';
@@ -83,6 +85,8 @@ import { routeSlots, type Slot } from '../evolution/slots';
 import { WorldRuntime } from '../levels/world/WorldRuntime';
 import { BREAK_PROFILES } from '../levels/world/cascade';
 import type { ComicCategory, Tier } from '../comic/ComicDirector';
+import { ComicLayer } from '../comic/ComicLayer';
+import { Stage } from './stage';
 import {
   dailySeed,
   dayKey,
@@ -294,7 +298,8 @@ export class Game {
       accent: this.accent,
       dust: this.dust,
       motion: () => this.motion,
-      call: (label, sub) => ui.getState().call('shift', label, sub),
+      // (it says what to do about what is coming, so it comes before anything else)
+      call: (label, sub) => ui.getState().call('shift', label, sub, true),
       debris: (at, size, count) => {
         const look = this.debrisLook;
         this.view?.spawnDebris(at, size, Math.ceil(count * look.amount), look.shape, look.push);
@@ -394,6 +399,11 @@ export class Game {
         this.touch.poll();
       },
     );
+    ui.subscribe((s, was) => {
+      if (!this.endless) return;
+      if (s.callout && s.callout !== was.callout) this.stage.offer(s.callout);
+      if (s.flash?.kind === 'death' && s.flash !== was.flash) this.stage.fell(captionTime(s.flash));
+    });
     this.loop.start();
   }
 
@@ -474,10 +484,7 @@ export class Game {
             : 'menu';
       },
       start: () => {
-        this.audio.fromPad = true;
-        this.openGame();
-        // (a browser that lets a pad start the sound takes a moment to do it)
-        setTimeout(() => this.watchSound(), 400);
+        ask({ menu: false, by: 'pad' });
       },
       pause: () => this.pause(),
       go: () => void this.begin(),
@@ -590,17 +597,29 @@ export class Game {
   // =====================================================================================
   // boot / menu
   // =====================================================================================
-  /** Called once from the boot screen. Prepares physics and the menu backdrop. */
-  async boot(onProgress: (p: number, label: string) => void) {
-    onProgress(0.15, 'Starting physics');
+  /**
+   * Called once, behind the title: the physics, then the world behind the title and the menu. `run`
+   * says whether somebody is waiting for a run already: the menu's world is then left for later.
+   */
+  async boot(run: () => boolean) {
     await initPhysics();
-    onProgress(0.45, 'Building the world');
-    const entry = levelById('awakening')!;
-    this.menuData = (await entry.load()).build();
-    onProgress(0.75, 'Compiling shaders');
+    if (run()) return;
+    await this.loadMenuData();
+    // (a press made meanwhile is heard between these steps, each of which holds the page up)
+    await nextFrame();
+    if (run()) return;
     this.showMenuScene();
+    await nextFrame();
+    if (run()) return;
     await this.renderer.warm();
-    onProgress(1, 'Ready');
+  }
+  /** The course the menu runs in the background. Without it (offline) the menu has only a sky. */
+  private async loadMenuData() {
+    try {
+      this.menuData ??= (await levelById('awakening')!.load()).build();
+    } catch (err) {
+      console.warn('The menu has no backdrop', err);
+    }
   }
 
   /**
@@ -608,20 +627,25 @@ export class Game {
    * address always opens the menu instead.)
    */
   get firstVisit() {
-    const { totals, endless, levels } = this.save.data;
-    return !totals.runs && !totals.distance && !endless.runs && !Object.keys(levels).length;
+    return neverPlayed(this.save.data);
   }
-  /** The first click, key, button or tap on the title. `menu`: to the menu, whoever it is. */
-  openGame(menu = false) {
+  /** The first click, key, button or tap on the title (it may have come before the game had loaded). */
+  openGame(w: Wish) {
+    if (w.by === 'touch') this.touch.use(true);
+    if (w.by === 'pad') {
+      this.pad.stepIn();
+      this.audio.fromPad = true;
+      // (a browser that lets a pad start the sound takes a moment to do it)
+      setTimeout(() => this.watchSound(), 400);
+    }
     this.startAudio();
-    if (!menu && this.firstVisit && !new URLSearchParams(location.search).has('menu'))
-      void this.startEndless();
+    if (wantsRun(w, this.firstVisit)) void this.startEndless();
     else ui.getState().set({ screen: 'menu' });
   }
 
   /** First user gesture: unlock audio. */
   startAudio() {
-    this.audio.init();
+    this.audio.init(takeSound());
     this.audio.applySettings(this.settings);
     this.audio.playMusic('menu');
   }
@@ -1138,6 +1162,9 @@ export class Game {
   /** Slow fly-through of Level 1 behind the menus. */
   showMenuScene() {
     this.loadToken++;
+    // (a first visit that went straight into a run has not fetched it)
+    if (!this.menuData)
+      void this.loadMenuData().then(() => this.menuData && this.mode === 'menu' && this.showMenuScene());
     this.clearLevel();
     this.setEnv('awakening');
     // the menu is a window onto the multiverse: it starts in Level 1's home and keeps drifting
@@ -2140,6 +2167,7 @@ export class Game {
 
   private frame(alpha: number, dt: number) {
     if (this.debugManual && !this.inManual) return;
+    if (this.mode === 'idle') return; // (still loading: the title covers everything)
     this.fpsAcc += dt;
     this.fpsFrames++;
     if (this.fpsAcc >= 0.5) {
@@ -2967,9 +2995,30 @@ export class Game {
   private teach(dt: number) {
     const c = this.coach;
     if (!c || this.mode !== 'playing' || this.sectorShift) return;
-    c.update(dt);
+    c.update(dt, this.stage.owner);
     const l = c.now && this.settings.tutorials ? LESSONS[c.now] : null;
     if (ui.getState().prompt !== l) ui.getState().set({ prompt: l });
+  }
+
+  // ----- one message at a time in the middle of the screen (app/stage.ts) -----
+  private stage = new Stage<Callout>();
+  private frameStage(dt: number) {
+    if (this.mode !== 'playing') return; // (a pause holds it)
+    const { wrongWay, prompt, endless } = ui.getState();
+    const st = this.stage;
+    st.step(dt, {
+      wrong: wrongWay !== null,
+      doors: !!endless?.doors,
+      lesson: !!prompt && !this.sectorShift,
+    });
+    this.pushStage();
+  }
+  private pushStage() {
+    const { owner, call } = this.stage;
+    // comic words show only while nobody else has it
+    ComicLayer.current?.hush(!!owner && !this.settings.hideHud);
+    const was = ui.getState().middle;
+    if (was.owner !== owner || was.call !== call) ui.getState().set({ middle: { owner, call } });
   }
 
   /** Keep a run's distance, and its recording when it is the one to race from now on. */
@@ -3021,6 +3070,8 @@ export class Game {
     refill(this.save.data.missions, this.missionCtx);
     this.missionWatch = new MissionWatch(this.save.data.missions, tallyRun(this.endless));
     ui.getState().set({ missionNews: null, flash: null, callout: null });
+    this.stage.clear();
+    this.pushStage();
     return this.loadSector(true);
   }
 
@@ -3048,7 +3099,9 @@ export class Game {
     this.sectorShift = null;
     this.finishDelay = -1;
     this.veil.clear();
-    ui.getState().set({ endless: null, wrongWay: null });
+    this.stage.clear();
+    this.pushStage();
+    ui.getState().set({ endless: null, wrongWay: null, callout: null });
   }
 
   /**
@@ -3324,6 +3377,7 @@ export class Game {
       if (this.fadeNear && this.mode === 'playing') this.audio.warn();
     }
     this.setWrongWay(on ? wrapAngle(run.route.heading - this.sim!.player.yaw) : null);
+    this.frameStage(dt);
   }
 
   /** The heading the wrong-way banner shows (relative, -π … π), null when hidden. */

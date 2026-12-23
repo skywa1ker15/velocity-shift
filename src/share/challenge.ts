@@ -14,11 +14,11 @@
  */
 import type { Risk } from '../endless/kinds';
 import { ROUTE_GEN } from '../endless/sector';
+import { LINK_PARAM as PARAM } from './param';
 
 /** Where the game lives: links and pictures always name it, wherever they were made. */
 export const SITE = 'https://velocity-shift.vercel.app';
 export const SITE_NAME = 'velocity-shift.vercel.app';
-const PARAM = 'c';
 
 export interface Challenge {
   gen: number;

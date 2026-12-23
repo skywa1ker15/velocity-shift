@@ -1,6 +1,6 @@
 /** Phones and tablets: a run played with nothing but touches, in the browser. */
 import { devices, expect, test, type CDPSession, type Page } from '@playwright/test';
-import { TO_MENU, runBegins } from './helpers';
+import { TITLE, TO_MENU, runBegins } from './helpers';
 
 // (emulated by hand: a named phone would bring its own browser along)
 const phone = (width: number, height: number) => ({
@@ -36,7 +36,7 @@ test.beforeEach(async ({ page, context }) => {
   // what each press did, however long a slow frame is
   await page.addInitScript(() => ((window as any).__did = []));
   await page.goto(TO_MENU);
-  await page.waitForSelector('.title', { timeout: 90_000 });
+  await page.waitForSelector(TITLE, { timeout: 90_000 });
 });
 test.afterEach(() => {
   expect(errors, 'console errors:\n' + errors.join('\n')).toEqual([]);

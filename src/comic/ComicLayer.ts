@@ -3,7 +3,8 @@
  *
  * A small pool of DOM cards over the canvas (no React re-render, no canvas redraw). Each card is a
  * hand-lettered word on an inked starburst with a halftone, positioned at the projection of the
- * moment's world point (or a screen slot for speed), clear of the crosshair, and animated by CSS
+ * moment's world point (or a screen slot for speed), clear of the crosshair and of every box the HUD
+ * shows, and struck there like lettering on a panel (it does not chase its point), animated by CSS
  * per treatment: `soar` rises and stretches, `streak` shoots in sideways with speed lines, `slam`
  * crashes in large and squashes, `slice` is cut in on a diagonal, `pop` bounces, `quake` stamps
  * down. Tiers scale size, lifetime and decoration; tier 4 also draws a comic-panel frame round the
@@ -23,7 +24,7 @@
  */
 import type * as THREE from 'three';
 import { COMIC_TUNING, type ComicEvent } from './ComicDirector';
-import { letterAngle, placeLetter } from './place';
+import { letterAngle, placeLetter, type Box } from './place';
 import type { SlashLetter } from './slashWords';
 import './comic.css';
 
@@ -35,6 +36,10 @@ const MAX_LETTERS = 2;
 const LETTER_LEAN = [0, 30, 22, 14];
 /** Most of the view's width a slash word (with its burst) may take. */
 const LETTER_WIDTH = 0.38;
+/** Everything on the page lettering may not land on. */
+const HUD_BOXES =
+  '.hud-tl > :not(.fade-edge), .hud-tc > *, .hud-tr > *, .evo-rail, .doors-line, .prompt, .callout, .start-line, ' +
+  '.retry-cap, .cp-text, .toast, .tbtn';
 
 /** Where a slash word belongs: a world point or a place on screen, and the cut's direction. */
 export interface LetterPlace {
@@ -80,6 +85,7 @@ interface Card {
   /** Half the card's measured size (px), for keeping it whole on screen. */
   hw: number;
   hh: number;
+  fit: number;
 }
 
 export interface ComicMotion {
@@ -122,7 +128,20 @@ export class ComicLayer {
       inner.append(word, sub);
       el.appendChild(inner);
       this.root.appendChild(el);
-      this.cards.push({ el, word, sub, ev: null, age: 0, life: 0, x: 0, y: 0, slot: 0, hw: 0, hh: 0 });
+      this.cards.push({
+        el,
+        word,
+        sub,
+        ev: null,
+        age: 0,
+        life: 0,
+        x: 0,
+        y: 0,
+        slot: 0,
+        hw: 0,
+        hh: 0,
+        fit: 1,
+      });
     }
     for (let i = 0; i < MAX_LETTERS; i++) {
       const el = document.createElement('div');
@@ -159,6 +178,25 @@ export class ComicLayer {
     ComicLayer.current = this;
   }
 
+  /** Something more important has the middle of the screen: nothing is lettered while it does. */
+  hush(on: boolean) {
+    if (on !== this.enabled) return;
+    this.enabled = !on;
+    if (!on) return;
+    for (const c of this.cards) if (c.ev) this.retire(c, true);
+    for (const c of this.letters) if (c.l) this.retireLetter(c, true);
+  }
+
+  /** Where the HUD is now (asked once for each word, as it goes up). */
+  private boxes(): Box[] {
+    const out: Box[] = [];
+    for (const el of document.querySelectorAll(HUD_BOXES)) {
+      const b = el.getBoundingClientRect();
+      if (b.width > 0 && b.height > 0) out.push([b.x, b.y, b.width, b.height]);
+    }
+    return out;
+  }
+
   setMotion(m: ComicMotion) {
     this.motion = m;
     this.root.classList.toggle('cx-calm', m.reduceMotion);
@@ -193,18 +231,25 @@ export class ComicLayer {
     card.el.className = `cx cx-t${ev.tier} cx-${ev.style} cx-${ev.hue} cx-live`;
     // slant with the action: right-moving moments lean right
     const lean = Math.max(-1, Math.min(1, ev.dir[0])) * (ev.tier >= 3 ? 9 : 6);
-    card.el.style.setProperty('--cx-lean', `${(card.slot % 2 ? -1 : 1) * 3 + lean}deg`);
+    const tilt = (card.slot % 2 ? -1 : 1) * 3 + lean;
+    card.el.style.setProperty('--cx-lean', `${tilt}deg`);
     card.el.style.setProperty('--cx-life', `${card.life}s`);
     // long words shrink to fit: at most 60 % of the screen's width
     card.el.style.setProperty('--cx-fit', '1');
     const inner = card.el.firstElementChild as HTMLElement;
+    const em = parseFloat(getComputedStyle(inner).fontSize);
     const w = inner.offsetWidth,
       h = inner.offsetHeight,
       vw = window.innerWidth || 1280;
-    const fit = w > vw * 0.6 ? (vw * 0.6) / w : 1;
-    card.el.style.setProperty('--cx-fit', fit.toFixed(3));
-    card.hw = (w * fit) / 2;
-    card.hh = (h * fit) / 2;
+    card.fit = w > vw * 0.6 ? (vw * 0.6) / w : 1;
+    card.el.style.setProperty('--cx-fit', card.fit.toFixed(3));
+    // what it covers: the word, or the starburst (or speed lines) behind it where they are larger, tilted
+    const aside = ev.tier === 1;
+    const bw = Math.max(w / 2, ev.style === 'streak' ? em * 3.6 : aside ? 0 : em * 1.63),
+      bh = Math.max(h / 2, aside ? 0 : em * 1.07 + h * 0.08);
+    const r = (Math.abs(tilt) * Math.PI) / 180;
+    card.hw = (bw * Math.cos(r) + bh * Math.sin(r)) * card.fit;
+    card.hh = (bw * Math.sin(r) + bh * Math.cos(r)) * card.fit;
     if (ev.tier === 4 && !this.motion.reduceMotion) {
       this.frame.className = 'cx-frame';
       void this.frame.offsetWidth;
@@ -308,15 +353,25 @@ export class ComicLayer {
         this.retire(c);
         continue;
       }
-      const [tx, ty] = this.target(c, camera, width, height);
-      // ease toward the moment's point instead of snapping with it (no jitter)
       if (Number.isNaN(c.x)) {
-        c.x = tx;
-        c.y = ty;
-      } else {
-        const k = 1 - Math.exp(-dt * 10);
-        c.x += (tx - c.x) * k;
-        c.y += (ty - c.y) * k;
+        const [tx, ty] = this.target(c, camera, width, height);
+        const boxes = this.boxes();
+        let clear = false;
+        for (let i = 0; i < 6; i++) {
+          clear = placeLetter(tx, ty, c.hw, c.hh, width, height, c.slot % 2 ? 1 : -1, _s, boxes);
+          if (clear) break;
+          // no room for it at this size
+          c.fit *= 0.8;
+          c.hw *= 0.8;
+          c.hh *= 0.8;
+          c.el.style.setProperty('--cx-fit', c.fit.toFixed(3));
+        }
+        if (!clear) {
+          this.retire(c);
+          continue;
+        }
+        c.x = _s[0];
+        c.y = _s[1];
       }
       c.el.style.transform = `translate3d(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px, 0)`;
     }
@@ -340,9 +395,17 @@ export class ComicLayer {
         }
         // too big to sit clear of the crosshair and the HUD in this view: it is made smaller
         const lean = p.screen[0] >= 0.5 ? 1 : -1;
-        for (let i = 0; i < 4 && !placeLetter(tx, ty, c.hw, c.hh, width, height, lean, _s); i++) {
+        const boxes = this.boxes();
+        let clear = false;
+        for (let i = 0; i < 6; i++) {
+          clear = placeLetter(tx, ty, c.hw, c.hh, width, height, lean, _s, boxes);
+          if (clear) break;
           c.fit *= 0.8;
           this.sizeLetter(c);
+        }
+        if (!clear) {
+          this.retireLetter(c);
+          continue;
         }
         c.x = _s[0];
         c.y = _s[1];
@@ -367,53 +430,13 @@ export class ComicLayer {
     return true;
   }
 
+  /** Where a callout would sit if nothing else were on screen: its moment, else its slot. */
   private target(c: Card, camera: THREE.Camera, w: number, h: number): [number, number] {
     const ev = c.ev!;
-    const slot = (): [number, number] => {
-      const sx = [0.3, 0.7, 0.36, 0.64][c.slot];
-      const sy = ev.category === 'speed' ? 0.32 : [0.36, 0.36, 0.3, 0.3][c.slot];
-      return [sx * w, sy * h];
-    };
-    if (!ev.anchor) return this.keep(c, ...slot(), w, h);
-    const v = _v;
-    v.x = ev.anchor[0];
-    v.y = ev.anchor[1];
-    v.z = ev.anchor[2];
-    // into clip space by hand (no allocation per frame)
-    const e = camera.matrixWorldInverse.elements,
-      p = (camera as THREE.PerspectiveCamera).projectionMatrix.elements;
-    const vx = e[0] * v.x + e[4] * v.y + e[8] * v.z + e[12],
-      vy = e[1] * v.x + e[5] * v.y + e[9] * v.z + e[13],
-      vz = e[2] * v.x + e[6] * v.y + e[10] * v.z + e[14];
-    if (vz > -0.5) return this.keep(c, ...slot(), w, h); // behind the eye
-    const cx = p[0] * vx + p[4] * vy + p[8] * vz + p[12],
-      cy = p[1] * vx + p[5] * vy + p[9] * vz + p[13],
-      cw = p[3] * vx + p[7] * vy + p[11] * vz + p[15];
-    let x = ((cx / cw) * 0.5 + 0.5) * w,
-      y = (0.5 - (cy / cw) * 0.5) * h;
-    // off the crosshair
-    const dx = x - w / 2,
-      dy = y - h / 2,
-      r = Math.min(w, h) * (0.16 + ev.tier * 0.025);
-    const d = Math.hypot(dx, dy);
-    if (d < r) {
-      const k = d > 1 ? r / d : 1;
-      x = w / 2 + (d > 1 ? dx * k : c.slot % 2 ? -r : r);
-      y = h / 2 + (d > 1 ? dy * k : -r * 0.4);
-    }
-    return this.keep(c, x, y, w, h);
-  }
-
-  /** Keep the whole card on screen, below the HUD's top rows and above the hands. */
-  private keep(c: Card, x: number, y: number, w: number, h: number): [number, number] {
-    const mx = Math.max(w * 0.04, c.hw + 12);
-    const top = h * 0.2 + c.hh,
-      bottom = h * 0.78 - c.hh;
-    y = top > bottom ? h * 0.45 : Math.max(top, Math.min(bottom, y));
-    // the HUD's right-hand column (speed, dash, sword, flux) runs down to about 37 % of the height
-    const right = y - c.hh < h * 0.37 ? w * 0.2 + c.hw : mx;
-    x = mx + right > w ? Math.min(w / 2, w - right) : Math.max(mx, Math.min(w - right, x));
-    return [x, y];
+    if (ev.anchor && this.project(ev.anchor, camera, w, h)) return [_s[0], _s[1]];
+    const sx = [0.3, 0.7, 0.36, 0.64][c.slot];
+    const sy = ev.category === 'speed' ? 0.32 : [0.36, 0.36, 0.3, 0.3][c.slot];
+    return [sx * w, sy * h];
   }
 
   /** What is on screen now (tests). */
@@ -465,5 +488,4 @@ export class ComicLayer {
   }
 }
 
-const _v = { x: 0, y: 0, z: 0 };
 const _s: [number, number] = [0, 0];

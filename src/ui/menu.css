@@ -1007,6 +1007,31 @@
   padding: 4px 12px;
   background: rgba(8, 10, 18, 0.6);
 }
+/* (the game is still loading behind it: nothing to see through to yet) */
+.title.early {
+  background:
+    radial-gradient(120% 90% at 50% 110%, rgba(255, 154, 60, 0.13), transparent 60%),
+    linear-gradient(#0b0d14, #141a2a);
+}
+.title-load {
+  justify-self: center;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+.title-load i {
+  display: block;
+  width: 30%;
+  height: 3px;
+  margin-bottom: 8px;
+  background: var(--accent);
+  animation: title-load 1.3s ease-in-out infinite alternate;
+}
+@keyframes title-load {
+  to {
+    transform: translateX(233%);
+  }
+}
 .run-ask .fine {
   padding: 4px 12px;
   color: #fff;

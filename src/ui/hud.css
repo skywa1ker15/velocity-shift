@@ -1677,6 +1677,10 @@ html[data-universe='ink'] .callout.synergy b {
 .fade-meter.near .bar i {
   background: #ff1f2e;
 }
+/* (what holds back for the doors is gone at once: the choice takes a few seconds) */
+.effects.quiet.off {
+  transition-duration: 0.2s;
+}
 /* the two doors ahead: a plate on each side of the middle, the one being aimed at lit */
 .doors-line {
   position: fixed;
@@ -1692,6 +1696,24 @@ html[data-universe='ink'] .callout.synergy b {
 }
 .doors-line.off {
   opacity: 0;
+}
+/* (the clock is there when the HUD is set to show everything) */
+.hud:has(.doors-line:not(.off)) .hud-tc {
+  visibility: hidden;
+}
+/* (danger is called out even here: under the names) */
+.hud:has(.doors-line:not(.off)) .callout {
+  top: max(var(--middle), calc(1.8vh + 60px));
+}
+.doors-line p {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin: 0;
+  padding: 3px 12px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(8, 10, 18, 0.78);
 }
 .doors-line > div {
   --door: #4fe3cf;
@@ -1919,17 +1941,38 @@ html[data-universe='ink'] .callout.synergy b {
   font-size: 0.82em;
   background: rgba(8, 10, 18, 0.55);
 }
-/* (under any call-out, which may come up at the same moment) */
+/* (one of them is up at a time, so they share a place high above the way ahead) */
+.hud:has(.endless-where) {
+  --middle: calc(2.2vh + 46px);
+}
+/* (a long line folds before it reaches the readouts) */
+.hud:has(.endless-where) .callout span {
+  max-width: 52vw;
+  white-space: normal;
+  text-wrap: balance;
+}
+@media (max-aspect-ratio: 1) {
+  /* (on a tall screen the readouts at the left reach the middle: under them) */
+  .hud:has(.endless-where) {
+    --middle: 26vh;
+  }
+  .hud:has(.endless-where) .callout span {
+    max-width: 88vw;
+  }
+  .doors-line {
+    top: 19vh;
+  }
+}
+.prompt.coach,
+.hud:has(.endless-where) .callout {
+  top: var(--middle);
+}
 .prompt.coach {
-  top: max(24vh, calc(2.2vh + 134px));
+  width: max-content;
   font-size: 1.15em;
 }
 .retry-cap.tipped {
   animation-duration: 2.4s;
-}
-/* (a fall has the middle of the view to itself for its moment) */
-.hud:has(.retry-cap.tipped) .callout {
-  visibility: hidden;
 }
 .retry-cap em {
   display: block;

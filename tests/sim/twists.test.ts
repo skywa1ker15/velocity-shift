@@ -1,13 +1,18 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { makeRng } from '../../src/core/math';
 import type { TwistId } from '../../src/endless/kinds';
 import { buildSector, SECTIONS, type Sector } from '../../src/endless/sector';
+import { EASIEST, laySetPiece } from '../../src/endless/setpieces';
 import { CRUMBLE_FROM, LOW_GRAVITY, TWIST_FROM, TWISTS, twistOf } from '../../src/endless/twists';
 import { Collapse } from '../../src/entities/Entities';
 import { routeSlots } from '../../src/evolution/slots';
 import { Bot } from '../../src/gameplay/Bot';
 import { Simulation } from '../../src/gameplay/Simulation';
+import { LevelBuilder } from '../../src/levels/LevelBuilder';
+import { Course } from '../../src/levels/sections';
 import { emptyInput } from '../../src/movement/types';
 import { initPhysics } from '../../src/physics/PhysicsWorld';
+import { testMeta } from './harness';
 
 beforeAll(() => initPhysics());
 
@@ -126,6 +131,44 @@ describe('low gravity', () => {
       usual = jump(1);
     expect(low.top).toBeGreaterThan(usual.top * 1.5);
     expect(low.air).toBeGreaterThan(usual.air * 1.5);
+  });
+
+  /** The autopilot at full pace over a straight course, with its jump key taken away. */
+  const neverJumps = (lay: (c: Course) => void) => {
+    const b = new LevelBuilder();
+    b.spawnCheckpoint(0, 0, 4);
+    const c = new Course(b, [0, 0, 0], { id: 'low', level: 9, fresh: true });
+    c.runway(24);
+    lay(c);
+    c.runway(30);
+    c.finish(c.z - 9);
+    b.data.bot = c.bot.map((p) => (Array.isArray(p) ? { p: [p[0], p[1], p[2]], act: p[3], r: p[4] } : p));
+    const meta = testMeta({ spawn: { p: [0, 0, 4], yaw: Math.PI }, killY: -80, gravity: LOW_GRAVITY });
+    const sim = new Simulation(meta, b.data);
+    const bot = new Bot(sim);
+    for (let i = 0; i < 60 * 120 && !sim.stats.finished && !sim.dead; i++) {
+      const inp = bot.step();
+      inp.jumpPressed = false;
+      sim.tick(inp);
+    }
+    const through = sim.stats.finished && sim.stats.deaths === 0;
+    sim.dispose();
+    return through;
+  };
+
+  it('stepping off an island or a car at full pace comes down on the next one', () => {
+    const gaps = SECTIONS.find((s) => s.id === 'gaps')!;
+    // (no floor under the gaps: that is for the first sectors)
+    for (const h of [0.5, 1])
+      expect(
+        neverJumps((c) => gaps.lay(c, makeRng(7), h, 'lowGravity', false)),
+        `gaps ${h}`,
+      ).toBe(true);
+    for (const e of [EASIEST, 0, 1])
+      expect(
+        neverJumps((c) => c.place((l) => laySetPiece(l, 'trainRoof', makeRng(7), e, 'lowGravity').next)),
+        `train ${e}`,
+      ).toBe(true);
   });
 });
 

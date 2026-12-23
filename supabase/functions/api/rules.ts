@@ -14,7 +14,7 @@
  */
 
 /** The route generation in play (src/endless/sector.ts). Deploy this again whenever that is raised. */
-export const ROUTE_GEN = 4;
+export const ROUTE_GEN = 5;
 
 /** How the day's route is drawn; the same sum as dailySeed in src/endless/EndlessRun.ts. */
 export const dailySeed = (day: number) => (Math.imul(day ^ 0x5bd1e995, 2654435761) >>> 0) % 0x7fffffff;

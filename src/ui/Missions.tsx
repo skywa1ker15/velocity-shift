@@ -56,24 +56,40 @@ export function OpenMissions({ swap }: { swap?: boolean }) {
   );
 }
 
-/** In play: one quiet line when a mission comes a step nearer or is done. It keeps its place when empty. */
+/**
+ * In play: one quiet line when a mission comes a step nearer or is done. It keeps its place when empty.
+ * While a door is being chosen it waits: what was done is shown after it, a mere step is let go.
+ */
 export function MissionLine() {
   const news = useUi((s) => s.missionNews);
   const [shown, setShown] = useState(news);
   const [on, setOn] = useState(false);
+  const hold = useUi((s) => !!s.endless?.doors);
+  const held = useRef<typeof news>(null);
+  const seen = useRef(news);
   const doneUntil = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
+    const fresh = news !== seen.current ? news : null;
+    seen.current = news;
+    if (hold) {
+      if (fresh?.done) held.current = fresh;
+      clearTimeout(timer.current);
+      setOn(false);
+      return;
+    }
+    const next = held.current ?? fresh;
+    held.current = null;
     // a mere step of another mission does not push aside one that is shown as done
-    if (!news || (!news.done && performance.now() < doneUntil.current)) return;
-    const ms = news.done ? 3400 : 2400;
-    if (news.done) doneUntil.current = performance.now() + ms;
+    if (!next || (!next.done && performance.now() < doneUntil.current)) return;
+    const ms = next.done ? 3400 : 2400;
+    if (next.done) doneUntil.current = performance.now() + ms;
     clearTimeout(timer.current);
-    setShown(news);
+    setShown(next);
     setOn(true);
     timer.current = setTimeout(() => setOn(false), ms);
-  }, [news]);
+  }, [news, hold]);
   return (
     <div className={'mission-line' + (on && shown ? ' on' : '') + (shown?.done ? ' done' : '')} role="status">
       {shown ? (

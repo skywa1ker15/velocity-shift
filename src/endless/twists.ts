@@ -2,7 +2,7 @@
  * Sector twists: one rule that changes a whole sector, from sector 3 on.
  *
  *  - lowGravity: jumps carry further (LevelMeta.gravity; the sections that would break are left out
- *    or laid wider, see SectionKind.not and `lay` in sector.ts).
+ *    or laid for it, see SectionKind.not and `lay` in sector.ts).
  *  - night: the light goes, the path stays lit (render/night.ts and TwistView.ts; nothing simulated).
  *  - crumble: the floor behind the runner falls away (LevelBuilder.crumble, CollapseDef.trail).
  *    It punishes a stop, so it waits until sector 5: the first twist met is a gentle one.
@@ -19,7 +19,7 @@ const ALL: readonly TwistId[] = ['lowGravity', 'night', 'crumble'];
 
 /** What the player reads: the label in the HUD, and the line under it when the sector starts. */
 export const TWISTS: Record<TwistId, { label: string; sub: string }> = {
-  lowGravity: { label: 'Low gravity', sub: 'Jumps carry further' },
+  lowGravity: { label: 'Low gravity', sub: 'Float far, jump again in mid-air' },
   night: { label: 'Night', sub: 'Follow the lit path' },
   crumble: { label: 'Crumbling floor', sub: 'Keep moving' },
 };

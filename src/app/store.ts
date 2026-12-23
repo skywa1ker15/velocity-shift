@@ -10,6 +10,8 @@ import type { RunStory } from '../endless/RunStory';
 import type { MissionNews } from '../progression/missions';
 import type { ResultsData, RunRewards } from '../progression/Progression';
 import type { Challenge } from '../share/challenge';
+import type { Wish } from './first';
+import type { Owner, Tone } from './stage';
 
 export type Screen =
   | 'boot' // loading shell
@@ -114,12 +116,17 @@ export interface Flash {
   tip?: string;
 }
 
+/** Seconds the caption after a fall is up (as long as its animation in hud.css). */
+export const captionTime = (f: Flash) => (f.tip ? 2.4 : 1.25);
+
 /** A short movement call-out under the timer (near miss, flow chain, universe name). */
 export interface Callout {
   id: number;
   text: string;
   sub?: string;
-  tone: 'flow' | 'close' | 'shift' | 'evolve' | 'synergy' | 'rare' | 'fade';
+  tone: Tone;
+  /** It says what to do right now (it comes before lessons and doors). */
+  urgent?: boolean;
 }
 
 /** Confirmation near the crosshair: a clean cut, a body smash or a training bullseye. */
@@ -165,6 +172,13 @@ export interface EndlessResult extends EndlessSnapshot {
 export interface UiState {
   screen: Screen;
   overlay: Overlay;
+  /** The game has loaded behind the title, or could not be downloaded. */
+  booted: boolean;
+  bootFailed: boolean;
+  /** Nothing has been played here yet. */
+  first: boolean;
+  /** What the title was asked for while the game was still loading. */
+  wish: Wish | null;
   loadProgress: number;
   loadLabel: string;
   levelId: string | null;
@@ -177,6 +191,8 @@ export interface UiState {
   prompt: { action: string; text: string } | null;
   hit: Hit | null;
   callout: Callout | null;
+  /** Endless run: who has the middle of the screen, and the call-out that has it (app/stage.ts). */
+  middle: { owner: Owner | null; call: Callout | null };
   hint: Hint | null;
   /** Bumped whenever save data changes so menus re-read it. */
   saveRev: number;
@@ -210,7 +226,7 @@ export interface UiState {
     tip?: string,
   ): void;
   fireHit(kind: Hit['kind'], n: number): void;
-  call(tone: Callout['tone'], text: string, sub?: string): void;
+  call(tone: Tone, text: string, sub?: string, urgent?: boolean): void;
 }
 
 let nextId = 1;
@@ -218,6 +234,10 @@ let nextId = 1;
 export const useUi = create<UiState>((set) => ({
   screen: 'boot',
   overlay: null,
+  booted: false,
+  bootFailed: false,
+  first: true,
+  wish: null,
   loadProgress: 0,
   loadLabel: 'Starting',
   levelId: null,
@@ -247,6 +267,7 @@ export const useUi = create<UiState>((set) => ({
   prompt: null,
   hit: null,
   callout: null,
+  middle: { owner: null, call: null },
   hint: null,
   saveRev: 0,
   storageOk: true,
@@ -267,7 +288,7 @@ export const useUi = create<UiState>((set) => ({
   fire: (kind, text, delta, deaths, cause, tip) =>
     set({ flash: { id: nextId++, kind, text, delta, deaths, cause, tip } }),
   fireHit: (kind, n) => set({ hit: { id: nextId++, kind, n } }),
-  call: (tone, text, sub) => set({ callout: { id: nextId++, tone, text, sub } }),
+  call: (tone, text, sub, urgent) => set({ callout: { id: nextId++, tone, text, sub, urgent } }),
 }));
 
 export const ui = useUi;

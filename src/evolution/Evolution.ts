@@ -98,7 +98,8 @@ const ECHO_WINDOW = 4; // seconds to reach the next node
 const _u = v3(),
   _c = v3();
 const UP = v3(0, 1, 0);
-const KILL_ABSORB = new Set(['hazard', 'lethal']);
+/** What Aegis's shield takes ('fade': an endless run's Fade catching up). */
+const KILL_ABSORB = new Set(['hazard', 'lethal', 'fade']);
 /** Falls out of the world, and off an endless run's train or tower: Aegis can pull the runner back. */
 const FALLS = new Set(['void', 'train', 'tower']);
 const breakAt = (d: { p: [number, number, number] }) => ({ x: d.p[0], y: d.p[1] + 1, z: d.p[2], r: 0.5 });
@@ -112,6 +113,7 @@ export interface EvoCarry {
   power: Partial<Record<PowerKind, number>>;
   aegis: boolean;
   void: boolean;
+  voidUsed: boolean;
   stats: Evolution['stats'];
   peakStreak: number;
 }
@@ -132,6 +134,8 @@ export class Evolution {
   aegisReady = false;
   aegisCd = 0;
   voidReady = false;
+  /** Aegis has caught its one fall of the run. */
+  private voidUsed = false;
   invuln = 0;
   /** Runs since the level was opened (each restart reseeds). */
   run = 0;
@@ -276,7 +280,7 @@ export class Evolution {
     this.flux = 0;
     this.flow = 0;
     this.flowTier = 0;
-    this.aegisReady = this.voidReady = false;
+    this.aegisReady = this.voidReady = this.voidUsed = false;
     this.aegisCd = 0;
     this.stats = { pickups: 0, byKind: {}, fluxGained: 0, peakTier: 0 };
     this.peakStreak = 0;
@@ -382,7 +386,7 @@ export class Evolution {
     if (id === 'aegis') {
       this.aegisReady = true;
       this.aegisCd = 0;
-      if (lv >= 3) this.voidReady = true;
+      this.voidReady = !this.voidUsed;
     }
     this.events.emit('upgrade', { id, level: lv, evolution: def.evolutions[lv] });
     for (const s of SYNERGIES) {
@@ -407,7 +411,8 @@ export class Evolution {
     }
     // stacking matters: an ability you already have is three times as likely as a new one, so
     // runs reach evolutions instead of spreading thin
-    const w = pool.map((id) => (this.levels[id] > 0 ? 3 : 1));
+    // (and the first survival pick-up is usually Aegis: it saves anybody's run)
+    const w = pool.map((id) => (this.levels[id] > 0 ? 3 : id === 'aegis' ? 8 : 1));
     let x = r * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < pool.length; i++) if ((x -= w[i]) <= 0) return this.grant(pool[i]) ? pool[i] : null;
     return this.grant(pool[pool.length - 1]) ? pool[pool.length - 1] : null;
@@ -458,6 +463,8 @@ export class Evolution {
     c.wallJumpUp = base.wallJumpUp + at(T.wallJumpUp, L.wallrunner);
     c.wallGravityScale = L.wallrunner >= 3 ? T.wallGrip : base.wallGravityScale;
     c.wallRunGain = L.wallrunner >= 4 ? T.wallSprint : base.wallRunGain;
+    // Steady: in the air the hands reach higher edges, so a leap that falls just short still gets there
+    c.vaultMaxHeight = base.vaultMaxHeight + (pl.grounded ? 0 : at(T.steadyLedge, L.steady));
     // momentum: Flywheel slows the bleed-off; Momentum Lock and a fast landing stop it for a while
     let decay = base.overspeedDecay * at(T.flyDecay, L.flywheel);
     if (this.landBoostLeft > 0) decay *= 0.3;
@@ -1062,6 +1069,7 @@ export class Evolution {
       power: { ...this.power },
       aegis: this.aegisReady,
       void: this.voidReady,
+      voidUsed: this.voidUsed,
       stats: { ...this.stats, byKind: { ...this.stats.byKind } },
       peakStreak: this.peakStreak,
     };
@@ -1076,6 +1084,7 @@ export class Evolution {
     for (const k of POWER_KINDS) this.power[k] = c.power[k] ?? 0;
     this.aegisReady = c.aegis;
     this.voidReady = c.void;
+    this.voidUsed = c.voidUsed;
     this.stats = { ...c.stats, byKind: { ...c.stats.byKind } };
     this.peakStreak = c.peakStreak;
     this.apply();
@@ -1228,7 +1237,7 @@ export class Evolution {
     const pl = this.sim.player;
     if (KILL_ABSORB.has(reason)) {
       if (this.invuln > 0) return true;
-      if (this.levels.phase >= 3 && pl.state === MoveState.Dash) return true;
+      if (this.levels.phase >= 3 && pl.state === MoveState.Dash && reason !== 'fade') return true;
       if (this.aegisReady) {
         this.aegisReady = false;
         this.aegisCd = at(T.aegisRecharge, this.levels.aegis) * (this.has('guardian') ? 0.7 : 1);
@@ -1240,15 +1249,13 @@ export class Evolution {
       return false;
     }
     if (FALLS.has(reason) && this.voidReady && !pl.framed) {
-      // the newest safe footing at least 0.8 s old (so not the edge you just ran off)
-      let back = this.safe[0];
-      for (let i = this.safe.length - 1; i >= 0; i--)
-        if (this.now - this.safe[i].t >= 0.8) {
-          back = this.safe[i];
-          break;
-        }
-      if (!back) return false;
+      // footing a good second before the last there was: not the edge you just ran off, and with the
+      // run-up the leap needs
+      const last = this.safe[this.safe.length - 1];
+      if (!last) return false;
+      const back = this.safe.filter((s) => last.t - s.t >= 1).pop() ?? this.safe[0];
       this.voidReady = false;
+      this.voidUsed = true;
       pl.reset(back.x, back.y + 0.05, back.z, pl.yaw);
       this.sim.gravity.reset(pl);
       this.invuln = 1;

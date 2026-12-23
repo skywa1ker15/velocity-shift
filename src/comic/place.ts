@@ -19,10 +19,23 @@ export const SAFE = {
   centre: 0.085,
 };
 
+/** Something on screen lettering may not touch: left, top, width, height (px). */
+export type Box = readonly [number, number, number, number];
+/** Clear space kept round each (px). */
+const GAP = 6;
+
+/** Does a card at (x, y) touch any of the boxes? */
+export function onBoxes(x: number, y: number, hw: number, hh: number, boxes: readonly Box[]) {
+  return boxes.some(
+    ([l, t, w, h]) => x + hw > l - GAP && x - hw < l + w + GAP && y + hh > t - GAP && y - hh < t + h + GAP,
+  );
+}
+
 /**
  * Place a card of half-size (hw, hh) as near (x, y) as the rules allow. `lean` breaks ties when
- * the card sits dead centre: +1 prefers the right, -1 the left. Writes into `out` and returns
- * whether the place found obeys every rule (false: the card is too big for this view; shrink it).
+ * the card sits dead centre: +1 prefers the right, -1 the left. `boxes`: what the HUD shows now.
+ * Writes into `out` and returns whether the place found obeys every rule (false: the card is too
+ * big for this view; shrink it).
  */
 export function placeLetter(
   x: number,
@@ -33,6 +46,7 @@ export function placeLetter(
   h: number,
   lean: number,
   out: [number, number],
+  boxes: readonly Box[] = [],
 ): boolean {
   const cx = w / 2,
     cy = h / 2;
@@ -50,6 +64,26 @@ export function placeLetter(
   const covers = (px: number, py: number) => Math.abs(px - cx) < hw + rc && Math.abs(py - cy) < hh + rc;
   const by = clampY(y),
     bx = clampX(x, by);
+  if (boxes.length && onBoxes(bx, by, hw, hh, boxes)) {
+    // the nearest place that touches nothing: beside, over or under one of the things in the way
+    const xs = [bx, mx, w - mx, cx - hw - rc - 1, cx + hw + rc + 1],
+      ys = [by, top, bottom, cy - hh - rc - 1, cy + hh + rc + 1];
+    for (const [l, t, bw, bh] of boxes) {
+      xs.push(l - hw - GAP, l + bw + hw + GAP);
+      ys.push(t - hh - GAP, t + bh + hh + GAP);
+    }
+    let best = Infinity;
+    for (const px of xs)
+      for (const py of ys) {
+        const d = Math.hypot(px - x, py - y);
+        if (d >= best || px < mx || px > w - mx || py < top || py > bottom) continue;
+        if (covers(px, py) || onBoxes(px, py, hw, hh, boxes)) continue;
+        best = d;
+        out[0] = px;
+        out[1] = py;
+      }
+    return best < Infinity;
+  }
   const ok = fitsBand && !covers(bx, by);
   if (!ok) {
     // step clear of the crosshair: beside it or above / below it, whichever is nearest and allowed
@@ -72,7 +106,7 @@ export function placeLetter(
         out[1] = py;
       }
     }
-    if (best < Infinity) return true;
+    if (best < Infinity) return !onBoxes(out[0], out[1], hw, hh, boxes);
   }
   out[0] = bx;
   out[1] = by;

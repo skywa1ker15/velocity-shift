@@ -1,6 +1,6 @@
 /** The endless run in the browser: menu, start, HUD, the change of sector, lives and the result. */
 import { expect, test, type Page } from '@playwright/test';
-import { TO_MENU, runBegins } from './helpers';
+import { TITLE, TO_MENU, runBegins } from './helpers';
 
 let errors: string[] = [];
 
@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
     (window as any).__vsAllowUnlocked = true;
   });
   await page.goto(TO_MENU);
-  await page.waitForSelector('.title', { timeout: 90_000 });
+  await page.waitForSelector(TITLE, { timeout: 90_000 });
   await page.evaluate(() => (window as any).__vs.updateSettings({ preset: 'low' }));
   await page.click('.title');
   await page.waitForSelector('.menu');
@@ -222,7 +222,7 @@ test('a first visit: one click on the title and you are running; the way to the 
 }) => {
   test.setTimeout(300_000);
   await page.goto('/');
-  await page.waitForSelector('.title', { timeout: 90_000 });
+  await page.waitForSelector(TITLE, { timeout: 90_000 });
   await page.evaluate(() => (window as any).__vs.updateSettings({ preset: 'low' }));
   await page.click('.title');
   await runBegins(page);
@@ -236,7 +236,7 @@ test('a first visit: one click on the title and you are running; the way to the 
   await expect(page.locator('.pause')).toBeVisible();
 
   await page.goto('/');
-  await page.waitForSelector('.title', { timeout: 90_000 });
+  await page.waitForSelector(TITLE, { timeout: 90_000 });
   if (await page.locator('.title-menu').count()) await page.click('.title-menu');
   else await page.click('.title');
   await page.waitForSelector('.menu');

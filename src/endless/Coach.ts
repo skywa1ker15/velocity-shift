@@ -5,17 +5,20 @@
  *  - A lesson is given once. Falling at that place without having made the move brings it back once
  *    more. After that, only falling twice at the same kind of place does.
  *  - A move the player has already made by themselves is never explained.
+ *  - A lesson is gone once it is out of date (the surge outrun, nothing left to cut), and none shows
+ *    while the doors are being chosen but the one about them.
  *  - The sword waits until there is something to cut and running, jumping and sliding are learned.
  *
  * It also says what would have helped after a fall (causes.ts has the words). Display only: nothing
  * here touches the simulation. Headless, so the tests drive it with the autopilot.
  */
+import type { Owner } from '../app/stage';
 import type { Simulation } from '../gameplay/Simulation';
 import { breakableCentre } from '../gameplay/breakables';
 import type { LevelData } from '../levels/types';
 import { MoveState } from '../movement/types';
 import { fallTip } from './causes';
-import type { EndlessRun } from './EndlessRun';
+import type { EndlessRun, EndlessSnapshot } from './EndlessRun';
 
 export type Move = 'jump' | 'double' | 'slide' | 'wall' | 'dash' | 'gate' | 'fade' | 'doors' | 'sword';
 
@@ -87,6 +90,8 @@ export interface Air {
 
 /** Seconds a lesson with no place of its own stays up. */
 const STAY = 5;
+/** … and the least it does, once what it is about has gone by. */
+const LEAST = 1.5;
 /** Quiet after a fall, while it says what would have helped (s). */
 const AFTER_FALL = 1.4;
 /** A fall belongs to a place that is over at most this far behind where the runner last stood (m). */
@@ -208,12 +213,16 @@ export class Coach {
     this.falls.set(at, 0);
   }
 
-  /** Once a frame while the run is on. Sets `now`. */
-  update(dt: number) {
+  /**
+   * Once a frame while the run is on. Sets `now`. `busy`: who has the middle of the screen. A lesson
+   * that would not be seen is not given, and its time does not run while something covers it.
+   */
+  update(dt: number, busy: Owner | null = null) {
     const { sim, run } = this;
     if (!sim || !run || sim.dead || run.over || !sim.stats.started) return;
     this.rest = Math.max(0, this.rest - dt);
-    this.up += dt;
+    const clear = !busy || busy === 'lesson';
+    if (clear || this.now === 'doors') this.up += dt;
     const along = (this.along = run.route.progress.along);
     const pl = sim.player;
     if (pl.grounded || pl.state === MoveState.WallRun) this.stood = along;
@@ -224,35 +233,48 @@ export class Coach {
     // (one whose moment is past, that needs no lesson, makes way for the one after it)
     if (p && along > p.at + 1 && this.now !== p.move && !this.due(p.move)) p = this.places[this.next + 1];
 
-    if (this.now) {
-      if (this.placed(this.now)) {
-        if (along >= this.until) this.now = null;
-      } else if (this.up > STAY || (this.now === 'doors' && !this.doors())) this.now = null;
+    const s = run.snapshot();
+    if (this.now && this.over(this.now, sim, s)) this.now = null;
+    // coming up to the doors there is only the choice (its lesson has its place beside their names)
+    if (s.doors) {
+      if (!this.now && this.rest <= 0 && this.due('doors')) this.show('doors');
       return;
     }
-    if (this.rest > 0) return;
     // time to read it and still make the move
     const lead = Math.min(30, Math.max(10, pl.speed * 1.8));
-    if (p && along >= p.at - lead && along < p.at + 1 && this.due(p.move)) {
+    if (
+      p &&
+      along >= p.at - lead &&
+      along < p.at + 1 &&
+      this.due(p.move) &&
+      this.rest <= 0 &&
+      (clear || busy === 'title' || busy === 'praise') &&
+      !(this.now && this.placed(this.now))
+    ) {
       this.until = p.end;
       return this.show(p.move);
     }
-    if (this.due('doors') && this.doors()) return this.show('doors');
+    if (this.now || this.rest > 0 || !clear) return;
     // the rest are not for one place: they wait for an easy stretch of the route
     const free = p ? p.at - along : Infinity;
-    const s = run.snapshot();
-    if (this.due('fade') && s.surge !== 'calm' && free > 6) return this.show('fade');
+    if (this.due('fade') && s.surge !== 'calm' && !pl.sprinting && free > 6) return this.show('fade');
     if (free < 28 || !pl.grounded) return;
     if (!this.known.has('jump') || !this.known.has('slide')) return;
     if (this.due('sword') && this.cuttable(sim)) return this.show('sword');
     if (this.due('dash') && pl.speed > 8 && s.distance > 150) this.show('dash');
   }
+  /** Is the lesson `m`, showing now, out of date? */
+  private over(m: Move, sim: Simulation, s: EndlessSnapshot) {
+    if (m === 'doors') return !s.doors || this.up > STAY;
+    if (s.doors) return true;
+    if (this.placed(m)) return this.along >= this.until;
+    if (this.up > STAY) return true;
+    if (m === 'fade') return s.surge === 'calm' || sim.player.sprinting;
+    return m === 'sword' && this.up > LEAST && !this.cuttable(sim);
+  }
   /** Lessons tied to a place on the route (the others end by themselves). */
   private placed(m: Move) {
     return m === 'jump' || m === 'double' || m === 'slide' || m === 'wall' || m === 'gate';
-  }
-  private doors() {
-    return !!this.run!.snapshot().doors;
   }
   /** Something to cut is just ahead. */
   private cuttable(sim: Simulation) {

@@ -3,7 +3,7 @@
  * only. Pointer lock is NOT allowed for here (no `__vsAllowUnlocked`): a pad must not need it.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { TO_MENU, runBegins } from './helpers';
+import { TITLE, TO_MENU, runBegins } from './helpers';
 
 let errors: string[] = [];
 const A = 0,
@@ -47,7 +47,7 @@ test.beforeEach(async ({ page }) => {
     navigator.getGamepads = () => w.__pads;
   });
   await page.goto(TO_MENU);
-  await page.waitForSelector('.title', { timeout: 90_000 });
+  await page.waitForSelector(TITLE, { timeout: 90_000 });
   await page.evaluate(() => (window as any).__vs.updateSettings({ preset: 'low' }));
 });
 test.afterEach(() => {

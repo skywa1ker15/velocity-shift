@@ -4,6 +4,7 @@ import { routeSlots } from '../../src/evolution/slots';
 import { SIM_DT } from '../../src/core/loop';
 import { fallTip } from '../../src/endless/causes';
 import { Coach, LESSONS, placesOf, type Move } from '../../src/endless/Coach';
+import { doorCentre } from '../../src/endless/doors';
 import { EndlessRun } from '../../src/endless/EndlessRun';
 import { buildSector } from '../../src/endless/sector';
 import { Bot } from '../../src/gameplay/Bot';
@@ -24,6 +25,9 @@ function start(seed: number, known: string[] = []) {
   return { run, sim, coach, learnt };
 }
 type Up = { move: Move; from: number; to: number };
+
+const surge = (run: EndlessRun, phase: string) =>
+  (run as unknown as { enterPhase(p: string): void }).enterPhase(phase);
 
 /** The autopilot runs `seconds` of the sector; every lesson that came up, and from where to where. */
 function watch(o: ReturnType<typeof start>, seconds: number) {
@@ -105,6 +109,40 @@ describe('the coach', () => {
     fresh.sim.tick(emptyInput());
     fresh.coach.update(1);
     expect(fresh.coach.now).toBeNull();
+  });
+
+  it('a lesson goes once it is out of date, and one that would not be seen is not given', () => {
+    const o = start(5, ['jump', 'double', 'slide', 'wall', 'dash', 'gate', 'sword', 'doors']);
+    const at = o.run.route.pose(1, { x: 0, y: 0, z: 0, yaw: 0 });
+    Object.assign(o.sim.player.pos, { x: at.x, y: at.y, z: at.z });
+    o.sim.stats.started = true;
+    surge(o.run, 'warn');
+    o.coach.update(0.1, 'danger');
+    expect(o.coach.now).toBeNull();
+    expect(o.learnt).toEqual([]);
+    o.coach.update(0.1);
+    expect(o.coach.now).toBe('fade');
+    // (covered: its time stands still)
+    for (let i = 0; i < 100; i++) o.coach.update(0.1, 'danger');
+    expect(o.coach.now).toBe('fade');
+    surge(o.run, 'calm');
+    o.coach.update(0.1);
+    expect(o.coach.now).toBeNull();
+  });
+
+  it('at the doors only the choice is spoken of', () => {
+    const o = start(5);
+    const c = doorCentre(o.sim.data.doors!, 'safe');
+    const f = o.sim.data.doors!.f;
+    Object.assign(o.sim.player.pos, { x: c[0] - f[0] * 30, y: c[1], z: c[2] - f[1] * 30 });
+    o.sim.stats.started = true;
+    o.coach.now = 'fade';
+    surge(o.run, 'warn');
+    o.coach.update(0.1, 'doors');
+    expect(o.coach.now).toBe('doors');
+    Object.assign(o.sim.player.pos, { x: c[0] + f[0] * 5, z: c[2] + f[1] * 5 });
+    o.coach.update(0.1);
+    expect(o.coach.now).not.toBe('doors');
   });
 
   it('two falls at the same kind of place bring its lesson back, once', () => {

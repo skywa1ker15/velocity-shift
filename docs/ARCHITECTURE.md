@@ -2,10 +2,11 @@
 
 ```
 src/
-  app/          Game.ts (owns the loop, wires systems), store.ts (UI state), main.tsx (entry)
+  app/          Game.ts (owns the loop, wires systems), store.ts (UI state), main.tsx (entry: the title alone),
+                first.ts (what an early press asked for), start.ts (the game, fetched behind the title)
   core/         fixed-timestep loop, typed events, math, seeded RNG
   input/        key bindings, InputManager (pointer lock, raw mouse, latched presses)
-  physics/      PhysicsWorld: Rapier wrapper — collision queries only
+  physics/      PhysicsWorld: Rapier wrapper — collision queries only; rapier.ts fetches the library
   movement/     MovementController (state machine), movementConfig, types
   entities/     dynamic terrain simulation (movers, rotators, collapse, blink, hazards, pads, zones)
   endless/      EndlessRun (rules, headless), sector (generator), WrongWay, ShiftVeil
@@ -54,6 +55,12 @@ requestAnimationFrame
   the bot drive it directly. Everything in it advances on the deterministic level clock.
 - **React never runs in the game loop.** The game writes to a Zustand store at a low rate; screens
   read from it and call a handful of public methods on `Game`.
+- **One message at a time.** In an endless run `app/stage.ts` decides which message owns the middle of the
+  screen: fall, danger, wrong way, doors, lesson, title, praise. New call-outs go through `ui.call`
+  (`urgent` for danger), never straight to the screen.
+- **The title must not import the game.** The first download is `main.tsx`, `first.ts`, `ui/Title.tsx` and
+  the store; anything they import delays the title. A build serves the physics as its own `.wasm` file
+  (`physicsAsFile` in vite.config.ts), which stops the build if the package is not laid out as expected.
 - **Levels are data.** A level file produces `LevelData` with `LevelBuilder`; the engine never
   special-cases a level. Level chunks are lazy-loaded.
 - Every system that owns GPU resources has `dispose()`; leaving a level returns the renderer's

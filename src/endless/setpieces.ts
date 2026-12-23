@@ -271,7 +271,8 @@ function layTrain(l: Lay, _r: Rng, e: number, twist: TwistId | null): [Laid, Cur
   const DROP = 2.4;
   const roof = -DROP;
   const w = 6 - 1.4 * e;
-  const gap = low ? 5 : 3.4 + 1.5 * e;
+  // (in low gravity a runner who steps off a car at full pace still catches the next: no wider here)
+  const gap = low ? 3.4 + 0.6 * e : 3.4 + 1.5 * e;
   const len = low ? 30 : 22;
   const n = low || e < 0 ? 3 : e < 0.5 ? 4 : 5;
   const frames = low || e < 0.5 ? [1] : [1, 3];
@@ -282,7 +283,7 @@ function layTrain(l: Lay, _r: Rng, e: number, twist: TwistId | null): [Laid, Cur
     // (one with a frame is longer: room to land from the fastest jump before it, and to stand after)
     const framed = frames.includes(i);
     const c: Car = { z0: z, z1: z + len + (i ? 0 : 3) + (framed && !low ? 6 : 0), w };
-    if (framed) c.gantry = c.z0 + (low ? 20 : 19);
+    if (framed) c.gantry = c.z0 + (low ? 22 : 19);
     cars.push(c);
     z = c.z1 + gap;
   }

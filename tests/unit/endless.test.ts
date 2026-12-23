@@ -18,9 +18,10 @@ describe('Evolve between sectors', () => {
       flux: 3,
       power: {},
       aegis: true,
-      void: false,
       stats: { byKind: {} } as never,
       peakStreak: 9,
+      void: false,
+      voidUsed: true,
     };
     const t = temperCarry(c);
     const lv = Object.values(t.levels as Record<string, number>);

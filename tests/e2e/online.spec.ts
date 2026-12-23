@@ -1,6 +1,6 @@
 /** The online parts in the browser, against the service's own rules with a store in memory (no network). */
 import { expect, test, type Page } from '@playwright/test';
-import { TO_MENU, runBegins } from './helpers';
+import { TITLE, TO_MENU, runBegins } from './helpers';
 import { handle } from '../../supabase/functions/api/rules';
 import { MemoryStore } from '../unit/online-store';
 
@@ -34,7 +34,7 @@ test.afterEach(() => expect(errors, 'console errors:\n' + errors.join('\n')).toE
 const open = async (page: Page, on: boolean) => {
   if (on) await page.addInitScript(() => ((window as any).__vsOnline = location.origin + '/online-test'));
   await page.goto(TO_MENU);
-  await page.waitForSelector('.title', { timeout: 90_000 });
+  await page.waitForSelector(TITLE, { timeout: 90_000 });
   await page.evaluate(() => (window as any).__vs.updateSettings({ preset: 'low' }));
   await page.click('.title');
   await page.waitForSelector('.menu');

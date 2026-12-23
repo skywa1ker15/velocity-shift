@@ -1,10 +1,10 @@
 /** The presentation contract (core/presentation.ts): simulation events reach the bus the layers listen on. */
 import { expect, test, type Page } from '@playwright/test';
-import { TO_MENU } from './helpers';
+import { TITLE, TO_MENU } from './helpers';
 
 async function boot(page: Page) {
   await page.goto(TO_MENU);
-  await page.waitForSelector('.title', { timeout: 90_000 });
+  await page.waitForSelector(TITLE, { timeout: 90_000 });
   await page.evaluate(() => {
     (window as any).__vs.evoSeed = 1;
     (window as any).__vs.updateSettings({ preset: 'low', unlockAll: true, tutorials: false });

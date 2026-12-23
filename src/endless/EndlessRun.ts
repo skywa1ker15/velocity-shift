@@ -279,6 +279,7 @@ export class EndlessRun {
     this.leave();
     this.sim = sim;
     this.door = 'safe';
+    sim.director.answersUpgrades = false;
     if (this.evo) sim.evo?.restore(this.evo);
     if (this.sector.n > 1) {
       // straight on through the gate, at the pace the runner came in with
@@ -298,13 +299,15 @@ export class EndlessRun {
         this.door = doorAt(sim.data.doors, sim.player.pos);
       }),
     );
-    // Aegis pulls a runner back from a fall, off a train or tower a long way: so must the Fade be
+    // Aegis pulls a runner back from a fall: the Fade must stand back too, or the rescue costs the life
     const evo = sim.evo;
     if (evo)
       this.off.push(
         evo.events.on('aegis', (e) => {
           const { x, y, z } = sim.player.pos;
-          if (e.kind === 'void' && this.piece && !this.piece.done) this.regroup([x, y, z]);
+          if (e.kind !== 'void') return;
+          this.fell = true; // (no life lost, but no clean sector either)
+          this.regroup([x, y, z]);
         }),
       );
     this.score.enter(sim);
@@ -350,10 +353,17 @@ export class EndlessRun {
     if (this.piece && !this.piece.done && this.mark > this.piece.mark) this.watchPiece(sim, this.piece);
     // (fell in it, or was caught by Aegis and put back before it: the Fade has been moved already)
     if (sim.dead || this.route.progress.along !== along) return;
-    this.fade = Math.max(this.fade + this.fadeStep(along - this.fade, along), along - fadeMax(this.sector.n));
+    // (Surge and Reflex slow the world, and the Fade is part of it)
+    const step = this.fadeStep(along - this.fade, along) * (sim.evo?.worldScale ?? 1);
+    this.fade = Math.max(this.fade + step, along - fadeMax(this.sector.n));
     if (this.fade >= along) {
       sim.kill('fade');
-      this.regroup();
+      if (sim.dead) this.regroup();
+      else {
+        // (Aegis took it: no life lost, but no clean sector either)
+        this.fell = true;
+        this.regroup([pl.pos.x, pl.pos.y, pl.pos.z]);
+      }
     }
   }
 

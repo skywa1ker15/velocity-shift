@@ -7,7 +7,8 @@
  *   upper-mid   control prompts / hints (below the timer, above the hands)
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useUi, type Flash } from '../app/store';
+import { CALL_TIME } from '../app/stage';
+import { captionTime, useUi, type Flash } from '../app/store';
 import { formatTime } from '../core/math';
 import { FADE, MAX_LIVES } from '../endless/EndlessRun';
 import { TWISTS } from '../endless/twists';
@@ -91,20 +92,21 @@ function FlashLayer() {
   const flash = useUi((s) => s.flash);
   const endless = useUi((s) => s.endless);
   const game = useGame();
+  const taken = useUi((s) => s.middle.owner !== null);
   const [shown, setShown] = useState<Flash | null>(null);
   useEffect(() => {
     setShown(flash); // (a new run clears what the last one left)
     if (!flash) return;
     const t = setTimeout(
       () => setShown((cur) => (cur?.id === flash.id ? null : cur)),
-      flash.kind === 'checkpoint' ? 1700 : flash.tip ? 2400 : flash.kind === 'death' ? 1250 : 420,
+      flash.kind === 'checkpoint' ? 1700 : flash.kind === 'death' ? captionTime(flash) * 1000 : 420,
     );
     return () => clearTimeout(t);
   }, [flash]);
   if (!shown) return null;
   if (shown.kind === 'checkpoint') {
     // (every few seconds in an endless run: there the ring and the sound at the runner's feet say it)
-    if (endless && game.settings.hudAuto) return null;
+    if (endless && (game.settings.hudAuto || taken)) return null;
     const d = shown.delta;
     return (
       <div key={shown.id} className="flash checkpoint">
@@ -165,11 +167,11 @@ function Prompt() {
   useEffect(() => {
     if (drawn) setHintOn(false);
   }, [drawn]);
-  // the wrong-way banner takes this place while it is up
-  const wrong = useUi((s) => s.wrongWay !== null);
   const coached = useUi((s) => !!s.endless);
+  // (in an endless run it is one of several that want this place)
+  const free = useUi((s) => !s.endless || s.middle.owner === 'lesson');
   const p = prompt ?? (hintOn && hint ? hint : null);
-  if (!p || wrong) return null;
+  if (!p || !free) return null;
   const mouse = !pad && (game.save.data.bindings[p.action as Action] ?? []).includes('Mouse0');
   // (the first lesson names the keyboard's and mouse's ways of moving and looking)
   const text = pad
@@ -261,20 +263,25 @@ const HIT_TEXT = { cut: 'CUT', smash: 'SMASH', bullseye: 'BULLSEYE' } as const;
 
 /** Movement call-outs under the timer: flow chains, near misses, the universe just entered. */
 function CalloutLine() {
-  const c = useUi((s) => s.callout);
+  // (an endless run gives each its turn and its time)
+  const endless = useUi((s) => !!s.endless);
+  const turn = useUi((s) => s.middle.call);
+  const last = useUi((s) => s.callout);
   const [shown, setShown] = useState<number | null>(null);
   useEffect(() => {
-    if (!c) return;
-    setShown(c.id);
-    const ms = { shift: 2400, synergy: 2400, evolve: 1700, rare: 1500, flow: 1100, close: 1100, fade: 2200 }[
-      c.tone
-    ];
-    const t = setTimeout(() => setShown(null), ms);
+    if (!last || endless) return;
+    setShown(last.id);
+    const t = setTimeout(() => setShown(null), CALL_TIME[last.tone] * 1000);
     return () => clearTimeout(t);
-  }, [c]);
-  if (!c || shown !== c.id) return null;
+  }, [last, endless]);
+  const c = endless ? turn : last;
+  if (!c || (!endless && shown !== c.id)) return null;
   return (
-    <div className={'callout ' + c.tone} key={c.id} aria-live="polite">
+    <div
+      className={'callout ' + c.tone}
+      key={c.id}
+      aria-live={c.tone === 'fade' || c.urgent ? 'assertive' : 'polite'}
+    >
       <b>{c.text}</b>
       {c.sub && <span>{c.sub}</span>}
     </div>
@@ -394,9 +401,11 @@ const EFFECT_GLYPH: Record<string, string> = {
  */
 function EffectsPanel() {
   const fx = useUi((s) => s.hud.evo?.effects);
+  // (they step aside while a door is being chosen)
+  const doors = useUi((s) => !!s.endless?.doors);
   if (!fx || !fx.length) return null;
   return (
-    <div className="effects" aria-label="Active effects">
+    <div className={'effects quiet' + (doors ? ' off' : '')} aria-label="Active effects">
       {fx.map((e) => {
         const frac = e.max > 0 ? Math.max(0, Math.min(1, e.left / e.max)) : 1;
         const low = !e.ended && e.max > 0 && frac < 0.3;
@@ -595,10 +604,14 @@ function FadeMeter({ quiet }: { quiet: boolean }) {
   );
 }
 
-/** Coming up to a sector's two doors: which is which, and the one the runner is heading for. */
+/**
+ * Coming up to a sector's two doors: which is which, and the one the runner is heading for. The lesson
+ * about them is said here too, clear of the doors themselves.
+ */
 function DoorsLine() {
   const now = useUi((s) => s.endless?.doors ?? null);
   const lives = useUi((s) => s.endless?.lives ?? 0);
+  const lesson = useUi((s) => (s.middle.owner === 'doors' ? s.prompt : null));
   // (what it said stays while it fades)
   const last = useRef(now);
   if (now) last.current = now;
@@ -619,6 +632,7 @@ function DoorsLine() {
           </small>
         </div>
       ))}
+      {lesson && <p>{lesson.text}</p>}
     </div>
   );
 }
@@ -674,7 +688,8 @@ function StyleMeter({ still, quiet }: { still: boolean; quiet: boolean }) {
 /** The runner is heading back along the route: an arrow to the way on. */
 function WrongWayBanner() {
   const rel = useUi((s) => s.wrongWay);
-  if (rel === null) return null;
+  const mine = useUi((s) => s.middle.owner === 'wrong');
+  if (rel === null || !mine) return null;
   return (
     <div className="wrongway" role="status" aria-live="polite">
       <i className="ww-arrow" style={{ transform: `rotate(${(-rel * 180) / Math.PI}deg)` }} aria-hidden>

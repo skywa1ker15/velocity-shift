@@ -54,8 +54,8 @@ export class AudioEngine {
   }
   fromPad = false;
 
-  /** Must be called from a user gesture (the "click to start" gate). */
-  init() {
+  /** Must be called from a user gesture (the "click to start" gate). `early`: a context one has started already. */
+  init(early: AudioContext | null = null) {
     if (this.ctx) {
       void this.ctx.resume();
       return;
@@ -63,7 +63,7 @@ export class AudioEngine {
     const AC: typeof AudioContext | undefined = window.AudioContext ?? (window as any).webkitAudioContext;
     if (!AC) return;
     try {
-      this.ctx = new AC({ latencyHint: 'interactive' });
+      this.ctx = early ?? new AC({ latencyHint: 'interactive' });
     } catch {
       return;
     }
