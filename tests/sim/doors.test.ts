@@ -62,20 +62,22 @@ describe('what the doors lead to', () => {
   });
 
   it('a risky sector is another, harder one: later sections early, and no breather', () => {
-    const late = new Set(SECTIONS.filter((s) => s.from > 2).map((s) => s.id));
+    const late = new Set(SECTIONS.filter((s) => s.from > 3).map((s) => s.id));
     let safe = 0,
       risky = 0;
     for (let seed = 1; seed <= 12; seed++) {
-      const a = buildSector(seed, 2),
-        b = buildSector(seed, 2, 'risky');
+      const a = buildSector(seed, 3),
+        b = buildSector(seed, 3, 'risky');
       safe += a.plan.filter((s) => late.has(s)).length;
       risky += b.plan.filter((s) => late.has(s)).length;
-      expect(a.plan.filter((s) => s === 'runway')).toHaveLength(3);
-      expect(b.plan.filter((s) => s === 'runway')).toHaveLength(2);
-      expect(JSON.stringify(b.data)).toBe(JSON.stringify(buildSector(seed, 2, 'risky').data));
+      // (the breather comes once sectors are long enough to need one)
+      const runways = (risk: Risk) => buildSector(seed, 5, risk).plan.filter((s) => s === 'runway');
+      expect(runways('safe')).toHaveLength(3);
+      expect(runways('risky')).toHaveLength(2);
+      expect(JSON.stringify(b.data)).toBe(JSON.stringify(buildSector(seed, 3, 'risky').data));
     }
     expect(safe).toBe(0);
-    expect(risky).toBeGreaterThan(12);
+    expect(risky).toBeGreaterThan(2);
   });
 
   it('no authored course has them', async () => {

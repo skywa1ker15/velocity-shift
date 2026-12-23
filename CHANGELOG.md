@@ -1,5 +1,19 @@
 # Changelog
 
+## Quick to start, hard to put down, easy to pass on
+
+- **One click to play.** A first visit goes straight into a run. Each move is taught just before you need it, and a fall says what would have helped.
+- **A quiet HUD.** A run opens with little more than distance and lives. Everything else shows when it matters. Settings has the full version.
+- **The good parts come sooner.** The first sector is short, bright and asks for one move at a time, with a floor under your first jumps. The first doors come by 250 m, the first set piece in sector 2 and the first twist in sector 3.
+- **The Fade hunts you when you stop**, and stays closer all through. It eases off a runner who is out of breath but keeps moving.
+- **Retry the same route** beside your last try, or run a new one.
+- **Beat my run.** A link that starts your exact route, with a ribbon where your run ended, and a picture of the run, wide or tall. Links to the game now show a preview.
+- **Leaderboards** for the day, the week, all time and each route, under made-up runner names. A daily streak forgives one missed day a week.
+- **Phones and tablets.** Play with one thumb or two, sideways or upright, with steering help you can adjust and lighter graphics.
+- **Online copy of your progress** under a recovery code, only if you ask for it.
+- **Anonymous play counts** show where people stop playing. About says exactly what is sent, and Settings turns them off.
+- The routes have changed again, so older ghosts cannot be raced. Distance records stay.
+
 ## Set pieces, missions and gamepads
 
 - **Set pieces.** Every third endless sector, from sector 3, has one big moment: a tower that falls across a chasm and is the only way over, a run along the roofs of a moving train, or a long winding slide thrown off its end. The Fade surges with each one, and clearing it pays style.

@@ -1,6 +1,16 @@
 /** Endless run: every generated sector can be finished, the run's rules hold, and a seed is a run. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EndlessRun, FADE, fadePace, MAX_LIVES, SURGE, surgeClose } from '../../src/endless/EndlessRun';
+import {
+  EndlessRun,
+  FADE,
+  fadePace,
+  fadeRetry,
+  LEARN,
+  MAX_LIVES,
+  SURGE,
+  surgeClose,
+  surgeCount,
+} from '../../src/endless/EndlessRun';
 import { buildSector, SECTIONS } from '../../src/endless/sector';
 import { routeSlots } from '../../src/evolution/slots';
 import { Bot } from '../../src/gameplay/Bot';
@@ -90,7 +100,7 @@ describe('the run', () => {
       const { sim, done } = play(run, true);
       expect(done).toBe(true);
       const snap = run.snapshot();
-      expect(snap.distance).toBeGreaterThan(last + 300);
+      expect(snap.distance).toBeGreaterThan(last + 200);
       last = snap.distance;
       const pickups = sim.evo!.stats.pickups;
       run.next();
@@ -113,6 +123,8 @@ describe('the run', () => {
       run.tick();
     }
     inp.moveZ = 0;
+    // (the lessons are behind them; no surge)
+    Object.assign(run, { far: LEARN.until, marks: [] });
     const reasons: string[] = [];
     sim.events.on('death', (e) => reasons.push(e.reason));
     let t = 0;
@@ -123,9 +135,25 @@ describe('the run', () => {
     expect(reasons).toEqual(['fade', 'fade', 'fade']);
     expect(run.lives).toBe(0);
     // first the head start, then a full retry distance each time
-    // (standing at the start, no surge mark is ever reached)
-    const least = (FADE.start + 2 * FADE.retry) / fadePace(1);
+    const least = (FADE.start + 2 * fadeRetry(1)) / fadePace(1);
     expect(t / 120).toBeGreaterThan(least - 4);
+    sim.dispose();
+  });
+
+  it('in the first lessons the Fade comes close to a runner who is stuck, and waits', () => {
+    const run = new EndlessRun(11);
+    const sim = new Simulation(run.sector.meta, run.sector.data, {});
+    run.enter(sim);
+    const inp = emptyInput();
+    inp.yaw = Math.PI;
+    for (let i = 0; i < 40 * 120; i++) {
+      inp.moveZ = i < 60 ? 1 : 0;
+      sim.tick(inp);
+      run.tick();
+    }
+    expect(run.falls).toBe(0);
+    expect(run.snapshot().gap).toBeLessThanOrEqual(LEARN.gap);
+    expect(run.snapshot().gap).toBeGreaterThan(LEARN.gap - 2);
     sim.dispose();
   });
 
@@ -158,7 +186,11 @@ describe('the run', () => {
     'the Fade surges at its marks: a warning, a lunge that stops short, a hunt, then calm',
     { timeout: 120_000 },
     () => {
+      // (sector 3: long enough for its one surge to end before the doors)
       const run = new EndlessRun(1);
+      run.sector = buildSector(1, 3);
+      (run as any).route = (run as any).newRoute();
+      (run as any).setMarks();
       const sim = new Simulation(run.sector.meta, run.sector.data, {});
       run.enter(sim);
       const bot = new Bot(sim);
@@ -175,8 +207,8 @@ describe('the run', () => {
       }
       expect(seen).toEqual(['calm', 'warn', 'lunge', 'hunt', 'calm']);
       expect(warned / 120).toBeCloseTo(SURGE.warn, 1);
-      expect(closest).toBeGreaterThanOrEqual(surgeClose(1) - 1);
-      expect(closest).toBeLessThan(FADE.max / 2);
+      expect(closest).toBeGreaterThanOrEqual(surgeClose(3) - 1);
+      expect(closest).toBeLessThan(surgeClose(3) + 1);
       expect(sim.stats.deaths).toBe(0);
       sim.dispose();
     },
@@ -193,7 +225,7 @@ describe('the run', () => {
     for (const n of [1, 3, 8]) {
       const a = marks(4, n);
       expect(a).toEqual(marks(4, n));
-      expect(a.marks.length).toBe(n < 3 ? 1 : n < 6 ? 2 : 3);
+      expect(a.marks.length).toBe(surgeCount(n));
       expect(a.marks[0]).toBeGreaterThan(a.length * 0.2);
       expect(a.marks[a.marks.length - 1]).toBeLessThan(a.length * 0.9);
       expect([...a.marks].sort((x, y) => x - y)).toEqual(a.marks);

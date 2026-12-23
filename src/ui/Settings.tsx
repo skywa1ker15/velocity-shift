@@ -13,12 +13,14 @@ import {
 import { defaultSettings, type Settings } from '../settings/settings';
 import { Btn, Panel, useGame } from './App';
 import { PadControls } from './PadControls';
+import { OnlineBackup, StatsNote } from './Net';
 import { ProgressTools } from './ProgressTools';
+import { TouchGuide } from './TouchControls';
 
 type Tab = 'Graphics' | 'Display' | 'Controls' | 'Comfort' | 'Audio' | 'Gameplay' | 'Data';
 const tabs: Tab[] = ['Graphics', 'Display', 'Controls', 'Comfort', 'Audio', 'Gameplay', 'Data'];
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="set-row">
       <span>
@@ -35,6 +37,7 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
   useUi((s) => s.saveRev);
   const [tab, setTab] = useState<Tab>('Graphics');
   const [note, setNote] = useState('');
+  const touch = useUi((u) => u.touch);
   const fileRef = useRef<HTMLInputElement>(null);
   const s = game.settings;
   const set = (patch: Partial<Settings>) => game.updateSettings(patch);
@@ -158,7 +161,25 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
             <Row label="Brightness">{slider('brightness', 0.6, 1.4, 0.02, pct)}</Row>
           </>
         )}
-        {tab === 'Controls' && (
+        {tab === 'Controls' && touch && (
+          <>
+            <Row
+              label="Steering help"
+              hint="Eases you along the route. It lets go when you steer the other way, at the doors and on rails"
+            >
+              {slider('touchAssist', 0, 1, 0.05, pct)}
+            </Row>
+            <Row label="Look speed">{slider('touchLook', 0.3, 3, 0.05, pct)}</Row>
+            <Row label="Steer with the right thumb" hint="Swaps the two halves of the screen">
+              {toggle('touchSwap')}
+            </Row>
+            <Row label="Invert vertical look">{toggle('invertY')}</Row>
+            <Row label="Gestures">
+              <Btn onClick={() => useUi.getState().set({ overlay: 'controls' })}>Show…</Btn>
+            </Row>
+          </>
+        )}
+        {tab === 'Controls' && !touch && (
           <>
             <Row label="Mouse sensitivity">
               {slider('sensitivity', 0.1, 5, 0.05)}
@@ -273,8 +294,14 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
             </Row>
             <Row label="Show personal-best ghost">{toggle('ghost')}</Row>
             <Row label="Speedometer">{toggle('showSpeed')}</Row>
-            <Row label="Clean HUD" hint="Gauges appear when they change, then fade away">
-              {toggle('hudAuto')}
+            <Row
+              label="HUD"
+              hint="Quiet: gauges appear when they matter, then fade away. Full: everything, always"
+            >
+              {select('hudAuto', [
+                [true, 'Quiet'],
+                [false, 'Full'],
+              ])}
             </Row>
             <Row label="Movement indicators" hint="Double jump, wall-run timer, slide">
               {toggle('showIndicators')}
@@ -294,6 +321,10 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
         )}
         {tab === 'Data' && (
           <>
+            <Row label="Anonymous play statistics" hint={<StatsNote />}>
+              {toggle('playStats')}
+            </Row>
+            <OnlineBackup />
             <Row label="Export save" hint="Download your progress as a file">
               <Btn onClick={exportSave}>Export</Btn>
             </Row>
@@ -333,6 +364,12 @@ export function SettingsPanel({ onBack }: { onBack: () => void }) {
 export function ControlsPanel({ onBack, pad }: { onBack: () => void; pad?: boolean }) {
   const [tab, setTab] = useState<'keys' | 'pad'>(() => (pad || useUi.getState().pad.on ? 'pad' : 'keys'));
   const [capturing, setCapturing] = useState(false);
+  if (useUi((s) => s.touch) && !pad)
+    return (
+      <Panel title="Controls" kicker="Touch" wide onBack={onBack}>
+        <TouchGuide />
+      </Panel>
+    );
   return (
     <Panel
       title="Controls"

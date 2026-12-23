@@ -14,11 +14,12 @@
  */
 type Vec3Tuple = readonly [number, number, number] | [number, number, number];
 
-export const WARN_AFTER = 2.6;
+/** (the Fade is some 40 m behind: later than this and it is there before the warning) */
+export const WARN_AFTER = 1.2;
 export const COOLDOWN = 4;
 const SAMPLE = 0.1;
 const MOVING = 3.5;
-const BEHIND = 8;
+const BEHIND = 5;
 const NEAR_ROUTE = 12;
 const BACK_DOT = -0.5;
 const CLEAR_DOT = 0.3;

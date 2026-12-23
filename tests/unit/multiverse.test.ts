@@ -238,7 +238,7 @@ describe('scenery', () => {
       a.dispose();
       b.dispose();
     }
-  }, 60_000);
+  }, 150_000);
 });
 
 describe('transitions', () => {

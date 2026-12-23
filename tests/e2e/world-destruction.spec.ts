@@ -1,8 +1,9 @@
 /** World destruction in the running game: cascades crack then break within the fragment budget, and the weak wall opens its room. */
 import { expect, test, type Page } from '@playwright/test';
+import { TO_MENU } from './helpers';
 
 async function boot(page: Page) {
-  await page.goto('/');
+  await page.goto(TO_MENU);
   await page.waitForSelector('.title', { timeout: 90_000 });
   await page.evaluate(() => {
     (window as any).__vs.evoSeed = 1;

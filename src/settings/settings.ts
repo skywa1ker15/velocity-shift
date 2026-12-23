@@ -28,6 +28,10 @@ export interface Settings {
   padInvertY: boolean;
   padRumble: boolean;
   padRumbleAmount: number; // 0 .. 1
+  // touch
+  touchLook: number; // look speed, 1 = default
+  touchAssist: number; // 0 .. 1: help with steering along the route
+  touchSwap: boolean; // steer with the right thumb
   // comfort
   reduceMotion: boolean;
   headBob: number;
@@ -65,6 +69,8 @@ export interface Settings {
   multiverse: 'dynamic' | 'home' | 'classic';
   /** 0 .. 1: strength of flashes, glitches, colour fringes and hue drift. */
   shiftIntensity: number;
+  /** Count, without names, how the game is played (src/online). */
+  playStats: boolean;
 }
 
 export const defaultSettings: Settings = {
@@ -87,6 +93,9 @@ export const defaultSettings: Settings = {
   padInvertY: false,
   padRumble: true,
   padRumbleAmount: 0.7,
+  touchLook: 1,
+  touchAssist: 0.6,
+  touchSwap: false,
   reduceMotion: false,
   headBob: 1,
   cameraRoll: 1,
@@ -113,6 +122,7 @@ export const defaultSettings: Settings = {
   unlockAll: false,
   multiverse: 'dynamic',
   shiftIntensity: 1,
+  playStats: true,
 };
 
 /** Effective motion multipliers after applying the Reduce Motion master toggle. */
@@ -186,6 +196,8 @@ export function sanitizeSettings(raw: unknown): Settings {
   num('padLook', 0.2, 3);
   num('padDeadzone', 0.05, 0.4);
   num('padRumbleAmount', 0, 1);
+  num('touchLook', 0.3, 3);
+  num('touchAssist', 0, 1);
   num('headBob', 0, 1);
   num('cameraRoll', 0, 1);
   num('cameraShake', 0, 1);

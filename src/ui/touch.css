@@ -1,0 +1,324 @@
+/* Touch: phones and tablets. Written as rules for kinds of things (buttons, rows, panels, dialogs), not
+   for particular screens, so that whatever is added to a screen is usable with a thumb as well.
+   `data-touch` is on the page while touch is the device in use; a keyboard or a mouse takes it off. */
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --tap: 44px;
+}
+
+/* ---------- the page holds still ---------- */
+:root[data-touch],
+:root[data-touch] body {
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+:root[data-touch] body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  /* scrolling a menu is all a finger does to the page: no magnifying, no double-tap zoom */
+  touch-action: pan-x pan-y;
+}
+:root[data-touch] #game,
+:root[data-touch] .hud,
+:root[data-touch] .touch-layer {
+  touch-action: none;
+}
+
+/* ---------- anything to press is big enough for a thumb ---------- */
+:root[data-touch] :is(.btn, .banner-btn, select, input[type='number'], input[type='text']) {
+  min-height: var(--tap);
+}
+:root[data-touch] .btn {
+  min-width: var(--tap);
+}
+/* (Safari magnifies the page round a field with smaller type than this) */
+:root[data-touch] :is(select, input, textarea) {
+  font-size: 16px;
+}
+:root[data-touch] input[type='range'] {
+  height: var(--tap);
+  touch-action: pan-y;
+}
+:root[data-touch] .switch {
+  position: relative;
+}
+:root[data-touch] .switch::after {
+  content: '';
+  position: absolute;
+  inset: -12px -10px;
+}
+/* a finger leaves no hover behind: what looks chosen is what has been pressed */
+:root[data-touch] .btn:hover:not(:active, .on, .primary, .play, :focus-visible) {
+  transform: none;
+}
+:root[data-touch] .btn:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* ---------- screens clear the notch and the home bar, and follow the browser's own bars ---------- */
+:root[data-touch] .screen {
+  box-sizing: border-box;
+  padding-top: max(10px, var(--safe-t));
+  padding-right: max(10px, var(--safe-r));
+  padding-bottom: max(10px, var(--safe-b));
+  padding-left: max(10px, var(--safe-l));
+}
+:root[data-touch] :is(.panel, .ready-card, .pause-card, .results-card, .run-card, [role='dialog'] > *) {
+  max-height: calc(100dvh - 20px - var(--safe-t) - var(--safe-b));
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+:root[data-touch] .toasts {
+  max-width: calc(100vw - 24px - var(--safe-l) - var(--safe-r));
+}
+.banner-btn {
+  font: inherit;
+  font-weight: 700;
+  margin-left: 8px;
+  padding: 4px 14px;
+  color: #14110c;
+  background: var(--ink);
+  border: 0;
+  cursor: pointer;
+}
+
+/* ---------- names of gestures ---------- */
+kbd.touchkey {
+  border-bottom-width: 1px;
+  border-radius: 0.9em;
+  padding: 2px 10px;
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- in play ---------- */
+.touch-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none !important;
+}
+.tbtn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  color: #fff;
+  background: rgba(8, 10, 18, 0.42);
+  border: 1.5px solid rgba(255, 255, 255, 0.38);
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.tbtn:active {
+  background: var(--accent);
+  color: #14110c;
+}
+.tbtn svg {
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+}
+.t-pause {
+  top: calc(8px + var(--safe-t));
+  right: calc(10px + var(--safe-r));
+  width: 46px;
+  height: 46px;
+}
+.t-sword,
+.t-surge {
+  width: 58px;
+  height: 58px;
+  right: calc(16px + var(--safe-r));
+  bottom: calc(24px + var(--safe-b));
+}
+.t-surge {
+  bottom: calc(96px + var(--safe-b));
+  color: #14110c;
+  background: var(--accent);
+}
+:root[data-swap] :is(.t-sword, .t-surge) {
+  right: auto;
+  left: calc(16px + var(--safe-l));
+}
+.t-full {
+  position: fixed;
+  z-index: 6;
+  top: calc(10px + var(--safe-t));
+  right: calc(10px + var(--safe-r));
+  width: 46px;
+  height: 46px;
+  border-radius: 8px;
+}
+.t-stick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.t-stick::before,
+.t-stick i {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.t-stick::before {
+  inset: -54px;
+  border: 2px solid rgba(255, 255, 255, 0.34);
+  background: rgba(8, 10, 18, 0.16);
+}
+.t-stick i {
+  inset: -24px;
+  background: rgba(255, 255, 255, 0.34);
+}
+
+/* the readouts make room for the pause button, and leave out what a thumb has no use for */
+:root[data-touch] .hud-tl {
+  top: calc(10px + var(--safe-t));
+  left: calc(14px + var(--safe-l));
+}
+:root[data-touch] .hud-tr {
+  top: calc(10px + var(--safe-t));
+  right: calc(68px + var(--safe-r));
+}
+:root[data-touch] .hud-tc {
+  top: calc(8px + var(--safe-t));
+}
+:root[data-touch] .hud .sword-chip,
+:root[data-touch] .hud .speed-bar,
+:root[data-touch] .hud .surge-key {
+  display: none;
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  :root[data-touch] h2 {
+    font-size: clamp(20px, 5vmin + 4px, 30px);
+  }
+  /* a question or a list of ways on: buttons share the row and wrap, however many there are */
+  :root[data-touch] :is(.row, .actions, .btn-row, .tabs) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  :root[data-touch] :is(.row, .actions, .btn-row) > .btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+}
+/* the main menu scrolls when it is taller than the screen */
+@media (max-height: 520px) {
+  :root[data-touch] .menu {
+    overflow-y: auto;
+    /* (the list lies across the bright middle of the scene here) */
+    background: rgba(8, 10, 18, 0.62);
+  }
+  :root[data-touch] .menu-col {
+    position: relative;
+    inset: auto;
+    transform: none;
+    width: min(620px, 100%);
+    max-width: none;
+    margin: 0;
+    padding: 6px 0 14px 12px;
+  }
+  /* (one line of logo, and the list in two columns) */
+  :root[data-touch] .menu .logo.stack {
+    display: flex;
+    gap: 0.35em;
+    font-size: 26px;
+    flex-direction: row;
+    align-items: center;
+  }
+  :root[data-touch] .menu-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 18px;
+  }
+  :root[data-touch] .menu .version {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  :root[data-touch] .title .logo {
+    font-size: 7.4vw;
+  }
+  :root[data-touch] .title .tagline {
+    letter-spacing: 0.16em;
+  }
+}
+/* the end of a run on a small phone held sideways: the ways on share one line */
+@media (max-height: 460px) and (max-width: 760px) {
+  :root[data-touch] .run-card nav {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  :root[data-touch] .run-card nav .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+}
+/* rows of tabs slide along under the thumb rather than stacking up */
+@media (max-width: 760px), (max-height: 520px) {
+  :root[data-touch] .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  :root[data-touch] .tabs .btn {
+    flex: none;
+    padding: 8px 14px;
+  }
+}
+@media (max-width: 560px) {
+  /* no room along the top for a clock as well; the end screen has the time */
+  :root[data-touch] .hud:has(.endless-where) .hud-tc {
+    display: none;
+  }
+  :root[data-touch] .set-row {
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+  }
+  :root[data-touch] .set-row:has(input[type='range'], select, .btn) {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- the list of gestures ---------- */
+.gestures dl {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.gestures dl > div {
+  display: grid;
+  grid-template-columns: minmax(6.6em, 9.5em) 1fr;
+  gap: 12px;
+  align-items: baseline;
+}
+.gestures dt {
+  font-weight: 700;
+  color: var(--accent);
+}
+.gestures dd {
+  margin: 0;
+}

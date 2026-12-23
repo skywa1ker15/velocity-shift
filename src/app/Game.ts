@@ -37,6 +37,7 @@ import { attachDestruction } from '../render/DestructionPresentation';
 import { getEnv, type EnvPreset } from '../environment/presets';
 import { Motes, Sparks, Sprite, Stickers } from '../fx/Fx';
 import { worldUniforms } from '../render/WorldMaterial';
+import { mv } from '../multiverse/uniforms';
 import { Director } from '../multiverse/Director';
 import { Scenery } from '../multiverse/Scenery';
 import { FX, UNIVERSE_IDS, type FxLook, type UniverseId } from '../multiverse/universes';
@@ -46,6 +47,8 @@ import type { Action, Bindings } from '../input/bindings';
 import { InputManager } from '../input/InputManager';
 import type { PadBindings } from '../input/pad';
 import { PadInput } from '../input/PadInput';
+import { TouchInput } from '../input/TouchInput';
+import { holdPageStill, keepAwake, tallFov, touchFirst, watchTurn } from './phone';
 import * as menuNav from '../ui/menuNav';
 import { levelById, levels } from '../levels/registry';
 import type { LevelData, LevelMeta } from '../levels/types';
@@ -62,7 +65,7 @@ import {
   type CosmeticCategory,
 } from '../progression/Progression';
 import { LevelView } from '../render/LevelView';
-import { AutoQuality, guessTier, tiers, type TierName } from '../render/quality';
+import { AutoQuality, guessTier, PhoneQuality, tiers, type TierName } from '../render/quality';
 import { Renderer } from '../render/Renderer';
 import { GhostPlayer, GhostRecorder, packRun, recordingSeconds, unpackRun } from '../replay/Ghost';
 import { breakableCentre } from '../gameplay/breakables';
@@ -89,6 +92,10 @@ import {
   type SurgePhase,
 } from '../endless/EndlessRun';
 import { ROUTE_GEN } from '../endless/sector';
+import { RivalMark } from '../endless/RivalMark';
+import type { Challenge, LinkRead } from '../share/challenge';
+import { PHOTO, RunPhoto } from '../share/RunPhoto';
+import { online } from '../online/online';
 import { OUTFITS } from '../character/looks';
 import { TrailFx } from '../fx/trails';
 import {
@@ -102,6 +109,7 @@ import {
 } from '../progression/missions';
 import { doorCentre } from '../endless/doors';
 import type { Risk } from '../endless/kinds';
+import { Coach, LESSONS, type Move } from '../endless/Coach';
 import { FadeView } from '../endless/FadeView';
 import { ShiftVeil } from '../endless/ShiftVeil';
 import { SetPieceView } from '../endless/SetPieceView';
@@ -168,6 +176,7 @@ export class Game {
   readonly renderer: Renderer;
   readonly input: InputManager;
   readonly pad: PadInput;
+  readonly touch: TouchInput;
   mode: Mode = 'idle';
   sim: Simulation | null = null;
   meta: LevelMeta | null = null;
@@ -329,6 +338,7 @@ export class Game {
     ];
     this.renderer.viewScene.add(this.slash.group);
     this.renderer.scene.add(this.stickers.mesh, this.sparks.points);
+    this.photo = new RunPhoto(this.renderer.gl);
     this.ghost = new GhostPlayer(0xffffff);
     this.renderer.scene.add(this.ghost.group);
     // rebuilt courses: best times, medals and ghosts set on an old layout no longer apply
@@ -346,13 +356,20 @@ export class Game {
     this.input.onLockChange = (locked) => this.onLockChange(locked);
     this.input.onAction = (a, down) => this.onAction(a, down);
     this.pad = this.attachPad();
+    this.touch = this.attachTouch(canvas);
+    let gone = 0;
     this.renderer.onContextLost = () => {
       ui.getState().set({ contextLost: true });
       if (this.mode === 'playing') this.pause();
+      gone = window.setTimeout(() => ui.getState().set({ contextGone: true }), 5000);
     };
-    this.renderer.onContextRestored = () => ui.getState().set({ contextLost: false });
+    this.renderer.onContextRestored = () => {
+      clearTimeout(gone);
+      ui.getState().set({ contextLost: false, contextGone: false });
+    };
 
     window.addEventListener('resize', () => this.resize());
+    window.visualViewport?.addEventListener('resize', () => this.resize());
     window.addEventListener('blur', () => this.mode === 'playing' && this.pause());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
@@ -372,7 +389,10 @@ export class Game {
     this.loop = new FixedLoop(
       () => this.tick(),
       (alpha, dt) => this.frame(alpha, dt),
-      (dt) => this.pad.poll(dt),
+      (dt) => {
+        this.pad.poll(dt);
+        this.touch.poll();
+      },
     );
     this.loop.start();
   }
@@ -397,10 +417,14 @@ export class Game {
     this.body.setMotion(this.motion);
     this.input.settings = s;
     this.input.padBindings = this.save.data.padBindings; // (an imported save brings its own)
+    document.documentElement.toggleAttribute('data-swap', s.touchSwap);
     let tier: TierName;
     let scale = s.resolutionScale;
     if (s.preset === 'auto') {
-      if (!this.auto) this.auto = new AutoQuality(guessTier(this.renderer.gl.getContext()));
+      if (!this.auto)
+        this.auto = touchFirst()
+          ? new PhoneQuality()
+          : new AutoQuality(guessTier(this.renderer.gl.getContext()));
       tier = this.auto.tier;
       scale = Math.min(scale, this.auto.scale);
     } else {
@@ -451,8 +475,7 @@ export class Game {
       },
       start: () => {
         this.audio.fromPad = true;
-        this.startAudio();
-        set({ screen: 'menu' });
+        this.openGame();
         // (a browser that lets a pad start the sound takes a moment to do it)
         setTimeout(() => this.watchSound(), 400);
       },
@@ -469,6 +492,7 @@ export class Game {
       shortcut: menuNav.pressShortcut,
       keepFocus: menuNav.keepFocus,
       changed: (p) => {
+        if (p.on) this.touch?.use(false);
         const was = ui.getState().pad;
         set({ pad: p });
         const root = document.documentElement.dataset;
@@ -491,6 +515,27 @@ export class Game {
     return pad;
   }
   private oddToldOnce = false;
+
+  /** Touch (input/TouchInput.ts), and what a phone needs around it (app/phone.ts). */
+  private attachTouch(canvas: HTMLCanvasElement): TouchInput {
+    const touch = new TouchInput(canvas, this.input, {
+      playing: () => this.mode === 'playing',
+      changed: (on) => {
+        ui.getState().set({ touch: on });
+        document.documentElement.toggleAttribute('data-touch', on);
+        if (on) this.pad?.standDown();
+        // (a mouse or a key took over in mid-run: Esc pauses and a click takes the pointer, as on a pad)
+        else if (this.mode === 'playing') this.input.lockFree = !this.input.locked;
+      },
+      // (a call or the lock screen stops the sound, and only a touch may start it again)
+      gesture: () => this.audio.ctx && this.audio.ctx.state !== 'running' && this.audio.init(),
+    });
+    holdPageStill();
+    // turned round in mid-run: everything has moved under the thumbs, so stop until they are ready
+    watchTurn(() => touch.inUse && this.pause());
+    if (touchFirst()) touch.use(true);
+    return touch;
+  }
 
   /** Started from a pad, with the sound still held back: say so, and start it on a key or a click. */
   private watchSound() {
@@ -556,6 +601,22 @@ export class Game {
     this.showMenuScene();
     await this.renderer.warm();
     onProgress(1, 'Ready');
+  }
+
+  /**
+   * Nothing has been played here yet: the first click goes straight into a run. (`?menu` in the
+   * address always opens the menu instead.)
+   */
+  get firstVisit() {
+    const { totals, endless, levels } = this.save.data;
+    return !totals.runs && !totals.distance && !endless.runs && !Object.keys(levels).length;
+  }
+  /** The first click, key, button or tap on the title. `menu`: to the menu, whoever it is. */
+  openGame(menu = false) {
+    this.startAudio();
+    if (!menu && this.firstVisit && !new URLSearchParams(location.search).has('menu'))
+      void this.startEndless();
+    else ui.getState().set({ screen: 'menu' });
   }
 
   /** First user gesture: unlock audio. */
@@ -641,7 +702,7 @@ export class Game {
 
   private buildScenery(levelId: string, data: LevelData) {
     this.scenery?.dispose();
-    this.scenery = new Scenery(levelId, data, this.env, this.renderer.tier.particles >= 1 ? 1 : 0.6);
+    this.scenery = new Scenery(levelId, data, this.env, this.renderer.tier.scenery);
     this.renderer.scene.add(this.scenery.group);
   }
   /** Movement feedback drawn in the current universe's style. */
@@ -1240,9 +1301,10 @@ export class Game {
   /** From the "ready" card or the pause menu: lock the pointer and (re)start play. */
   async begin() {
     if (this.mode !== 'ready' && this.mode !== 'paused') return;
+    if (this.renderer.contextLost) return; // (nothing to see: wait for the graphics)
     ui.getState().set({ lockHint: false });
-    // a gamepad needs no pointer lock (and its buttons could not ask for one)
-    if (this.pad.inUse) {
+    // a gamepad and a finger need no pointer lock (and could not ask for one)
+    if (this.pad.inUse || this.touch.inUse) {
       this.input.lockFree = !this.input.locked;
       this.enterPlay();
       return;
@@ -1251,15 +1313,25 @@ export class Game {
     await this.input.requestLock();
     // browsers refuse a re-lock for a moment after Esc: stay put and ask for another click
     if (document.pointerLockElement !== this.renderer.canvas && !(window as any).__vsAllowUnlocked) {
-      ui.getState().set({ lockHint: true });
-      return;
+      // (one that goes on refusing never will: play on, and any click asks again)
+      const t = performance.now();
+      if (!this.refused.n++) this.refused.at = t;
+      if (this.refused.n < 3 || t - this.refused.at < 3000) {
+        ui.getState().set({ lockHint: true });
+        return;
+      }
+      this.input.lockFree = true;
     }
     this.enterPlay();
   }
+  /** Times in a row the browser would not capture the mouse, and when the first was (ms). */
+  private refused = { n: 0, at: 0 };
 
   private enterPlay() {
     this.mode = 'playing';
+    this.refused.n = 0;
     this.input.enabled = true;
+    if (this.touch.inUse) keepAwake(true);
     this.pad.clearLost();
     this.audio.setMuted(false);
     this.loop.resetClock();
@@ -1272,6 +1344,8 @@ export class Game {
     this.input.enabled = false;
     this.input.exitLock();
     this.pad.still();
+    this.touch.release();
+    keepAwake(false);
     this.audio.silenceLoops();
     this.audio.setMuted(true);
     this.restartHold = -1;
@@ -1678,6 +1752,7 @@ export class Game {
         null,
         sim.stats.deaths,
         reason,
+        this.endless ? this.coach?.tip : undefined,
       );
       // the last life: let the fall land, then the result
       if (this.endless?.over) this.finishDelay = 0.9;
@@ -2030,6 +2105,7 @@ export class Game {
     // between sectors, and once a run is over, the simulation holds still
     if (this.sectorShift || this.endless?.over) return;
     let inp = this.input.sample();
+    this.touch.assist(inp, sim, SIM_DT);
     if (this.debugAuto) {
       // visual tests: the autopilot plays through the real game loop
       if (!this.dbgBot || (this.dbgBot as unknown as { sim: Simulation }).sim !== sim)
@@ -2226,11 +2302,16 @@ export class Game {
       dt,
       yaw,
       pitch,
-      this.settings.fov + kick * 4 + this.turnFov * 6,
+      this.settings.fov +
+        (this.touch.inUse ? tallFov(this.renderer.camera.aspect) : 0) +
+        kick * 4 +
+        this.turnFov * 6,
       this.motion,
       this.gait,
       _gq0,
     );
+    // (on a tall screen the hands would stand outside its sides: draw them from further back)
+    if (this.touch.inUse) this.renderer.viewCamera.position.z += tallFov(this.renderer.camera.aspect) * 0.013;
     this.body.update(pl, this.rig.feet, this.gait, dt, yaw, pitch, this.rig.roll);
     this.view?.update(alpha, this.time, dt);
     // world-variety: comic lettering follows its moments on screen
@@ -2645,8 +2726,7 @@ export class Game {
   private maybeSwordHint(sim: Simulation) {
     if (this.swordHintShown || !this.settings.tutorials) return;
     if (sim.sword.drawn || sim.stats.slashes > 0 || !sim.stats.started) return;
-    // (the opening straight of an endless run is for running)
-    if (this.endless && this.endless.snapshot().distance < 120) return;
+    if (this.endless) return; // (the coach knows when)
     const pl = sim.player;
     const bs = sim.data.breakables;
     for (let i = 0; i < bs.length; i++) {
@@ -2716,7 +2796,87 @@ export class Game {
   }
   /** Another run of the same kind. */
   runAgain(kind: RunKind) {
-    void (kind === 'daily' ? this.startDaily() : kind === 'race' ? this.startRace() : this.startEndless());
+    if (kind === 'challenge' && this.challenge) void this.startChallenge(this.challenge, true);
+    else
+      void (kind === 'daily' ? this.startDaily() : kind === 'race' ? this.startRace() : this.startEndless());
+  }
+
+  // ----- the same route again, and challenge links (src/share) -----
+  /** The run in the link being played (null: this is no challenge). */
+  challenge: Challenge | null = null;
+  /** This run is another go at the route just run: that try is its ghost. */
+  sameRoute = false;
+  /** The run that ended last: enough to run its route again beside it. */
+  private lastTry: { seed: number; distance: number; data: Float32Array } | null = null;
+  private rivalMark = new RivalMark();
+  private rivalPassed = false;
+  /** The best picture of this run (the result image is made from it). */
+  readonly photo: RunPhoto;
+  private photoBest: EndlessSnapshot['bestMoment'] = null;
+
+  /** The route of the run that just ended, from its start. */
+  retryRoute() {
+    const r = ui.getState().endlessResult;
+    if (r?.kind === 'run') {
+      void this.startEndless(r.seed, 'run', 0, true);
+    } else this.runAgain(r?.kind ?? 'run');
+  }
+  /** How far the last try went, while it is the ghost (m; 0: it is not). */
+  get ghostTry() {
+    return this.rivalIsLastTry ? this.lastTry!.distance : 0;
+  }
+  private get rivalIsLastTry() {
+    return this.sameRoute && !!this.lastTry && this.lastTry.seed === this.endless?.seed;
+  }
+  /** A challenge fresh from its link: nothing has been pressed yet, so it waits to be taken up. */
+  get asksFirst() {
+    return !!this.challenge && !this.sameRoute;
+  }
+  startChallenge(c: Challenge, again = false): Promise<boolean> {
+    return this.startEndless(c.seed, 'challenge', 0, again, c);
+  }
+  /** A challenge link was opened: lay its route behind the ready card, or say why it cannot be run. */
+  async openLink(link: LinkRead) {
+    // (once taken up it is out of the address: loading the page again is then an ordinary visit)
+    history.replaceState(null, '', location.pathname);
+    online.event('challenge_open', { result: link.state });
+    if (link.state === 'ok') await this.startChallenge(link.challenge);
+    else ui.getState().set({ screen: 'badLink', linkTrouble: link.state });
+  }
+  /** The first press of a visit that opened on a link: it may start the sound, too. */
+  wakeAudio() {
+    if (this.audio.ctx) return;
+    this.audio.fromPad = this.pad.inUse;
+    this.startAudio();
+    if (this.meta && this.endless) this.audio.playMusic(this.meta.music);
+    if (this.pad.inUse) setTimeout(() => this.watchSound(), 400);
+  }
+
+  /** Per frame of a challenge: has the runner passed where the other run ended? */
+  private watchRival(run: EndlessRun, dt: number) {
+    this.rivalMark.update(this.mode === 'paused' ? 0 : dt);
+    const c = this.challenge;
+    if (!c || this.rivalPassed || run.over || run.snapshot().distance <= c.distance) return;
+    this.rivalPassed = true;
+    this.rivalMark.pass();
+    this.audio.achievement();
+    ui.getState().call('shift', 'YOU BEAT THEIR RUN', 'Every metre from here is yours');
+  }
+  /** Per frame, straight after it is drawn: is this a moment for the picture? */
+  private watchPhoto(run: EndlessRun, dt: number) {
+    const sim = this.sim;
+    if (!sim || this.mode !== 'playing' || this.sectorShift) return;
+    const { best } = run.score;
+    if (!this.photo.worth && sim.runTime > 1.5) this.photo.want(PHOTO.start);
+    // (while the new look is still a bubble ahead, so both are in view)
+    const front = mv.uFront.value.w;
+    if (this.multiverse.shifting && this.multiverse.blend < 0.05 && front > 3 && front < 14)
+      this.photo.want(PHOTO.world);
+    if (this.pieceView.near && sim.player.speed > 6) this.photo.want(PHOTO.setPiece, 1.2);
+    if (best && best !== this.photoBest) this.photo.want(PHOTO.style + Math.min(800, best.points));
+    this.photoBest = best;
+    const clear = !sim.dead && !run.over && this.renderer.universeFx.fade < 0.45;
+    this.photo.frame(dt, clear);
   }
 
   private readonly bestGhost = `endless-best@${ROUTE_GEN}`;
@@ -2729,6 +2889,7 @@ export class Game {
         : run.kind === 'daily' && e.day === run.day && e.dayBest > 0
           ? this.dailyGhost
           : null;
+    if (this.rivalIsLastTry) return unpackRun(this.lastTry!.data);
     if (!key) return null;
     return unpackRun(this.runGhosts.get(key) ?? (await loadGhost(key)));
   }
@@ -2747,7 +2908,7 @@ export class Game {
   private rivalSplit(n: number, seconds: number): string | undefined {
     if (!this.rival || this.rival.length < n) return undefined;
     const d = seconds - this.rivalStart(n);
-    return `${Math.abs(d).toFixed(1)} s ${d <= 0 ? 'ahead of' : 'behind'} your ghost`;
+    return `${Math.abs(d).toFixed(1)} s ${d <= 0 ? 'ahead of' : 'behind'} ${this.sameRoute ? 'your last try' : 'your ghost'}`;
   }
 
   // ----- run missions (progression/missions.ts) -----
@@ -2762,14 +2923,14 @@ export class Game {
       this.endless && !this.endlessBanked ? tallyRun(this.endless) : null,
     );
   }
-  /** One may be swapped a day, and only before a run has begun. */
+  /** One may be swapped a day, and never during a run (from the menu, or paused before the first step). */
   get canSwapMission() {
-    return this.mode === 'ready' && canSwap(this.save.data.missions, dayKey());
+    return (!this.endless || !this.sim?.stats.started) && canSwap(this.save.data.missions, dayKey());
   }
   swapMission(id: string) {
     const run = this.endless;
-    if (!run || !this.canSwapMission || !swap(this.save.data.missions, id, dayKey(), this.missionCtx)) return;
-    this.missionWatch = new MissionWatch(this.save.data.missions, tallyRun(run));
+    if (!this.canSwapMission || !swap(this.save.data.missions, id, dayKey(), this.missionCtx)) return;
+    if (run) this.missionWatch = new MissionWatch(this.save.data.missions, tallyRun(run));
     this.save.save();
     ui.getState().set({ saveRev: ui.getState().saveRev + 1 });
   }
@@ -2787,12 +2948,37 @@ export class Game {
     if (news.done) this.audio.achievement();
   }
 
+  // ----- moves taught as they come up (endless/Coach.ts) -----
+  private coach: Coach | null = null;
+  /** The save it was made for (a reset or an import brings another). */
+  private coachOf: unknown = null;
+  /** Lessons are kept in the save as 'run-jump', 'run-slide' … */
+  private newCoach() {
+    const s = this.save.data;
+    this.coachOf = s;
+    // (whoever has run a few times already knows: only falling twice at one kind of place brings one back)
+    const old = s.endless.runs >= 3;
+    const known = old ? Object.keys(LESSONS) : s.seenPrompts.map((id) => id.replace(/^run-/, ''));
+    return new Coach(known, (m: Move) => {
+      s.seenPrompts.push('run-' + m);
+      this.save.save();
+    });
+  }
+  private teach(dt: number) {
+    const c = this.coach;
+    if (!c || this.mode !== 'playing' || this.sectorShift) return;
+    c.update(dt);
+    const l = c.now && this.settings.tutorials ? LESSONS[c.now] : null;
+    if (ui.getState().prompt !== l) ui.getState().set({ prompt: l });
+  }
+
   /** Keep a run's distance, and its recording when it is the one to race from now on. */
   private bankEndless(run: EndlessRun) {
     const snap = run.snapshot();
     const out = recordEndless(this.save.data, { ...snap, seed: run.seed, day: run.day });
+    const data = packRun([...this.runParts, this.recorder.toArray()], run.doors);
+    if (snap.distance > 0) this.lastTry = { seed: run.seed, distance: snap.distance, data };
     if (out.keepBest || out.dayRecord) {
-      const data = packRun([...this.runParts, this.recorder.toArray()], run.doors);
       for (const key of [out.keepBest && this.bestGhost, out.dayRecord && this.dailyGhost])
         if (key) {
           this.runGhosts.set(key, data);
@@ -2809,11 +2995,23 @@ export class Game {
     seed = (Math.random() * 0x7fffffff) >>> 0,
     kind: RunKind = 'run',
     day = 0,
+    /** Another go at the route just run, and the link it came from (a challenge). */
+    again = false,
+    challenge: Challenge | null = null,
   ): Promise<boolean> {
     this.debugFrozen = false;
+    // the click that asked for the run captures the mouse too: by the time it is built the browser may
+    // no longer count it
+    if (!this.pad.inUse && !this.touch.inUse && (!challenge || again)) void this.input.requestLock();
     this.abandonRun();
     this.endEndless();
     this.endless = new EndlessRun(seed, kind, day);
+    if (this.coachOf !== this.save.data) this.coach = this.newCoach();
+    this.sameRoute = again;
+    this.challenge = challenge;
+    this.rivalPassed = false;
+    this.photo.reset();
+    this.photoBest = null;
     this.runParts = [];
     this.rival = null;
     this.recorder.reset();
@@ -2822,7 +3020,7 @@ export class Game {
     this.fadeNear = false;
     refill(this.save.data.missions, this.missionCtx);
     this.missionWatch = new MissionWatch(this.save.data.missions, tallyRun(this.endless));
-    ui.getState().set({ missionNews: null });
+    ui.getState().set({ missionNews: null, flash: null, callout: null });
     return this.loadSector(true);
   }
 
@@ -2836,10 +3034,14 @@ export class Game {
       this.save.save();
     }
     run.leave();
+    this.coach?.leave();
     this.endless = null;
     this.fadeView.clear();
     this.twistView.clear();
     this.pieceView.clear();
+    this.rivalMark.clear();
+    this.challenge = null;
+    this.sameRoute = false;
     this.renderer.universeFx.fade = 0;
     this.audio.fadeNear(0);
     this.audio.setChase(null);
@@ -2851,8 +3053,8 @@ export class Game {
 
   /**
    * Make the run's current sector the loaded level: the same steps as a course, with no record,
-   * ghost or slot file. `first`: show the loading screen and the ready card; otherwise the swap
-   * happens behind the veil and play carries straight on.
+   * ghost or slot file. `first`: show the loading screen, then straight into play (the Fade waits for
+   * the first step); otherwise the swap happens behind the veil and play carries straight on.
    */
   private async loadSector(first: boolean): Promise<boolean> {
     const run = this.endless;
@@ -2897,12 +3099,16 @@ export class Game {
       const sim = new Simulation(meta, data, { evolve: { seed: this.evoSeed ?? meta.seed, slots } });
       this.sim = sim;
       run.enter(sim);
+      this.coach?.enter(sim, run);
       this.fadeView.jump();
       this.renderer.scene.add(this.fadeView.group);
       this.twistView.enter(run.sector.twist, sim, this.env);
       this.renderer.scene.add(this.twistView.group);
       this.pieceView.enter(run.sector.piece, sim, this.env);
       this.renderer.scene.add(this.pieceView.group);
+      if (this.challenge) this.rivalMark.enter(run, this.challenge.distance);
+      if (this.rivalPassed) this.rivalMark.clear();
+      this.renderer.scene.add(this.rivalMark.group);
       if (sim.evo) {
         this.evoView = new EvoView(sim.evo);
         this.renderer.scene.add(this.evoView.group);
@@ -2930,12 +3136,19 @@ export class Game {
       this.recorder.reset();
       this.finishDelay = -1;
       this.audio.playMusic(meta.music);
-      if (first) {
-        this.mode = 'ready';
-        set({ loadProgress: 1, screen: 'ready' });
-      }
       this.pushHud(true);
       this.pushEndless(true);
+      if (first) {
+        this.mode = 'ready';
+        set({ loadProgress: 1 });
+        if (this.asksFirst) set({ screen: 'ready' });
+        else if (this.input.locked) this.enterPlay();
+        else {
+          // (the mouse got away meanwhile: a click on the scene takes it back)
+          if (!this.pad.inUse && !this.touch.inUse) set({ screen: 'ready' });
+          void this.begin();
+        }
+      }
       return true;
     } catch (err) {
       if (stale()) return false; // a newer load owns the level now
@@ -2994,6 +3207,8 @@ export class Game {
       const e = this.save.data.endless,
         was = e.best;
       const rival = run.kind === 'race' ? e.ghostBest : run.day && e.day === run.day ? e.dayBest : 0;
+      const lastTry = this.ghostTry;
+      this.photo.end();
       const { snap, record, dayRecord, styleRecord, missions } = this.bankEndless(run);
       this.mode = 'results';
       this.input.enabled = false;
@@ -3011,6 +3226,10 @@ export class Game {
           bestStyle: this.save.data.endless.bestStyle,
           styleRecord,
           rival,
+          lastTry,
+          seed: run.seed,
+          taken: run.doors,
+          challenge: this.challenge,
           story: run.story,
           missions,
         },
@@ -3062,8 +3281,11 @@ export class Game {
         this.audio.twist(t);
       }
     }
+    this.watchRival(run, dt);
+    this.watchPhoto(run, dt);
     this.endlessHudT += dt;
     if (this.endlessHudT >= 0.1) this.pushEndless(false);
+    this.teach(dt);
     const on =
       run.route.active && this.mode === 'playing' && !sh && !run.over && !!this.sim && !this.sim.dead;
     const { gap, surge } = run.snapshot();
@@ -3094,7 +3316,8 @@ export class Game {
         this.pad.buzz('lunge', this.motion.intensity);
       } else if (chased && surge === 'calm' && this.lastSurge === 'hunt')
         ui.getState().call('flow', 'OUTRAN IT', `${Math.round(gap)} m clear`);
-      this.lastSurge = surge;
+      // (a surge that ends in a fall was not outrun)
+      this.lastSurge = this.sim?.dead ? 'calm' : surge;
     }
     if (!run.over && this.fadeNear !== gap < (this.fadeNear ? 26 : 18)) {
       this.fadeNear = !this.fadeNear;

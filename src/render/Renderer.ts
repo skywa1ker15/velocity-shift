@@ -101,6 +101,8 @@ export class Renderer {
     });
     canvas.addEventListener('webglcontextrestored', () => {
       this.contextLost = false;
+      // (every texture and buffer went with it, the shadow map too)
+      this.sun.shadow.map = null as any;
       this.buildComposer();
       this.onContextRestored();
     });
@@ -174,6 +176,7 @@ export class Renderer {
     this.postEnabled = opts.postFx;
     this.shadowsEnabled = opts.shadows;
     this.brightness = opts.brightness;
+    this.sky.behind(this.tier.viewRange < 2000 ? this.tier.viewRange * 0.95 : null);
     const shadows = this.tier.shadowSize > 0 && opts.shadows;
     this.gl.shadowMap.enabled = shadows;
     this.sun.castShadow = shadows;
@@ -212,12 +215,14 @@ export class Renderer {
   }
 
   private applySize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.tier.maxPixelRatio) * this.resolutionScale;
+    const most = this.tier.maxPixels ? Math.sqrt(this.tier.maxPixels / (this.width * this.height)) : Infinity;
+    const dpr = Math.min(window.devicePixelRatio || 1, this.tier.maxPixelRatio, most) * this.resolutionScale;
     this.gl.setPixelRatio(dpr);
     this.gl.setSize(this.width, this.height, false);
     this.composer.setSize(this.width, this.height);
     const aspect = this.width / this.height;
     this.camera.aspect = aspect;
+    this.camera.far = this.tier.viewRange;
     this.camera.updateProjectionMatrix();
     this.viewCamera.aspect = aspect;
     this.viewCamera.updateProjectionMatrix();

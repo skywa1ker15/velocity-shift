@@ -90,13 +90,23 @@ section library as the courses. `FadeView` draws the Fade where the run says it 
 and what Evolve carries. `Game.loadSector` loads a sector the way `loadLevel` loads a course, behind
 `ShiftVeil`; the simulation does not tick until the veil lifts. One sector is loaded at a time.
 
-The Fade's speed comes from `EndlessRun.fadeStep`: a steady pace, plus surges (`calm`, `warn`, `lunge`, `hunt`) at marks drawn from the sector's seed, and a short hold at laser gates (`GATE_HOLD`). `FadeView` writes the front into `worldUniforms.uFade`, which the world material uses to drain colour, open cracks and cut away what lies behind it. A run has a kind: `run` (random seed), `daily` (seed from the UTC day) or `race` (the seed of the best recorded run). Recordings are one part per sector, joined with `packRun`, and are only raced while `ROUTE_GEN` (`src/endless/sector.ts`) matches: raise it when a seed stops giving the same route. `src/core/danger.ts` holds the one danger colour.
+The Fade's speed comes from `EndlessRun.fadeStep`: a steady pace, plus surges (`calm`, `warn`, `lunge`, `hunt`) at marks drawn from the sector's seed, and a short hold at laser gates (`GATE_HOLD`). `FadeView` writes the front into `worldUniforms.uFade`, which the world material uses to drain colour, open cracks and cut away what lies behind it. A run has a kind: `run` (random seed, or the last one again), `daily` (seed from the UTC day), `race` (the seed of the best recorded run) or `challenge` (from a link). Recordings are one part per sector, joined with `packRun`, and are only raced while `ROUTE_GEN` (`src/endless/sector.ts`) matches: raise it when a seed stops giving the same route. `src/core/danger.ts` holds the one danger colour.
 
 A sector depends only on (seed, number, door taken): `buildSector(seed, n, risk)`. `doors.ts` lays the two doors and says which was taken, `DoorsView.ts` draws them; `twists.ts` picks a sector's twist, and a section opts out of one with `not` in `SECTIONS`. Rails, pads and bars are laid by `levels/rides.ts` and act through entities, which signal `grind`, `swingOff` and `jumppad`. `StyleScore` watches a run and never changes it; a new move pays through `score.award(kind, label, base)`. `RunStory` records what the end screen shows, and `causes.ts` puts death reasons into words. `audio/chase.ts` decides which music layers play; `AudioEngine.setChase` applies them.
 
-`setpieces.ts` picks and lays the big moment of every third sector, and `SetPieceView.ts` draws and voices it. `progression/missions.ts` holds the missions and ranks: headless, fed by the run's snapshot, with the day passed in. `character/looks.ts` lists what ranks unlock, drawn by `render/outfit.ts`, `fx/trails.ts` and `SwordModel`.
+`levels/firsts.ts` holds the gentle sections of sector 1, one move each. Sectors grow to full length by about the seventh; twists start in sector 3 (a crumbling floor from 5). The Fade gains on a runner who stops and eases off one who is tired but moving (`fadeStep`).
+
+`setpieces.ts` picks and lays the big moments (sectors 2, 4 and 6, then every third: `hasSetPiece`), and `SetPieceView.ts` draws and voices it. `progression/missions.ts` holds the missions and ranks: headless, fed by the run's snapshot, with the day passed in. `character/looks.ts` lists what ranks unlock, drawn by `render/outfit.ts`, `fx/trails.ts` and `SwordModel`.
 
 `input/pad.ts` holds the gamepad's rules (dead zone, curve, mapping, repeat) and `input/PadInput.ts` polls it once per rendered frame into `InputManager`. Show a key hint with `<Key a="jump" />` (`ui/keys.tsx`), which follows the device in use. Menu focus finds any focusable control, so a new screen needs no gamepad code.
+
+`input/touch.ts` (gestures) and `input/assist.ts` (steering help) are pure; `input/TouchInput.ts` turns both into ordinary input, so the simulation knows nothing of phones. `ui/touch.css` styles kinds of things (buttons, rows, panels), not named screens.
+
+`endless/Coach.ts` reads the route's own `bot` actions and teaches each move before the first place that needs it; what has been learned is in `seenPrompts` as `run-…`. In the HUD, wrap a readout in `Quiet` so that it shows only when it matters.
+
+`share/challenge.ts` packs a route and a result into the `?c=` link. A link is untrusted: every field is checked and clamped, and it can carry no text. A challenge waits for a press (`Game.asksFirst`) because nothing has unlocked sound or the mouse yet; every other endless run starts by itself.
+
+`online/watch.ts` follows the UI store and tells the online service what happened, so the game itself does not know about it. `online/client.ts` stays silent on localhost and when anything fails. The service's rules are in `supabase/functions/api/rules.ts`, which imports nothing and is unit tested here; event data may use only the names in its `FIELDS`.
 
 ## Saving
 

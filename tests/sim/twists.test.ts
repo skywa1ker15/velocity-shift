@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { TwistId } from '../../src/endless/kinds';
 import { buildSector, SECTIONS, type Sector } from '../../src/endless/sector';
-import { LOW_GRAVITY, TWIST_FROM, TWISTS, twistOf } from '../../src/endless/twists';
+import { CRUMBLE_FROM, LOW_GRAVITY, TWIST_FROM, TWISTS, twistOf } from '../../src/endless/twists';
 import { Collapse } from '../../src/entities/Entities';
 import { routeSlots } from '../../src/evolution/slots';
 import { Bot } from '../../src/gameplay/Bot';
@@ -27,13 +27,14 @@ const loose = (sim: Simulation) =>
   sim.entities.filter((e): e is Collapse => e instanceof Collapse && !!e.def.trail);
 
 describe('which sector has which twist', () => {
-  it('none before sector 5, always one there, about two in three after', () => {
+  it('none before sector 3, always a gentle one there, about two in three after', () => {
     let have = 0,
       all = 0;
     const seen: Record<string, number> = {};
     for (let seed = 1; seed <= 300; seed++) {
       for (let n = 1; n < TWIST_FROM; n++) expect(twistOf(seed, n)).toBeNull();
-      expect(twistOf(seed, TWIST_FROM)).not.toBeNull();
+      expect(['night', 'lowGravity']).toContain(twistOf(seed, TWIST_FROM));
+      for (let n = 1; n < CRUMBLE_FROM; n++) expect(twistOf(seed, n)).not.toBe('crumble');
       for (let n = TWIST_FROM; n <= 14; n++) {
         const t = twistOf(seed, n);
         if (n > TWIST_FROM) all++;
@@ -59,7 +60,7 @@ describe('which sector has which twist', () => {
   });
 
   it('depends on the seed and the number alone, whatever the door', () => {
-    for (let n = 9; n >= 5; n--) {
+    for (let n = 9; n >= 3; n--) {
       const t = twistOf(77, n);
       expect(buildSector(77, n, 'safe').twist).toBe(t);
       expect(buildSector(77, n, 'risky').twist).toBe(t);

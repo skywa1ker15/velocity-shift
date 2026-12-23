@@ -3,6 +3,7 @@
  * only. Pointer lock is NOT allowed for here (no `__vsAllowUnlocked`): a pad must not need it.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { TO_MENU, runBegins } from './helpers';
 
 let errors: string[] = [];
 const A = 0,
@@ -45,7 +46,7 @@ test.beforeEach(async ({ page }) => {
       (w.__pads[i].buttons[b] = { pressed: on, touched: on, value: on ? 1 : 0 });
     navigator.getGamepads = () => w.__pads;
   });
-  await page.goto('/');
+  await page.goto(TO_MENU);
   await page.waitForSelector('.title', { timeout: 90_000 });
   await page.evaluate(() => (window as any).__vs.updateSettings({ preset: 'low' }));
 });
@@ -81,10 +82,14 @@ const get = <T>(page: Page, f: (g: any) => T): Promise<T> =>
   page.evaluate(`(${f.toString()})(window.__vs)`) as Promise<T>;
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.textContent ?? '');
 /** Move down until the control with this text has the focus. */
-const goTo = async (page: Page, text: string, dir = DOWN) => {
+const goTo = async (page: Page, text: string | RegExp, dir = DOWN) => {
   for (let i = 0; i < 40; i++) {
-    if ((await focused(page)).includes(text)) return;
-    await tap(page, dir);
+    const at = (await focused(page)).trim();
+    if (typeof text === 'string' ? at.includes(text) : text.test(at)) return;
+    // (the menu's list is two columns wide: change column now and then)
+    const beside =
+      i % 8 === 7 && (await page.evaluate(() => !!document.activeElement?.closest('.menu-list')));
+    await tap(page, beside ? (i % 16 === 7 ? RIGHT : LEFT) : dir);
   }
   throw new Error(`never reached "${text}"; at "${await focused(page)}"`);
 };
@@ -106,13 +111,9 @@ test('title to menu to a run and back, with nothing but the pad', async ({ page 
   await shot(page, 'menu');
 
   await tap(page, A);
-  await page.waitForSelector('.ready-card', { timeout: 90_000 });
-  await frames(page, 3);
-  await expect(page.locator('.ready-card .keys')).toContainText('LB');
-  await expect(page.locator('.ready-card .keys')).not.toContainText('LMB');
-  await shot(page, 'ready');
-  await tap(page, A);
-  await page.waitForSelector('.endless-where');
+  await runBegins(page);
+  await expect(page.locator('.start-line')).toContainText('L STICK');
+  await shot(page, 'start');
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
 
   // the stick runs, a shoulder jumps, the other stick looks; the tap ends before the next tick can see it
@@ -190,7 +191,7 @@ test('title to menu to a run and back, with nothing but the pad', async ({ page 
 test('every menu can be reached, seen and left; button names follow the device and the pad', async ({
   page,
 }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   await toMenu(page);
   for (const [name, open] of [
     ['Courses', '.lv-grid'],
@@ -233,8 +234,9 @@ test('every menu can be reached, seen and left; button names follow the device a
   expect(await focused(page)).toBe('Cancel');
   await tap(page, B);
   await page.waitForSelector('.settings');
-  await goTo(page, 'Back');
+  await goTo(page, /\bBack$/); // (not "Back up online")
   await tap(page, A);
+  await expect(page.locator('.panel')).toHaveCount(0);
 
   // remap: X (dash) becomes jump's; dash is told, and keeps its shoulder. Start changes nothing
   await goTo(page, 'Controls');
@@ -270,10 +272,7 @@ test('unplugged in a run: a pause with a reason; back in, it carries on. An unus
   test.setTimeout(300_000);
   await toMenu(page);
   await tap(page, A);
-  await page.waitForSelector('.ready-card', { timeout: 90_000 });
-  await frames(page, 3);
-  await tap(page, START);
-  await page.waitForSelector('.endless-where');
+  await runBegins(page);
   await stick(page, [0, -1, 0, 0]);
   await hold(page, RB, true); // a dash shakes the pad
   await page.waitForFunction(() => (window as any).__buzz > 0, null, { timeout: 20_000 });

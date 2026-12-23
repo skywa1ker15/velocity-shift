@@ -3,7 +3,7 @@
 /** The door taken at a gate: it decides which version of the next sector is laid. */
 export type Risk = 'safe' | 'risky';
 
-/** A rule or condition that changes one sector (from sector 5 on). */
+/** A rule or condition that changes one sector (from sector 3 on). */
 export type TwistId = 'lowGravity' | 'night' | 'crumble';
 
 /** Something worth points: a roll, a near miss, a wall chain, a surge outrun. */

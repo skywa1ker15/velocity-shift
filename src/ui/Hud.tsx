@@ -17,6 +17,7 @@ import { HeldLine } from './heldLine';
 import { MissionLine } from './Missions';
 import { useGame } from './App';
 import { Key, usePad } from './keys';
+import { StartLine } from './RunHud';
 // --- icons (inline, currentColor) -------------------------------------------------------
 const IconJump = () => (
   <svg viewBox="0 0 24 24" aria-hidden>
@@ -46,6 +47,27 @@ const IconBlade = ({ drawn }: { drawn: boolean }) => (
 
 // --- the clean HUD ----------------------------------------------------------------------
 /**
+ * Should a gauge show? While `on`, for a few seconds after `value` changes, and always with a full HUD.
+ * A course shows what it has as it begins; an endless run begins with only what a new player needs.
+ */
+function useShown(value: unknown, on: boolean) {
+  const game = useGame();
+  const endless = useUi((s) => !!s.endless);
+  const first = useRef(endless);
+  const [recent, setRecent] = useState(!endless);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    setRecent(true);
+    const t = setTimeout(() => setRecent(false), 2600);
+    return () => clearTimeout(t);
+  }, [value]);
+  return on || recent || !game.settings.hudAuto;
+}
+
+/**
  * A gauge that shows only while it matters: while `on`, and for a few seconds after `value` changes.
  * It keeps its place when hidden, so nothing else moves. Always shown when the setting is off.
  */
@@ -60,14 +82,7 @@ function Quiet({
   name?: string;
   children: ReactNode;
 }) {
-  const game = useGame();
-  const [recent, setRecent] = useState(true);
-  useEffect(() => {
-    setRecent(true);
-    const t = setTimeout(() => setRecent(false), 2600);
-    return () => clearTimeout(t);
-  }, [value]);
-  const show = on || recent || !game.settings.hudAuto;
+  const show = useShown(value, on);
   return <div className={'quiet' + (show ? '' : ' off') + (name ? ' q-' + name : '')}>{children}</div>;
 }
 
@@ -75,18 +90,21 @@ function Quiet({
 function FlashLayer() {
   const flash = useUi((s) => s.flash);
   const endless = useUi((s) => s.endless);
+  const game = useGame();
   const [shown, setShown] = useState<Flash | null>(null);
   useEffect(() => {
+    setShown(flash); // (a new run clears what the last one left)
     if (!flash) return;
-    setShown(flash);
     const t = setTimeout(
       () => setShown((cur) => (cur?.id === flash.id ? null : cur)),
-      flash.kind === 'checkpoint' ? 1700 : flash.kind === 'death' ? 1250 : 420,
+      flash.kind === 'checkpoint' ? 1700 : flash.tip ? 2400 : flash.kind === 'death' ? 1250 : 420,
     );
     return () => clearTimeout(t);
   }, [flash]);
   if (!shown) return null;
   if (shown.kind === 'checkpoint') {
+    // (every few seconds in an endless run: there the ring and the sound at the runner's feet say it)
+    if (endless && game.settings.hudAuto) return null;
     const d = shown.delta;
     return (
       <div key={shown.id} className="flash checkpoint">
@@ -109,7 +127,7 @@ function FlashLayer() {
     return (
       <div key={shown.id} className="flash death">
         <i className="wipe" />
-        <div className="retry-cap">
+        <div className={'retry-cap' + (shown.tip ? ' tipped' : '')}>
           <b>{shown.cause === 'fade' ? 'The Fade' : 'Fell'}</b>
           {endless ? (
             <span>
@@ -121,6 +139,7 @@ function FlashLayer() {
               {shown.deaths ? ` · fall ${shown.deaths}` : ''}
             </span>
           )}
+          {shown.tip && !!endless?.lives && <em>{shown.tip}</em>}
         </div>
       </div>
     );
@@ -148,6 +167,7 @@ function Prompt() {
   }, [drawn]);
   // the wrong-way banner takes this place while it is up
   const wrong = useUi((s) => s.wrongWay !== null);
+  const coached = useUi((s) => !!s.endless);
   const p = prompt ?? (hintOn && hint ? hint : null);
   if (!p || wrong) return null;
   const mouse = !pad && (game.save.data.bindings[p.action as Action] ?? []).includes('Mouse0');
@@ -159,8 +179,12 @@ function Prompt() {
         .replace('the key', 'the button')
     : p.text;
   return (
-    <div className={'prompt' + (prompt ? '' : ' hint')} key={p.text} role="status">
-      <Key a={p.action} />
+    <div
+      className={'prompt' + (prompt ? '' : ' hint') + (coached ? ' coach' : '')}
+      key={p.text}
+      role="status"
+    >
+      {p.action && <Key a={p.action} />}
       {mouse && p.action === 'attack' && <span className="or">or</span>}
       {mouse && p.action === 'attack' && <kbd>LMB</kbd>}
       <span>{text}</span>
@@ -290,11 +314,15 @@ const CAT_CLASS: Record<string, string> = {
 };
 
 /** Compact rail of owned abilities with level pips, then active synergies. Left edge, mid-height. */
-function EvoRail() {
+function EvoRail({ quiet }: { quiet: boolean }) {
   const evo = useUi((s) => s.hud.evo);
+  const show = useShown(
+    evo ? evo.synergies.length + evo.abilities.reduce((n, a) => n + a.level, 0) : 0,
+    !quiet,
+  );
   if (!evo || (!evo.abilities.length && !evo.synergies.length)) return null;
   return (
-    <div className={'evo-rail stage-' + evo.stage} aria-label="Abilities">
+    <div className={'evo-rail quiet stage-' + evo.stage + (show ? '' : ' off')} aria-label="Abilities">
       {evo.abilities.map((a) => (
         <div
           key={a.id}
@@ -394,11 +422,31 @@ function EffectsPanel() {
   );
 }
 
-/** Flux meter (with the Surge cost marked), Flow gauge and any running timers. */
-function EvoMeters({ still }: { still: boolean }) {
+/**
+ * Flux meter (with the Surge cost marked), Flow gauge and any running timers. `quiet`: the timers
+ * alone (Flux is under Style then, and Flow and the Chain, which only feed it, work unseen).
+ */
+function EvoMeters({ still, quiet }: { still: boolean; quiet: boolean }) {
   const evo = useUi((s) => s.hud.evo);
   if (!evo) return null;
   const cost = 30;
+  const timers = (
+    <div className="timers">
+      {evo.aegis >= 0 && (
+        <Quiet value={evo.aegis >= 1} on={!quiet}>
+          <span className={'tm aegis' + (evo.aegis >= 1 ? ' ready' : '')} title="Aegis">
+            AEGIS {evo.aegis >= 1 ? '●' : <b className="mono-num">{Math.round(evo.aegis * 100)}%</b>}
+          </span>
+        </Quiet>
+      )}
+      {evo.chain > 0 && evo.chain < 4 && (
+        <span className="tm chain">
+          ECHO {evo.chain}/4 <b className="mono-num">{evo.chainLeft.toFixed(1)}</b>
+        </span>
+      )}
+    </div>
+  );
+  if (quiet) return <div className="evo-meters">{timers}</div>;
   return (
     <div className="evo-meters">
       <Quiet value={evo.flux} on={evo.canSurge || still}>
@@ -437,18 +485,7 @@ function EvoMeters({ still }: { still: boolean }) {
           </div>
         </div>
       </Quiet>
-      <div className="timers">
-        {evo.aegis >= 0 && (
-          <span className={'tm aegis' + (evo.aegis >= 1 ? ' ready' : '')} title="Aegis">
-            AEGIS {evo.aegis >= 1 ? '●' : <b className="mono-num">{Math.round(evo.aegis * 100)}%</b>}
-          </span>
-        )}
-        {evo.chain > 0 && evo.chain < 4 && (
-          <span className="tm chain">
-            ECHO {evo.chain}/4 <b className="mono-num">{evo.chainLeft.toFixed(1)}</b>
-          </span>
-        )}
-      </div>
+      {timers}
     </div>
   );
 }
@@ -482,22 +519,28 @@ function RestartRing() {
 
 // --- endless run ------------------------------------------------------------------------
 /** Sector, distance and lives (where a course shows its name). */
-function EndlessWhere() {
+function EndlessWhere({ quiet }: { quiet: boolean }) {
   const e = useUi((s) => s.endless);
   const game = useGame();
   if (!e) return null;
   const best = game.save.data.endless.best;
+  const rival = game.challenge?.distance;
   return (
     <div className="endless-where">
       <div className="lvl">
-        <span>
-          {e.kind === 'daily' ? 'Daily · ' : e.kind === 'race' ? 'Ghost race · ' : ''}Sector {e.sector}
-          {e.twist && (
-            <em className="twist" data-twist={e.twist}>
-              {TWISTS[e.twist].label}
-            </em>
-          )}
-        </span>
+        <Quiet value={e.sector} on={!quiet} name="sector">
+          <span>
+            {e.kind === 'run'
+              ? ''
+              : `${{ daily: 'Daily', race: 'Ghost race', challenge: 'Challenge' }[e.kind]} · `}
+            Sector {e.sector}
+            {e.twist && (
+              <em className="twist" data-twist={e.twist}>
+                {TWISTS[e.twist].label}
+              </em>
+            )}
+          </span>
+        </Quiet>
         <b className="mono-num" data-endless="distance">
           {e.distance.toLocaleString('en-GB')} m
         </b>
@@ -506,14 +549,27 @@ function EndlessWhere() {
         {Array.from({ length: MAX_LIVES }, (_, i) => (
           <i key={i} className={i < e.lives ? 'on' : ''} />
         ))}
-        {best > 0 && <span className="mono-num">Best {best.toLocaleString('en-GB')} m</span>}
+        {rival ? (
+          <span className="mono-num">
+            {e.distance > rival ? 'Beat' : 'To beat'} {rival.toLocaleString('en-GB')} m
+          </span>
+        ) : (
+          best > 0 && (
+            // (it matters once it is in reach)
+            <Quiet value={e.distance > best} on={!quiet || (e.distance > best * 0.75 && e.distance <= best)}>
+              <span className="mono-num best">
+                {e.distance > best ? 'New best' : `Best ${best.toLocaleString('en-GB')} m`}
+              </span>
+            </Quiet>
+          )
+        )}
       </div>
     </div>
   );
 }
 
 /** How far behind the Fade is, and the dark it brings to the edges of the view when it is close. */
-function FadeMeter() {
+function FadeMeter({ quiet }: { quiet: boolean }) {
   const e = useUi((s) => s.endless);
   if (!e) return null;
   const near = Math.max(0, Math.min(1, 1 - e.gap / 30));
@@ -521,7 +577,11 @@ function FadeMeter() {
     <>
       <i className="fade-edge" style={{ opacity: near }} aria-hidden />
       <div
-        className={'fade-meter' + (e.gap < 26 || e.surge !== 'calm' ? ' near' : '')}
+        className={
+          'fade-meter quiet' +
+          (quiet && e.gap > 42 && e.surge === 'calm' ? ' off' : '') +
+          (e.gap < 26 || e.surge !== 'calm' ? ' near' : '')
+        }
         aria-label={`The Fade is ${Math.round(e.gap)} metres behind`}
       >
         <span>
@@ -563,9 +623,14 @@ function DoorsLine() {
   );
 }
 
-/** Style: the total and its multiplier, and under them the move that just paid. */
-function StyleMeter({ still }: { still: boolean }) {
+/**
+ * Style: the total and its multiplier, and under them the move that just paid. In a quiet HUD this is
+ * the run's one readout of how it is going: the Flux those moves make fills the bar along its foot, with
+ * the key for a Surge once there is enough for one.
+ */
+function StyleMeter({ still, quiet }: { still: boolean; quiet: boolean }) {
   const e = useUi((s) => s.endless);
+  const evo = useUi((s) => (quiet ? s.hud.evo : null));
   const moment = e?.lastMoment ?? null;
   const [line] = useState(() => new HeldLine<NonNullable<typeof moment>>(moment));
   const [, redraw] = useState(0);
@@ -583,11 +648,13 @@ function StyleMeter({ still }: { still: boolean }) {
   if (!e) return null;
   const { shown, on } = line;
   return (
-    <Quiet value={e.style} on={e.mult > 1 || still} name="style">
+    <Quiet value={`${e.style}${evo?.canSurge}`} on={e.mult > 1 || still} name="style">
       <div className="style-meter" aria-label={`Style ${e.style}, multiplier ${e.mult}`}>
         <span className="total">
           Style <b className="mono-num">{e.style.toLocaleString('en-GB')}</b>
           <em className={'mono-num' + (e.mult > 1 ? ' up' : '')}>×{e.mult.toFixed(1)}</em>
+          {evo?.canSurge && <Key a="surge" />}
+          {evo && <i className={evo.canSurge ? 'ready' : ''} style={{ width: evo.flux + '%' }} aria-hidden />}
         </span>
         {/* (its line is always there, so nothing under it moves) */}
         <span className={'move' + (on && !still ? ' on' : '')}>
@@ -642,6 +709,8 @@ export function Hud({ frozen }: { frozen?: boolean }) {
   const speed = hud.speed;
   const endless = useUi((st) => !!st.endless);
   const still = !!frozen;
+  // an endless run with the quiet HUD (a pause shows everything)
+  const quiet = endless && s.hudAuto && !frozen;
   const charges = Array.from({ length: hud.dashMax }, (_, i) => Math.min(1, Math.max(0, hud.dash - i)));
   const fast = speed > 18;
   const cpNow = Math.min(hud.checkpoint, hud.checkpoints);
@@ -657,10 +726,10 @@ export function Hud({ frozen }: { frozen?: boolean }) {
             <b>{meta.name}</b>
           </div>
         )}
-        <EndlessWhere />
-        <FadeMeter />
-        <StyleMeter still={still} />
-        {hud.checkpoints > 0 && (
+        <EndlessWhere quiet={quiet} />
+        <FadeMeter quiet={quiet} />
+        <StyleMeter still={still} quiet={quiet} />
+        {hud.checkpoints > 0 && !quiet && (
           <Quiet value={cpNow} on={still || !endless}>
             <div className="cp" aria-label={`Checkpoint ${cpNow} of ${hud.checkpoints}`}>
               <span className="cp-label">
@@ -688,18 +757,20 @@ export function Hud({ frozen }: { frozen?: boolean }) {
 
       <div className="hud-tr">
         {s.showSpeed && (
-          <div className={'speed' + (fast ? ' fast' : '')}>
-            <div className="num">
-              <b className="mono-num">{speed.toFixed(1)}</b>
-              <span>m/s</span>
+          <Quiet value={fast} on={fast || !quiet}>
+            <div className={'speed' + (fast ? ' fast' : '')}>
+              <div className="num">
+                <b className="mono-num">{speed.toFixed(1)}</b>
+                <span>m/s</span>
+              </div>
+              <div className="speed-bar" aria-hidden>
+                {[8, 12, 17, 23].map((t) => (
+                  <u key={t} style={{ left: `${(t / 35) * 100}%` }} className={speed >= t ? 'on' : ''} />
+                ))}
+                <i style={{ transform: `scaleX(${Math.min(1, speed / 35)})` }} />
+              </div>
             </div>
-            <div className="speed-bar" aria-hidden>
-              {[8, 12, 17, 23].map((t) => (
-                <u key={t} style={{ left: `${(t / 35) * 100}%` }} className={speed >= t ? 'on' : ''} />
-              ))}
-              <i style={{ transform: `scaleX(${Math.min(1, speed / 35)})` }} />
-            </div>
-          </div>
+          </Quiet>
         )}
         <Quiet value={Math.floor(hud.dash)} on={still || hud.dash < hud.dashMax}>
           <div className="dash" aria-label="Dash charges">
@@ -716,29 +787,31 @@ export function Hud({ frozen }: { frozen?: boolean }) {
         </Quiet>
         {s.showIndicators && (
           <>
-            <Quiet value={`${hud.doubleJump}${hud.sliding}${hud.wall > 0}`} on={still}>
-              <div className="indicators">
-                <span className={'ind' + (hud.doubleJump ? ' on' : '')} title="Double jump">
-                  <IconJump />
-                </span>
-                <span className={'ind wall' + (hud.wall > 0 ? ' on' : '')} title="Wall-run">
-                  <i style={{ transform: `scaleX(${hud.wall})` }} />
-                  <IconWall />
-                </span>
-                <span className={'ind' + (hud.sliding ? ' on' : '')} title="Slide">
-                  <IconSlide />
-                </span>
-              </div>
-            </Quiet>
+            {!quiet && (
+              <Quiet value={`${hud.doubleJump}${hud.sliding}${hud.wall > 0}`} on={still}>
+                <div className="indicators">
+                  <span className={'ind' + (hud.doubleJump ? ' on' : '')} title="Double jump">
+                    <IconJump />
+                  </span>
+                  <span className={'ind wall' + (hud.wall > 0 ? ' on' : '')} title="Wall-run">
+                    <i style={{ transform: `scaleX(${hud.wall})` }} />
+                    <IconWall />
+                  </span>
+                  <span className={'ind' + (hud.sliding ? ' on' : '')} title="Slide">
+                    <IconSlide />
+                  </span>
+                </div>
+              </Quiet>
+            )}
             <Quiet value={hud.sword.cuts} on={still || hud.sword.phase !== 0}>
               <SwordChip />
             </Quiet>
           </>
         )}
-        <EvoMeters still={!!frozen} />
+        <EvoMeters still={!!frozen} quiet={quiet} />
         <EffectsPanel />
       </div>
-      <EvoRail />
+      <EvoRail quiet={quiet} />
       {/* ui: Integrity and the weapon in hand, bottom-left */}
 
       {s.crosshair !== 'off' && <div className={'crosshair ' + s.crosshair} aria-hidden />}
@@ -749,6 +822,7 @@ export function Hud({ frozen }: { frozen?: boolean }) {
 
       {s.showFps && <div className="fps mono-num">{hud.fps} FPS</div>}
       {!frozen && <Prompt />}
+      {!frozen && endless && <StartLine />}
       <FlashLayer />
     </div>
   );

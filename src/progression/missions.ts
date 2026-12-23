@@ -96,8 +96,8 @@ const total = true as const,
   level = true as const;
 
 /**
- * In order, easiest first. Measured against the autopilot, which makes about 700 to 1,000 m and one
- * to three surges a sector. An id is kept in saves: never give one a new meaning.
+ * In order, easiest first. Measured against the autopilot, which makes about 250 m in sector 1, 600 m
+ * in sector 4 and 1,000 m from sector 7 on, with one to three surges a sector. An id is kept in saves: never give one a new meaning.
  */
 export const MISSIONS: readonly MissionDef[] = [
   m('surge-1', 'Outrun a surge of the Fade', 1, 'surge', move('surge')),
@@ -110,7 +110,7 @@ export const MISSIONS: readonly MissionDef[] = [
   m('daily-500', 'Run 500 m in a daily run', 500, 'kind', inKind('daily')),
   m('surge-2', 'Outrun 2 surges in one run', 2, 'surge', move('surge')),
   m('run-3k', 'Run 3,000 m in total', 3000, 'distance', far, { total }),
-  m('clean-2', 'Reach sector 2 without a fall', 2, 'clean', (t) => t.clean, { level }),
+  m('clean-2', 'Reach sector 3 without a fall', 3, 'clean', (t) => t.clean, { level }),
   m('bounce-6', 'Bounce off 6 pads in total', 6, 'ride', move('bounce'), { total }),
   m('sector-3', 'Reach sector 3', 3, 'sector', (t) => t.sector, { level }),
   m('style-3k', 'Score 3,000 style in one run', 3000, 'style', (t) => t.style, { from: 2 }),
@@ -128,11 +128,11 @@ export const MISSIONS: readonly MissionDef[] = [
   m('clean-4', 'Reach sector 4 without a fall', 4, 'clean', (t) => t.clean, { level, from: 3 }),
   m('near-6', 'Get 6 near misses in total', 6, 'near', move('near'), { total, from: 3 }),
   m('surge-6', 'Outrun 6 surges in one run', 6, 'surge', move('surge'), { from: 4 }),
-  m('twist-2', 'Finish 2 sectors with a twist in total', 2, 'twist', (t) => t.twists, { total, from: 5 }),
+  m('twist-2', 'Finish 2 sectors with a twist in total', 2, 'twist', (t) => t.twists, { total, from: 3 }),
   m('run-20k', 'Run 20,000 m in total', 20_000, 'distance', far, { total, from: 3 }),
   m('ghost-3k', 'Run 3,000 m in a ghost race', 3000, 'kind', inKind('race'), { from: 4, needs: 'ghost' }),
   m('roll-15', 'Roll out of 15 hard landings in total', 15, 'roll', move('roll'), { total, from: 3 }),
-  m('piece-1x2', 'Clear 2 set pieces in one run', 2, 'piece', (t) => t.setPieces, {
+  m('piece-1x2', 'Clear 3 set pieces in one run', 3, 'piece', (t) => t.setPieces, {
     from: 5,
     needs: 'setPiece',
   }),
@@ -141,7 +141,7 @@ export const MISSIONS: readonly MissionDef[] = [
   m('clean-6', 'Reach sector 6 without a fall', 6, 'clean', (t) => t.clean, { level, from: 5 }),
   m('risky-1x4', 'Finish 4 risky sectors in one run', 4, 'door', (t) => t.riskyDone, { from: 5 }),
   m('sector-8', 'Reach sector 8', 8, 'sector', (t) => t.sector, { level, from: 6 }),
-  m('daily-4k', 'Run 4,000 m in a daily run', 4000, 'kind', inKind('daily'), { from: 6 }),
+  m('daily-4k', 'Run 4,000 m in a daily run', 4000, 'kind', inKind('daily'), { from: 8 }),
   m('mult-5', 'Raise the style multiplier to ×5', 5, 'style', (t) => t.mult, { level, from: 5 }),
   m('piece-12', 'Clear 12 set pieces in total', 12, 'piece', (t) => t.setPieces, {
     total,
@@ -149,7 +149,7 @@ export const MISSIONS: readonly MissionDef[] = [
     needs: 'setPiece',
   }),
   m('surge-1x16', 'Outrun 16 surges in one run', 16, 'surge', move('surge'), { from: 7 }),
-  m('run-7k', 'Run 7,000 m in one run', 7000, 'distance', far, { from: 7 }),
+  m('run-7k', 'Run 7,000 m in one run', 7000, 'distance', far, { from: 9 }),
   m('sector-10', 'Reach sector 10', 10, 'sector', (t) => t.sector, { level, from: 8 }),
   m('style-25k', 'Score 25,000 style in one run', 25_000, 'style', (t) => t.style, { from: 8 }),
 ];

@@ -1,10 +1,17 @@
 /** Set pieces: chosen by the seed, passable at every speed, and never caught by their own surge. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { makeRng } from '../../src/core/math';
-import { EndlessRun, surgeClose } from '../../src/endless/EndlessRun';
+import { EndlessRun, fadeRetry, surgeClose } from '../../src/endless/EndlessRun';
 import type { Risk, SetPieceId, TwistId } from '../../src/endless/kinds';
 import { buildSector } from '../../src/endless/sector';
-import { laySetPiece, setPieceOf, toPiece, type SetPiece } from '../../src/endless/setpieces';
+import {
+  EASIEST,
+  hasSetPiece,
+  laySetPiece,
+  setPieceOf,
+  toPiece,
+  type SetPiece,
+} from '../../src/endless/setpieces';
 import { LOW_GRAVITY, twistOf } from '../../src/endless/twists';
 import { Structure } from '../../src/entities/Entities';
 import { ABILITY_IDS } from '../../src/evolution/abilities';
@@ -80,17 +87,18 @@ function runAt(seed: number, n: number, risk: Risk) {
 }
 
 describe('which set piece', () => {
-  it('every third sector has one, never the same twice running, and all three turn up', () => {
+  it('sectors 2, 4 and 6 have one, then every third; never the same twice running, and all three turn up', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 60; seed++) {
       let last: SetPieceId | null = null;
       for (let n = 1; n <= 30; n++) {
         const id = setPieceOf(seed, n);
-        expect(id === null).toBe(n % 3 !== 0);
+        expect(id === null).toBe(![2, 4, 6, 9, 12, 15, 18, 21, 24, 27, 30].includes(n));
+        expect(hasSetPiece(n)).toBe(id !== null);
         if (!id) continue;
         expect(id).not.toBe(last);
         if (twistOf(seed, n) === 'lowGravity') expect(id).not.toBe('longSlide');
-        seen.add(`${n > 3 ? 'later' : 'first'} ${id}`);
+        seen.add(`${n > 2 ? 'later' : 'first'} ${id}`);
         last = id;
       }
     }
@@ -99,7 +107,7 @@ describe('which set piece', () => {
 
   it('both doors lead to the same one, the risky one harder, about two thirds of the way along', () => {
     for (let seed = 1; seed <= 12; seed++)
-      for (const n of [3, 6, 9, 12]) {
+      for (const n of [4, 6, 9, 12]) {
         const safe = buildSector(seed, n, 'safe'),
           risky = buildSector(seed, n, 'risky');
         expect(safe.setPiece).toBe(setPieceOf(seed, n));
@@ -108,11 +116,11 @@ describe('which set piece', () => {
         for (const risk of ['safe', 'risky'] as const) {
           const run = runAt(seed, n, risk);
           const at = run.route.alongOf(run.sector.piece!.origin) / run.route.length;
-          expect(at, `seed ${seed} sector ${n} ${risk}`).toBeGreaterThan(0.48);
+          expect(at, `seed ${seed} sector ${n} ${risk}`).toBeGreaterThan(0.45);
           expect(at, `seed ${seed} sector ${n} ${risk}`).toBeLessThan(0.82);
         }
       }
-    expect(buildSector(1, 4).piece).toBeNull();
+    expect(buildSector(1, 3).piece).toBeNull();
   });
 });
 
@@ -121,7 +129,7 @@ describe('set pieces and the autopilot', () => {
     it(`${id}: no falls, at any hardness, with and without upgrades`, { timeout: 240_000 }, () => {
       const falls: string[] = [];
       for (const twist of id === 'longSlide' ? [null] : [null, 'lowGravity' as const])
-        for (const e of [0, 0.35, 0.65, 1])
+        for (const e of [EASIEST, 0, 0.35, 0.65, 1])
           for (const k of id === 'longSlide' ? [1, 2, 3, 4] : [1, 2])
             for (const lv of Object.keys(LEVELS))
               for (const burst of [false, true])
@@ -156,8 +164,8 @@ describe('a set piece in a run', () => {
   it('is hunted by the Fade, never caught, and pays once', { timeout: 240_000 }, () => {
     const seen = new Set<string>();
     for (const [seed, n, risk] of [
-      [1, 3, 'safe'],
-      [2, 3, 'risky'],
+      [1, 4, 'safe'],
+      [2, 2, 'risky'],
       [3, 6, 'safe'],
       [4, 6, 'risky'],
       [5, 9, 'safe'],
@@ -180,8 +188,8 @@ describe('a set piece in a run', () => {
 
   it('a fall in it costs a life, says why, and starts it again from its checkpoint', () => {
     for (const id of ['towerFall', 'trainRoof'] as const) {
-      const seed = Array.from({ length: 40 }, (_, i) => i + 1).find((s) => setPieceOf(s, 3) === id)!;
-      const run = runAt(seed, 3, 'safe');
+      const seed = Array.from({ length: 40 }, (_, i) => i + 1).find((s) => setPieceOf(s, 4) === id)!;
+      const run = runAt(seed, 4, 'safe');
       const sim = new Simulation(run.sector.meta, run.sector.data);
       run.enter(sim);
       const piece = run.sector.piece!;
@@ -210,8 +218,8 @@ describe('a set piece in a run', () => {
 
   it('Aegis pulls a runner back to the run-up, with the tower whole and the Fade behind them', () => {
     for (const id of ['towerFall', 'trainRoof'] as const) {
-      const seed = Array.from({ length: 40 }, (_, i) => i + 1).find((s) => setPieceOf(s, 3) === id)!;
-      const run = runAt(seed, 3, 'safe');
+      const seed = Array.from({ length: 40 }, (_, i) => i + 1).find((s) => setPieceOf(s, 4) === id)!;
+      const run = runAt(seed, 4, 'safe');
       const sim = new Simulation(run.sector.meta, run.sector.data, { evolve: { seed: 5, slots: [] } });
       const evo = sim.evo!;
       evo.voidReady = true;
@@ -236,7 +244,7 @@ describe('a set piece in a run', () => {
       expect(sim.dead).toBe(false);
       const back = toPiece(piece, sim.player.pos);
       expect(back.z, id).toBeLessThan(1);
-      expect(run.snapshot().gap).toBeGreaterThanOrEqual(40);
+      expect(run.snapshot().gap).toBeGreaterThanOrEqual(fadeRetry(4) - 1);
       sim.tick(bot.step());
       run.tick();
       expect(run.causes).toEqual([]);

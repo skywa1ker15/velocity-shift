@@ -18,6 +18,7 @@
  */
 import { arc, faceAt, floorAt, type Lane } from './profile';
 import type { LevelBuilder } from './LevelBuilder';
+import { layFirstJump, layFirstSlide, layFirstWall, net } from './firsts';
 import { layBounce, layRails, laySwings, type Lay } from './rides';
 import { tube } from './tubes';
 import type { Vec3Tuple } from '../core/math';
@@ -249,9 +250,10 @@ export class Course {
    * (0.9 s after you land, crossed at full pace in about 0.6 s).
    *
    * `wide` (0..1, endless runs) stretches every island for a runner arriving faster than a sprint:
-   * up to 5 m longer and 2 m wider, with a lit line across the edge to jump from.
+   * up to 5 m longer and 2 m wider, with a lit line across the edge to jump from. `safe` (the first
+   * sectors) slopes a floor up under every gap, so a missed jump costs time and not a fall.
    */
-  gaps(n = 4, gap = 3.5, wide = 0) {
+  gaps(n = 4, gap = 3.5, wide = 0, safe = false) {
     const len = 7 + 5 * wide,
       core = 4 + 2 * wide;
     const b = this.b,
@@ -268,6 +270,7 @@ export class Course {
       const zs = z + gap,
         zc = zs + len / 2;
       const last = i === n - 1;
+      if (safe) net(this.lay, z, zs, 1.5, core + 2);
       if (last) {
         b.plat(this.x, y, zs + 7, 10, 14, { mat: this.base });
         z = zs + 14;
@@ -355,13 +358,14 @@ export class Course {
     this.z = E + 64;
   }
 
-  /** Ten metres of nothing: jump, then jump again in mid-air. */
-  doubleGap() {
+  /** Ten metres of nothing: jump, then jump again in mid-air (`safe`: over a floor, as in `gaps`). */
+  doubleGap(safe = false) {
     const b = this.b,
       y = this.y,
       z0 = this.z;
     b.plat(this.x, y, z0 + 7, 10, 14, { mat: this.base });
     this.cp(z0 + 4);
+    if (safe) net(this.lay, z0 + 14, z0 + 24, 2.4, 10);
     b.plat(this.x, y, z0 + 24 + 8, 10, 16, { mat: this.base });
     this.pt(0, 0, z0 + 13.4, 'jj', 0.8);
     this.pt(0, 0, z0 + 38);
@@ -388,9 +392,11 @@ export class Course {
 
   /**
    * A slide chute: a ramp down with low beams across it, slide the whole way (gravity keeps the
-   * slide fed). Tier 1 adds two more beams.
+   * slide fed). Tier 1 adds two more beams. `level` puts the line's first point on the floor it is
+   * taken from. (The courses keep theirs at the ramp's foot. There the way along the route stands still
+   * for a second and a half, and in a chase the Fade would not.)
    */
-  chute(drop = 6, len = 26) {
+  chute(drop = 6, len = 26, level = false) {
     const b = this.b,
       z0 = this.z,
       y0 = this.y;
@@ -419,7 +425,7 @@ export class Course {
     }
     this.y = y1;
     b.plat(this.x, y1, z0 + 10 + len + 8, 9, 16, { mat: this.base });
-    this.pt(0, 0, z0 + 8, 's');
+    this.pt(0, level ? drop : 0, z0 + 8, 's');
     this.pt(0, 0, z0 + 10 + len + 5, 'u');
     this.pt(0, 0, z0 + 10 + len + 14);
     this.z = z0 + 10 + len + 16;
@@ -843,6 +849,16 @@ export class Course {
   /** A chain of bounce pads over a drop, up to a landing `rise` metres higher (see layBounce). */
   bouncePads(n = 2, rise = 0, size = 5, weave = 0) {
     [this.z, this.y] = layBounce(this.lay, n, rise, size, weave);
+  }
+  /** The first jump, slide and wall-run of an endless run (see levels/firsts.ts). */
+  firstJump(r: () => number) {
+    [this.z, this.y] = layFirstJump(this.lay, r);
+  }
+  firstSlide(r: () => number) {
+    this.z = layFirstSlide(this.lay, r);
+  }
+  firstWall(r: () => number) {
+    this.z = layFirstWall(this.lay, r);
   }
   /** Bars to catch and swing from, over a drop (see laySwings). */
   swingBars(n = 2, step = 12, weave = 0) {

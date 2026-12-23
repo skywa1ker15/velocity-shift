@@ -4,6 +4,7 @@
  * floating over its statistics, and the menus lay out on small screens and work from the keyboard.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { TO_MENU } from './helpers';
 
 let errors: string[] = [];
 
@@ -23,7 +24,7 @@ test.afterEach(() => {
 });
 
 async function boot(page: Page, patch: Record<string, unknown> = {}) {
-  await page.goto('/');
+  await page.goto(TO_MENU);
   await page.waitForSelector('.title', { timeout: 90_000 });
   await page.evaluate((p) => {
     (window as any).__vs.evoSeed = 1; // Evolve layouts stay the same run to run

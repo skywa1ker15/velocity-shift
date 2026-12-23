@@ -1,5 +1,7 @@
 /**
- * Set pieces: one big moment, about two thirds of the way through every third sector.
+ * Set pieces: one big moment in a sector. The first comes near the start of sector 2, in an easy
+ * version, so that every runner meets one; then sectors 4 and 6 and every third from there have one,
+ * about two thirds of the way through.
  *
  *  - towerFall: a tower on the far side of a chasm comes down across it, and is the only way over.
  *  - trainRoof: a drop onto the roofs of a moving train, along its cars, and off at the front.
@@ -7,7 +9,8 @@
  *
  * Each is laid through a `Course` like any section and keeps its rules (levels/sections.ts): a
  * checkpoint on a clear run-up, only moves the runner always has, a long floor after it. `e` is how
- * hard it is, 0 (sector 3, safe door) to 1.
+ * hard it is, 0 (sector 6, safe door) to 1, and down to EASIEST for the first of a run: wider, with
+ * shorter gaps.
  *
  * The train stands still in the simulation and the world is drawn rushing past it (SetPieceView). A
  * runner on a train sees just that, and everything that needs an exact place keeps one: roofs are
@@ -23,8 +26,11 @@ import { twistOf } from './twists';
 
 type Rng = () => number;
 
-/** Every sector divisible by this has one. */
-export const SET_PIECE_EVERY = 3;
+/** The first sector with one, and the lowest `e` there is. */
+export const SET_PIECE_FROM = 2;
+export const EASIEST = -0.6;
+/** Every second sector at first, then every third. */
+export const hasSetPiece = (n: number) => n >= SET_PIECE_FROM && n % (n < 6 ? 2 : 3) === 0;
 const ALL: readonly SetPieceId[] = ['towerFall', 'trainRoof', 'longSlide'];
 
 /** What the player reads as it starts, and the style it pays once it is behind them. */
@@ -35,14 +41,15 @@ export const SET_PIECES: Record<SetPieceId, { label: string; sub: string; style:
 };
 
 /**
- * Sector `n`'s set piece. Worked out from sector 3 up each time, so "never the same one twice
+ * Sector `n`'s set piece. Worked out from the first up each time, so "never the same one twice
  * running" depends on the seed and the number alone, whichever doors are taken. The long slide is
  * never paired with low gravity: a slide would leave the slope, and the steering with it.
  */
 export function setPieceOf(seed: number, n: number): SetPieceId | null {
-  if (n % SET_PIECE_EVERY) return null;
+  if (!hasSetPiece(n)) return null;
   let last: SetPieceId | null = null;
-  for (let k = SET_PIECE_EVERY; k <= n; k += SET_PIECE_EVERY) {
+  for (let k = SET_PIECE_FROM; k <= n; k++) {
+    if (!hasSetPiece(k)) continue;
     const r = makeRng((Math.imul(seed ^ (k * 0xc2b2ae35), 0x85ebca6b) >>> 0) % 0x7fffffff);
     r(); // (neighbouring seeds start alike)
     const low = twistOf(seed, k) === 'lowGravity';
@@ -266,7 +273,7 @@ function layTrain(l: Lay, _r: Rng, e: number, twist: TwistId | null): [Laid, Cur
   const w = 6 - 1.4 * e;
   const gap = low ? 5 : 3.4 + 1.5 * e;
   const len = low ? 30 : 22;
-  const n = low ? 3 : e < 0.5 ? 4 : 5;
+  const n = low || e < 0 ? 3 : e < 0.5 ? 4 : 5;
   const frames = low || e < 0.5 ? [1] : [1, 3];
   const cars: Car[] = [];
   let z = -2;

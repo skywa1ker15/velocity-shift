@@ -949,3 +949,66 @@
   border-left-color: var(--bad);
   color: #ffd6dc;
 }
+
+/* ---------- the way in: a first visit's title, and the run that waits for the mouse ---------- */
+.title-menu {
+  position: absolute;
+  right: 22px;
+  top: 18px;
+}
+.run-ask {
+  cursor: pointer;
+  background: rgba(6, 8, 14, 0.4);
+}
+.run-ask > div {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+/* ---------- main menu: Play, then the daily run, then everything else at half its width ---------- */
+.menu-list {
+  grid-template-columns: 1fr 1fr;
+  column-gap: 14px;
+}
+.menu-list .btn {
+  padding-left: 16px;
+  gap: 8px;
+  font-size: clamp(12px, 1.8vh, 14px);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.menu-list .btn em {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+.menu-list .btn.second {
+  grid-column: 1 / -1;
+  padding-block: clamp(9px, 1.9vh, 15px);
+  font-size: clamp(14px, 2.1vh, 17px);
+  letter-spacing: 0.16em;
+}
+.menu-list .btn.second em {
+  font-size: 13px;
+  opacity: 0.9;
+}
+.title .pulse {
+  justify-self: center;
+  padding: 12px 26px;
+  color: #14110c;
+  background: var(--accent);
+  box-shadow: 6px 6px 0 var(--inkline);
+  animation: none;
+}
+.title .fine {
+  justify-self: center;
+  padding: 4px 12px;
+  background: rgba(8, 10, 18, 0.6);
+}
+.run-ask .fine {
+  padding: 4px 12px;
+  color: #fff;
+  background: rgba(8, 10, 18, 0.7);
+}

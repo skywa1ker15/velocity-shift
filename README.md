@@ -1,14 +1,20 @@
 # VELOCITY: SHIFT
 
-A browser-based first-person movement game. Sprint, slide, dash, double jump, wall-run and vault —
-then chain it all together in an endless run that never repeats, or against the clock on nine courses.
+**Run, and the whole world changes art style around you.** Ink, neon, comic, voxel: a first-person
+parkour run in the browser that never lays the same route twice, unless a friend sends you theirs to beat.
 
 **Play:** https://velocity-shift.vercel.app
 
-Desktop only (keyboard and mouse, or a gamepad). Chrome, Edge or Firefox. No install, no account; progress is
-saved in your browser.
+On a computer (keyboard and mouse, or a gamepad) or a phone or tablet (touch). No install, no account; progress
+is saved in your browser, and Settings can keep an online copy under a recovery code.
 
-## Controls (all rebindable)
+The game counts anonymously how it is played (no names, no addresses, nothing that follows you elsewhere). About
+says exactly what is sent, Settings turns it off, and Do Not Track and Global Privacy Control are honoured.
+
+## Controls (keys and gamepad buttons can be changed)
+
+On a phone the runner runs by itself: the left thumb steers, the right thumb looks, tap to jump, swipe down to
+slide, swipe up to dash.
 
 | Action | Key |
 |---|---|
@@ -35,6 +41,8 @@ it; run straight at a waist-high obstacle to vault it.
 - **Endless Run**: a new route every run, sector after sector, each longer and harder than the last
   and set in a different place. The Fade follows you along the route: being caught, or falling,
   costs one of three lives, and a clean sector wins one back. Distance is the score.
+- **Someone to beat**: leaderboards for the day, the week, all time and each route, a daily streak, a link that
+  starts your exact route for a friend, and a picture of your run to share.
 - **Nine timed courses** and a training gym, each with its own look, moving terrain, three hidden
   shards, optional objectives and a hidden route.
 - **Dynamic terrain**: drifting and rising platforms, a turning carousel, a lift, sliding shutters,
@@ -69,6 +77,8 @@ The build is plain static files in `dist/` with relative asset paths, so any sta
 
 - **Vercel (current)**: the repository is connected; every push to `main` builds (`npm run build`)
   and publishes `dist/`. Settings are in `vercel.json`.
+- **Online service (Supabase)**: leaderboards, play counts and save copies live in one edge function and its
+  tables. `supabase/README.md` has how to deploy it and read the statistics. The game plays the same without it.
 - **Cloudflare Pages**: create a Pages project connected to this repository with build command
   `npm run build`, output directory `dist` and environment variable `NODE_VERSION=22`.
   `public/_headers` already sets long-lived caching for the hashed assets.

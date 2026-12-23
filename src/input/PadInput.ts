@@ -108,6 +108,10 @@ export class PadInput {
   get inUse() {
     return this.device.device === 'pad' && this.active >= 0;
   }
+  /** Something else is in use now (a finger on the screen). */
+  standDown() {
+    this.used(() => this.device.press('keys', now()));
+  }
   private get settings(): Settings {
     return this.input.settings;
   }

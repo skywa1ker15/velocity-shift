@@ -15,19 +15,13 @@ import { useUi, type Toast } from '../app/store';
 import { Hud } from './Hud';
 import { PadLegend } from './keys';
 import { keepFocus, pushMenu, topMenu, type MenuEntry } from './menuNav';
-import {
-  Collection,
-  Credits,
-  LevelSelect,
-  Loading,
-  MainMenu,
-  Ready,
-  Title,
-  TouchNotice,
-  Unsupported,
-} from './menus';
+import { Leaderboard } from './Leaderboard';
+import { Collection, Credits, LevelSelect, Loading, MainMenu, Ready, Title, Unsupported } from './menus';
 import { EndlessResults, Pause, Results } from './overlays';
+import { MissionsMenu } from './RunHud';
 import { ControlsPanel, SettingsPanel } from './Settings';
+import { BadLink } from './Share';
+import { FullscreenButton, TouchControls } from './TouchControls';
 const GameCtx = createContext<Game | null>(null);
 export const useGame = (): Game => useContext(GameCtx)!;
 
@@ -238,9 +232,12 @@ export function App({ game }: { game: Game | null }) {
   const screen = useUi((s) => s.screen);
   const overlay = useUi((s) => s.overlay);
   const contextLost = useUi((s) => s.contextLost);
+  const contextGone = useUi((s) => s.contextGone);
   const storageOk = useUi((s) => s.storageOk);
   const soundHeld = useUi((s) => s.soundHeld);
   const set = useUi((s) => s.set);
+  /** In a run that has not begun: there is still time to read. */
+  const waiting = useUi((s) => !!s.endless && !s.hud.started);
   const closeOverlay = () => set({ overlay: null });
   let body: ReactNode;
   switch (screen) {
@@ -258,6 +255,9 @@ export function App({ game }: { game: Game | null }) {
       break;
     case 'credits':
       body = <Credits />;
+      break;
+    case 'board':
+      body = <Leaderboard />;
       break;
     case 'loading':
       body = <Loading />;
@@ -282,11 +282,11 @@ export function App({ game }: { game: Game | null }) {
     case 'endlessResults':
       body = <EndlessResults />;
       break;
+    case 'badLink':
+      body = <BadLink />;
+      break;
     case 'unsupported':
       body = <Unsupported />;
-      break;
-    case 'touch':
-      body = <TouchNotice />;
       break;
     default:
       body = null;
@@ -298,12 +298,31 @@ export function App({ game }: { game: Game | null }) {
       {overlay === 'settings' && <SettingsPanel onBack={closeOverlay} />}
       {overlay === 'controls' && <ControlsPanel onBack={closeOverlay} />}
       {overlay === 'padControls' && <ControlsPanel pad onBack={closeOverlay} />}
+      {overlay === 'missions' && (
+        <Panel title="Missions" kicker="Endless Run" onBack={closeOverlay}>
+          <MissionsMenu />
+        </Panel>
+      )}
+      <TouchControls />
+      <FullscreenButton />
       <PadLegend />
       <Toasts />
       {contextLost && (
-        <div className="banner">Graphics context lost — waiting for the browser to restore it…</div>
+        <div className="banner">
+          {contextGone ? (
+            <>
+              The browser has stopped the graphics. Reload the page to play on. This run is lost, but your
+              records are safe.{' '}
+              <button type="button" className="banner-btn" onClick={() => location.reload()}>
+                Reload
+              </button>
+            </>
+          ) : (
+            'The browser has stopped the graphics. Waiting for them to come back…'
+          )}
+        </div>
       )}
-      {soundHeld && screen !== 'playing' && (
+      {soundHeld && (screen !== 'playing' || waiting) && (
         <div className="banner soft">
           This browser keeps the sound off until you press a key or click once. A gamepad does not count.
         </div>

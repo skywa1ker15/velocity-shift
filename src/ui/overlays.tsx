@@ -12,8 +12,10 @@ import { Btn, useGame, useMenuNav } from './App';
 import { Key, usePad } from './keys';
 import { Stat } from './menus';
 import { OpenMissions, RunMissions } from './Missions';
+import { NetLine } from './Net';
 import { Arrow, MedalIcon } from './parts';
 import { lookName, RunStrip } from './RunStrip';
+import { RouteVs, RunButtons } from './Share';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -43,7 +45,7 @@ export function Pause() {
             {game.multiverse.plan && !endless && <span> · run seed {game.multiverse.plan.seed}</span>}
           </p>
         </header>
-        {endless && <OpenMissions />}
+        {endless && <OpenMissions swap={game.canSwapMission} />}
         <nav>
           <Btn className="primary" data-autofocus onClick={resume}>
             Resume
@@ -138,7 +140,8 @@ export function EndlessResults() {
               {r.record && r.was > 0 && (
                 <p className="vs">{metres(r.distance - r.was)} further than before</p>
               )}
-              {!r.record && r.best > 0 && !ghostIsBest && (
+              <RouteVs r={r} />
+              {!r.record && r.best > 0 && !ghostIsBest && !r.challenge && r.lastTry !== r.best && (
                 <p className="vs">
                   {against(r.distance, r.best, 'your best')} ({metres(r.best)})
                 </p>
@@ -155,6 +158,7 @@ export function EndlessResults() {
                     : `${against(r.distance, r.dayBest, 'today’s best')} (${metres(r.dayBest)})`}
                 </p>
               )}
+              <NetLine daily={r.kind === 'daily'} />
             </div>
           </div>
           {cause && (
@@ -219,15 +223,7 @@ export function EndlessResults() {
           </div>
         </div>
         <RunMissions r={r.missions} />
-        <nav>
-          <Btn className="primary" data-autofocus onClick={() => game.runAgain(r.kind)}>
-            Run Again
-          </Btn>
-          {r.kind === 'run' && game.canRace && (
-            <Btn onClick={() => void game.startRace()}>Race Your Ghost</Btn>
-          )}
-          <Btn onClick={menu}>Main Menu</Btn>
-        </nav>
+        <RunButtons r={r} menu={menu} />
       </div>
     </div>
   );

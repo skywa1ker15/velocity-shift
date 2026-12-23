@@ -1887,3 +1887,74 @@ html[data-universe='ink'] .callout.synergy b {
 .quiet > .streak {
   opacity: 1;
 }
+
+/* ---------- an endless run: its start, its lessons and the one readout of a quiet HUD ---------- */
+.start-line {
+  left: 50%;
+  top: 23vh;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.55em;
+  width: max-content;
+  max-width: min(720px, 88vw);
+  text-align: center;
+  text-shadow: var(--ol);
+  animation: rise 0.3s ease-out both;
+}
+.start-line p {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin: 0;
+  padding: 0.5em 1.1em;
+  font-size: 1.15em;
+  font-weight: 600;
+  background: rgba(8, 10, 18, 0.7);
+  border-left: 3px solid var(--accent);
+}
+.start-line small {
+  max-width: 100%;
+  padding: 0.25em 0.8em;
+  font-size: 0.82em;
+  background: rgba(8, 10, 18, 0.55);
+}
+/* (under any call-out, which may come up at the same moment) */
+.prompt.coach {
+  top: max(24vh, calc(2.2vh + 134px));
+  font-size: 1.15em;
+}
+.retry-cap.tipped {
+  animation-duration: 2.4s;
+}
+/* (a fall has the middle of the view to itself for its moment) */
+.hud:has(.retry-cap.tipped) .callout {
+  visibility: hidden;
+}
+.retry-cap em {
+  display: block;
+  margin-top: 0.25em;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 1.05em;
+}
+.endless-where .lvl > .quiet {
+  height: 1.1em;
+}
+.lives .quiet span {
+  margin-left: 0.6em;
+}
+.style-meter .total {
+  position: relative;
+}
+.style-meter .total > i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.55);
+  transition: width 0.2s linear;
+}
+.style-meter .total > i.ready {
+  background: var(--accent);
+}

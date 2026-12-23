@@ -1,3 +1,5 @@
+import type { Air, Move } from './Coach';
+
 /** What cost a life, in the player's words. The keys are the reasons Simulation.kill is given. */
 const CAUSES: Record<string, { text: string; tip?: string }> = {
   fade: {
@@ -22,6 +24,31 @@ const CAUSES: Record<string, { text: string; tip?: string }> = {
 export const causeText = (reason: string) => CAUSES[reason]?.text ?? 'Lost a life';
 /** One true thing that helps against it, or undefined. */
 export const causeTip = (reason: string) => CAUSES[reason]?.tip;
+
+/** Three or four words, as a life goes: what would have helped, from where it was and what was tried. */
+export function fallTip(reason: string, at: Move | null, air: Air): string {
+  switch (reason) {
+    case 'fade':
+      return 'Keep moving forward';
+    case 'lethal':
+    case 'hazard':
+      return at === 'gate'
+        ? 'Wait for the gate'
+        : at === 'slide'
+          ? 'Slide under the laser'
+          : 'Jump over the laser';
+    case 'train':
+      return 'Jump between the cars';
+    case 'tower':
+      return 'Jump the broken part';
+    case 'crushed':
+      return 'Move through faster';
+  }
+  if (at === 'wall') return air.wall ? 'Jump off the wall' : 'Jump at the wall';
+  if (!air.jump && !air.double) return 'Jump before the edge';
+  if (!air.double) return 'Jump again in mid-air';
+  return air.dash ? 'Jump nearer the edge' : 'Dash in mid-air';
+}
 
 /** The falls of a run gathered by cause, in the order each first came, with the sectors they were in. */
 export function tallyFalls(falls: readonly { sector: number; cause: string }[]) {

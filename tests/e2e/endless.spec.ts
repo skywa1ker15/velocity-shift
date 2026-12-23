@@ -1,5 +1,6 @@
-/** The endless run in the browser: menu, ready card, HUD, the change of sector, lives and the result. */
+/** The endless run in the browser: menu, start, HUD, the change of sector, lives and the result. */
 import { expect, test, type Page } from '@playwright/test';
+import { TO_MENU, runBegins } from './helpers';
 
 let errors: string[] = [];
 
@@ -12,7 +13,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     (window as any).__vsAllowUnlocked = true;
   });
-  await page.goto('/');
+  await page.goto(TO_MENU);
   await page.waitForSelector('.title', { timeout: 90_000 });
   await page.evaluate(() => (window as any).__vs.updateSettings({ preset: 'low' }));
   await page.click('.title');
@@ -36,18 +37,18 @@ test('Play starts an endless run; the gate leads into the next sector with every
   await shot(page, 'menu');
   await expect(page.locator('.btn.play')).toContainText('Endless Run');
   await page.click('.btn.play');
-  await page.waitForSelector('.ready-card', { timeout: 90_000 });
-  await shot(page, 'ready');
+  // one click, and no card in the way: the Fade waits for the first step
+  await runBegins(page);
+  await expect(page.locator('.start-line')).toContainText('Move to start');
+  await shot(page, 'start');
   // from here on a fixed run: the autopilot does not get through every one with upgrades in play
   await page.evaluate(() => {
     const g = (window as any).__vs;
     g.evoSeed = 5;
     void g.startEndless(1);
   });
-  await page.waitForSelector('.ready-card', { state: 'detached' });
-  await page.waitForSelector('.ready-card', { timeout: 90_000 });
-  await page.click('.ready-card .primary');
-  await page.waitForSelector('.endless-where');
+  await page.waitForSelector('.endless-where', { state: 'detached' });
+  await runBegins(page);
   await expect(page.locator('.lives i.on')).toHaveCount(3);
 
   // the real keyboard moves the runner and the distance counts
@@ -62,7 +63,7 @@ test('Play starts an endless run; the gate leads into the next sector with every
   await page.evaluate(() => (window as any).__vs.debugBot(null, 240));
   const before = await run(page);
   expect(before.sector).toBe(1);
-  expect(before.distance).toBeGreaterThan(400);
+  expect(before.distance).toBeGreaterThan(150);
   await page.waitForFunction(
     () => {
       const e = (window as any).__vs.debugEndless();
@@ -86,10 +87,9 @@ test('turning back warns; three falls end the run; the result is kept and a new 
 }) => {
   test.setTimeout(300_000);
   await page.evaluate(() => (window as any).__vs.startEndless(7));
-  await page.waitForSelector('.ready-card', { timeout: 90_000 });
-  await page.click('.ready-card .primary');
-  await page.waitForSelector('.endless-where');
-  await page.evaluate(() => (window as any).__vs.debugAdvance(4, { moveZ: 1 }));
+  await runBegins(page);
+  // (well past the first lesson, by the autopilot: there is a way back to run)
+  await page.evaluate(() => (window as any).__vs.debugBot(null, 7));
   // face the way back and run
   await page.evaluate(() => {
     const g = (window as any).__vs;
@@ -131,9 +131,11 @@ test('turning back warns; three falls end the run; the result is kept and a new 
   expect(kept.deaths).toBe(3);
 
   await page.click('text=Run Again');
-  await page.waitForSelector('.ready-card', { timeout: 90_000 });
+  await runBegins(page);
   expect((await run(page)).lives).toBe(3);
-  await page.click('.ready-card .ghost');
+  await page.keyboard.press('KeyP');
+  await page.click('text=Return to Main Menu');
+  await page.click('text=Yes, leave');
   await page.waitForSelector('.menu');
   await expect(page.locator('.btn.play')).toContainText('Best');
   // leaving before running a step is not a run
@@ -155,34 +157,33 @@ test('the daily run: one route a day, the best try races as a ghost, and the HUD
   await expect(page.locator('[data-menu=daily]')).toContainText('New route');
   await expect(page.locator('[data-menu=race]')).toHaveCount(0);
   await page.click('[data-menu=daily]');
-  await page.waitForSelector('.ready-card', { timeout: 90_000 });
-  await expect(page.locator('.ready-card h2')).toHaveText('Daily Run');
+  await runBegins(page);
+  await expect(page.locator('.start-line')).toContainText('the same for everyone');
   const first = await g(() => ({
     seed: (window as any).__vs.endless.seed,
     day: (window as any).__vs.endless.day,
   }));
-  await page.click('.ready-card .primary');
-  await page.waitForSelector('.endless-where');
 
   // real frames: the run records itself
   await page.keyboard.down('KeyW');
-  await page.waitForFunction(() => (window as any).__vs.debugEndless().distance > 25, null, {
+  await page.waitForFunction(() => (window as any).__vs.debugEndless().distance > 15, null, {
     timeout: 60_000,
   });
-  // the score, the lives, the speed and the Fade stay up; the clock and full gauges step aside
+  // the score and the lives stay up; the Fade while it is far off, the clock and the gauges step aside
   const seen = (sel: string) =>
     page.evaluate((s) => {
       let k = 1;
       for (let e = document.querySelector(s); e; e = e.parentElement) k *= +getComputedStyle(e).opacity;
       return k;
     }, sel);
-  await expect.poll(() => seen('.timer'), { timeout: 20_000 }).toBeLessThan(0.05);
-  for (const s of ['.speed', '.lives', '.fade-meter', '[data-endless=distance]'])
-    expect(await seen(s), s).toBeGreaterThan(0.9);
+  for (const s of ['.timer', '.speed', '.fade-meter', '.dash'])
+    await expect.poll(() => seen(s), { message: s, timeout: 20_000 }).toBeLessThan(0.05);
+  for (const s of ['.lives', '[data-endless=distance]']) expect(await seen(s), s).toBeGreaterThan(0.9);
 
   // a surge is announced
   await g(() => (window as any).__vs.endless.enterPhase('warn'));
   await expect(page.locator('.callout.fade')).toContainText('The Fade surges', { ignoreCase: true });
+  await expect.poll(() => seen('.fade-meter'), { timeout: 10_000 }).toBeGreaterThan(0.9);
   await page.keyboard.up('KeyW');
   await g(() => {
     const v = (window as any).__vs;
@@ -194,12 +195,10 @@ test('the daily run: one route a day, the best try races as a ghost, and the HUD
 
   // the next try: the same route, with the first one running it
   await page.click('text=Run Again');
-  await page.waitForSelector('.ready-card', { timeout: 90_000 });
+  await runBegins(page);
   expect(
     await g(() => ({ seed: (window as any).__vs.endless.seed, day: (window as any).__vs.endless.day })),
   ).toEqual(first);
-  await page.click('.ready-card .primary');
-  await page.waitForSelector('.endless-where');
   await g(() => (window as any).__vs.input.setLook((window as any).__vs.input.yaw, 0));
   await page.keyboard.down('KeyW');
   await page.waitForFunction(() => (window as any).__vs.sim.stats.started, null, { timeout: 30_000 });
@@ -212,8 +211,33 @@ test('the daily run: one route a day, the best try races as a ghost, and the HUD
   await page.waitForSelector('.menu');
   await expect(page.locator('[data-menu=daily]')).toContainText('Today');
   await page.click('[data-menu=race]');
-  await page.waitForSelector('.ready-card', { timeout: 90_000 });
-  await expect(page.locator('.ready-card h2')).toHaveText('Ghost Race');
+  await runBegins(page);
+  await expect(page.locator('.start-line')).toContainText('Your ghost');
   expect(await g(() => (window as any).__vs.endless.seed)).toBe(first.seed);
   expect(await g(() => (window as any).__vs.rival[0].length)).toBeGreaterThan(100);
+});
+
+test('a first visit: one click on the title and you are running; the way to the menu stays open', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await page.goto('/');
+  await page.waitForSelector('.title', { timeout: 90_000 });
+  await page.evaluate(() => (window as any).__vs.updateSettings({ preset: 'low' }));
+  await page.click('.title');
+  await runBegins(page);
+  await expect(page.locator('.start-line')).toContainText('Move to start');
+  await page.keyboard.down('KeyW');
+  await page.waitForSelector('.start-line', { state: 'detached', timeout: 60_000 });
+  // the first move the route asks for is named, with its key
+  await page.waitForSelector('.prompt.coach kbd', { timeout: 60_000 });
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('KeyP');
+  await expect(page.locator('.pause')).toBeVisible();
+
+  await page.goto('/');
+  await page.waitForSelector('.title', { timeout: 90_000 });
+  if (await page.locator('.title-menu').count()) await page.click('.title-menu');
+  else await page.click('.title');
+  await page.waitForSelector('.menu');
 });

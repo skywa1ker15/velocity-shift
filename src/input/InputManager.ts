@@ -41,6 +41,8 @@ export class InputManager {
   private sprintLatch = false;
   private slideLatch = false;
   private stick = { x: 0, z: 0 };
+  /** What the thumbs hold now, while touch is in use (TouchInput.ts writes it). */
+  readonly touch = { on: false, x: 0, z: 1, sprint: false, jump: false, slide: false };
   private capture: ((code: string) => void) | null = null;
   private frame: InputFrame = {
     moveX: 0,
@@ -208,6 +210,12 @@ export class InputManager {
     this.stick.x = x;
     this.stick.z = z;
   }
+  // ----- touch ------------------------------------------------------------------------------
+  /** A press made on glass, latched like any other. */
+  touchPress(a: 'jump' | 'slide' | 'dash' | 'attack' | 'surge') {
+    if (this.enabled) this.pressed[a] = true;
+  }
+
   /** Let go of everything held on the pad (it was unplugged, or another one took over). */
   releasePad() {
     for (const c of [...this.down]) if (c.startsWith('Pad')) this.release(c);
@@ -249,9 +257,14 @@ export class InputManager {
     }
     f.moveZ = clampUnit((this.isDown('forward') ? 1 : 0) - (this.isDown('back') ? 1 : 0) + this.stick.z);
     f.moveX = clampUnit((this.isDown('right') ? 1 : 0) - (this.isDown('left') ? 1 : 0) + this.stick.x);
+    const t = this.touch;
+    if (t.on) {
+      f.moveZ = clampUnit(f.moveZ + t.z);
+      f.moveX = clampUnit(f.moveX + t.x);
+    }
     f.yaw = this.yaw;
     f.pitch = this.pitch;
-    f.jumpHeld = this.isDown('jump');
+    f.jumpHeld = this.isDown('jump') || (t.on && t.jump);
     f.jumpPressed = this.pressed.jump;
     f.dashPressed = this.pressed.dash;
     f.slidePressed = this.pressed.slide;
@@ -261,7 +274,9 @@ export class InputManager {
     // full pace is always on; the sprint key is the stamina-limited sprint above it
     f.sprint = true;
     f.burst = this.settings.sprintMode === 'toggle' ? this.sprintLatch : this.isDown('sprint');
+    if (t.on && t.sprint) f.burst = true;
     f.slideHeld = this.settings.slideMode === 'hold' ? this.isDown('slide') : this.slideLatch;
+    if (t.on && t.slide) f.slideHeld = true;
     this.pressed.jump =
       this.pressed.dash =
       this.pressed.slide =

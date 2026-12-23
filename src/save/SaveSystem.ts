@@ -14,6 +14,7 @@
 import { defaultBindings, sanitizeBindings, type Bindings } from '../input/bindings';
 import { defaultPadBindings, sanitizePadBindings, type PadBindings } from '../input/pad';
 import { newMissions, repairMissions, type MissionSave } from '../progression/missions';
+import { newStreak, repairStreak, type Streak } from '../online/streak';
 import { defaultSettings, sanitizeSettings, type Settings } from '../settings/settings';
 
 export const SAVE_VERSION = 6;
@@ -97,6 +98,8 @@ export interface SaveData {
   endless: EndlessRecord;
   /** Run missions, the runner's rank and what has been unlocked but not looked at. */
   missions: MissionSave;
+  /** Days in a row with a finished daily run. */
+  streak: Streak;
 }
 
 export const emptyRecord = (layout = 1): LevelRecord => ({
@@ -170,6 +173,7 @@ export const defaultSave = (): SaveData => ({
     bestStyle: 0,
   },
   missions: newMissions(),
+  streak: newStreak(),
 });
 
 /**
@@ -261,6 +265,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   for (const k of Object.keys(base.endless) as (keyof EndlessRecord)[])
     base.endless[k] = Math.max(0, Math.floor(numOr(d.endless?.[k], 0)));
   base.missions = repairMissions(d.missions);
+  base.streak = repairStreak(d.streak);
   return base;
 }
 

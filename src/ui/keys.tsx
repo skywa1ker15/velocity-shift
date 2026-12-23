@@ -5,6 +5,7 @@
 import { useUi } from '../app/store';
 import { keyLabel, type Action } from '../input/bindings';
 import { PAD, padLabel, type PadAction, type PadStyle } from '../input/pad';
+import { gestureName } from '../input/touch';
 import { useGame } from './App';
 
 /** Plain shapes for the four face buttons that have no letter. */
@@ -46,6 +47,7 @@ const FIXED: Partial<Record<Action, string>> = {
 export function Key({ a, both }: { a: string; both?: boolean }) {
   const game = useGame();
   const pad = useUi((s) => s.pad);
+  const touch = useUi((s) => s.touch);
   useUi((s) => s.saveRev);
   const action = a as Action;
   if (pad.on) {
@@ -60,22 +62,26 @@ export function Key({ a, both }: { a: string; both?: boolean }) {
       </>
     );
   }
+  if (touch) {
+    // what the thumb does, in words (nothing at all where there is no gesture for it)
+    const name = gestureName(a, game.settings.touchSwap);
+    return name ? <kbd className="touchkey">{name}</kbd> : null;
+  }
   const codes = game.save.data.bindings[action] ?? [];
   if (action === 'forward') return <kbd>W A S D</kbd>;
   // prefer a keyboard key over a mouse button for the label when both are bound
   return <kbd>{keyLabel(codes.find((c) => !c.startsWith('Mouse')) ?? codes[0])}</kbd>;
 }
 
-/** The pad is the device in use. */
-export const usePad = () => useUi((s) => s.pad.on);
+/** The pad, or touch, is the device in use: there is no keyboard or mouse button to name. */
+export const usePad = () => useUi((s) => s.pad.on || s.touch);
 
 /** Along the bottom of every menu while a pad is in use: what A and B do. */
 export function PadLegend() {
   const pad = useUi((s) => s.pad);
   const screen = useUi((s) => s.screen);
   const overlay = useUi((s) => s.overlay);
-  if (!pad.on || ['boot', 'title', 'loading', 'playing', 'unsupported', 'touch'].includes(screen))
-    return null;
+  if (!pad.on || ['boot', 'title', 'loading', 'playing', 'unsupported'].includes(screen)) return null;
   return (
     <div className="pad-legend">
       <span>

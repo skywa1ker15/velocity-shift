@@ -5,9 +5,11 @@
 import { create } from 'zustand';
 import type { PadUi } from '../input/PadInput';
 import type { EndlessSnapshot } from '../endless/EndlessRun';
+import type { Risk } from '../endless/kinds';
 import type { RunStory } from '../endless/RunStory';
 import type { MissionNews } from '../progression/missions';
 import type { ResultsData, RunRewards } from '../progression/Progression';
+import type { Challenge } from '../share/challenge';
 
 export type Screen =
   | 'boot' // loading shell
@@ -16,16 +18,17 @@ export type Screen =
   | 'levels'
   | 'collection'
   | 'credits'
+  | 'board' // leaderboards
   | 'loading'
   | 'ready' // level loaded, waiting for the click that locks the pointer
   | 'playing'
   | 'paused'
   | 'results'
   | 'endlessResults' // an endless run is over
-  | 'unsupported'
-  | 'touch';
+  | 'badLink' // a challenge link that cannot be played
+  | 'unsupported';
 
-export type Overlay = null | 'settings' | 'controls' | 'padControls';
+export type Overlay = null | 'settings' | 'controls' | 'padControls' | 'missions';
 
 export interface HudState {
   time: number;
@@ -107,6 +110,8 @@ export interface Flash {
   deaths?: number;
   /** Death flash: what ended the run ('fade': caught in an endless run). */
   cause?: string;
+  /** Death flash in an endless run: what would have helped. */
+  tip?: string;
 }
 
 /** A short movement call-out under the timer (near miss, flow chain, universe name). */
@@ -146,6 +151,12 @@ export interface EndlessResult extends EndlessSnapshot {
   styleRecord: boolean;
   /** How far the run that was raced went: the ghost's in a race, the day's best so far in a daily run (0: none). */
   rival: number;
+  /** The same route tried just before (m; 0: this was the first go at it). */
+  lastTry: number;
+  /** What makes the route, for a challenge link, and the link this run was started from. */
+  seed: number;
+  taken: Risk[];
+  challenge: Challenge | null;
   story: Pick<RunStory, 'sectors' | 'falls' | 'outrun'>;
   /** What it did for the run missions, and what that unlocked. */
   missions: RunRewards;
@@ -171,20 +182,33 @@ export interface UiState {
   saveRev: number;
   storageOk: boolean;
   contextLost: boolean;
+  /** … and has not come back after a while. */
+  contextGone: boolean;
   lockHint: boolean;
   /** The gamepad: whether it is the device in use, and how its buttons are named. */
   pad: PadUi;
+  /** Touch is the device in use. */
+  touch: boolean;
   /** The browser is holding the sound back until a key or the mouse is used (started from a pad). */
   soundHeld: boolean;
   /** The endless run under way (null on the courses and in the menus), and the last one's result. */
   endless: EndlessSnapshot | null;
   endlessResult: EndlessResult | null;
+  /** Why the challenge link that was opened cannot be played. */
+  linkTrouble: 'old' | 'new' | 'bad' | null;
   /** A run mission came a step nearer, or is done (a new object each time; null as a run starts). */
   missionNews: MissionNews | null;
   set(p: Partial<UiState>): void;
   toast(kind: Toast['kind'], title: string, text: string): void;
   dismissToast(id: number): void;
-  fire(kind: Flash['kind'], text?: string, delta?: number | null, deaths?: number, cause?: string): void;
+  fire(
+    kind: Flash['kind'],
+    text?: string,
+    delta?: number | null,
+    deaths?: number,
+    cause?: string,
+    tip?: string,
+  ): void;
   fireHit(kind: Hit['kind'], n: number): void;
   call(tone: Callout['tone'], text: string, sub?: string): void;
 }
@@ -227,18 +251,21 @@ export const useUi = create<UiState>((set) => ({
   saveRev: 0,
   storageOk: true,
   contextLost: false,
+  contextGone: false,
   lockHint: false,
   pad: { on: false, style: 'xbox', odd: false, lost: false },
+  touch: false,
   soundHeld: false,
   endless: null,
   endlessResult: null,
+  linkTrouble: null,
   missionNews: null,
   set: (p) => set(p),
   toast: (kind, title, text) =>
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id: nextId++, kind, title, text }] })),
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
-  fire: (kind, text, delta, deaths, cause) =>
-    set({ flash: { id: nextId++, kind, text, delta, deaths, cause } }),
+  fire: (kind, text, delta, deaths, cause, tip) =>
+    set({ flash: { id: nextId++, kind, text, delta, deaths, cause, tip } }),
   fireHit: (kind, n) => set({ hit: { id: nextId++, kind, n } }),
   call: (tone, text, sub) => set({ callout: { id: nextId++, tone, text, sub } }),
 }));

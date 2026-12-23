@@ -370,7 +370,7 @@ describe('over a whole run', () => {
   it('the same run scores the same, sector by sector, and the score carries on', { timeout: 60_000 }, () => {
     const a = play(3, 2);
     expect(a).toEqual(play(3, 2));
-    expect(a[0].style).toBeGreaterThan(500);
+    expect(a[0].style).toBeGreaterThan(200);
     expect(a[1].style).toBeGreaterThan(a[0].style);
   });
 

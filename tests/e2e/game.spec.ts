@@ -6,6 +6,7 @@
  * input still goes through the real input path) and use the game's read-only debug handle.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { TO_MENU } from './helpers';
 
 let errors: string[] = [];
 
@@ -25,7 +26,7 @@ test.afterEach(() => {
 });
 
 async function boot(page: Page) {
-  await page.goto('/');
+  await page.goto(TO_MENU);
   await page.waitForSelector('.title', { timeout: 90_000 });
   // keep software rendering quick; a fixed Evolve seed keeps collectible layouts the same run to run
   await page.evaluate(() => {

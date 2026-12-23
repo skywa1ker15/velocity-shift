@@ -202,6 +202,16 @@ export class Sky {
     u.uAccentSky.value.set(env.palette.accent);
   }
 
+  /**
+   * Draw it after everything solid, only where nothing covers it, at `range` m. It is a dear thing to
+   * paint, and on a phone most of it would be painted over. (null: first, behind everything.)
+   */
+  behind(range: number | null) {
+    this.mat.depthTest = range !== null;
+    this.mesh.renderOrder = range === null ? -1000 : 1000;
+    this.mesh.scale.setScalar(range ?? 1500);
+  }
+
   update(time: number, camera: THREE.Camera) {
     this.mat.uniforms.uTime.value = time;
     this.mesh.position.copy(camera.position);

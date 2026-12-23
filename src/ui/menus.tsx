@@ -2,17 +2,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useUi } from '../app/store';
 import { formatTime } from '../core/math';
-import { dayKey, MAX_LIVES } from '../endless/EndlessRun';
+import { dayKey } from '../endless/EndlessRun';
 import { getEnv } from '../environment/presets';
 import { levelById, levels } from '../levels/registry';
+import { rankOf } from '../progression/missions';
 import { achievements, isUnlocked, MEDAL_LABELS, nextTarget, unseenCount } from '../progression/Progression';
 import { GRADES, gradeOf } from '../progression/Rating';
 import { Btn, Panel, useGame, useMenuNav } from './App';
 import { Key, usePad } from './keys';
+import { StreakNote, WhatIsSent } from './Net';
 import { Wardrobe } from './Looks';
-import { OpenMissions } from './Missions';
 import { Arrow, LockIcon, MedalIcon } from './parts';
 import { previewFor } from './previews';
+import { RunAsk } from './RunHud';
+import { RouteReady } from './Share';
 
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
 
@@ -30,29 +33,66 @@ export function Logo({ small, stack }: { small?: boolean; stack?: boolean }) {
   );
 }
 
+/** What is special about it, in one line. */
+const TAGLINE = 'Run. The whole world changes art style around you.';
+
+/** Keys that belong to the browser or only hold others: they do not start anything. */
+const NOT_A_START = /^(Escape|Tab|F\d+|Shift|Control|Alt|AltGraph|Meta|CapsLock|ContextMenu|Dead)$/;
+
+/**
+ * The first click, key or tap starts the sound, and it takes the mouse as well: a first visit goes
+ * straight into a run, a returning player to the menu.
+ */
 export function Title() {
   const game = useGame();
-  const set = useUi((s) => s.set);
-  const go = useCallback(() => {
-    game.startAudio();
-    set({ screen: 'menu' });
-  }, [game, set]);
+  const first = game.firstVisit;
+  const go = useCallback(() => game.openGame(), [game]);
+  const touch = useUi((s) => s.touch);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && go();
+    const k = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || NOT_A_START.test(e.key)) return;
+      // (its own button does what it says)
+      if (e.target instanceof HTMLButtonElement) return;
+      go();
+    };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [go]);
   return (
-    <div className="screen title" onClick={go} role="button" tabIndex={0} aria-label="Click to start">
+    <div
+      className="screen title"
+      onClick={go}
+      role="button"
+      tabIndex={0}
+      aria-label={first ? 'Click to play' : 'Click to start'}
+    >
       <Logo />
-      <p className="tagline">A first-person movement game</p>
-      <p className="pulse">CLICK TO START</p>
-      <p className="fine">Keyboard and mouse, or press any button on a gamepad · headphones recommended</p>
+      <p className="tagline">{TAGLINE}</p>
+      <p className="pulse">{`${touch ? 'TAP' : 'CLICK'} TO ${first ? 'PLAY' : 'START'}`}</p>
+      <p className="fine">
+        {touch ? 'One thumb or two' : 'Or press any key or gamepad button'} · headphones recommended
+      </p>
+      {first && (
+        <Btn
+          className="ghost title-menu"
+          onClick={(e) => {
+            e.stopPropagation();
+            game.openGame(true);
+          }}
+        >
+          Menu
+        </Btn>
+      )}
     </div>
   );
 }
 
-export const RUN_NAMES = { run: 'Endless Run', daily: 'Daily Run', race: 'Ghost Race' } as const;
+export const RUN_NAMES = {
+  run: 'Endless Run',
+  daily: 'Daily Run',
+  race: 'Ghost Race',
+  challenge: 'Challenge',
+} as const;
 
 export function MainMenu() {
   const game = useGame();
@@ -60,7 +100,6 @@ export function MainMenu() {
   useUi((s) => s.saveRev);
   const ref = useMenuNav();
   const next = levelById(game.nextUnfinished())!;
-  const anyProgress = Object.keys(game.save.data.levels).length > 0;
   const total = achievements.length;
   const got = achievements.filter((a) => game.save.data.achievements[a.id]).length;
   const best = game.save.data.endless.best;
@@ -69,7 +108,7 @@ export function MainMenu() {
       <i className="streaks" aria-hidden />
       <div className="menu-col" ref={ref}>
         <Logo stack />
-        <p className="menu-tag">A first-person movement game</p>
+        <p className="menu-tag">{TAGLINE}</p>
         <nav aria-label="Main menu">
           <Btn className="play" data-autofocus data-menu="endless" onClick={() => void game.startEndless()}>
             <span className="play-top">Play</span>
@@ -79,25 +118,32 @@ export function MainMenu() {
             </span>
             <Arrow />
           </Btn>
+          {/* (the daily run comes second; the rest are small, two to a row) */}
           <div className="menu-list">
-            <Btn onClick={() => void game.startDaily()} data-menu="daily">
+            <Btn className="second" onClick={() => void game.startDaily()} data-menu="daily">
               Daily Run{' '}
               <em>
                 {game.save.data.endless.day === dayKey()
                   ? `Today ${game.save.data.endless.dayBest.toLocaleString('en-GB')} m`
                   : 'New route'}
+                <StreakNote />
               </em>
+            </Btn>
+            <Btn onClick={() => set({ screen: 'board' })} data-menu="board">
+              Leaderboard
             </Btn>
             {game.canRace && (
               <Btn onClick={() => void game.startRace()} data-menu="race">
-                Race Your Ghost <em>{game.save.data.endless.ghostBest.toLocaleString('en-GB')} m</em>
+                Race Ghost <em>{game.save.data.endless.ghostBest.toLocaleString('en-GB')} m</em>
+              </Btn>
+            )}
+            {game.save.data.missions.open.length > 0 && (
+              <Btn onClick={() => set({ overlay: 'missions' })} data-menu="missions">
+                Missions <em>Rank {rankOf(game.save.data.missions.finished)}</em>
               </Btn>
             )}
             <Btn onClick={() => set({ screen: 'levels' })} data-menu="courses">
-              Courses{' '}
-              <em>
-                {anyProgress ? 'Next' : 'Start'} · {next.meta.name}
-              </em>
+              Courses <em>{next.meta.name}</em>
             </Btn>
             <Btn onClick={() => void game.loadLevel('training')}>Training</Btn>
             <Btn onClick={() => set({ screen: 'collection' })}>
@@ -305,6 +351,7 @@ export function Credits() {
           Every model, material, animation, sound effect and piece of music is generated in code at runtime.
           No third-party art or audio assets are used.
         </p>
+        <WhatIsSent />
         <p className="fine">See ASSETS_LICENSES.md in the repository for the full list.</p>
       </div>
     </Panel>
@@ -350,17 +397,29 @@ export function Loading() {
   );
 }
 
-/** Level intro card: shown once the level is loaded; the click is the gesture that locks the pointer. */
+/**
+ * Level intro card: shown once the level is loaded; the click is the gesture that locks the pointer.
+ * (An endless run starts by itself: it only stops here when the browser let go of the mouse.)
+ */
 export function Ready() {
   const endless = useUi((s) => !!s.endless);
-  return endless ? <EndlessReady /> : <CourseReady />;
+  const game = useGame();
+  // a challenge just opened from its link says its own thing first (Share.tsx)
+  if (endless && game.asksFirst) return <RouteReady />;
+  return endless ? <RunAsk /> : <CourseReady />;
 }
 
 /** The controls, as they are bound now. */
 function Keys() {
   const pad = usePad();
+  const touch = useUi((s) => s.touch);
   return (
     <div className="keys" aria-label="Controls">
+      {touch && (
+        <span>
+          <Key a="left" /> steer
+        </span>
+      )}
       <span>
         <Key a="jump" both /> jump
       </span>
@@ -374,74 +433,17 @@ function Keys() {
         <Key a="attack" both />
         {!pad && <kbd>LMB</kbd>} sword
       </span>
-      <span>
-        <Key a="surge" both /> surge
-      </span>
-      <span>
-        <Key a="restart" both /> restart
-      </span>
+      {!touch && (
+        <>
+          <span>
+            <Key a="surge" both /> surge
+          </span>
+          <span>
+            <Key a="restart" both /> restart
+          </span>
+        </>
+      )}
       <span>{pad ? <Key a="pause" /> : <kbd>ESC</kbd>} pause</span>
-    </div>
-  );
-}
-
-function EndlessReady() {
-  const game = useGame();
-  const lockHint = useUi((s) => s.lockHint);
-  const begin = useCallback(() => void game.begin(), [game]);
-  const back = useCallback(() => game.quitToMenu(), [game]);
-  const ref = useMenuNav(back);
-  const rec = game.save.data.endless;
-  const kind = game.endless?.kind ?? 'run';
-  const best =
-    kind === 'daily'
-      ? rec.day === game.endless?.day
-        ? rec.dayBest
-        : 0
-      : kind === 'race'
-        ? rec.ghostBest
-        : rec.best;
-  const env = game.endless ? getEnv(game.endless.sector.meta.env) : null;
-  return (
-    <div className="screen ready" style={env ? { ['--lv' as any]: hex(env.palette.accent) } : undefined}>
-      <div className="ready-card" ref={ref}>
-        <span className="kicker">
-          {kind === 'daily'
-            ? 'Today’s route · the same for everyone'
-            : kind === 'race'
-              ? 'The route of your best recorded run'
-              : 'A new route every run'}
-        </span>
-        <h2>{RUN_NAMES[kind]}</h2>
-        <p className="desc">
-          {kind === 'daily'
-            ? best > 0
-              ? 'Your best run of the day races beside you as a ghost.'
-              : 'A new route comes each day. Your first run today becomes the ghost to beat.'
-            : kind === 'race'
-              ? 'Your ghost runs beside you. Go further than it did.'
-              : 'Go as far as you can. Every sector is harder than the last.'}
-        </p>
-        <OpenMissions swap />
-        <ul className="objectives">
-          <li>The Fade follows you and surges when you least want it. If it catches you, you lose a life.</li>
-          <li>You have {MAX_LIVES} lives. A fall costs one.</li>
-          <li>Finish a sector without a fall to win a life back.</li>
-          <li>Press slide just before a hard landing to roll out of it faster.</li>
-          <li>Pull back in the air to slow down and land short.</li>
-        </ul>
-        <Keys />
-        <div className="row">
-          <Btn className="primary" data-autofocus onClick={begin}>
-            {best > 0 ? `Start · best ${best.toLocaleString('en-GB')} m` : 'Start'}
-          </Btn>
-          <Btn className="ghost" onClick={back}>
-            Back
-          </Btn>
-        </div>
-        {lockHint && <p className="fine warn">The browser did not capture the mouse — click Start again.</p>}
-        <p className="fine">The Fade starts to move when you do.</p>
-      </div>
     </div>
   );
 }
@@ -513,19 +515,6 @@ export function Unsupported() {
         VELOCITY: SHIFT needs WebGL 2, which is missing or switched off here. It runs in current versions of
         Chrome, Edge and Firefox on a desktop or laptop. If you are already using one of those, check that
         hardware acceleration is enabled in the browser settings.
-      </p>
-    </div>
-  );
-}
-
-export function TouchNotice() {
-  return (
-    <div className="screen notice">
-      <Logo small />
-      <h2>Keyboard and mouse required</h2>
-      <p>
-        VELOCITY: SHIFT is a fast first-person game built for a keyboard and mouse. Open this page on a
-        desktop or laptop to play.
       </p>
     </div>
   );
